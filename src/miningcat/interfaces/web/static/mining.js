@@ -23,8 +23,9 @@
   const SCAN_CHARS = 40;
   const SELECTION_CHARS = 100;  // the longest selection looked up (with Shift)
   const CJK = /^(ja|zh|yue|nan)/;
-  const SENTENCE_END = /[。！？!?…\n]|[.](?=\s|$)/;
-  const CLOSERS = /[」』）)】〉》”’"'\s]/;
+  // A sentence ends at a line break, or at final punctuation followed by its closing quotes or brackets (a period
+  // only before a space or the end: 3.5 isn't one), as in domain/text/sentences.py.
+  const SENTENCE_BREAK = /(?:[。！？!?…]+|\.+(?=\s|$))[」』）)】〉》”’"']*|\n/g;
 
   let options = null;
   let popup = null;
@@ -111,16 +112,36 @@
     return { text, chars };
   }
 
+  // [start, end] of each sentence of a text, surrounding spaces excluded (sentence_spans() of domain/text/sentences.py).
+  function sentenceSpans(text) {
+    const spans = [];
+    const add = (from, to) => {
+      const piece = text.slice(from, to);
+      const stripped = piece.trim();
+      if (!stripped) return;
+      const start = from + piece.length - piece.trimStart().length;
+      spans.push([start, start + stripped.length]);
+    };
+    let from = 0;
+    for (const m of text.matchAll(SENTENCE_BREAK)) {
+      add(from, m.index + m[0].length);
+      from = m.index + m[0].length;
+    }
+    add(from, text.length);
+    return spans;
+  }
+
   function sentenceAround(text, start, length) {
     if (options.blockSentence) {
       const before = text.slice(0, start), word = text.slice(start, start + length), after = text.slice(start + length);
       return { text: text.trim(), before: before.replace(/^\s+/, ""), word, after: after.trimEnd() };
     }
-    let from = start;
-    while (from > 0 && !SENTENCE_END.test(text[from - 1])) from--;
-    let to = start + length;
-    while (to < text.length && !SENTENCE_END.test(text[to])) to++;
-    while (to < text.length && (SENTENCE_END.test(text[to]) || CLOSERS.test(text[to])) && text[to] !== "\n") to++;
+    const all = sentenceSpans(text);
+    let spans = all.filter(([a, b]) => a < start + Math.max(length, 1) && b > start);
+    // the word starts between two sentences (on a space): the sentence after it
+    if (!spans.length && all.length) spans = [all.find(([a]) => a >= start) || all[all.length - 1]];
+    const from = spans.length ? Math.min(spans[0][0], start) : start;
+    const to = spans.length ? Math.max(spans[spans.length - 1][1], start + length) : start + length;
     const before = text.slice(from, start), word = text.slice(start, start + length), after = text.slice(start + length, to);
     const trim = (s) => s.replace(/^\s+/, "");
     return { text: trim(before + word + after).trim(), before: trim(before), word, after: after.trimEnd() };
@@ -744,7 +765,9 @@
         type: "button", role: "radio", "data-value": value, class: `btn btn-outline-${STATUS_COLOURS[value]} mc-status-${value}`, text,
         onclick: async () => {
           try {
-            await api("/api/words/status", { language, expression: entry.form, reading: entry.reading, status: value });
+            // a word saved under the dictionary's reading before its Taiwan one was forced keeps it (status_reading)
+            await api("/api/words/status", { language, expression: entry.form, reading: entry.status_reading || entry.reading, status: value });
+            if (value === "new") delete entry.status_reading;  // that record is gone: the next status takes the reading shown
             entry.status.status = value;
             render();
             updateColour(entry.form, value);
@@ -771,7 +794,12 @@
       word.append(entry.expression);
     }
     const parts = [word];
-    if (language !== "ja" && entry.reading && entry.reading !== entry.expression) parts.push(el("span", { class: "fs-6 text-body-secondary", lang: `${language}-Latn`, text: entry.display_reading || entry.reading }));
+    if (language !== "ja" && entry.reading && entry.reading !== entry.expression) {
+      const taiwan = entry.taiwan_reading;
+      // a reading forced by "Force Taiwanese pronunciation": coloured, the dictionaries' one struck through after it
+      parts.push(el("span", { class: `fs-6 ${taiwan ? "mc-tw-reading" : "text-body-secondary"}`, lang: `${language}-Latn`, text: entry.display_reading || entry.reading }));
+      if (taiwan && taiwan.replaced) parts.push(el("s", { class: "mc-tw-replaced", lang: `${language}-Latn`, text: taiwan.display_replaced || taiwan.replaced }));
+    }
     return el("div", { class: "d-flex flex-wrap align-items-baseline column-gap-2" }, ...parts);
   }
 
@@ -782,9 +810,9 @@
     if (!entry.frequency_rank) return { text: "Not in your frequency list", frequent: false, title: `Not in “${list.title}”: a rare word` };
     const frequent = entry.frequency_rank <= list.limit;
     return {
-      text: `#${entry.frequency_rank.toLocaleString()}`, frequent,
-      title: `Rank in “${list.title}” (1 = most frequent). You know ${list.known.toLocaleString()} of their words: `
-        + `sentences are recommended for words up to #${list.limit.toLocaleString()}`
+      text: `#${entry.frequency_rank.toLocaleString(UI_LOCALE)}`, frequent,
+      title: `Rank in “${list.title}” (1 = most frequent). You know ${list.known.toLocaleString(UI_LOCALE)} of their words: `
+        + `sentences are recommended for words up to #${list.limit.toLocaleString(UI_LOCALE)}`
         + (frequent ? ", like this one." : ", this one is further down the list."),
     };
   }
@@ -798,6 +826,18 @@
     return f.frequent
       ? el("span", { class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`, title: f.title }, ...withIcon("star-fill", f.text))
       : el("span", { class: `${CHIP} bg-body-secondary text-body`, title: f.title, text: f.text });
+  }
+
+  // The "TW reading" badge of a reading forced to the Taiwan one, its "?" explaining it on hover.
+  function taiwanChip(entry) {
+    const taiwan = entry.taiwan_reading;
+    if (!taiwan) return null;
+    const tip = taiwan.replaced
+      ? ["Taiwanese pronunciation forced. The struck one is your dictionaries' reading.", el("br"), "Settings → Words to turn it off."]
+      : ["Taiwanese pronunciation forced.", el("br"), "Settings → Words to turn it off."];
+    return el("span", { class: `${CHIP} mc-tw-chip` }, "TW reading ",
+      el("span", { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": "Taiwanese pronunciation forced" }, "?",
+        el("span", { class: "mc-tw-tip" }, ...tip)));
   }
 
   function renderEntries(data, language) {
@@ -833,6 +873,9 @@
       entry.frequency_list = data.frequency || null;
       const chip = frequencyChip(entry);
       if (chip) meta.append(chip);
+      // second, right after the main frequency: whatever other badges follow
+      const taiwan = taiwanChip(entry);
+      if (taiwan) meta.append(taiwan);
       // (a single list's rank is the chip: the lists combined still show their own ranks)
       const used = data.frequency && data.frequency.dictionaries.length === 1 ? data.frequency.title : null;
       const others = entry.frequencies.filter((f) => f.dictionary !== used);
@@ -1636,7 +1679,7 @@
       }
       try {
         const { card } = await api("/api/cards", {
-          language, send: sendNow, tags: tags.value, key_reading: entry.reading !== entry.expression ? entry.reading : "",
+          language, send: sendNow, tags: tags.value, key_reading: entry.status_reading || (entry.reading !== entry.expression ? entry.reading : ""),
           fields: {
             word: word.value.trim(), reading: reading.value.trim(), definition: definition.innerHTML,
             sentence: sentenceBox.innerHTML, sentence_translation: translation.value, notes: notes.value, source: source.value,
@@ -1645,10 +1688,13 @@
           media,
         });
         modal.hide();
-        updateColour(card.expression, "learning");
-        if (options.onStatusChange) options.onStatusChange(card.expression, "learning");
+        // a word's other card leaves it as it was (known, say)
+        const wordStatus = card.word_status || "learning";
+        updateColour(card.expression, wordStatus);
+        if (options.onStatusChange) options.onStatusChange(card.expression, wordStatus);
         if (options.onCard) options.onCard(card, ctx && ctx.node);
-        if (card.status === "sent") toast("Added to Anki ✓", "success");
+        if (card.status === "sent" && card.duplicate) toast(`Added to Anki ✓ You already had a card for ${card.expression}.`, "warning");
+        else if (card.status === "sent") toast("Added to Anki ✓", "success");
         else if (card.status === "failed") toast(`Anki refused the card: ${card.error}`, "error");
         else if (card.error && !/reachable/.test(card.error)) toast(`Saved, not sent yet: ${card.error}`, "info");
         else toast(sendNow ? "Anki isn't reachable: the card will be sent at the next sync." : "Saved: the card will be sent at the next sync.", "info");
@@ -1819,6 +1865,6 @@
 
   window.MiningCatMining = {
     attach, hide: hidePopup, isOpen: () => Boolean(popup && !popup.hidden), renderGlossary, api,
-    colourWords, clearColours, updateColour, analyse, onAnalysis, cardParts,
+    colourWords, clearColours, updateColour, analyse, onAnalysis, cardParts, sentenceSpans,
   };
 })();

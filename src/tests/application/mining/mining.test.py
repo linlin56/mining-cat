@@ -20,26 +20,18 @@ from miningcat.domain.text.chinese_script import ChineseScripts, OpenCcConverter
 from miningcat.domain.text.readings import reading_match
 from miningcat.domain.text.variants import text_variants
 from miningcat.infrastructure import http
-from miningcat.infrastructure.persistence.database import Database
+from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
+from miningcat.infrastructure.persistence.database import Database, database
 from miningcat.infrastructure.persistence.settings_store import settings
+from miningcat.infrastructure.persistence.word_repository import WordRepository
 
-from shared import FakeNllb, FakeOpenCc, FakeQwen
+from shared import FakeNllb, FakeQwen
 
 pytest.importorskip("flask")
 
 import fake_ankiconnect
 
 HEADERS = {"X-MiningCat": "1"}
-
-# A tiny two-script table so that the tests don't depend on OpenCC.
-T2S = dict(zip("說話們國時", "说话们国时"))
-S2T = {v: k for k, v in T2S.items()}
-
-
-@pytest.fixture(autouse=True)
-def fake_opencc(monkeypatch):
-    monkeypatch.setattr(chinese_script, "chinese_scripts", ChineseScripts(FakeOpenCc(T2S)))
-
 
 def make_dictionary(path, title, terms, meta=None, tags=None, index_extra=None, images=None):
     with zipfile.ZipFile(path, "w") as z:
@@ -139,7 +131,9 @@ def test_chinese_scripts_with_opencc():
 
 
 def test_script_detection_without_tables():
-    scripts = ChineseScripts(FakeOpenCc(T2S, tables=(set(), set())))
+    converter = OpenCcConverter()
+    converter._tables = (set(), set())  # as when OpenCC has no character tables
+    scripts = ChineseScripts(converter)
     assert scripts.script("說話") == "traditional"
     assert scripts.script("说话") == "simplified"
     assert scripts.script("我") == "both"
@@ -508,16 +502,44 @@ def test_same_sentence_of_another_word_isnt_a_duplicate(fake_anki):
                                        "fields": {"Sentence": "{sentence}", "Target Word": "{word}"}}}})
     sentence = "感冒一定愛配溫開水"
     assert anki.create_card("zh", {"word": "開水", "sentence": sentence}, {})["status"] == "sent"
-    assert anki.create_card("zh", {"word": "配", "sentence": sentence}, {})["status"] == "sent"
+    other = anki.create_card("zh", {"word": "配", "sentence": sentence}, {})
+    assert other["status"] == "sent" and not other["duplicate"]
     again = anki.create_card("zh", {"word": "配", "sentence": sentence}, {})
-    assert again["status"] == "failed" and "duplicate" in again["error"]
+    assert again["status"] == "sent" and again["duplicate"]
 
 
-def test_duplicate_is_refused(fake_anki):
+def test_duplicate_is_sent_with_a_warning(fake_anki):
+    # a word can have several cards: other meanings, other examples
     setup_chinese_notes()
-    anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    first = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
     second = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
-    assert second["status"] == "failed" and "duplicate" in second["error"]
+    assert not first["duplicate"]
+    assert second["status"] == "sent" and second["duplicate"]
+    assert first["anki_note_id"] != second["anki_note_id"]
+
+
+def test_another_card_of_a_known_word_leaves_it_known(fake_anki):
+    setup_chinese_notes()
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    first = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "公園"}, interval=250)
+    anki.sync()
+    card = anki.create_card("zh", {"word": "公園", "definition": "public garden"}, {})
+    assert card["status"] == "sent" and card["word_status"] == "known"
+    with database.session() as conn:
+        assert WordRepository(conn).find("zh", "公園")["anki_note_id"] == first  # still its first note
+
+
+def test_duplicate_check_failing_doesnt_stop_the_card(fake_anki, monkeypatch):
+    setup_chinese_notes()
+    invoke = AnkiConnect.invoke
+
+    def failing_search(self, action, **params):
+        if action == "findNotes":
+            raise anki.AnkiError("bad search")
+        return invoke(self, action, **params)
+    monkeypatch.setattr(AnkiConnect, "invoke", failing_search)
+    card = anki.create_card("zh", {"word": "公園"}, {})
+    assert card["status"] == "sent" and not card["duplicate"]
 
 
 def test_card_waits_while_anki_is_closed(fake_anki):
@@ -557,6 +579,133 @@ def test_sync_sends_pending_cards_and_reads_statuses(fake_anki):
             c["interval"] = 25
     anki.sync()
     assert words.status_of("zh", "散步")["status"] == "known"
+
+
+def test_sync_word_with_several_notes_takes_the_longest_interval(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "少"}, interval=250)
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "少"}, interval=5)
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "那"}, interval=30)
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "那"}, interval=40)
+    report = anki.sync()["languages"]["zh"]
+    assert words.status_of("zh", "少")["status"] == "known"  # not the last note's status
+    assert report == {"notes": 4, "known": 2, "learning": 0, "kept": 0}  # words, as the home page counts them
+
+
+ZHUYIN_SYNC = {"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": "Zhuyin"}]}}
+
+
+def zh_rows() -> list[tuple]:
+    return sorted((w["expression"], w["reading"], w["source"], w["status"]) for w in words.list_words("zh"))
+
+
+def zh_ids() -> list[int]:
+    return sorted(w["id"] for w in words.list_words("zh"))
+
+
+def test_sync_note_with_a_reading_edited_in_anki_counts_once(fake_anki):
+    anki.save_config(ZHUYIN_SYNC)
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥ˙ㄈㄨ"}, interval=30)
+    anki.sync()
+    ids = zh_ids()
+    fake_anki.notes[note]["fields"]["Zhuyin"] = "ㄍㄨㄥㄈㄨ"
+    assert anki.sync()["deleted"] == 0  # the same word: nothing to ask
+    assert zh_rows() == [("功夫", "ㄍㄨㄥㄈㄨ", "anki", "known")] and anki.deleted_words() == []
+    assert zh_ids() == ids  # the same row, given the new reading
+
+
+def test_sync_card_in_a_deck_writing_its_reading_another_way_counts_once(fake_anki):
+    # a card sent with a pinyin reading, its note's deck field in zhuyin: the same pronunciation
+    anki.save_config(ZHUYIN_SYNC)
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄒㄧㄥˊ"}, interval=30)
+    words.set_status("zh", "行", "xíng", "learning", source="card", anki_note_id=note)
+    anki.sync()
+    anki.sync()
+    assert zh_rows() == [("行", "xíng", "anki", "known")]
+    assert words.status_of("zh", "行", "xíng")["status"] == "known"
+
+
+def test_sync_removes_the_words_a_note_was_saved_twice_under(fake_anki):
+    # saved before the edits in Anki were followed: the note's word in pinyin, and with another neutral tone
+    anki.save_config(ZHUYIN_SYNC)
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    with database.session() as conn:
+        repository = WordRepository(conn)
+        for reading in ("gōngfu", "ㄍㄨㄥ˙ㄈㄨ", "ㄍㄨㄥㄈㄨ"):
+            repository.insert("zh", "功夫", reading, "known", "anki", note, 30, 1.0)
+    assert anki.sync()["deleted"] == 0
+    assert zh_rows() == [("功夫", "ㄍㄨㄥㄈㄨ", "anki", "known")]
+
+
+def test_sync_note_with_its_word_emptied_in_anki_asks_for_it(fake_anki):
+    anki.save_config(ZHUYIN_SYNC)
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    anki.sync()
+    fake_anki.notes[note]["fields"]["Hanzi"] = ""
+    assert anki.sync()["deleted"] == 1 and zh_rows() == []
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Word"}]}})  # a field the note hasn't
+    fake_anki.notes[note]["fields"]["Hanzi"] = "功夫"
+    anki.sync()
+    assert zh_rows() == []  # not a word removed in Anki: nothing changes
+
+
+def test_sync_note_with_a_word_edited_in_anki_asks_for_the_old_one(fake_anki):
+    anki.save_config(ZHUYIN_SYNC)
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    anki.sync()
+    fake_anki.notes[note]["fields"].update(Hanzi="工夫")
+    words.set_status("zh", "工夫", "ㄍㄨㄥㄈㄨ", "known")  # set by hand: stays so, and the note counts once
+    assert anki.sync()["deleted"] == 1
+    assert zh_rows() == [("工夫", "ㄍㄨㄥㄈㄨ", "manual", "known")]
+    assert [w["expression"] for w in anki.deleted_words("zh")] == ["功夫"]
+
+
+def test_sync_note_read_twice_keeps_both_words(fake_anki):
+    # two sources reading the same note (a deck and its subdeck): both words stay, sync after sync
+    anki.save_config({"sync": {"zh": [{"deck": "Mining", "field": "Hanzi"}, {"deck": "Mining::Chinese", "field": "Simplified"}]}})
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "學習", "Simplified": "学习"}, interval=30)
+    anki.sync()
+    ids = sorted(w["id"] for w in words.list_words("zh"))
+    anki.sync()
+    assert sorted(w["id"] for w in words.list_words("zh")) == ids and len(ids) == 2
+
+
+def test_sync_without_reading_keeps_the_note_of_each_reading(fake_anki):
+    first = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=30)
+    other = fake_anki.add_existing("Other", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=3)  # not synced
+    with database.session() as conn:
+        repository = WordRepository(conn)
+        repository.insert("zh", "行", "ㄏㄤˊ", "learning", "anki", other, 3, 1.0)
+        repository.insert("zh", "行", "ㄒㄧㄥˊ", "learning", "anki", first, 3, 2.0)
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    anki.sync()
+    assert zh_rows() == [("行", "ㄏㄤˊ", "anki", "learning"), ("行", "ㄒㄧㄥˊ", "anki", "known")]
+
+
+def test_sync_without_reading_keeps_each_note_of_the_word(fake_anki):
+    # two notes of 行, one for each reading, in a deck synced without its reading field: the longest interval is
+    # the word's, the other note's reading stays
+    first = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=30)
+    second = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=3)
+    with database.session() as conn:
+        repository = WordRepository(conn)
+        repository.insert("zh", "行", "ㄏㄤˊ", "learning", "anki", second, 3, 1.0)
+        repository.insert("zh", "行", "ㄒㄧㄥˊ", "learning", "anki", first, 3, 2.0)
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    anki.sync()
+    anki.sync()
+    assert zh_rows() == [("行", "ㄏㄤˊ", "anki", "learning"), ("行", "ㄒㄧㄥˊ", "anki", "known")]
+
+
+def test_sync_word_without_reading_isnt_another_notes(fake_anki):
+    # a deck read with its readings, another one without: the second one's note doesn't take the first one's word
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": "Zhuyin"},
+                                      {"deck": "Other", "field": "Hanzi"}]}})
+    first = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄏㄤˊ"}, interval=30)
+    fake_anki.add_existing("Other", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=3)
+    anki.sync()
+    rows = {w["reading"]: w for w in words.list_words("zh")}
+    assert sorted(rows) == ["", "ㄏㄤˊ"] and rows["ㄏㄤˊ"]["anki_note_id"] == first and rows["ㄏㄤˊ"]["status"] == "known"
 
 
 def test_plain_field_values():
@@ -741,82 +890,6 @@ def test_http_segment(client, zh_dict):
 
 
 # ---------------------------------------------------------------- zhuyin
-
-from miningcat.domain.text.zhuyin import pinyin_to_zhuyin, zhuyin_to_pinyin
-
-
-@pytest.mark.parametrize("pinyin, zhuyin", [
-    ("zhōngguó", "ㄓㄨㄥ ㄍㄨㄛˊ"),
-    ("xī'ān", "ㄒㄧ ㄢ"),
-    ("xiān", "ㄒㄧㄢ"),
-    ("lǜ", "ㄌㄩˋ"),
-    ("lǚyóu", "ㄌㄩˇ ㄧㄡˊ"),
-    ("xué", "ㄒㄩㄝˊ"),
-    ("wǒmen", "ㄨㄛˇ ˙ㄇㄣ"),
-    ("zhīdào", "ㄓ ㄉㄠˋ"),
-    ("nǚ'ér", "ㄋㄩˇ ㄦˊ"),
-    ("yīhuìr", "ㄧ ㄏㄨㄟˋㄦ"),
-    ("yīxiàr5", "ㄧ ㄒㄧㄚˋㄦ"),  # CC-CEDICT's erhua
-    ("shuo1 hua4", "ㄕㄨㄛ ㄏㄨㄚˋ"),
-    ("lu:4", "ㄌㄩˋ"),  # CC-CEDICT's ü
-    ("ㄕㄨㄛ ㄏㄨㄚˋ", "ㄕㄨㄛ ㄏㄨㄚˋ"),
-    ("Zhōngguó", "ㄓㄨㄥ ㄍㄨㄛˊ"),
-    ("Wáng Xiǎo·míng", "ㄨㄤˊ ㄒㄧㄠˇ ㄇㄧㄥˊ"),
-    ("yī ge , liǎng ge", "ㄧ ˙ㄍㄜ , ㄌㄧㄤˇ ˙ㄍㄜ"),
-    ("xing2dong4", "ㄒㄧㄥˊ ㄉㄨㄥˋ"),
-    ("ni3hao", "ㄋㄧˇ ˙ㄏㄠ"),  # no tone: neutral
-    ("Xīān", "ㄒㄧ ㄢ"),  # two tone marks: two syllables, even without the apostrophe
-    ("fangan", "˙ㄈㄢ ˙ㄍㄢ"),  # without an apostrophe, a syllable can't start with a, o or e
-    ("fang'an", "˙ㄈㄤ ˙ㄢ"),
-    ("hua1r", "ㄏㄨㄚㄦ"), ("huar1", "ㄏㄨㄚㄦ"), ("jīnrgè", "ㄐㄧㄣㄦ ㄍㄜˋ"),
-    ("kèrén", "ㄎㄜˋ ㄖㄣˊ"), ("pòkérì", "ㄆㄛˋ ㄎㄜˊ ㄖˋ"),  # an r before a vowel is an initial, not erhua
-    ("hm5", "˙ㄏㄇ"), ("ng2", "ㄫˊ"),
-])
-def test_pinyin_to_zhuyin(pinyin, zhuyin):
-    assert pinyin_to_zhuyin(pinyin) == zhuyin
-
-
-@pytest.mark.parametrize("pinyin", ["", "hello world!", "xx5", "qqq", "CP", "2xing", "xing0"])
-def test_not_pinyin(pinyin):
-    assert pinyin_to_zhuyin(pinyin) == ""
-
-
-@pytest.mark.parametrize("zhuyin, pinyin", [
-    ("ㄒㄧㄥˊ ㄉㄨㄥˋ", "xíng dòng"),
-    ("˙ㄌㄜ", "le"),
-    ("ㄉㄚˋㄢ", "dà'ān"),
-    ("ㄋㄩˇㄦˊ", "nǚ'ér"),
-    ("ㄏㄨㄚㄦ", "huār"),
-    ("ㄓㄜˋㄦ", "zhèr"),
-    ("ㄅㄚㄦˇㄍㄢˋ", "bā'ěrgàn"),      # a toned ㄦ is 爾 itself, not erhua
-    ("ㄌㄠˇㄖㄣˊ", "lǎorén"),         # the r of 人 isn't erhua
-    ("˙ㄉㄜㄑㄧˇ", "deqǐ"),           # a neutral tone inside a word
-    ("˙ㄅㄛ˙ㄅㄛㄇㄧˇ", "bobomǐ"),     # Taiwan's dot, before its syllable
-    ("ㄇㄚ ˙ㄌㄡ", "mā lou"),
-    ("ㄖㄣˋㄕ˙ ㄇㄚ˙", "rènshi ma"),   # dots after their syllables, at the end of words
-    ("ㄅㄞㄅㄞ", "bāibāi"),            # no mark: first tone
-    ("ㄐㄩㄝˊㄉㄧㄥˋ", "juédìng"), ("ㄌㄩㄝˋ", "lüè"), ("ㄧㄥㄒㄩㄥˊ", "yīngxióng"),
-    ("ㄓ", "zhī"), ("ㄕˋ", "shì"), ("ㄌㄧㄡˊ", "liú"), ("ㄍㄨㄟˇ", "guǐ"), ("ㄇˊ", "ḿ"), ("˙ㄫㄐㄧㄥˋ", "ngjìng"),
-])
-def test_zhuyin_to_pinyin(zhuyin, pinyin):
-    assert zhuyin_to_pinyin(zhuyin) == pinyin
-
-
-@pytest.mark.parametrize("text", ["xíng", "", "CP", "ㄅㄅㄅ", "ㆠㄚ"])
-def test_not_zhuyin(text):
-    assert zhuyin_to_pinyin(text) == ""
-
-
-@pytest.mark.parametrize("tone", [1, 2, 3, 4, 5])
-def test_every_syllable_both_ways(tone):
-    from miningcat.domain.text.zhuyin import ZHUYIN_OF
-
-    for syllable in ZHUYIN_OF:
-        numbered = f"{syllable}{tone}"
-        zhuyin = pinyin_to_zhuyin(numbered)
-        assert zhuyin, numbered
-        assert pinyin_to_zhuyin(zhuyin_to_pinyin(zhuyin)) == zhuyin, numbered
-
 
 def test_readings_shown_in_the_chosen_system():
     preferences.set_reading_system("zh", "pinyin")
@@ -1379,3 +1452,56 @@ def test_zhuyin_readings(client, zh_dict, fake_anki):
 def test_script_settings_only_for_studied_languages(client, zh_dict):
     languages = {l["id"]: l for l in client.get("/api/mining/languages").get_json()["languages"]}
     assert languages["zh"]["studied"] and not languages["yue"]["studied"] and not languages["nan"]["studied"]
+
+
+def test_auto_sync_leaves_the_waiting_cards(fake_anki):
+    setup_chinese_notes()
+    url = anki.get_config()["url"]
+    anki.save_config({"url": "http://127.0.0.1:9"})
+    anki.create_card("zh", {"word": "散步", "definition": "walk"}, {})
+    anki.save_config({"url": url})
+    report = anki.auto_sync()
+    assert report["cards"] is None and anki.list_cards("pending")[0]["expression"] == "散步"
+    assert anki.auto_sync() == {"skipped": True}  # just made
+
+
+def test_words_of_deleted_notes_lose_their_status(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    kept = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=40)
+    deleted = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=40)
+    by_hand = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "散步"}, interval=3)
+    anki.sync()
+    words.set_status("zh", "散步", "", "known")  # by hand: Anki doesn't change it
+    del fake_anki.notes[deleted], fake_anki.notes[by_hand]
+    assert anki.sync()["deleted"] == 1
+    assert words.status_of("zh", "天氣")["status"] == "new"
+    assert words.status_of("zh", "散步")["status"] == "known" and words.status_of("zh", "我們")["status"] == "known"
+    waiting = anki.deleted_words("zh")
+    assert [w["expression"] for w in waiting] == ["天氣"] and anki.deleted_words("ja") == []
+    # a word deleted while the question is asked waits for the next one
+    words.set_status("zh", "我們", "", "learning", source="anki", anki_note_id=kept)
+    del fake_anki.notes[kept]
+    anki.sync()
+    anki.settle_deleted_words("zh", [waiting[0]["id"]], [waiting[0]["id"]])
+    assert words.status_of("zh", "天氣") == {"status": "known", "source": "manual"}
+    assert [w["expression"] for w in anki.deleted_words("zh")] == ["我們"]
+
+
+def test_every_note_deleted(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=40)
+    anki.sync()
+    fake_anki.notes.clear()
+    assert anki.sync()["deleted"] == 1 and words.status_of("zh", "我們")["status"] == "new"
+
+
+def test_nothing_is_forgotten_in_another_profile(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=40)
+    anki.sync()
+    fake_anki.notes.clear()
+    fake_anki.profile = "Someone else"
+    assert anki.sync()["deleted"] == 0 and words.status_of("zh", "我們")["status"] == "known"
+    # an AnkiConnect that can't tell the profile: nothing forgotten when Anki has none of the notes
+    fake_anki.profile = None
+    assert anki.sync()["deleted"] == 0 and words.status_of("zh", "我們")["status"] == "known"

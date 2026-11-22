@@ -2,8 +2,8 @@
    字[zi4]  日本[にほん]  word[wɜːd]  台語[Tâi-gí]: the word is the run of Chinese characters before the bracket, else
    everything since the last space or punctuation mark. A space before a word in characters only separates it (Anki's
    furigana: 今日は 日本[にほん]). Mandarin readings with tone numbers are shown in pinyin or zhuyin, and colored by
-   tone like Cantonese ones. When the readings of a word in characters are as many as its characters, each character
-   gets its own. */
+   tone like Cantonese ones; Taiwanese Hokkien ones (Tâi-lô or POJ) by the tone their marks tell. When the readings
+   of a word in characters are as many as its characters, each character gets its own. */
 (function () {
   "use strict";
   const OPTIONS = __OPTIONS__;
@@ -114,25 +114,55 @@
     return { numbered: false, list: reading.split(/[\s\-‐]+/).filter(Boolean) };
   }
 
-  // A syllable as shown: {text, tone}, tone 0 when it isn't colored.
+  // A syllable as shown: {text, tone}, tone the class coloring it ("" when it isn't colored).
   function shown(syllable, language) {
     const match = /^(.*?)([1-6])$/.exec(syllable);
-    if (!match || !language) return { text: syllable, tone: 0 };
+    if (!match || !language) return { text: syllable, tone: "" };
     const tone = Number(match[2]);
     if (language === "zh") {
       const text = OPTIONS.readings.zh === "zhuyin" ? zhuyin(match[1], tone) : markedPinyin(match[1], tone);
-      return { text: text || syllable, tone };
+      return { text: text || syllable, tone: "mc-tone" + tone };
     }
-    return { text: syllable, tone };  // Cantonese: jyutping keeps its numbers
+    return { text: syllable, tone: "mc-tone" + tone };  // Cantonese: jyutping keeps its numbers
+  }
+
+  // ------------------------------------------------------------ Taiwanese Hokkien
+
+  // The tones of Tâi-lô's and POJ's marks: 6 is rare (merged with 7 in Taiwan), 9 left uncolored.
+  const TAIGI_MARKS = { "́": 2, "̀": 3, "̂": 5, "̌": 7, "̄": 7, "̍": 8 };
+
+  // The syllables of a Tâi-lô or POJ reading (ta̍k-ke hó, tsioh-mn̄g--tsi̍t-ē) as shown: the syllables after a "--"
+  // in a word have the neutral tone, else the tone of their mark; without one, 4 when they end in p, t, k or h (a
+  // checked syllable), else 1.
+  function taigiSyllables(reading) {
+    return Array.from(reading.matchAll(/[^\s\-‐]+/g), (match) => {
+      const syllable = match[0];
+      if (/[-‐]{2}[^\s]*$/.test(reading.slice(0, match.index))) return { text: syllable, tone: "mc-nan-tone0" };
+      const marks = syllable.normalize("NFD");
+      const mark = Array.from(marks).find((c) => c in TAIGI_MARKS);
+      if (!mark && /̋/.test(marks)) return { text: syllable, tone: "" };
+      const letters = marks.replace(/[^a-z]/gi, "");  // the marks, POJ's o͘ dot and ⁿ off
+      const tone = mark ? TAIGI_MARKS[mark] : /[ptkh]$/i.test(letters) ? 4 : 1;
+      return { text: syllable, tone: letters ? "mc-nan-tone" + tone : "" };
+    });
   }
 
   function rubyOf(base, reading, tone) {
     const ruby = document.createElement("ruby");
     ruby.appendChild(document.createTextNode(base));
     const rt = document.createElement("rt");
-    rt.textContent = reading;
+    if (/\p{M}/u.test(reading)) {
+      // Chromium (Anki desktop) spreads a ruby text over its base, a combining mark apart from its letter too (m̄
+      // drawn m¯): in a block of its own, the reading isn't spread.
+      const marked = document.createElement("span");
+      marked.className = "mc-marked";
+      marked.textContent = reading;
+      rt.appendChild(marked);
+    } else {
+      rt.textContent = reading;
+    }
     ruby.appendChild(rt);
-    if (tone && OPTIONS.toneColors) ruby.classList.add("mc-tone" + tone);
+    if (tone && OPTIONS.toneColors) ruby.classList.add(tone);
     return ruby;
   }
 
@@ -163,13 +193,13 @@
     let language = "";
     if (numbered && (lang === "zh" || lang === "yue")) language = lang;
     else if (numbered && !lang && inCharacters && list.every((s) => Number(s.slice(-1)) <= 5)) language = "zh";  // another note type's 字[zi4]
-    const syllables = list.map((s) => shown(s, language));
+    const syllables = !numbered && lang === "nan" ? taigiSyllables(reading) : list.map((s) => shown(s, language));
     const paired = inCharacters && pairs(chars, list, language);
     if (paired) {
       paired.forEach(([c, i]) => word.appendChild(i === null ? document.createTextNode(c) : rubyOf(c, syllables[i].text, syllables[i].tone)));
     } else {
       const joined = numbered ? syllables.map((s) => s.text).join(OPTIONS.readings.zh === "zhuyin" && language === "zh" ? "" : " ") : reading;
-      word.appendChild(rubyOf(base, joined, 0));
+      word.appendChild(rubyOf(base, joined, ""));
     }
     return word;
   }
@@ -245,5 +275,66 @@
     });
     word.appendChild(hint);
     word.addEventListener("click", () => word.classList.toggle("mc-shown"));
+  });
+
+  // ------------------------------------------------------------ copy
+
+  const COPY_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/>' +
+    '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+  const DONE_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+
+  // The words of a sentence as written, without their readings.
+  function plainText(elem) {
+    const copy = elem.cloneNode(true);
+    copy.querySelectorAll("rt, rp, .mc-hint, .mc-copy").forEach((node) => node.remove());
+    return copy.textContent.replace(/\s+/g, " ").trim();
+  }
+
+  // A copy of the selection first, while the click lets it: Anki desktop never answers navigator.clipboard's
+  // permission request, its promise never settles.
+  function copyText(text) {
+    if (copyWithSelection(text)) return Promise.resolve();
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
+    return Promise.reject(new Error("no clipboard"));
+  }
+
+  function copyWithSelection(text) {
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.setAttribute("readonly", "");
+    area.style.position = "fixed";
+    area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    try { return document.execCommand("copy"); } catch (e) { return false; } finally { area.remove(); }
+  }
+
+  // A button copying the text of `elem`, put by `place`. On the back only: the front is to be read.
+  function addCopyButton(elem, place) {
+    if (elem.dataset.mcCopy) return;  // Anki may run the script again on the same card
+    elem.dataset.mcCopy = "1";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mc-copy";
+    button.title = "Copy";
+    button.innerHTML = COPY_ICON;
+    button.addEventListener("click", (event) => {
+      event.stopPropagation();
+      button.blur();  // else Space or Enter, to show the answer, would press it again
+      copyText(plainText(elem)).then(() => {
+        button.innerHTML = DONE_ICON;
+        setTimeout(() => { button.innerHTML = COPY_ICON; }, 1200);
+      });
+    });
+    place(button);
+  }
+
+  document.querySelectorAll(".mc-back .mc-sentence").forEach((sentence) => {
+    addCopyButton(sentence, (button) => sentence.appendChild(button));
+  });
+  document.querySelectorAll(".mc-back .mc-word-field").forEach((word) => {
+    addCopyButton(word, (button) => word.after(button));
   });
 })();

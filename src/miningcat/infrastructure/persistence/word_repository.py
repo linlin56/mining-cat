@@ -1,6 +1,5 @@
 import sqlite3
 
-from miningcat.domain.text.readings import normalize_reading
 from miningcat.infrastructure.persistence.database import as_dict
 
 # SQLite limits the number of parameters of a query.
@@ -25,25 +24,31 @@ class WordRepository:
     def __init__(self, conn: sqlite3.Connection):
         self._conn = conn
 
-    def find(self, language: str, expression: str, reading: str = "") -> dict | None:
-        reading = normalize_reading(reading, language)
+    def find(self, language: str, expression: str, reading: str = "", anki_note_id: int | None = None) -> dict | None:
+        """The saved word, `reading` being normalized already (normalize_reading): like the one stored, it isn't
+        normalized again, a Taigi reading not being the same once normalized twice (hó--ah: hóah, then huáh)."""
         rows = self._conn.execute(
             "SELECT * FROM words WHERE language = ? AND expression = ?", (language, expression)
         ).fetchall()
         exact = next((r for r in rows if r["reading"] == reading), None)
         if exact is not None:
             return _word(exact)
-        # A word saved without a reading, or looked up without one, matches any reading.
-        loose = next((r for r in rows if not r["reading"] or not reading), None)
-        return _word(loose) if loose is not None else None
+        # A word saved without a reading, or looked up without one, matches any reading. For an Anki note: its own
+        # word first, never another note's.
+        loose = [r for r in rows if not r["reading"] or not reading]
+        if anki_note_id is not None:
+            loose = sorted((r for r in loose if r["anki_note_id"] in (None, anki_note_id)),
+                           key=lambda r: r["anki_note_id"] != anki_note_id)
+        return _word(loose[0]) if loose else None
 
     def insert(self, language: str, expression: str, reading: str, status: str, source: str,
-               anki_note_id: int | None, anki_interval: int | None, now: float) -> None:
-        self._conn.execute(
+               anki_note_id: int | None, anki_interval: int | None, now: float) -> int:
+        """Returns the id of the new row."""
+        return self._conn.execute(
             "INSERT INTO words(language, expression, reading, status, source, anki_note_id, anki_interval, created, updated)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (language, expression, reading, status, source, anki_note_id, anki_interval, now, now),
-        )
+        ).lastrowid
 
     def update(self, word_id: int, status: str, source: str, reading: str,
                anki_note_id: int | None, anki_interval: int | None, now: float) -> None:
@@ -55,8 +60,17 @@ class WordRepository:
             (status, source, reading, anki_note_id, anki_interval, now, word_id),
         )
 
+    def rename(self, word_id: int, expression: str, reading: str) -> None:
+        self._conn.execute("UPDATE words SET expression = ?, reading = ? WHERE id = ?", (expression, reading, word_id))
+
     def delete(self, word_id: int) -> None:
         self._conn.execute("DELETE FROM words WHERE id = ?", (word_id,))
+
+    def note_words(self, language: str, anki_note_id: int) -> list[dict]:
+        """The words of an Anki note (not the ones set by hand)."""
+        return [as_dict(r) for r in self._conn.execute(
+            "SELECT * FROM words WHERE language = ? AND anki_note_id = ? AND source != 'manual' ORDER BY id",
+            (language, anki_note_id))]
 
     def search(self, language: str | None = None, status: str | None = None, limit: int = 500, offset: int = 0,
                order: str = "updated") -> list[dict]:
@@ -103,8 +117,49 @@ class WordRepository:
         return [r[0] for r in self._conn.execute(
             "SELECT DISTINCT expression FROM words WHERE language = ? AND status = 'known'", (language,))]
 
+    def tracked_signature(self, language: str) -> tuple:
+        """Changes whenever a word of the language is given a status, loses it or changes it."""
+        return tuple(self._conn.execute(
+            "SELECT COUNT(*), MAX(updated) FROM words WHERE language = ?", (language,)).fetchone())
+
+    def tracked_expressions(self, language: str) -> list[str]:
+        """The words of a language that have a status (learning, known or ignored)."""
+        return [r[0] for r in self._conn.execute(
+            "SELECT DISTINCT expression FROM words WHERE language = ?", (language,))]
+
     def sent_card_words(self) -> list[sqlite3.Row]:
         """Words of the cards sent to Anki from MiningCat (they have the id of their note)."""
         return self._conn.execute(
             "SELECT language, expression, reading, anki_note_id FROM words WHERE source = 'card' AND anki_note_id IS NOT NULL"
         ).fetchall()
+
+    def anki_linked_words(self) -> list[dict]:
+        """The words whose status comes from an Anki note (not the ones set by hand)."""
+        return [as_dict(r) for r in self._conn.execute(
+            "SELECT id, language, expression, reading, status, anki_note_id FROM words"
+            " WHERE source != 'manual' AND anki_note_id IS NOT NULL")]
+
+    def known_words(self, language: str) -> list[dict]:
+        """The known words of a language, with what tells when they became known (source, Anki note, dates)."""
+        return [_word(r) for r in self._conn.execute(
+            "SELECT id, source, anki_note_id, created, updated FROM words WHERE language = ? AND status = 'known'",
+            (language,))]
+
+    def learning_notes(self, language: str) -> list[int | None]:
+        """The Anki note of each word in learning of a language (None for one without)."""
+        return [r[0] for r in self._conn.execute(
+            "SELECT anki_note_id FROM words WHERE language = ? AND status = 'learning'", (language,))]
+
+    def record_known(self, language: str, day: str) -> int:
+        """Records the number of known words of a language on a day (ISO date), replacing that day's. Returns it."""
+        known = self._conn.execute(
+            "SELECT COUNT(*) FROM words WHERE language = ? AND status = 'known'", (language,)).fetchone()[0]
+        self._conn.execute(
+            "INSERT INTO known_history(language, day, known) VALUES (?, ?, ?)"
+            " ON CONFLICT(language, day) DO UPDATE SET known = excluded.known", (language, day, known))
+        return known
+
+    def known_history(self, language: str) -> dict[str, int]:
+        """{ISO date: known words} of the days recorded."""
+        return {r["day"]: r["known"] for r in self._conn.execute(
+            "SELECT day, known FROM known_history WHERE language = ? ORDER BY day", (language,))}

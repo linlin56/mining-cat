@@ -87,6 +87,9 @@
                 <div id="freq-lists" class="vstack gap-1"></div>
               </fieldset>
               <p class="text-body-secondary m-0" id="freq-frontier"></p>
+              <div id="freq-next" hidden>
+                <a class="btn btn-outline-primary" href="/settings/next-words/"><i class="bi bi-list-ol" aria-hidden="true"></i> Next words to learn…</a>
+              </div>
             </div>
           </div>
         </div>
@@ -106,6 +109,14 @@
           <p class="small text-body-secondary m-0">Readings: how Mandarin pronunciation is shown in the popup and written in the cards' reading
             field. Your words keep the same status whichever you choose.</p>
           <div id="reading-settings"></div>
+          <div>
+            <div class="form-check">
+              <input class="form-check-input" type="checkbox" id="taiwan-readings">
+              <label class="form-check-label" for="taiwan-readings">Force Taiwanese pronunciation</label>
+            </div>
+            <p class="small text-body-secondary m-0">Enabling this will force common Taiwanese readings (時候 shí hòu, 垃圾 lè sè,
+              星期 xīng qí…) in the dictionary popup and on the generated cards. This is optional, but recommended.</p>
+          </div>
           {% elif study.id == "nan" %}
           <p class="small text-body-secondary m-0">Readings: the romanization the popup shows and the cards' reading field gets (a dictionary
             in either one works). Your words keep the same status whichever you choose. The {tailo} and {poj} card
@@ -524,6 +535,23 @@
         </div>
       </div>
       <div class="card">
+        <h2 class="card-header h6">Vocabulary goals</h2>
+        <div class="card-body vstack gap-3">
+          <p class="small text-body-secondary m-0">How many words you want to know, and by when, in the language you
+            study. The home page then shows, under the heatmap, when you'll get there at your current pace and how many
+            cards to mine a day, from your known words and your Anki decks (Settings › Anki). Set several goals for
+            milestones along the way: the nearest one counts. Reached and missed goals stay here and on the chart.</p>
+          <form class="d-flex flex-wrap align-items-center gap-2" id="goal-form">
+            <label for="goal-words">I want to know</label>
+            <input type="number" class="form-control w-auto" id="goal-words" min="1" max="1000000" step="1" required placeholder="5000" style="max-width: 9rem">
+            <label for="goal-by">words by</label>
+            <input type="date" class="form-control w-auto" id="goal-by" required>
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add the goal</button>
+          </form>
+          <ul class="list-group" id="goal-list"></ul>
+        </div>
+      </div>
+      <div class="card">
         <h2 class="card-header h6">Discord</h2>
         <div class="card-body vstack gap-3">
           <p class="small text-body-secondary m-0">While MiningCat runs, your Discord profile shows what you do (reading
@@ -534,6 +562,19 @@
             <button type="button" class="btn btn-outline-primary" data-mc-discord-choice="off"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hide</button>
           </div>
           <a class="btn btn-primary align-self-start" href="https://discord.com/invite/w7kRrq6BVS" target="_blank" rel="noopener"><i class="bi bi-discord" aria-hidden="true"></i> Join the Discord Server!</a>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="card-header h6">Updates</h2>
+        <div class="card-body vstack gap-3">
+          <p class="small text-body-secondary m-0">MiningCat looks for a new version when it starts: the newest one on
+            GitHub whose tests passed. The home page offers it, or MiningCat updates at launch, before opening (the
+            packages that changed are installed too). Only for a clone of MiningCat made with <code>git clone</code>,
+            without changes to its code. Also with <code>make update</code>. Kept in <code>user/user-config.json</code>.</p>
+          <div class="btn-group align-self-start" role="group" aria-label="Updates">
+            <button type="button" class="btn btn-outline-primary" data-mc-updates-choice="ask"><i class="bi bi-bell" aria-hidden="true"></i> Offer them on the home page</button>
+            <button type="button" class="btn btn-outline-primary" data-mc-updates-choice="launch"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Update at launch</button>
+          </div>
         </div>
       </div>
     </section>

@@ -1,8 +1,8 @@
 "use strict";
 
 // MiningCat comics & manga: the pages of a comic, with the text read on them by OCR (application/library/comics/) drawn over each
-// speech bubble, mokuro-style. Clicking a word looks it up (mining.js): the bubble is the card's sentence, the page its
-// picture.
+// speech bubble, mokuro-style. Clicking a word looks it up (mining.js): the sentence around it is the card's sentence, the page
+// its picture.
 
 const $ = (id) => document.getElementById(id);
 
@@ -15,6 +15,9 @@ const SAVE_DELAY_MS = 800;
 const PREFETCH_VIEWS = 2;
 const TEXT_MODES = ["hover", "boxes", "always"];
 const TEXT_LABELS = { hover: "Text shown on hover", boxes: "Text outlined", always: "Text always shown" };
+const ZOOM_MAX = 5;
+const ZOOM_STEP = 1.25;
+const DRAG_THRESHOLD_PX = 4;
 
 const C = {
   comic: null, prefs: {}, settings: null,
@@ -23,6 +26,8 @@ const C = {
   texts: new Map(),   // page number -> Promise of its text blocks
   queue: Promise.resolve(),  // one OCR request at a time: the pages shown come before the ones prefetched
   saveTimer: null, osdTimer: null, wheelUntil: 0,
+  zoom: 1,            // 1: the pages fit the stage
+  selection: [],      // the bubbles selected for the next card: [{page, index, text}], in reading order
   token: 0,
 };
 
@@ -118,6 +123,7 @@ function render() {
     return box;
   }));
   sizePages();
+  scrollToStart();
   syncTextMode();
   updateBar();
   scheduleSave();
@@ -128,13 +134,14 @@ function render() {
   prefetch();
 }
 
-// The pages fill the stage, side by side, at the same height.
+// The pages fill the stage, side by side, at the same height (times the zoom).
 function sizePages() {
   const boxes = [...$("spread").children];
   if (!boxes.length) return;
   const stage = $("stage");
   const ratios = boxes.map((b) => { const p = pageInfo(Number(b.dataset.page)); return p.width / p.height; });
-  const height = Math.max(50, Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((a, b) => a + b, 0)));
+  const fit = Math.max(50, Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((a, b) => a + b, 0)));
+  const height = fit * C.zoom;
   boxes.forEach((box, i) => {
     box.style.height = `${Math.floor(height)}px`;
     box.style.width = `${Math.floor(height * ratios[i])}px`;
@@ -182,6 +189,103 @@ function saveProgress() {
     headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
     body: JSON.stringify({ page: C.view === C.views.length - 1 ? pages[pages.length - 1] : pages[0] }),
   }).catch(() => {});
+}
+
+// ---------------------------------------------------------------- zoom
+
+const zoomed = () => C.zoom > 1;
+
+// Zooms to `level`, the point (clientX, clientY) of the pages staying where it is (by default: the middle of the stage).
+function setZoom(level, clientX, clientY) {
+  const zoom = Math.max(1, Math.min(ZOOM_MAX, level));
+  if (Math.abs(zoom - C.zoom) < 0.001) return;
+  const scroller = $("scroller"), spread = $("spread");
+  if (clientX === undefined) {
+    const r = scroller.getBoundingClientRect();
+    clientX = r.left + r.width / 2;
+    clientY = r.top + r.height / 2;
+  }
+  const before = spread.getBoundingClientRect();
+  const fx = (clientX - before.left) / before.width, fy = (clientY - before.top) / before.height;
+  C.zoom = zoom;
+  scroller.classList.toggle("zoomed", zoomed());
+  $("zoom-out-btn").disabled = !zoomed();
+  $("zoom-in-btn").disabled = C.zoom >= ZOOM_MAX;
+  sizePages();
+  const after = spread.getBoundingClientRect();
+  scroller.scrollLeft += after.left + fx * after.width - clientX;
+  scroller.scrollTop += after.top + fy * after.height - clientY;
+}
+
+function zoomBy(factor, clientX, clientY) {
+  setZoom(C.zoom * factor, clientX, clientY);
+  osd(zoomed() ? `${Math.round(C.zoom * 100)}%` : "Fit to screen");
+}
+
+// A page turned zoomed in is shown from its top, on the side it's read from.
+function scrollToStart() {
+  const scroller = $("scroller");
+  scroller.scrollTop = 0;
+  scroller.scrollLeft = rightToLeft() ? scroller.scrollWidth : 0;
+}
+
+// Pinching (a trackpad: Ctrl + wheel in most browsers, gesture events in Safari; a touch screen: two fingers), Ctrl or
+// ⌘ + wheel, and a page zoomed in dragged with the mouse (a finger scrolls it).
+function wireZoom() {
+  const scroller = $("scroller");
+  $("zoom-in-btn").addEventListener("click", () => zoomBy(ZOOM_STEP));
+  $("zoom-out-btn").addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
+  $("stage").addEventListener("wheel", (e) => {
+    if (e.ctrlKey || e.metaKey) {
+      e.preventDefault();  // not the browser's zoom
+      setZoom(C.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY);
+      return;
+    }
+    if (zoomed() || Math.abs(e.deltaY) < 20 || Date.now() < C.wheelUntil) return;  // zoomed in, the wheel scrolls
+    C.wheelUntil = Date.now() + 350;
+    if (e.deltaY > 0) next(); else previous();
+  }, { passive: false });
+
+  let pinch = null;
+  const spanOf = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  const middleOf = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  scroller.addEventListener("touchstart", (e) => {
+    if (e.touches.length === 2) pinch = { span: spanOf(e.touches), zoom: C.zoom };
+  }, { passive: true });
+  scroller.addEventListener("touchmove", (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    setZoom(pinch.zoom * spanOf(e.touches) / pinch.span, ...middleOf(e.touches));
+  }, { passive: false });
+  scroller.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
+  scroller.addEventListener("touchcancel", () => { pinch = null; });
+  // Safari (macOS trackpad): its own gesture events; on a touch screen the touches above are used
+  let gestureZoom = 1;
+  document.addEventListener("gesturestart", (e) => { e.preventDefault(); gestureZoom = C.zoom; });
+  document.addEventListener("gesturechange", (e) => {
+    e.preventDefault();
+    if (!pinch) setZoom(gestureZoom * e.scale, e.clientX, e.clientY);
+  });
+
+  let drag = null;
+  scroller.addEventListener("pointerdown", (e) => {
+    if (!zoomed() || e.pointerType !== "mouse" || e.button !== 0 || e.target.closest(".cb, .page-status")) return;
+    drag = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false };
+  });
+  window.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+    drag.moved = true;
+    scroller.classList.add("panning");
+    scroller.scrollLeft = drag.left - dx;
+    scroller.scrollTop = drag.top - dy;
+  });
+  window.addEventListener("pointerup", () => {
+    if (drag && drag.moved) C.dragged = true;  // the click that ends a drag doesn't turn the page
+    drag = null;
+    scroller.classList.remove("panning");
+  });
 }
 
 // ---------------------------------------------------------------- text read on the pages
@@ -250,23 +354,30 @@ async function showText(n, token, again = false) {
   }
 }
 
-// Each block (speech bubble) is a <div>, so that a lookup takes the whole bubble as its sentence (mining.js), and
-// each of its lines a <span> where it was read. In languages written with spaces, a hidden space separates the lines.
+// Each block (speech bubble, paragraph) is a <div>, so that a lookup finds its sentence in it (mining.js), and
+// each of its lines a <span> where it was read, cut into its pieces of sentences. In languages written with spaces, a hidden space separates the lines.
 function renderBlocks(box, blocks) {
   const layer = box.querySelector(".ocr-layer");
   const spaced = !NO_SPACE.test(effectiveLanguage());
   const pct = (v) => `${(v * 100).toFixed(3)}%`;
-  layer.replaceChildren(...blocks.map((block) => {
+  layer.replaceChildren(...blocks.map((block, index) => {
     const [bx, by, bw, bh] = block.box;
     const div = document.createElement("div");
     div.className = `cb${block.vertical ? " vertical" : ""}`;
+    const sep = spaced ? " " : "";
+    const text = block.lines.map((l) => l.text).join(sep);
+    const sentences = sentenceOfChars(text);
+    div.dataset.index = String(index);
+    div.dataset.text = text;
+    let offset = 0;
     div.lang = effectiveLanguage();
     Object.assign(div.style, { left: pct(bx), top: pct(by), width: pct(bw), height: pct(bh) });
     block.lines.forEach((line, i) => {
       const [lx, ly, lw, lh] = line.box;
       const span = document.createElement("span");
       span.className = "cl";
-      span.textContent = line.text;
+      appendSentencePieces(span, line.text, sentences, offset);
+      offset += line.text.length + sep.length;
       span.dataset.box = JSON.stringify([(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh]);
       Object.assign(span.style, {
         left: pct((lx - bx) / bw), top: pct((ly - by) / bh), width: pct(lw / bw), height: pct(lh / bh),
@@ -279,9 +390,11 @@ function renderBlocks(box, blocks) {
       }
       div.append(span);
     });
+    div.append(selectButton());
     return div;
   }));
   fitLines(box);
+  renderSelection();
 }
 
 // Each line's font fills the box where it was read: its thickness gives the size, and the characters are spread
@@ -319,14 +432,80 @@ function syncTextMode() {
   $("spread").classList.add(`mode-${mode}`);
 }
 
+// Colours the words of the pages shown by status, unless turned off in the settings. Their statuses are read anyway:
+// they give the pages' comprehension and their recommended sentences.
 function colourText() {
   if (!window.MiningCatMining) return;
-  if (C.settings.colors === "off") MiningCatMining.clearColours("comic");
-  else MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic");
+  MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic", { paint: C.settings.colors !== "off" });
+}
+
+// ---------------------------------------------------------------- comprehension & recommended sentences
+
+const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
+
+// Recomputed whenever the words of the pages shown or their statuses change (a card made, a word marked known...).
+function showComprehension(key) {
+  if (key !== "comic") return;
+  const a = MiningCatMining.analyse("comic");
+  const recommended = a ? a.units.filter((u) => u.recommended) : [];
+  C.recommended = recommended;
+  $("comp-info").textContent = a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
+  paintRecommended();
+  const rarer = a ? a.units.filter((u) => u.i1 && !u.recommended).length : 0;
+  $("i1-summary").textContent = !a || !a.total
+    ? "No dictionary words on these pages (import a dictionary in Settings)."
+    : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.`
+      + (a.frequency ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)`
+        + `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
+        : " Import a frequency list in Settings to only get the frequent words.");
+  $("i1-list").replaceChildren(...recommended.map((u) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "list-group-item list-group-item-action px-2";
+    button.lang = effectiveLanguage();
+    const before = document.createRange();
+    before.setStart(u.range.startContainer, u.range.startOffset);
+    before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
+    const after = document.createRange();
+    after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
+    after.setEnd(u.range.endContainer, u.range.endOffset);
+    const word = document.createElement("strong");
+    word.className = "text-primary-emphasis";
+    word.textContent = u.targetRange.toString();
+    button.append(before.toString().trimStart(), word, after.toString().trimEnd());
+    button.addEventListener("click", () => {
+      togglePanel(false, "i1-panel");
+      const piece = (u.range.startContainer.parentElement || u.range.startContainer).closest(".cs");
+      if (piece) lightSentence(piece);
+      flashRange(u.range);
+    });
+    return button;
+  }));
+}
+
+function paintRecommended() {
+  if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+  const ranges = C.settings.i1 !== false && C.recommended ? C.recommended.map((u) => u.range) : [];
+  CSS.highlights.set("mc-i1", new Highlight(...ranges));
+}
+
+// The sentence shown for a moment, as if hovered: the text of the pages is otherwise hidden.
+function flashRange(range) {
+  if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+  const block = (range.startContainer.parentElement || range.startContainer).closest(".cb");
+  if (block) block.classList.add("flash");
+  CSS.highlights.set("mc-i1-focus", new Highlight(range));
+  clearTimeout(C.flashTimer);
+  C.flashTimer = setTimeout(() => {
+    CSS.highlights.delete("mc-i1-focus");
+    if (block) block.classList.remove("flash");
+    if (block && !block.matches(":hover") && block !== lookedUp) unlight(block);
+  }, 1800);
 }
 
 async function readAgain() {
   const token = C.token;
+  C.selection = [];
   for (const n of C.views[C.view]) {
     C.texts.delete(n);
     await showText(n, token, true);
@@ -336,10 +515,52 @@ async function readAgain() {
 
 // ---------------------------------------------------------------- mining
 
+// As mining.js cuts the card's sentence: after 。！？!?… (and a "." before a space), with the closing quotes that follow.
+// The sentence of each character of a block's text (its lines, with a space between them in languages written with
+// spaces, as mining.js reads the block), cut as the card's sentence is (sentenceSpans of mining.js).
+function sentenceOfChars(text) {
+  const spans = window.MiningCatMining ? MiningCatMining.sentenceSpans(text) : [[0, text.length]];
+  const of = new Array(text.length).fill(0);
+  let k = 0;
+  for (let i = 0; i < text.length; i++) {
+    while (k < spans.length - 1 && i >= spans[k + 1][0]) k++;
+    of[i] = k;
+  }
+  return of;
+}
+
+// The text of a line, as a <span class="cs"> per piece of sentence (data-s: the sentence's number in the block, a
+// sentence going on from a line to the next). `offset`: where the line starts in the block's text.
+function appendSentencePieces(span, text, sentences, offset) {
+  let start = 0;
+  for (let i = 1; i <= text.length; i++) {
+    if (i < text.length && sentences[offset + i] === sentences[offset + start]) continue;
+    const part = document.createElement("span");
+    part.className = "cs";
+    part.dataset.s = sentences[offset + start];
+    part.textContent = text.slice(start, i);
+    span.append(part);
+    start = i;
+  }
+}
+
+function unlight(block) {
+  for (const part of block.querySelectorAll(".cs.lit")) part.classList.remove("lit");
+}
+
+// Lights the sentence of the piece under the mouse, in all the lines it spans.
+function lightSentence(piece) {
+  const block = piece.closest(".cb");
+  for (const part of block.querySelectorAll(".cs")) part.classList.toggle("lit", part.dataset.s === piece.dataset.s);
+}
+
 let lookedUp = null;  // the bubble looked up: it stays shown while its popup is open
 
 function markLookedUp(block) {
-  if (lookedUp && lookedUp !== block) lookedUp.classList.remove("active");
+  if (lookedUp && lookedUp !== block) {
+    lookedUp.classList.remove("active");
+    if (!lookedUp.matches(":hover")) unlight(lookedUp);
+  }
   lookedUp = block;
   if (block) block.classList.add("active");
 }
@@ -365,9 +586,89 @@ function getImage(node) {
 }
 
 function getSource(node) {
-  const box = blockOf(node)?.closest(".comic-page");
+  const block = blockOf(node);
+  const box = block?.closest(".comic-page");
   const n = box ? box.dataset.page : C.views[C.view][0];
-  return `${C.comic.title} (p. ${n})`;
+  const pages = block && inSelection(block) ? [...new Set(C.selection.map((b) => b.page))] : [];
+  return `${C.comic.title} (p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : n})`;
+}
+
+// ---------------------------------------------------------------- bubbles selected for a card
+
+// A sentence split across speech bubbles (or paragraphs): select them (the button at the corner of each, on the pages
+// shown or on the next ones), then look up a word in one of them. Their text is read as one: the card's sentence goes
+// on from a bubble to the next.
+const bubbleOf = (block) => ({
+  page: Number(block.closest(".comic-page").dataset.page), index: Number(block.dataset.index), text: block.dataset.text,
+});
+const selectedAt = (block) => {
+  const b = bubbleOf(block);
+  return C.selection.findIndex((s) => s.page === b.page && s.index === b.index);
+};
+const inSelection = (block) => selectedAt(block) >= 0;
+
+function selectButton() {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "cb-select";
+  button.dataset.mcIgnore = "";
+  const icon = document.createElement("i");
+  icon.className = "bi";
+  icon.setAttribute("aria-hidden", "true");
+  button.append(icon);
+  // not a lookup, nor a page turned
+  button.addEventListener("pointerdown", (e) => e.stopPropagation());
+  button.addEventListener("click", (e) => { e.stopPropagation(); toggleSelect(button.closest(".cb")); });
+  return button;
+}
+
+function toggleSelect(block) {
+  const at = selectedAt(block);
+  if (at >= 0) C.selection.splice(at, 1);
+  else C.selection.push(bubbleOf(block));
+  C.selection.sort((a, b) => a.page - b.page || a.index - b.index);
+  renderSelection();
+}
+
+function clearSelection() {
+  if (!C.selection.length) return;
+  C.selection = [];
+  renderSelection();
+}
+
+function renderSelection() {
+  for (const block of $("spread").querySelectorAll(".cb")) {
+    const on = inSelection(block);
+    block.classList.toggle("selected", on);
+    const button = block.querySelector(".cb-select");
+    button.querySelector("i").className = `bi ${on ? "bi-check-circle-fill" : "bi-plus-circle-fill"}`;
+    button.title = on ? "Take this bubble out of the selection" : "Select this bubble for the card (with others, for a sentence split across bubbles)";
+    button.setAttribute("aria-label", button.title);
+  }
+  const count = C.selection.length;
+  $("bubble-selection").hidden = !count;
+  const pages = [...new Set(C.selection.map((b) => b.page))];
+  $("bubble-selection-text").textContent = `${count} bubble${count > 1 ? "s" : ""} for the next card`
+    + (pages.length ? ` · p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}` : "");
+}
+
+// A lookup in a bubble selected: the card's sentence is the text of all the bubbles selected, one after the other
+// (a bubble that goes on in the next one often ends with …, which would cut the sentence there).
+function expandSentence(node, sentence) {
+  const block = blockOf(node);
+  const at = block ? selectedAt(block) : -1;
+  if (at < 0 || C.selection.length < 2) return sentence;
+  const own = block.dataset.text;
+  // where the word is in its bubble: in the sentence of the piece clicked (data-s), the same words being maybe elsewhere too
+  const piece = sentence.before + sentence.word + sentence.after;
+  const span = window.MiningCatMining && MiningCatMining.sentenceSpans(own)[Number(node.parentElement.dataset.s)];
+  let from = own.indexOf(piece, span ? span[0] : 0);
+  if (from < 0) from = own.indexOf(piece);
+  const start = from + sentence.before.length, end = start + sentence.word.length;
+  const sep = NO_SPACE.test(effectiveLanguage()) ? "" : " ";
+  const before = C.selection.slice(0, at).map((b) => b.text + sep).join("") + (from < 0 ? sentence.before : own.slice(0, start));
+  const after = (from < 0 ? sentence.after : own.slice(end)) + C.selection.slice(at + 1).map((b) => sep + b.text).join("");
+  return { text: `${before}${sentence.word}${after}`, before, word: sentence.word, after };
 }
 
 // ---------------------------------------------------------------- settings
@@ -382,6 +683,7 @@ function syncSettingsForm() {
   }
   $("set-first-single").checked = s.first_single;
   $("set-colors").value = s.colors;
+  $("set-i1").checked = s.i1 !== false;
 }
 
 function syncComicSettings() {
@@ -415,13 +717,19 @@ function cycleText() {
   osd(TEXT_LABELS[mode]);
 }
 
-// The settings panel (a Bootstrap offcanvas)
-function togglePanel(force) {
-  const panel = bootstrap.Offcanvas.getOrCreateInstance($("settings-panel"));
-  if (force === undefined) panel.toggle();
-  else if (force) panel.show();
-  else panel.hide();
+// The side panels (Bootstrap offcanvases): the settings, or the recommended sentences; one at a time.
+function togglePanel(force, id = "settings-panel") {
+  const open = force !== undefined ? force : !$(id).classList.contains("show");
+  for (const panel of document.querySelectorAll(".offcanvas.show")) {
+    if (panel.id !== id) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
+  }
+  const panel = bootstrap.Offcanvas.getOrCreateInstance($(id));
+  if (open) panel.show(); else panel.hide();
 }
+
+const closePanels = () => {
+  for (const panel of document.querySelectorAll(".offcanvas.show")) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
+};
 
 function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
@@ -430,6 +738,7 @@ function toggleFullscreen() {
 
 function wireSettings() {
   $("settings-btn").addEventListener("click", () => togglePanel());
+  $("i1-btn").addEventListener("click", () => togglePanel(undefined, "i1-panel"));
   $("text-btn").addEventListener("click", cycleText);
   $("fullscreen-btn").addEventListener("click", toggleFullscreen);
   for (const b of $("set-spread").children) {
@@ -440,10 +749,12 @@ function wireSettings() {
   }
   $("set-first-single").addEventListener("change", async (e) => { await saveSettings({ first_single: e.target.checked }); relayout(); });
   $("set-colors").addEventListener("change", async (e) => { await saveSettings({ colors: e.target.value }); colourText(); });
+  $("set-i1").addEventListener("change", async (e) => { await saveSettings({ i1: e.target.checked }); paintRecommended(); });
   // another script, or another reading order: the pages are read (or their blocks ordered) again
-  $("set-language").addEventListener("change", async (e) => { await savePrefs({ language: e.target.value }); C.texts.clear(); render(); });
-  $("set-direction").addEventListener("change", async (e) => { await savePrefs({ direction: e.target.value }); C.texts.clear(); render(); });
+  $("set-language").addEventListener("change", async (e) => { await savePrefs({ language: e.target.value }); C.texts.clear(); C.selection = []; render(); });
+  $("set-direction").addEventListener("change", async (e) => { await savePrefs({ direction: e.target.value }); C.texts.clear(); C.selection = []; render(); });
   $("read-again").addEventListener("click", readAgain);
+  $("bubble-selection-clear").addEventListener("click", clearSelection);
 }
 
 // ---------------------------------------------------------------- keyboard & wiring
@@ -453,7 +764,14 @@ function isEditing(target) {
 }
 
 function onKey(e) {
-  if (e.ctrlKey || e.metaKey || e.altKey || isEditing(e.target)) return;
+  if (isEditing(e.target)) return;
+  // Ctrl or ⌘ and + - 0 zoom the pages, not the browser (which would only make the bars bigger: the pages fit the stage)
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && ["+", "=", "-", "0"].includes(e.key)) {
+    e.preventDefault();
+    zoomBy(e.key === "-" ? 1 / ZOOM_STEP : e.key === "0" ? 0 : ZOOM_STEP);
+    return;
+  }
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
   if (window.MiningCatMining && MiningCatMining.isOpen()) return;  // the popup's own keys (mining.js)
   const actions = {
     ArrowLeft: turnLeft, ArrowRight: turnRight,
@@ -462,7 +780,9 @@ function onKey(e) {
     Home: () => go(0), End: () => go(C.views.length - 1),
     t: cycleText, T: cycleText,
     f: toggleFullscreen, F: toggleFullscreen,
-    Escape: () => togglePanel(false),
+    "+": () => zoomBy(ZOOM_STEP), "=": () => zoomBy(ZOOM_STEP), "-": () => zoomBy(1 / ZOOM_STEP), 0: () => zoomBy(0),
+    r: () => togglePanel(undefined, "i1-panel"), R: () => togglePanel(undefined, "i1-panel"),
+    Escape: () => (document.querySelector(".offcanvas.show") ? closePanels() : clearSelection()),
   };
   const action = actions[e.key];
   if (!action) return;
@@ -477,13 +797,34 @@ function wire() {
   $("page-slider").addEventListener("change", (e) => go(viewOf(Number(e.target.value))));
   // a click on the page outside the text turns it, on the side clicked (not when it closes a popup)
   let popupWasOpen = false;
+  // the sentence under the mouse is lit; leaving its block puts it out (the sentence looked up stays lit while its
+  // popup is open)
+  let hovered = null;
+  const popupOpen = () => Boolean(window.MiningCatMining && MiningCatMining.isOpen());
+  $("spread").addEventListener("pointermove", (e) => {
+    const block = e.target.closest(".cb");
+    if (hovered && hovered !== block && !(hovered === lookedUp && popupOpen())) unlight(hovered);
+    hovered = block;
+    const piece = e.target.closest(".cb .cs");
+    if (!piece || block === lookedUp && popupOpen()) return;
+    lightSentence(piece);
+  });
+  $("spread").addEventListener("pointerleave", () => {
+    if (hovered && !(hovered === lookedUp && popupOpen())) unlight(hovered);
+    hovered = null;
+  });
   $("spread").addEventListener("pointerdown", (e) => {
     popupWasOpen = Boolean(window.MiningCatMining && MiningCatMining.isOpen());
     const block = e.target.closest(".cb");
+    const piece = e.target.closest(".cb .cs");
+    if (piece) lightSentence(piece);  // a touch screen has no hover
     if (block) markLookedUp(block);
   });
+  // zoomed in, a click doesn't turn the page (the sides of the stage and the keys do)
   $("spread").addEventListener("click", (e) => {
-    if (e.target.closest(".cb, .page-status") || popupWasOpen) return;
+    const dragged = C.dragged;
+    C.dragged = false;
+    if (e.target.closest(".cb, .page-status") || popupWasOpen || dragged || zoomed()) return;
     const rect = $("spread").getBoundingClientRect();
     if (e.clientX < rect.left + rect.width / 2) turnLeft(); else turnRight();
   });
@@ -492,11 +833,7 @@ function wire() {
       if (!window.MiningCatMining || !MiningCatMining.isOpen()) markLookedUp(null);
     }, 0);
   });
-  $("stage").addEventListener("wheel", (e) => {
-    if (Math.abs(e.deltaY) < 20 || Date.now() < C.wheelUntil) return;
-    C.wheelUntil = Date.now() + 350;
-    if (e.deltaY > 0) next(); else previous();
-  }, { passive: true });
+  wireZoom();
   document.addEventListener("keydown", onKey);
   document.addEventListener("fullscreenchange", () => {
     document.body.classList.toggle("fullscreen", Boolean(document.fullscreenElement));
@@ -514,6 +851,11 @@ function wire() {
 }
 
 async function init() {
+  // back to the folder of the library the comic is in
+  api("/reader/api/folders").then(({ items }) => {
+    const folder = items[`comic:${COMIC_ID}`];
+    if (folder) $("back").href = `/reader/?folder=${folder}`;
+  }).catch(() => {});
   try { C.theme = (await api("/reader/api/settings")).theme; } catch { /* the system's theme */ }
   applyTheme();
   wireSettings();
@@ -539,10 +881,12 @@ async function init() {
       getSource,
       getMode: () => "click",
       isVertical: () => Boolean(lookedUp && lookedUp.classList.contains("vertical")),
-      blockSentence: true,
       hasAudio: () => false,
       getImage,
+      expandSentence,
+      onCard: clearSelection,
     });
+    MiningCatMining.onAnalysis(showComprehension);
   }
   relayout();
 }

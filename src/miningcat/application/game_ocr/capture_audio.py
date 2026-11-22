@@ -22,8 +22,13 @@ class _Clip:
     appeared: bool
     end: float                       # clock time the clip ends at: AFTER_S after `at`, or earlier (see add())
     start: float = 0.0               # clock time of its first sample, once cut
-    samples: np.ndarray | None = None  # cut out of the ring once `end` is past
+    samples: np.ndarray | None = None  # cut out of the ring: up to `read_to`
+    read_to: float | None = None     # clock time the samples go up to: `end` once the line is over
     span: tuple[float, float] = (0.0, 0.0)  # the line in the clip (s)
+
+    @property
+    def over(self) -> bool:
+        return self.read_to is not None and self.read_to >= self.end
 
 
 class CaptureAudio:
@@ -38,7 +43,7 @@ class CaptureAudio:
         when this one started, and are cut. Returns their info()."""
         cut = []
         for previous_id, clip in self._clips.items():
-            if clip.samples is None:
+            if not clip.over:
                 clip.end = min(clip.end, max(at, clip.at))
                 cut.append(previous_id)
         self._clips[capture_id] = _Clip(at=at, appeared=appeared, end=at + AFTER_S)
@@ -47,21 +52,24 @@ class CaptureAudio:
         return [self.cut(previous_id) for previous_id in cut]
 
     def due(self) -> list[str]:
-        """Captures whose clip is over but not cut yet."""
+        """Captures whose line is over, but whose clip isn't cut up to its end yet."""
         now = self._ring.now()
-        return [capture_id for capture_id, clip in self._clips.items() if clip.samples is None and clip.end <= now]
+        return [capture_id for capture_id, clip in self._clips.items() if not clip.over and clip.end <= now]
 
     def cut(self, capture_id: str) -> dict | None:
-        """Cuts the capture's clip out of the ring (ending now, if it isn't over yet: the card is being made), and tells
-        it: {id, duration, start, end}, the line's span in the clip (s). None for a capture too old, or unknown."""
+        """Cuts the capture's clip out of the ring, and tells it: {id, duration, start, end}, the line's span in the clip
+        (s). A clip whose line isn't over yet (a card is being made while it's said) ends now, and is cut again, longer,
+        on the next calls. None for a capture too old, unknown, or without any sound."""
         clip = self._clips.get(capture_id)
         if clip is None:
             return None
-        if clip.samples is None:
-            clip.end = min(clip.end, self._ring.now())
-            clip.start, clip.samples = self._ring.read(clip.at - BEFORE_S, clip.end)
+        if not clip.over:
+            clip.read_to = min(clip.end, self._ring.now())
+            clip.start, clip.samples = self._ring.read(clip.at - BEFORE_S, clip.read_to)
             duration = len(clip.samples) / self._ring.rate
             clip.span = line_span(voiced_spans(clip.samples, self._ring.rate), clip.at - clip.start, clip.appeared, duration)
+        if not len(clip.samples):
+            return None
         return {"id": capture_id, "duration": round(len(clip.samples) / self._ring.rate, 3),
                 "start": round(clip.span[0], 3), "end": round(clip.span[1], 3)}
 

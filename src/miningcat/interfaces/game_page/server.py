@@ -2,7 +2,9 @@ import asyncio
 import base64
 import io
 import itertools
+import math
 import time
+import uuid
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -232,6 +234,8 @@ async def handle_audio(request: web.Request) -> web.Response:
         start, end = float(request.query["start"]), float(request.query["end"])
     except (KeyError, ValueError):
         return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
+    if not (math.isfinite(start) and math.isfinite(end)):
+        return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
     data = audio.wav(request.match_info["id"], start, end) if audio is not None else None
     if data is None:
         return web.json_response({"error": "This capture has no sound (any more)."}, status=404)
@@ -287,7 +291,7 @@ def create_app(
     app[HOTKEY_KEY] = hotkey
     app[PORT_KEY] = port
     app[AUDIO_KEY] = audio
-    run = int(time.time())
+    run = uuid.uuid4().hex[:8]
     app[IDS_KEY] = (f"{run}-{n}" for n in itertools.count(1))
     app.router.add_get("/", handle_index)
     app.router.add_get("/page.css", handle_style)

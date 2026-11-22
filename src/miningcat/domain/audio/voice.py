@@ -55,4 +55,5 @@ def line_span(spans: list[tuple[float, float]], anchor: float, appeared: bool, d
             (s for s in reversed(spans) if anchor - PRESSED_BEFORE_S <= s[1] <= anchor), None)
         fallback = (anchor - FALLBACK_S, anchor)
     start, end = line or fallback
-    return max(0.0, start), min(duration, end)
+    start = min(max(0.0, start), duration)
+    return start, min(duration, max(start, end))

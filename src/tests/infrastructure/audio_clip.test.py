@@ -31,6 +31,18 @@ def test_clips_have_the_loudness_of_speech(tmp_path, layout):
     assert loudness(clip) == pytest.approx(-16, abs=1.5)
 
 
+@pytest.mark.parametrize("fmt", ["mp3", "wav"])
+def test_recordings_have_the_loudness_of_speech_too(tmp_path, fmt):
+    # The capture server's WAV: 16-bit mono PCM at 48 kHz.
+    source = tmp_path / "game.wav"
+    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=4",
+                    "-af", "volume=0.02", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(source)], check=True)
+    assert loudness(source) < -30
+    clip = tmp_path / f"clip.{fmt}"
+    clip.write_bytes(audio_clip.encode(source.read_bytes(), fmt))
+    assert loudness(clip) == pytest.approx(-16, abs=1.5)
+
+
 def test_the_center_channel_comes_first(tmp_path):
     assert audio_clip._mono_filter(quiet_audio(tmp_path / "film.mp4", "5.1"), 0).startswith("pan=mono|c0<FC")
     assert audio_clip._mono_filter(quiet_audio(tmp_path / "show.mp4", "stereo"), 0).startswith("aformat")

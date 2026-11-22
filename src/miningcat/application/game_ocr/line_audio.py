@@ -1,6 +1,7 @@
 """The sound of a capture's line, asked for by the video game page (through MiningCat's server) to the capture server,
 which records it (see capture_audio.py): `base_url` is the capture server's address."""
 import json
+import math
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -36,7 +37,7 @@ def clip(base_url: str, capture_id: str, start, end, fmt: str = "mp3") -> bytes:
         start, end = float(start), float(end)
     except (TypeError, ValueError):
         raise AudioError("Invalid time span.")
-    if end <= start:
+    if not (math.isfinite(start) and math.isfinite(end)) or end <= start:
         raise AudioError("Invalid time span.")
     query = urllib.parse.urlencode({"start": f"{start:.3f}", "end": f"{end:.3f}"})
     return encode(_request(base_url, f"audio/{urllib.parse.quote(capture_id)}.wav?{query}"), fmt)

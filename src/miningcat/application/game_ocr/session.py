@@ -53,27 +53,31 @@ def join_lines(text: str, language: Language) -> str:
 # Games often draw text progressively (typewriter effect): reading mid-animation would push half sentences,
 # so the area must first stay the same between two polls, and differ from the last area that was read.
 # `changed_at`: when the area read last began to change (`clock` time), i.e. when its text appeared: its voice starts then.
+# It's the poll before the one that saw the change: the text can have appeared right after it, a whole interval earlier.
 class ChangeDetector:
     def __init__(self, similar: Callable[[Image.Image, Image.Image], bool] = frames_are_similar,
                  clock: Callable[[], float] = time.monotonic):
         self._similar = similar
         self._clock = clock
         self._last_seen: Image.Image | None = None
+        self._last_seen_at: float | None = None
         self._last_read: Image.Image | None = None
         self._changing_since: float | None = None
         self.changed_at: float | None = None
 
     def should_read(self, crop: Image.Image) -> bool:
+        now = self._clock()
         previous, self._last_seen = self._last_seen, crop
+        previous_at, self._last_seen_at = self._last_seen_at, now
         if previous is None or not self._similar(crop, previous):
             if self._changing_since is None:
-                self._changing_since = self._clock()
+                self._changing_since = previous_at if previous_at is not None else now
             return False  # first poll, or still changing: wait until it settles
         changed_at, self._changing_since = self._changing_since, None
         if self._last_read is not None and self._similar(crop, self._last_read):
             return False  # settled, but already read
         self._last_read = crop
-        self.changed_at = changed_at if changed_at is not None else self._clock()
+        self.changed_at = changed_at if changed_at is not None else now
         return True
 
 

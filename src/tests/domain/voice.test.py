@@ -67,3 +67,9 @@ def test_key_pressed_during_a_line_or_after_it():
 def test_key_pressed_long_after_any_voice_takes_the_seconds_before():
     assert line_span(SPANS, 30.0, appeared=False, duration=40) == (26.0, 30.0)
     assert line_span([], 2.0, appeared=False, duration=20) == (0.0, 2.0)
+
+
+def test_a_clip_shorter_than_its_anchor_gives_an_empty_span_not_an_inverted_one():
+    start, end = line_span([], anchor=15.0, appeared=False, duration=2.0)
+    assert start <= end <= 2.0
+    assert line_span([], anchor=15.0, appeared=True, duration=0.0) == (0.0, 0.0)

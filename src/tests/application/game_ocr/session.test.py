@@ -105,11 +105,11 @@ def test_change_detector_tells_when_the_text_it_reads_appeared():
     times = iter([10.0, 11.0, 12.0, 13.0, 14.0])
     detector = ChangeDetector(clock=lambda: next(times))
     detector.should_read(_solid("white"))                    # 10: first poll
-    assert detector.should_read(_solid("white")) is True
+    assert detector.should_read(_solid("white")) is True     # 11
     assert detector.changed_at == 10.0
-    assert detector.should_read(_solid("black")) is False    # 11: the new text starts being drawn
-    assert detector.should_read(_solid("gray")) is False     # still drawing
-    assert detector.should_read(_solid("gray")) is True
+    assert detector.should_read(_solid("black")) is False    # 12: the new text appeared since the poll at 11
+    assert detector.should_read(_solid("gray")) is False     # 13: still drawing
+    assert detector.should_read(_solid("gray")) is True      # 14
     assert detector.changed_at == 11.0
 
 

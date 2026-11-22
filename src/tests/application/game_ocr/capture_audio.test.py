@@ -63,6 +63,30 @@ def test_the_next_capture_ends_the_previous_line(ring, clock):
     assert audio.cut("1") == cut[0]  # cut once: the later sound isn't in it
 
 
+def test_a_clip_cut_while_its_line_is_said_grows_until_it_is_over(ring, clock):
+    audio = CaptureAudio(ring)
+    _play(ring, clock, 1)
+    audio.add("1", at=clock.now, appeared=True)
+    _play(ring, clock, 2, 0.3)            # a word is looked up 2 s into the line...
+    early = audio.cut("1")
+    assert early["end"] == pytest.approx(1 + 2, abs=0.05)
+    assert audio.due() == []
+    _play(ring, clock, 2, 0.3)            # ...which goes on for 2 s more
+    _play(ring, clock, capture_audio.AFTER_S)
+    assert audio.due() == ["1"]
+    info = audio.cut("1")
+    assert info["end"] == pytest.approx(1 + 4, abs=0.05)
+    assert info["duration"] == pytest.approx(1 + capture_audio.AFTER_S, abs=0.01)
+    assert audio.due() == []
+
+
+def test_no_sound_recorded_yet_means_no_clip(ring, clock):
+    audio = CaptureAudio(ring)
+    audio.add("1", at=clock.now, appeared=False)
+    assert audio.cut("1") is None
+    assert audio.wav("1", 0, 1) is None
+
+
 def test_clips_are_cut_once_their_line_is_over(ring, clock):
     audio = CaptureAudio(ring)
     _play(ring, clock, 1)

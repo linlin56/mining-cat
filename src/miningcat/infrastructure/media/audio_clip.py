@@ -17,6 +17,8 @@ _CENTER_LAYOUTS = {"3.0", "3.0(back)", "4.0", "4.1", "5.0", "5.0(side)", "5.1", 
 # Films are mixed quietly, with room for the loud scenes: the clips are brought to the loudness of speech (as loud as
 # the TTS), the rumble under the voices removed.
 _LEVEL = "highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11"
+# Without a center channel: all channels evenly, then levelled.
+_DOWNMIX = f"aformat=channel_layouts=mono,{_LEVEL}"
 
 
 def _channel_layout(source: Path, audio_stream: int) -> str:
@@ -36,7 +38,7 @@ def _mono_filter(source: Path, audio_stream: int) -> str:
     front ones a little for the context, without the surround ones and the bass. Otherwise all channels evenly."""
     if _channel_layout(source, audio_stream) in _CENTER_LAYOUTS:
         return f"pan=mono|c0<FC+0.3*FL+0.3*FR,{_LEVEL}"
-    return f"aformat=channel_layouts=mono,{_LEVEL}"
+    return _DOWNMIX
 
 
 def cut_mp3(source: Path, start: float, end: float, audio_stream: int = 0,
@@ -53,8 +55,9 @@ def cut_mp3(source: Path, start: float, end: float, audio_stream: int = 0,
 
 
 def encode(wav: bytes, fmt: str = "mp3") -> bytes:
-    """A WAV recording as MP3 (or as the waveform's WAV), mono."""
-    return _ffmpeg(["-f", "wav", "-i", "pipe:0", "-vn", "-ac", "1", *_CODECS[fmt], "pipe:1"], wav)
+    """A WAV recording (a game's or a screen share's sound) as MP3 (or as the waveform's WAV), mono, brought to the
+    loudness of speech like the films' clips."""
+    return _ffmpeg(["-f", "wav", "-i", "pipe:0", "-vn", "-af", _DOWNMIX, *_CODECS[fmt], "pipe:1"], wav)
 
 
 def _ffmpeg(args: list[str], data: bytes | None = None) -> bytes:

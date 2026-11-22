@@ -125,8 +125,8 @@ function captureOf(node) {
   return article ? article.closest(".mc-capture") : null;
 }
 
-// A word of a capture is being looked up: its line is over, so its clip is cut now (it would be within seconds anyway),
-// for the card creator to find it.
+// A word of a capture is being looked up: its clip is cut now (it would be within seconds anyway), for the card creator
+// to find it. If its line is still being said, the capture server cuts it again, longer, once it's over.
 async function cutClip(event) {
   const article = captureOf(event.target);
   const id = article && article.dataset.capture;
@@ -145,7 +145,8 @@ function sentenceRange(_text, node) {
   const clip = article && G.audio.get(article.dataset.capture);
   if (!clip || clip === true) return null;
   G.lookedUp = article.dataset.capture;
-  return { start: clip.start, end: clip.end, before: AUDIO_MARGIN_S, after: AUDIO_MARGIN_S };
+  // The times are in this capture's own clip; it's longer once cut again, when its line was still being said.
+  return { start: clip.start, end: clip.end, before: AUDIO_MARGIN_S, after: AUDIO_MARGIN_S, key: `${G.lookedUp}:${clip.duration}` };
 }
 
 // …and any span of the clip: WAV for the waveform, MP3 for the card.

@@ -102,6 +102,7 @@ def test_capture_ids_and_their_line_audio():
         assert (await client.post("/audio/unknown")).status == 404
         assert (await client.get("/audio/unknown.wav?start=0&end=1")).status == 404
         assert (await client.get(f"/audio/{second['id']}.wav")).status == 400
+        assert (await client.get(f"/audio/{second['id']}.wav?start=nan&end=1")).status == 400
         await ws.close()
     _run(session, check, audio=audio)
 

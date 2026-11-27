@@ -968,9 +968,13 @@ function offsetForPage(page) {
   return lo;
 }
 
+// Share of the book read up to the current page. `R.offset` is the first character shown, so on a chapter's
+// last page the whole chapter counts as read: otherwise the book's last page would never reach 100%.
 function percent() {
   const total = R.book.total_chars || 1;
-  return Math.min(100, ((R.charsBefore[R.chapter] || 0) + R.offset) / total * 100);
+  const chapter = R.book.chapters[R.chapter];
+  const read = R.page >= R.pages - 1 && chapter ? chapter.chars : R.offset;
+  return Math.min(100, ((R.charsBefore[R.chapter] || 0) + read) / total * 100);
 }
 
 function updateStatus() {

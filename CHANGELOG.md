@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.1.0 (2026-12-01)
+
+### Added
 - **Ready-to-run downloads.** Windows, macOS (Apple Silicon) and Linux builds on the Releases page: unzip and double-click, Python and FFmpeg included.
 - **Components.** Whisper, EasyOCR, RapidOCR, meikiocr, Google Cloud Vision, Qwen3-ASR, Taigi's engines and OmniVoice are installed from Settings › Components, or offered when a page needs one. With an NVIDIA GPU, PyTorch's CUDA or CPU build is yours to choose.
 - **OCR engines.** MiningCat reads with what your system has first (Apple Live Text and Vision, Windows' OneOCR and Windows OCR), then Chrome Screen AI and the light engines (RapidOCR comes with the Linux download); EasyOCR is the last resort. Google Lens, Bing and Google Cloud Vision can be chosen, online.
@@ -16,3 +24,4 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 - **Jobs started from the interface on Windows.** An install, a conversion or an update could wait forever before starting.
+

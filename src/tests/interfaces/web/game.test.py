@@ -110,14 +110,18 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert data["sources"] == [{"id": "webcam", "label": "Webcam / capture card", "webcam": True, "records_audio": False}]
+    assert data["sources"] == [
+        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": False},
+        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True},
+    ]
 
 
-def test_state_lists_windows_then_webcams(client, backend):
+def test_state_lists_windows_then_webcams_then_airplay(client, backend):
     data = client.get("/api/game/state").get_json()
     assert data["sources"] == [
-        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "records_audio": False},
-        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "records_audio": False},
+        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "airplay": False, "records_audio": False},
+        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": False},
+        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True},
     ]
 
 

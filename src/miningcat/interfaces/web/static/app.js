@@ -583,13 +583,23 @@ const GAME_AREAS = {
 };
 
 // Server-side state of the capture panel: {supported, backend_label, sources, hotkeys, page_url, running, settings}.
-// `source` is the capture source picked in the panel (a window backend, or the webcams): the saved selection only counts
-// while it's the same source.
+// `source` is the capture source picked in the panel (a window backend, the webcams, or a phone mirroring with AirPlay):
+// the saved selection only counts while it's the same source.
 const G = { info: null, busy: false, windows: [], source: null };
 
-function isWebcamSource() {
+// What the panel's picker selects, by source kind.
+const SOURCE_KINDS = {
+  window: { button: "Select window…", icon: "bi-window", none: "No window selected", title: "Select the game window",
+    hint: "Pick the window to capture (it must be open, and not minimized):" },
+  webcam: { button: "Select camera…", icon: "bi-camera-video", none: "No camera selected", title: "Select the camera",
+    hint: "Pick the webcam or capture card to capture (it must be plugged in):" },
+  airplay: { button: "Select device…", icon: "bi-phone", none: "No device selected", title: "Select the phone or tablet",
+    hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:" },
+};
+
+function sourceKind() {
   const source = G.info && G.info.sources.find((s) => s.id === G.source);
-  return !!(source && source.webcam);
+  return SOURCE_KINDS[source && source.webcam ? "webcam" : source && source.airplay ? "airplay" : "window"];
 }
 
 function setLabel(el, text, selected) {
@@ -610,11 +620,11 @@ function renderGame() {
     G.source = info.sources.some((x) => x.id === s.source) ? s.source : (info.sources[0] || {}).id || null;
   }
   source.value = G.source || "";
-  const webcam = isWebcamSource();
-  $("game-window-text").textContent = webcam ? "Select camera…" : "Select window…";
-  $("game-window-icon").className = `bi ${webcam ? "bi-camera-video" : "bi-window"}`;
+  const kind = sourceKind();
+  $("game-window-text").textContent = kind.button;
+  $("game-window-icon").className = `bi ${kind.icon}`;
   const selected = s.has_window && s.source === G.source;
-  const none = webcam ? "No camera selected" : "No window selected";
+  const none = kind.none;
   setLabel($("game-window-label"), selected ? s.window_label || none : none, selected);
   setLabel($("game-screenshot-label"), selected && s.screenshot_region ? "Selected" : (selected ? "Whole capture" : "Not selected"), selected && !!s.screenshot_region);
   setLabel($("game-text-label"), selected && s.text_region ? "Selected" : "Not selected", selected && !!s.text_region);
@@ -674,11 +684,9 @@ async function selectGameWindow() {
     // Wayland: the OS shows its own dialog, which this request waits for.
     if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source });
   } catch (err) { return showError(err); }
-  const webcam = isWebcamSource();
-  $("window-title").textContent = webcam ? "Select the camera" : "Select the game window";
-  $("window-hint").textContent = webcam
-    ? "Pick the webcam or capture card to capture (it must be plugged in):"
-    : "Pick the window to capture (it must be open, and not minimized):";
+  const kind = sourceKind();
+  $("window-title").textContent = kind.title;
+  $("window-hint").textContent = kind.hint;
   MiningCatUI.showModal($("window-dialog"));
 }
 

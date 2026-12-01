@@ -38,6 +38,10 @@ def select_window(backend: CaptureBackend, settings: GameOcrSettings, query: str
     settings.set_window(source_id, backend.state, backend.window_label)
     settings.save()
     print(f"{'Camera' if source_id == capture.WEBCAM.id else 'Window'}: {settings.window_label}")
+    if source_id == capture.WEBCAM.id:
+        audio = getattr(backend, "audio_input", None)
+        print(f"Sound:  {audio.label if audio else 'none found for this camera (the GUI picker can choose one)'}")
+
 
 # Asks the user to select the screenshot and text areas, and saves them in the settings.
 def select_areas(backend: CaptureBackend, settings: GameOcrSettings) -> bool:

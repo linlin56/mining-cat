@@ -16,7 +16,9 @@ from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
 from miningcat.infrastructure import capture
+from miningcat.infrastructure.capture import webcam_audio
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.game_page.address import page_url
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import AppState, JobBusyError, current_state
@@ -70,8 +72,15 @@ def describe(settings: GameOcrSettings) -> dict:
         "continuous": settings.continuous,
         "source_name": settings.source_name,
         "record_audio": settings.record_audio,
+        # A camera's sound comes from an audio input, chosen with it (see webcam_audio.py).
+        "audio_input": (settings.backend_state.get("audio") or {}).get("label") if settings.backend == capture.WEBCAM.id else None,
         "is_ready": settings.is_ready,
     }
+
+
+# The AirPlay receiver is a component (components.py): offered by the panel before the device is picked.
+def _installed(source: capture.BackendInfo) -> bool:
+    return source.id != capture.AIRPLAY.id or components.installed(components.AIRPLAY)
 
 
 @bp.get("/state")
@@ -84,7 +93,7 @@ def api_state():
         backend_label=info.label if info else "Not supported on this OS yet",
         sources=[{"id": s.id, "label": s.label if s in (capture.WEBCAM, capture.AIRPLAY) else f"Window - {s.label}",
                   "webcam": s.id == capture.WEBCAM.id, "airplay": s.id == capture.AIRPLAY.id,
-                  "records_audio": s.records_audio} for s in sources],
+                  "records_audio": s.records_audio, "installed": _installed(s)} for s in sources],
         hotkeys=list(HOTKEYS),
         page_url=page_url(),
         running=current_state().game_capture is not None,
@@ -92,18 +101,26 @@ def api_state():
     )
 
 
-# Windows (or cameras) of the `source` query parameter.
+# Windows (or cameras) of the `source` query parameter. Cameras come with the audio inputs their sound can be recorded
+# from (`audio_inputs`), and each with the one that's probably its own (`audio`: a capture card's, else none).
 # Backends with a system picker (Wayland portal) don't list windows: the OS asks the user on select.
 @bp.get("/windows")
 def api_windows():
-    backend = capture.create_source(_source(request.args.get("source")).id)
+    info = _source(request.args.get("source"))
+    backend = capture.create_source(info.id)
     try:
         if backend.has_system_picker:
             return jsonify(system_picker=True, windows=[])
-        windows = backend.list_windows()
+        windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
+        if info.id != capture.WEBCAM.id:
+            return jsonify(system_picker=False, windows=windows)
+        inputs = backend.audio_inputs()
+        for window in windows:
+            match = webcam_audio.suggested(window["id"], window["label"], inputs)
+            window["audio"] = match.id if match else None
     finally:
         backend.close()
-    return jsonify(system_picker=False, windows=[{"id": w.id, "label": w.label} for w in windows])
+    return jsonify(system_picker=False, windows=windows, audio_inputs=[{"id": i.id, "label": i.label} for i in inputs])
 
 
 # Body: {"source": capture source id, "id": window id from /windows}. The id is ignored with a system picker (its dialog
@@ -123,6 +140,8 @@ def api_select_window():
             if window is None:
                 raise _error("This window is gone: refresh the list and pick it again.")
             backend.select_window(window)
+            if info.id == capture.WEBCAM.id and "audio" in body:
+                backend.select_audio(body["audio"])
         settings = load_settings()
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()

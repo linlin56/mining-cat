@@ -15,6 +15,7 @@ const G = {
   images: new WeakMap(),  // capture element -> screenshot data URL
   audio: new Map(),       // capture id -> its clip {duration, start, end} (s), true while it's being recorded
   lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
+  player: null,           // the <audio> playing a line again
   colourTimer: null,
 };
 
@@ -76,6 +77,7 @@ function addCapture(data) {
   if (data.id && data.audio) {
     article.dataset.capture = data.id;
     G.audio.set(data.id, data.audio);
+    meta.append(replayButton(data.id));
   }
   const stick = window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
   $("feed").append(article);
@@ -130,12 +132,52 @@ function captureOf(node) {
 async function cutClip(event) {
   const article = captureOf(event.target);
   const id = article && article.dataset.capture;
-  if (!id || G.audio.get(id) !== true) return;
+  if (!id || G.audio.get(id) !== true || event.target.closest(".mc-replay")) return;
   try {
-    G.audio.set(id, await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(id)}/info`, {}));
+    await clipOf(id);
   } catch {
     G.audio.delete(id);  // too old, or the capture stopped
   }
+}
+
+// The clip of a capture's line: cut now if the line is still being said. Throws when its sound is gone.
+async function clipOf(id) {
+  const clip = G.audio.get(id);
+  if (clip && clip !== true) return clip;
+  const info = await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(id)}/info`, {});
+  if (G.audio.has(id)) G.audio.set(id, info);
+  return info;
+}
+
+// Plays a capture's line again, as the card would have it (the span found in its clip, with the same margin).
+async function replay(id, button) {
+  if (G.player) G.player.pause();
+  button.disabled = true;
+  try {
+    const clip = await clipOf(id);
+    const start = Math.max(0, clip.start - AUDIO_MARGIN_S), end = Math.min(clip.duration, clip.end + AUDIO_MARGIN_S);
+    const { data } = await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(id)}`, { start, end, format: "wav" });
+    G.player = new Audio(data);
+    await G.player.play();
+    button.disabled = false;
+  } catch (err) {
+    // Gone for good: older than the last captures kept, or the capture stopped.
+    button.title = err && err.message ? err.message : "This line's sound is gone.";
+  }
+}
+
+function replayButton(id) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-link btn-sm p-0 ms-2 align-baseline mc-replay";
+  button.title = "Play the line again";
+  button.setAttribute("aria-label", "Play the line again");
+  button.innerHTML = '<i class="bi bi-play-circle" aria-hidden="true"></i>';
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();  // not a lookup
+    replay(id, button);
+  });
+  return button;
 }
 
 // The card creator's waveform: the line found in the capture's clip, with a little margin…

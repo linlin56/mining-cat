@@ -48,6 +48,18 @@ def test_light_ocr_engines_need_no_pytorch(installed):
     assert components.commands(components.RAPIDOCR) == [pip_install("rapidocr>=3.4.0", "onnxruntime")]
 
 
+def test_airplay_needs_no_pytorch(installed):
+    assert components.commands(components.AIRPLAY) == [
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements-airplay.txt"))]
+
+
+def test_airplays_modules_are_its_requirements():
+    """installed() checks the modules the requirements file installs (sounddevice, zeroconf, av for PyAV)."""
+    requirements = (components.PROJECT_ROOT / "requirements-airplay.txt").read_text(encoding="utf-8")
+    packages = {components._name(line) for line in requirements.splitlines() if line and not line.startswith("#")}
+    assert packages == set(components.COMPONENTS[components.AIRPLAY].modules)
+
+
 def test_taigi_brings_the_speech_component_first(installed):
     commands = components.commands(components.TAIGI)
     assert commands[0] == pip.install_pytorch(pip.CUDA)

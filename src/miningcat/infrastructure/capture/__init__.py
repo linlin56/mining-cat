@@ -48,6 +48,7 @@ WEBCAM = BackendInfo(
     platforms=("linux", "darwin", "win32"),
     module="miningcat.infrastructure.capture.webcam",
     class_name="WebcamCapture",
+    records_audio=True,  # a capture card's sound, or an audio input chosen with the camera (see webcam_audio.py)
 )
 
 

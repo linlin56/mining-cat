@@ -10,7 +10,9 @@ from pathlib import Path
 
 from PIL import Image
 
+from miningcat.infrastructure.capture import webcam_audio
 from miningcat.infrastructure.capture.base import CaptureBackend, CaptureError, WindowInfo
+from miningcat.infrastructure.capture.webcam_audio import AudioInput
 
 MACOS_PERMISSION_HINT = (
     "MiningCat needs the Camera permission to read a webcam or capture card.\n"
@@ -43,6 +45,8 @@ def _video_index(name: str) -> int:
 # Webcams and capture cards (HDMI capture boxes for a console or another computer), read with OpenCV.
 # A device is a WindowInfo whose `id` is its OpenCV index and `owner` its name. Indices change when devices are
 # plugged in or out, so the name is what's saved, and the index only breaks ties between devices with the same name.
+# Its sound comes from an audio input (see webcam_audio.py): the capture card's own, found when the camera is selected,
+# or the one chosen with select_audio().
 class WebcamCapture(CaptureBackend):
     has_system_picker = False
 
@@ -55,6 +59,7 @@ class WebcamCapture(CaptureBackend):
         # Same OpenCV backend as the one the device names are listed with, so that indices match.
         self._api = {"darwin": cv2.CAP_AVFOUNDATION, "linux": cv2.CAP_V4L2, "win32": cv2.CAP_DSHOW}.get(sys.platform, cv2.CAP_ANY)
         self._device: WindowInfo | None = None
+        self._audio: AudioInput | None = None
         self._reader: _FrameReader | None = None
 
     # CaptureBackend
@@ -70,6 +75,13 @@ class WebcamCapture(CaptureBackend):
             raise CaptureError("Pick a camera from list_windows() first.")
         self.close()
         self._device = window
+        self._suggest_audio()
+
+    def _suggest_audio(self) -> None:
+        try:
+            self._audio = webcam_audio.suggested(self._device.id, self._device.owner, self.audio_inputs())
+        except Exception:  # the sound is optional: the camera works without it
+            self._audio = None
 
     # Found back by name (its index may have changed), the saved index first if several devices share the name.
     def restore(self, state: dict) -> None:
@@ -80,7 +92,13 @@ class WebcamCapture(CaptureBackend):
         match = next((d for d in same_name if d.id == state.get("index")), None) or next(iter(same_name), None)
         if match is None:
             raise CaptureError(f"Camera '{state['name']}' not found: is it plugged in? Otherwise select the camera again.")
-        self.select_window(match)
+        self.close()
+        self._device = match
+        if "audio" in state:
+            saved = state["audio"]
+            self._audio = AudioInput(saved["id"], saved.get("label") or saved["id"]) if saved else None
+        else:  # saved before the sound was recorded: its input is found as when it's selected
+            self._suggest_audio()
         # A saved camera is restored to capture from it: turned on right away, so that it has settled by the first capture.
         self._start()
 
@@ -88,7 +106,8 @@ class WebcamCapture(CaptureBackend):
     def state(self) -> dict:
         if self._device is None:
             return {}
-        return {"index": self._device.id, "name": self._device.owner}
+        audio = {"id": self._audio.id, "label": self._audio.label} if self._audio else None
+        return {"index": self._device.id, "name": self._device.owner, "audio": audio}
 
     @property
     def window_label(self) -> str:
@@ -100,6 +119,26 @@ class WebcamCapture(CaptureBackend):
             raise CaptureError("No camera selected.")
         frame = self._start().latest()
         return Image.fromarray(self._cv2.cvtColor(frame, self._cv2.COLOR_BGR2RGB))
+
+    def audio_recorder(self):
+        return webcam_audio.FfmpegAudioRecorder(self._audio) if self._audio is not None else None
+
+    # The audio inputs its sound can be recorded from.
+    def audio_inputs(self) -> list[AudioInput]:
+        return webcam_audio.list_inputs()
+
+    @property
+    def audio_input(self) -> AudioInput | None:
+        return self._audio
+
+    # The audio input to record the sound from, by its id in audio_inputs(); None for no sound.
+    def select_audio(self, input_id: str | None) -> None:
+        if not input_id:
+            self._audio = None
+            return
+        self._audio = next((i for i in self.audio_inputs() if i.id == input_id), None)
+        if self._audio is None:
+            raise CaptureError("This audio input is gone: refresh the list and pick it again.")
 
     def close(self) -> None:
         if self._reader is not None:

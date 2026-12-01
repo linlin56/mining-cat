@@ -17,6 +17,7 @@ from miningcat.infrastructure.system import pip
 
 SPEECH, EASYOCR, RAPIDOCR, MEIKIOCR, GOOGLE_VISION = "speech", "easyocr", "rapidocr", "meikiocr", "gvision"
 QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"  # same ids as engine_install's
+AIRPLAY = "airplay"
 
 
 @dataclass(frozen=True)
@@ -26,7 +27,7 @@ class Component:
     description: str
     # Roughly what the install downloads, in MB, without PyTorch (PYTORCH_MB) nor the models downloaded at first use.
     size_mb: int
-    group: str  # "speech" or "ocr": the section of the page
+    group: str  # "speech", "ocr" or "capture": the section of the page
     requires: tuple[str, ...] = ()  # components installed first
     pytorch: bool = False
     requirements: str = ""  # a requirements file of the project root
@@ -69,6 +70,9 @@ COMPONENTS: dict[str, Component] = {c.id: c for c in [
     Component(GOOGLE_VISION, "Google Cloud Vision",
               "Google's OCR, online, with your own Google Cloud account (a service account key).",
               10, "ocr", packages=("google-cloud-vision",), modules=("google.cloud.vision",), online=True),
+    Component(AIRPLAY, "AirPlay receiver",
+              "Mirror an iPhone's or iPad's screen and sound to MiningCat, for the video game source.",
+              45, "capture", requirements="requirements-airplay.txt", modules=("av", "zeroconf", "sounddevice")),
 ]}
 
 

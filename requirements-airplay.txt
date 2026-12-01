@@ -1,0 +1,9 @@
+# AirPlay (component "airplay", `make install-airplay`): the "iPhone / iPad (AirPlay)" source of the video game page,
+# MiningCat receiving a phone's or tablet's screen mirroring (see infrastructure/capture/airplay/).
+# decodes the mirrored screen (H.264) and sound (AAC-ELD): PyAV ships its own FFmpeg libraries
+av>=14
+# announces MiningCat to the phones on Windows and Linux (macOS has its own dns-sd)
+zeroconf>=0.136
+# plays the phone's sound on the computer while it mirrors (PortAudio: bundled on Windows and macOS, the system's
+# libportaudio2 on Linux, else ffplay)
+sounddevice>=0.5

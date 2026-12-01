@@ -597,6 +597,15 @@ const SOURCE_KINDS = {
     hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:" },
 };
 
+// The "Record the sound" checkbox, by source kind: a camera's sound comes from the audio input chosen with it.
+function audioLabel(kind, settings, selected) {
+  const why = " (the lines' voice on the cards)";
+  if (kind === SOURCE_KINDS.airplay) return `Record the sound of the phone or tablet${why}`;
+  if (kind !== SOURCE_KINDS.webcam) return `Record the sound of the window${why}`;
+  if (selected && settings.audio_input) return `Record the sound of “${settings.audio_input}”${why}`;
+  return "Record the sound: no sound input chosen with the camera (Select camera… to pick one)";
+}
+
 function sourceKind() {
   const source = G.info && G.info.sources.find((s) => s.id === G.source);
   return SOURCE_KINDS[source && source.webcam ? "webcam" : source && source.airplay ? "airplay" : "window"];
@@ -636,6 +645,7 @@ function renderGame() {
   $("game-continuous").checked = s.continuous;
   $("game-audio-row").hidden = !(info.sources.find((x) => x.id === G.source) || {}).records_audio;
   $("game-audio").checked = s.record_audio;
+  $("game-audio-label").textContent = audioLabel(kind, s, selected);
   const hotkey = $("game-hotkey");
   if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, s.hotkey);
   hotkey.value = s.hotkey;
@@ -673,13 +683,38 @@ async function gameRequest(path, body) {
 }
 
 async function loadWindowList() {
-  const { system_picker, windows } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
+  const { system_picker, windows, audio_inputs } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
   G.windows = windows;
   $("window-list").replaceChildren(...windows.map((w) => new Option(w.label, String(w.id))));
+  // Cameras: the audio input of their sound, the capture card's own picked when a camera is.
+  $("window-audio-row").hidden = !audio_inputs;
+  $("window-audio").replaceChildren(new Option("No sound", ""), ...(audio_inputs || []).map((i) => new Option(i.label, i.id)));
   return system_picker;
 }
 
+function suggestWindowAudio() {
+  const window_ = G.windows.find((w) => String(w.id) === $("window-list").value);
+  if (window_ && "audio" in window_) $("window-audio").value = window_.audio || "";
+}
+
+// The AirPlay receiver isn't in the downloaded MiningCat (a component): offered before its device is picked.
+async function airplayReady() {
+  const source = G.info.sources.find((s) => s.id === G.source);
+  if (!source || source.installed !== false) return true;
+  const value = await chooseDialog("Install the AirPlay receiver?",
+    "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
+    "yet (about 45 MB; you can also install it from Settings › Components).", [
+      { label: "Not now", value: "" },
+      { label: "Install", value: "install", primary: true },
+    ]);
+  if (value === "install") {
+    try { await api("/api/install-engines", { engines: "airplay" }); } catch (err) { showError(err); }
+  }
+  return false;
+}
+
 async function selectGameWindow() {
+  if (!(await airplayReady())) return;
   try {
     // Wayland: the OS shows its own dialog, which this request waits for.
     if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source });
@@ -694,7 +729,9 @@ async function confirmGameWindow() {
   const value = $("window-list").value;
   if (!value) return;
   MiningCatUI.hideModal($("window-dialog"));
-  try { await gameRequest("/api/game/window", { source: G.source, id: Number(value) }); } catch (err) { showError(err); }
+  const body = { source: G.source, id: Number(value) };
+  if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
+  try { await gameRequest("/api/game/window", body); } catch (err) { showError(err); }
 }
 
 function selectGameArea(area) {
@@ -757,6 +794,7 @@ function setupGame() {
   $("window-refresh").addEventListener("click", () => loadWindowList().catch(showError));
   $("window-ok").addEventListener("click", confirmGameWindow);
   $("window-list").addEventListener("dblclick", confirmGameWindow);
+  $("window-list").addEventListener("change", suggestWindowAudio);
 }
 
 // ---------------------------------------------------------------- frequency lists
@@ -934,7 +972,7 @@ function handleEvent(id, ev) {
       break;
     case "done":
       if (ev.kind === "install") {
-        if (!replay) reloadOptions();
+        if (!replay) { reloadOptions(); refreshGame(); }
         break;
       }
       // On a replay, /api/state already gave the current subtitles (the output may have been cleared since).

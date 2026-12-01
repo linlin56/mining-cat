@@ -8,6 +8,8 @@ from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import BackendInfo, CaptureBackend, CaptureError, WindowInfo
+from miningcat.infrastructure.capture.webcam_audio import AudioInput
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.web import app as web_app
 from miningcat.interfaces.web import jobs as web_jobs
 from miningcat.interfaces.web.blueprints import game
@@ -110,30 +112,44 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert data["sources"] == [
-        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": False},
-        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True},
-    ]
+    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay"]
 
 
 def test_state_lists_windows_then_webcams_then_airplay(client, backend):
     data = client.get("/api/game/state").get_json()
+    airplay_installed = components.installed(components.AIRPLAY)
     assert data["sources"] == [
-        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "airplay": False, "records_audio": False},
-        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": False},
-        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True},
+        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "airplay": False, "records_audio": False,
+         "installed": True},
+        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": True,
+         "installed": True},
+        # a component: offered by the panel when it's missing
+        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True,
+         "installed": airplay_installed},
     ]
 
 
 def test_select_a_webcam(client, backend, monkeypatch):
     class FakeWebcam(FakeBackend):
         windows = [WindowInfo(0, "Capture box"), WindowInfo(1, "FaceTime")]
+        inputs = [AudioInput("MacBook Pro Microphone", "MacBook Pro Microphone"), AudioInput("Capture box Audio", "Capture box Audio")]
+        audio = None
+
+        def audio_inputs(self):
+            return self.inputs
+
+        def select_audio(self, input_id):
+            FakeWebcam.audio = input_id
 
     created = []
     monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: created.append(backend_id) or FakeWebcam())
     data = client.get("/api/game/windows?source=webcam").get_json()
-    assert data["windows"] == [{"id": 0, "label": "Capture box"}, {"id": 1, "label": "FaceTime"}]
-    data = post(client, "/api/game/window", {"source": "webcam", "id": 0}).get_json()
+    # each camera with the audio input that's probably its own: the capture card's, none for a webcam
+    assert data["windows"] == [{"id": 0, "label": "Capture box", "audio": "Capture box Audio"},
+                               {"id": 1, "label": "FaceTime", "audio": None}]
+    assert [i["id"] for i in data["audio_inputs"]] == ["MacBook Pro Microphone", "Capture box Audio"]
+    data = post(client, "/api/game/window", {"source": "webcam", "id": 0, "audio": "Capture box Audio"}).get_json()
+    assert FakeWebcam.audio == "Capture box Audio"
     assert data["settings"]["source"] == "webcam"
     assert data["settings"]["window_label"] == "Capture box"
     assert created == ["webcam", "webcam"]
@@ -252,7 +268,7 @@ def test_sources_tell_whether_they_record_the_sound(client, monkeypatch):
         BackendInfo(id="mac", label="macOS", platforms=("fake",), module="", class_name="", records_audio=True),
         capture.WEBCAM])
     sources = client.get("/api/game/state").get_json()["sources"]
-    assert [s["records_audio"] for s in sources] == [True, False]
+    assert [s["records_audio"] for s in sources] == [True, True]  # a webcam's: its capture card's sound
 
 
 def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):

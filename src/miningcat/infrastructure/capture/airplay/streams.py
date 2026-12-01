@@ -2,7 +2,6 @@
 as UxPlay's lib/raop_rtp_mirror.c, mirror_buffer.c and raop_buffer.c receive them. Decoded with PyAV (FFmpeg)."""
 import hashlib
 import struct
-from collections import deque
 
 import av
 import numpy as np
@@ -18,6 +17,9 @@ AUDIO_RATE = 44100
 _AAC_ELD_CONFIG = bytes.fromhex("f8e85000")
 _AUDIO_PAYLOAD_TYPE = 0x60
 _RTP_HEADER = 12
+_SEQUENCES = 2 ** 16
+# Packets waiting for a missing one before it's taken as lost: about 90 ms of sound (480 samples per packet).
+REORDER_PACKETS = 8
 
 
 class StreamError(ValueError):
@@ -96,38 +98,54 @@ def _annex_b_parameter_sets(avcc: bytes) -> bytes:
 
 class Audio:
     """The sound: RTP packets whose payload's whole 16-byte blocks are encrypted with AES-CBC (the IV starting over at
-    each packet). With "redundantAudio", each frame comes several times: only the first copy is kept."""
+    each packet). They come over UDP: put back in order, a lost one skipped once a few later ones wait. With
+    "redundantAudio", each frame comes several times: only the first copy is kept."""
 
     def __init__(self, key: bytes, iv: bytes):
         self._key, self._iv = key, iv
-        self._seen: deque[int] = deque(maxlen=64)
+        self._next: int | None = None       # sequence number of the next frame to decode
+        self._waiting: dict[int, bytes] = {}  # frames received ahead of it, by sequence number
         self._decoder = av.CodecContext.create("aac", "r")
         self._decoder.extradata = _AAC_ELD_CONFIG
         self._decoder.sample_rate = AUDIO_RATE
         self._decoder.layout = "stereo"
 
-    def frame(self, packet: bytes) -> bytes | None:
-        """A packet's AAC-ELD frame, decrypted. None for a copy already seen, or a packet that isn't sound."""
+    def frames(self, packet: bytes) -> list[bytes]:
+        """The AAC-ELD frames, decrypted, that this packet makes ready to decode, in order: none when it comes before
+        a missing one (or is a copy, or a late one, or isn't sound), several when it was the missing one."""
         if len(packet) <= _RTP_HEADER or packet[1] & 0x7F != _AUDIO_PAYLOAD_TYPE:
-            return None
+            return []
         sequence = struct.unpack(">H", packet[2:4])[0]
-        if sequence in self._seen:
-            return None
-        self._seen.append(sequence)
+        if self._next is None:
+            self._next = sequence
+        elif _ahead(self._next, sequence) >= _SEQUENCES // 2 or sequence in self._waiting:
+            return []  # before the next one: a copy already decoded, or too late
         payload = packet[_RTP_HEADER:]
         whole = len(payload) // 16 * 16
         decryptor = Cipher(algorithms.AES(self._key), modes.CBC(self._iv)).decryptor()
-        return decryptor.update(payload[:whole]) + payload[whole:]
+        self._waiting[sequence] = decryptor.update(payload[:whole]) + payload[whole:]
+        ready = []
+        while self._waiting:
+            if self._next in self._waiting:
+                ready.append(self._waiting.pop(self._next))
+                self._next = (self._next + 1) % _SEQUENCES
+            elif len(self._waiting) > REORDER_PACKETS:
+                self._next = min(self._waiting, key=lambda s: _ahead(self._next, s))  # the missing one is lost
+            else:
+                break
+        return ready
 
     def decode(self, packet: bytes) -> np.ndarray | None:
-        """A packet's sound, as float32 samples, shape (2, n). None when there's none."""
-        frame = self.frame(packet)
-        if frame is None:
-            return None
-        try:
-            decoded = self._decoder.decode(av.Packet(frame))
-        except av.error.FFmpegError:
-            return None
-        if not decoded:
-            return None
-        return np.concatenate([f.to_ndarray() for f in decoded], axis=1)
+        """The sound this packet makes ready (see frames()), as float32 samples, shape (2, n). None when there's none."""
+        chunks = []
+        for frame in self.frames(packet):
+            try:
+                chunks += [f.to_ndarray() for f in self._decoder.decode(av.Packet(frame))]
+            except av.error.FFmpegError:
+                pass  # a damaged frame: the next ones decode
+        return np.concatenate(chunks, axis=1) if chunks else None
+
+
+def _ahead(start: int, sequence: int) -> int:
+    """How far `sequence` is after `start`, RTP's 16-bit sequence numbers wrapping around."""
+    return (sequence - start) % _SEQUENCES

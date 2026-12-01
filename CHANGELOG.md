@@ -5,6 +5,8 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **The line's voice on the video game cards.** MiningCat records the sound of what it captures (a window on macOS, a capture card's audio input, an iPhone or iPad) and gives each card the voice of its line, to adjust on a waveform. **▶** plays a line again in the page.
+- **iPhone and iPad.** The video game source receives an iPhone's or iPad's screen mirroring with AirPlay, its sound with it. The AirPlay receiver is a component, offered when the source is picked.
 
 ### Changed
 

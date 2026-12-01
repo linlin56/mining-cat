@@ -1010,7 +1010,7 @@ async function loadComponents() {
     ? `PyTorch is installed (${pytorch.installed === "cuda" ? "NVIDIA GPU" : pytorch.installed === "cpu" ? "CPU" : "this Mac's"} build).`
     : "PyTorch comes with the first component needing it" +
       (pytorch.nvidia ? ": with an NVIDIA GPU, its CUDA build is much faster (about 3 GB), the CPU one is lighter (about 300 MB)." : ".");
-  for (const group of ["speech", "ocr"]) {
+  for (const group of ["speech", "ocr", "capture"]) {
     $(`components-${group}`).replaceChildren(...data.components.filter((c) => c.group === group).map(componentRow));
   }
   renderOcrEngines(data.ocr);

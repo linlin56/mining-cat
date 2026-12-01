@@ -12,7 +12,7 @@ from PIL import Image
 
 from miningcat.config.paths import paths
 from miningcat.config.runtime import SRC_DIR, module_command
-from miningcat.infrastructure.capture.airplay.service import HOST, NAME, PORT
+from miningcat.infrastructure.capture.airplay import HOST, NAME, PORT
 from miningcat.infrastructure.capture.audio import AudioRecorder
 from miningcat.infrastructure.capture.base import CaptureBackend, CaptureError, WindowInfo
 
@@ -44,6 +44,11 @@ def ensure_service() -> dict:
     current = status()
     if current is not None:
         return current
+    from miningcat.infrastructure.system import components
+
+    if not components.installed(components.AIRPLAY):
+        raise CaptureError("The AirPlay receiver isn't installed: install it from Settings › Components "
+                           "(or with `make install-airplay`).")
     if _service is None or _service.poll() is not None:
         log = paths.output / "airplay.log"
         log.parent.mkdir(parents=True, exist_ok=True)

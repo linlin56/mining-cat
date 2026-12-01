@@ -124,6 +124,7 @@ function connect() {
     else if (data.type === "audio" && G.audio.has(data.id)) G.audio.set(data.id, data);
     else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
     else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
+    else if (data.type === "silent") notice(`No sound: ${data.reason}`);
   };
   socket.onclose = () => {
     setStatus("capture stopped - waiting for it to start again");

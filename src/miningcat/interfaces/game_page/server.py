@@ -34,6 +34,7 @@ _SCREENSHOT_MAX_DIM = 1600
 _ERROR_BACKOFF_S = 3.0
 # How often the clips of the lines that are over are cut (see CaptureAudio.due()).
 _AUDIO_CUT_INTERVAL_S = 1.0
+SILENT_REASON = "the line's recording is silent (is the sound input muted?)"
 
 
 def encode_screenshot(image: Image.Image) -> str:
@@ -129,9 +130,18 @@ async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict
     if audio is not None:
         for info in audio.add(payload["id"], result.at, result.appeared):
             if info is not None:
-                await app[HUB_KEY].audio(info)
+                await tell_audio(app, info)
     print(f"[capture] {payload['ms']} ms - {result.text[:60]}", flush=True)
     return payload, ""
+
+
+# The clip of a capture's line, once cut. A silent one is said like a skipped capture: else the cards have no sound,
+# without anything telling why (a muted microphone records zeros).
+async def tell_audio(app: web.Application, info: dict) -> None:
+    if info.pop("silent", False):
+        print(f"[capture] no sound: {SILENT_REASON}", flush=True)
+        await app[HUB_KEY].notice({"type": "silent", "reason": SILENT_REASON})
+    await app[HUB_KEY].audio(info)
 
 
 async def _auto_capture_loop(app: web.Application) -> None:
@@ -159,7 +169,7 @@ async def _audio_cut_loop(app: web.Application) -> None:
         for capture_id in audio.due():
             info = audio.cut(capture_id)
             if info is not None:
-                await app[HUB_KEY].audio(info)
+                await tell_audio(app, info)
 
 
 async def _audio_cut_ctx(app: web.Application):
@@ -233,7 +243,7 @@ async def handle_audio_info(request: web.Request) -> web.Response:
     info = audio.cut(request.match_info["id"]) if audio is not None else None
     if info is None:
         return web.json_response({"error": "This capture has no sound (any more)."}, status=404)
-    await request.app[HUB_KEY].audio(info)
+    await tell_audio(request.app, info)
     return web.json_response(info)
 
 

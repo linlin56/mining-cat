@@ -119,3 +119,22 @@ def test_wav_of_a_span(ring, clock):
         assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()) == (1, 2, RATE, RATE)
     with wave.open(io.BytesIO(audio.wav("1", 1.5, 99))) as wav:
         assert wav.getnframes() == RATE // 2  # up to the clip's end
+
+
+def test_a_silent_line_is_told_once_it_is_over(ring, clock):
+    audio = CaptureAudio(ring)
+    _play(ring, clock, 1)
+    audio.add("1", at=clock.now, appeared=False)
+    _play(ring, clock, 2)
+    assert "silent" not in audio.cut("1")      # still being said: it may come
+    _play(ring, clock, capture_audio.AFTER_S)
+    assert audio.cut("1")["silent"] is True
+    assert "silent" not in audio.cut("1")      # told once
+
+
+def test_a_line_with_sound_is_not_silent(ring, clock):
+    audio = CaptureAudio(ring)
+    _play(ring, clock, 1, 0.01)               # quiet, but there
+    audio.add("1", at=clock.now, appeared=False)
+    _play(ring, clock, capture_audio.AFTER_S + 1)
+    assert "silent" not in audio.cut("1")

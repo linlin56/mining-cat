@@ -91,7 +91,8 @@ async def serve() -> None:
     await runner.setup()
     await web.TCPSite(runner, HOST, PORT).start()
     advertiser = Advertiser(NAME, port, receiver.identity)
-    advertiser.start()
+    # In a thread: zeroconf's blocking calls, made from this loop, would wait on it (zeroconf joins the running loop).
+    await asyncio.to_thread(advertiser.start)
     log(f"Ready: on the phone, Control Center > Screen Mirroring > {NAME} (port {port})")
 
     stopped = asyncio.Event()
@@ -99,7 +100,7 @@ async def serve() -> None:
     try:
         await stopped.wait()
     finally:
-        advertiser.close()
+        await asyncio.to_thread(advertiser.close)
         player.close()
         await receiver.close()
         await runner.cleanup()

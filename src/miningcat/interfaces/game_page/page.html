@@ -211,6 +211,7 @@ function connect() {
     else if (data.type === "audio" && clips.has(data.id)) clips.set(data.id, data);
     else if (data.type === "skipped") notice(`nothing captured: ${data.reason}`);
     else if (data.type === "failed") notice(`capture failed: ${data.reason}`);
+    else if (data.type === "silent") notice(`no sound: ${data.reason}`);
   };
 
   ws.onclose = () => {

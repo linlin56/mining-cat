@@ -107,6 +107,24 @@ def test_capture_ids_and_their_line_audio():
     _run(session, check, audio=audio)
 
 
+def test_a_silent_line_is_told_to_the_open_tabs(capsys):
+    audio = FakeAudio()
+    audio.cut = lambda capture_id: {"id": capture_id, "duration": 20.0, "start": 15.0, "end": 17.0, "silent": True}
+
+    async def check(client, app):
+        ws = await client.ws_connect("/ws")
+        await client.post("/capture")
+        first = await ws.receive_json()
+        await client.post("/capture")
+        await ws.receive_json()
+        # said like a skipped capture, not kept in the clip's info
+        assert await ws.receive_json() == {"type": "silent", "reason": server.SILENT_REASON}
+        assert await ws.receive_json() == {"type": "audio", "id": first["id"], "duration": 20.0, "start": 15.0, "end": 17.0}
+        await ws.close()
+    _run(FakeSession(_result("一"), _result("二")), check, audio=audio)
+    assert f"no sound: {server.SILENT_REASON}" in capsys.readouterr().out
+
+
 def test_without_sound_captures_have_no_audio():
     async def check(client, _app):
         ws = await client.ws_connect("/ws")

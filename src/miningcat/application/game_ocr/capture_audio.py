@@ -14,6 +14,8 @@ BEFORE_S = 15.0
 AFTER_S = 15.0
 # The page replays the last 20 captures: older ones lose their sound.
 KEEP = 20
+# A clip never louder than this (-80 dBFS) has no sound at all: a muted input sends zeros, a quiet microphone more.
+SILENT_PEAK = 1e-4
 
 
 @dataclass
@@ -59,19 +61,23 @@ class CaptureAudio:
     def cut(self, capture_id: str) -> dict | None:
         """Cuts the capture's clip out of the ring, and tells it: {id, duration, start, end}, the line's span in the clip
         (s). A clip whose line isn't over yet (a card is being made while it's said) ends now, and is cut again, longer,
-        on the next calls. None for a capture too old, unknown, or without any sound."""
+        on the next calls. None for a capture too old, unknown, or without any sound.
+        "silent": true too, once, when the line is over and its whole clip is silent (a muted input...)."""
         clip = self._clips.get(capture_id)
         if clip is None:
             return None
+        silent = False
         if not clip.over:
             clip.read_to = min(clip.end, self._ring.now())
             clip.start, clip.samples = self._ring.read(clip.at - BEFORE_S, clip.read_to)
             duration = len(clip.samples) / self._ring.rate
             clip.span = line_span(voiced_spans(clip.samples, self._ring.rate), clip.at - clip.start, clip.appeared, duration)
+            silent = clip.over and not np.any(np.abs(clip.samples) > SILENT_PEAK)
         if not len(clip.samples):
             return None
-        return {"id": capture_id, "duration": round(len(clip.samples) / self._ring.rate, 3),
+        info = {"id": capture_id, "duration": round(len(clip.samples) / self._ring.rate, 3),
                 "start": round(clip.span[0], 3), "end": round(clip.span[1], 3)}
+        return {**info, "silent": True} if silent else info
 
     def wav(self, capture_id: str, start: float, end: float) -> bytes | None:
         """A span of the capture's clip (s, from its start) as 16-bit WAV. None for a capture too old, or unknown."""

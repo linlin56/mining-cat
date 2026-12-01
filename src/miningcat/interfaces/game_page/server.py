@@ -73,6 +73,10 @@ class Hub:
                 payload["audio"] = info
         await self._send_all({"type": "audio", **info})
 
+    # A message for the open tabs only, not replayed to the ones opened later (a capture asked for that gave nothing).
+    async def notice(self, payload: dict) -> None:
+        await self._send_all(payload)
+
     async def clear(self) -> None:
         self.history = []
         await self._send_all({"type": "clear"})
@@ -105,8 +109,19 @@ IDS_KEY = web.AppKey("ids", object)
 async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict | None, str]:
     session: GameOcrSession = app[SESSION_KEY]
     loop = asyncio.get_running_loop()
-    result, reason = await loop.run_in_executor(app[EXECUTOR_KEY], session.capture, force)
+    try:
+        result, reason = await loop.run_in_executor(app[EXECUTOR_KEY], session.capture, force)
+    except CaptureError as exc:
+        if force:
+            print(f"[capture] failed: {exc}", flush=True)
+            await app[HUB_KEY].notice({"type": "failed", "reason": str(exc)})
+        raise
     if result is None:
+        # Asked for (the capture key, the page's button): said in the log and the page, else it looks like nothing
+        # happened. Continuous capture skips most looks at the text area, silently.
+        if force:
+            print(f"[capture] skipped: {reason}", flush=True)
+            await app[HUB_KEY].notice({"type": "skipped", "reason": reason})
         return None, reason
     audio: CaptureAudio | None = app[AUDIO_KEY]
     payload = build_payload(result, next(app[IDS_KEY]), audio is not None)
@@ -176,12 +191,8 @@ async def _hotkey_ctx(app: web.Application):
 
     def report(future) -> None:
         exc = future.exception()
-        if exc is not None:
+        if exc is not None and not isinstance(exc, CaptureError):  # a CaptureError is told already
             print(f"[capture] failed: {exc}", flush=True)
-        else:
-            payload, reason = future.result()
-            if payload is None:
-                print(f"[capture] skipped: {reason}", flush=True)
 
     # Called from the hotkey's own thread.
     def on_press() -> None:
@@ -203,7 +214,6 @@ async def handle_capture(request: web.Request) -> web.Response:
     try:
         payload, reason = await capture_and_broadcast(request.app, force=True)
     except CaptureError as exc:
-        print(f"[capture] failed: {exc}", flush=True)
         return web.json_response({"error": str(exc)}, status=500)
     if payload is None:
         return web.json_response({"skipped": reason})

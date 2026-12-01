@@ -174,9 +174,14 @@ def test_manual_capture_broadcasts_to_websocket_and_keeps_history():
 
 
 def test_manual_capture_reports_skipped_reason():
-    async def check(client, _app):
+    async def check(client, app):
+        ws = await client.ws_connect("/ws")
         response = await client.post("/capture")
         assert await response.json() == {"skipped": "no text detected"}
+        # the page's button can't read the answer: the open tabs are told, and the log
+        assert await ws.receive_json() == {"type": "skipped", "reason": "no text detected"}
+        assert app[server.HUB_KEY].history == []  # not replayed to the tabs opened later
+        await ws.close()
     _run(FakeSession((None, "no text detected")), check)
 
 
@@ -185,6 +190,15 @@ def test_manual_capture_error_returns_500():
         response = await client.post("/capture")
         assert response.status == 500
         assert await response.json() == {"error": "window gone"}
+    _run(FakeSession(CaptureError("window gone")), check)
+
+
+def test_a_failed_capture_is_told_to_the_open_tabs():
+    async def check(client, _app):
+        ws = await client.ws_connect("/ws")
+        await client.post("/capture")
+        assert await ws.receive_json() == {"type": "failed", "reason": "window gone"}
+        await ws.close()
     _run(FakeSession(CaptureError("window gone")), check)
 
 

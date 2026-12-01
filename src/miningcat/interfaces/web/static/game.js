@@ -17,12 +17,22 @@ const G = {
   lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
   player: null,           // the <audio> playing a line again
   colourTimer: null,
+  noticeTimer: null,
 };
 
 function setStatus(text, live = false) {
+  clearTimeout(G.noticeTimer);
   $("status").textContent = text;
   $("status").classList.toggle("text-success", live);
   $("status").classList.toggle("text-body-secondary", !live);
+  $("status").classList.remove("text-warning-emphasis");
+}
+
+// A capture asked for gave nothing (no text in the text area...): said for a few seconds, then "listening" again.
+function notice(text) {
+  setStatus(text);
+  $("status").classList.add("text-warning-emphasis");
+  G.noticeTimer = setTimeout(() => setStatus("listening", true), 5000);
 }
 
 function resetFeed() {
@@ -112,6 +122,8 @@ function connect() {
     if (data.type === "clear") resetFeed();
     else if (data.type === "capture") addCapture(data);
     else if (data.type === "audio" && G.audio.has(data.id)) G.audio.set(data.id, data);
+    else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
+    else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
   };
   socket.onclose = () => {
     setStatus("capture stopped - waiting for it to start again");

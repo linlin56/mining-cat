@@ -1,7 +1,10 @@
 import asyncio
 import base64
 import io
+import itertools
+import math
 import time
+import uuid
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -9,6 +12,7 @@ from pathlib import Path
 from aiohttp import WSMsgType, web
 from PIL import Image
 
+from miningcat.application.game_ocr.capture_audio import CaptureAudio
 from miningcat.application.game_ocr.session import CaptureResult, GameOcrSession
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureError
@@ -28,6 +32,9 @@ _HISTORY_REPLAY = 20
 _SCREENSHOT_MAX_DIM = 1600
 # After a capture error (window closed, permission revoked...), wait longer before retrying, to avoid flooding the log.
 _ERROR_BACKOFF_S = 3.0
+# How often the clips of the lines that are over are cut (see CaptureAudio.due()).
+_AUDIO_CUT_INTERVAL_S = 1.0
+SILENT_REASON = "the line's recording is silent (is the sound input muted?)"
 
 
 def encode_screenshot(image: Image.Image) -> str:
@@ -38,9 +45,12 @@ def encode_screenshot(image: Image.Image) -> str:
     return "data:image/webp;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def build_payload(result: CaptureResult) -> dict:
+# `audio`: the capture's line is being recorded; its clip is told later by an "audio" message (see Hub.audio()).
+def build_payload(result: CaptureResult, capture_id: str = "", audio: bool = False) -> dict:
     return {
         "type": "capture",
+        "id": capture_id,
+        "audio": audio,
         "text": result.text,
         "image": encode_screenshot(result.screenshot),
         "ts": time.strftime("%H:%M:%S"),
@@ -55,6 +65,17 @@ class Hub:
 
     async def broadcast(self, payload: dict) -> None:
         self.history = (self.history + [payload])[-_HISTORY_MAX:]
+        await self._send_all(payload)
+
+    # The clip of a capture's line, once cut: kept in the capture's payload too, for the tabs opened later.
+    async def audio(self, info: dict) -> None:
+        for payload in self.history:
+            if payload.get("id") == info["id"]:
+                payload["audio"] = info
+        await self._send_all({"type": "audio", **info})
+
+    # A message for the open tabs only, not replayed to the ones opened later (a capture asked for that gave nothing).
+    async def notice(self, payload: dict) -> None:
         await self._send_all(payload)
 
     async def clear(self) -> None:
@@ -80,19 +101,47 @@ AUTO_KEY = web.AppKey("auto", bool)
 HOTKEY_KEY = web.AppKey("hotkey", object)  # Hotkey | None
 PORT_KEY = web.AppKey("port", int)
 INTERVAL_KEY = web.AppKey("interval", float)
+AUDIO_KEY = web.AppKey("audio", object)  # CaptureAudio | None
+# The captures' ids: unique across runs too, as a page left open keeps the captures of the previous run.
+IDS_KEY = web.AppKey("ids", object)
 
 
 # Captures in the single-thread executor (backends and OCR engines aren't thread-safe), then pushes the result to every tab.
 async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict | None, str]:
     session: GameOcrSession = app[SESSION_KEY]
     loop = asyncio.get_running_loop()
-    result, reason = await loop.run_in_executor(app[EXECUTOR_KEY], session.capture, force)
+    try:
+        result, reason = await loop.run_in_executor(app[EXECUTOR_KEY], session.capture, force)
+    except CaptureError as exc:
+        if force:
+            print(f"[capture] failed: {exc}", flush=True)
+            await app[HUB_KEY].notice({"type": "failed", "reason": str(exc)})
+        raise
     if result is None:
+        # Asked for (the capture key, the page's button): said in the log and the page, else it looks like nothing
+        # happened. Continuous capture skips most looks at the text area, silently.
+        if force:
+            print(f"[capture] skipped: {reason}", flush=True)
+            await app[HUB_KEY].notice({"type": "skipped", "reason": reason})
         return None, reason
-    payload = build_payload(result)
+    audio: CaptureAudio | None = app[AUDIO_KEY]
+    payload = build_payload(result, next(app[IDS_KEY]), audio is not None)
     await app[HUB_KEY].broadcast(payload)
+    if audio is not None:
+        for info in audio.add(payload["id"], result.at, result.appeared):
+            if info is not None:
+                await tell_audio(app, info)
     print(f"[capture] {payload['ms']} ms - {result.text[:60]}", flush=True)
     return payload, ""
+
+
+# The clip of a capture's line, once cut. A silent one is said like a skipped capture: else the cards have no sound,
+# without anything telling why (a muted microphone records zeros).
+async def tell_audio(app: web.Application, info: dict) -> None:
+    if info.pop("silent", False):
+        print(f"[capture] no sound: {SILENT_REASON}", flush=True)
+        await app[HUB_KEY].notice({"type": "silent", "reason": SILENT_REASON})
+    await app[HUB_KEY].audio(info)
 
 
 async def _auto_capture_loop(app: web.Application) -> None:
@@ -111,6 +160,26 @@ async def _auto_capture_loop(app: web.Application) -> None:
                 last_error = str(exc)
             delay = max(interval, _ERROR_BACKOFF_S)
         await asyncio.sleep(delay)
+
+
+async def _audio_cut_loop(app: web.Application) -> None:
+    audio: CaptureAudio = app[AUDIO_KEY]
+    while True:
+        await asyncio.sleep(_AUDIO_CUT_INTERVAL_S)
+        for capture_id in audio.due():
+            info = audio.cut(capture_id)
+            if info is not None:
+                await tell_audio(app, info)
+
+
+async def _audio_cut_ctx(app: web.Application):
+    task = asyncio.create_task(_audio_cut_loop(app))
+    yield
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
 
 
 async def _auto_capture_ctx(app: web.Application):
@@ -132,12 +201,8 @@ async def _hotkey_ctx(app: web.Application):
 
     def report(future) -> None:
         exc = future.exception()
-        if exc is not None:
+        if exc is not None and not isinstance(exc, CaptureError):  # a CaptureError is told already
             print(f"[capture] failed: {exc}", flush=True)
-        else:
-            payload, reason = future.result()
-            if payload is None:
-                print(f"[capture] skipped: {reason}", flush=True)
 
     # Called from the hotkey's own thread.
     def on_press() -> None:
@@ -159,7 +224,6 @@ async def handle_capture(request: web.Request) -> web.Response:
     try:
         payload, reason = await capture_and_broadcast(request.app, force=True)
     except CaptureError as exc:
-        print(f"[capture] failed: {exc}", flush=True)
         return web.json_response({"error": str(exc)}, status=500)
     if payload is None:
         return web.json_response({"skipped": reason})
@@ -170,6 +234,32 @@ async def handle_clear(request: web.Request) -> web.Response:
     request.app[SESSION_KEY].forget_last_text()
     await request.app[HUB_KEY].clear()
     return web.json_response({"ok": True})
+
+
+# The clip of a capture's line, cut now if its line isn't over yet (a word of it was looked up: a card is coming).
+# Asked for by MiningCat's server (blueprints/game.py), not by the page.
+async def handle_audio_info(request: web.Request) -> web.Response:
+    audio: CaptureAudio | None = request.app[AUDIO_KEY]
+    info = audio.cut(request.match_info["id"]) if audio is not None else None
+    if info is None:
+        return web.json_response({"error": "This capture has no sound (any more)."}, status=404)
+    await tell_audio(request.app, info)
+    return web.json_response(info)
+
+
+# A span of a capture's clip as WAV: ?start=&end= in seconds from the clip's start.
+async def handle_audio(request: web.Request) -> web.Response:
+    audio: CaptureAudio | None = request.app[AUDIO_KEY]
+    try:
+        start, end = float(request.query["start"]), float(request.query["end"])
+    except (KeyError, ValueError):
+        return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
+    if not (math.isfinite(start) and math.isfinite(end)):
+        return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
+    data = audio.wav(request.match_info["id"], start, end) if audio is not None else None
+    if data is None:
+        return web.json_response({"error": "This capture has no sound (any more)."}, status=404)
+    return web.Response(body=data, content_type="audio/wav")
 
 
 async def handle_ws(request: web.Request) -> web.WebSocketResponse:
@@ -209,6 +299,7 @@ def create_app(
     interval: float = DEFAULT_INTERVAL_S,
     hotkey: Hotkey | None = None,
     port: int = DEFAULT_PORT,
+    audio: CaptureAudio | None = None,
 ) -> web.Application:
     app = web.Application()
     app[SESSION_KEY] = session
@@ -219,12 +310,19 @@ def create_app(
     app[INTERVAL_KEY] = interval
     app[HOTKEY_KEY] = hotkey
     app[PORT_KEY] = port
+    app[AUDIO_KEY] = audio
+    run = uuid.uuid4().hex[:8]
+    app[IDS_KEY] = (f"{run}-{n}" for n in itertools.count(1))
     app.router.add_get("/", handle_index)
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
     app.router.add_get("/ws", handle_ws)
     app.router.add_post("/capture", handle_capture)
     app.router.add_post("/clear", handle_clear)
+    app.router.add_post("/audio/{id}", handle_audio_info)
+    app.router.add_get("/audio/{id}.wav", handle_audio)
+    if audio is not None:
+        app.cleanup_ctx.append(_audio_cut_ctx)
     if auto:
         app.cleanup_ctx.append(_auto_capture_ctx)
     if hotkey is not None:

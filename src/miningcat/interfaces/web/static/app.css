@@ -74,10 +74,24 @@ textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
 
 /* The capture's time is drawn by CSS: not text, so that it's neither coloured nor looked up */
 .mc-capture-meta::before { content: attr(data-meta); }
-.mc-capture-shot { opacity: 0.55; transition: opacity 0.2s; }
-.mc-capture-shot:hover { opacity: 1; }
+/* A capture is a card: the line carries it, the screenshot is a thumbnail of the same size whatever its shape (a phone in
+   portrait, a console's 16:9), opened wide above the line by a click. */
+.mc-capture-body { display: flex; align-items: flex-start; gap: 1rem; }
+.mc-capture-body .mc-text { flex: 1; min-width: 0; }
+.mc-capture-thumb {
+  flex: none; width: 9rem; height: 6rem; padding: 0; border: 0; overflow: hidden;
+  background: #000; cursor: zoom-in;
+}
+.mc-capture-shot { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0.6; transition: opacity 0.2s; }
+.mc-capture:hover .mc-capture-shot, .mc-capture.open .mc-capture-shot { opacity: 1; }
+.mc-capture.open .mc-capture-body { flex-direction: column; }
+.mc-capture.open .mc-capture-thumb { width: 100%; height: auto; background: none; cursor: zoom-out; }
+.mc-capture.open .mc-capture-shot { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; }
+@media (max-width: 575.98px) {
+  .mc-capture-thumb { width: 5.5rem; height: 4rem; }
+}
 /* Recommended captures (i+1): every word known but one new word */
-.mc-capture.i1 { box-shadow: inset 3px 0 var(--bs-success); padding-left: 0.75rem; }
+.mc-capture.i1 { box-shadow: inset 3px 0 var(--bs-success), var(--bs-box-shadow-sm); }
 .mc-capture.i1 .mc-capture-meta::after { content: " · i+1"; color: var(--bs-success-text-emphasis); font-weight: 600; }
 
 /* The vocabulary goal on the home page (home.js): its bar, its charts and their tooltip. */

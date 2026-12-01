@@ -158,7 +158,7 @@ python -m miningcat update [--check]
 
 ## `game`
 
-Video game / screen share OCR: captures a window (or a webcam / capture card), reads its text area with OCR, and pushes the screenshot + text to a local web page. See [Video games & screen share](video-game.md) for the details.
+Video game / screen share OCR: captures a window (or a webcam / capture card, or an iPhone / iPad mirrored with AirPlay, chosen in the GUI), reads its text area with OCR, and pushes the screenshot + text to a local web page. See [Video games & screen share](video-game.md) for the details.
 
 ```bash
 python -m miningcat game setup [options]   # 1. pick the window, then draw the screenshot and text areas
@@ -169,7 +169,7 @@ The selection is saved in `sources/game_ocr.json`, so `setup` is only needed onc
 
 ### `game setup`
 
-Asks for the window (GNOME's sharing dialog on Linux, a numbered list on macOS and Windows) or, with `--webcam`, the camera (a numbered list), then opens two pages in your browser, one after the other, to draw the screenshot area and the text area.
+Asks for the window (GNOME's sharing dialog on Linux, a numbered list on macOS and Windows) or, with `--webcam`, the camera (a numbered list: its sound is the capture card's audio input, found by MiningCat, see [The capture card's sound](video-game.md#the-capture-cards-sound)), then opens two pages in your browser, one after the other, to draw the screenshot area and the text area.
 
 | Option         | Description                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------------------- |
@@ -190,7 +190,18 @@ Serves the page on <http://127.0.0.1:6677/> and opens it in the browser. Capture
 | `--continuous`       |               | Capture whenever the text changes, instead of with the capture key                  |
 | `--interval`         | `0.5`         | Seconds between two looks at the text area, in continuous mode                      |
 | `--keep-line-breaks` |               | Keep the text's line breaks instead of joining the lines of the dialog box          |
+| `--no-audio`         |               | Don't record the sound (a window's on macOS, a capture card's, a phone's), for the lines' audio on the cards |
 | `--no-browser`       |               | Don't open the page in the browser                                                  |
+
+## `airplay`
+
+The AirPlay receiver of the **iPhone / iPad (AirPlay)** capture source (see [iPhone or iPad](video-game.md#iphone-or-ipad-airplay)): MiningCat starts it by itself when that source is picked, and it runs as long as MiningCat does. It needs the AirPlay component (`make install-airplay`).
+
+```bash
+python -m miningcat airplay   # until Ctrl+D (its standard input closing)
+```
+
+It announces **MiningCat** on the network, receives the mirroring on port 7100 (its streams on 7101 to 7104), and gives the screen and sound to MiningCat's processes on <http://127.0.0.1:7110/>.
 
 ## Language ids
 

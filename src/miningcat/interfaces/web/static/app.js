@@ -583,13 +583,32 @@ const GAME_AREAS = {
 };
 
 // Server-side state of the capture panel: {supported, backend_label, sources, hotkeys, page_url, running, settings}.
-// `source` is the capture source picked in the panel (a window backend, or the webcams): the saved selection only counts
-// while it's the same source.
+// `source` is the capture source picked in the panel (a window backend, the webcams, or a phone mirroring with AirPlay):
+// the saved selection only counts while it's the same source.
 const G = { info: null, busy: false, windows: [], source: null };
 
-function isWebcamSource() {
+// What the panel's picker selects, by source kind.
+const SOURCE_KINDS = {
+  window: { button: "Select window…", icon: "bi-window", none: "No window selected", title: "Select the game window",
+    hint: "Pick the window to capture (it must be open, and not minimized):" },
+  webcam: { button: "Select camera…", icon: "bi-camera-video", none: "No camera selected", title: "Select the camera",
+    hint: "Pick the webcam or capture card to capture (it must be plugged in):" },
+  airplay: { button: "Select device…", icon: "bi-phone", none: "No device selected", title: "Select the phone or tablet",
+    hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:" },
+};
+
+// The "Record the sound" checkbox, by source kind: a camera's sound comes from the audio input chosen with it.
+function audioLabel(kind, settings, selected) {
+  const why = " (the lines' voice on the cards)";
+  if (kind === SOURCE_KINDS.airplay) return `Record the sound of the phone or tablet${why}`;
+  if (kind !== SOURCE_KINDS.webcam) return `Record the sound of the window${why}`;
+  if (selected && settings.audio_input) return `Record the sound of “${settings.audio_input}”${why}`;
+  return "Record the sound: no sound input chosen with the camera (Select camera… to pick one)";
+}
+
+function sourceKind() {
   const source = G.info && G.info.sources.find((s) => s.id === G.source);
-  return !!(source && source.webcam);
+  return SOURCE_KINDS[source && source.webcam ? "webcam" : source && source.airplay ? "airplay" : "window"];
 }
 
 function setLabel(el, text, selected) {
@@ -610,11 +629,11 @@ function renderGame() {
     G.source = info.sources.some((x) => x.id === s.source) ? s.source : (info.sources[0] || {}).id || null;
   }
   source.value = G.source || "";
-  const webcam = isWebcamSource();
-  $("game-window-text").textContent = webcam ? "Select camera…" : "Select window…";
-  $("game-window-icon").className = `bi ${webcam ? "bi-camera-video" : "bi-window"}`;
+  const kind = sourceKind();
+  $("game-window-text").textContent = kind.button;
+  $("game-window-icon").className = `bi ${kind.icon}`;
   const selected = s.has_window && s.source === G.source;
-  const none = webcam ? "No camera selected" : "No window selected";
+  const none = kind.none;
   setLabel($("game-window-label"), selected ? s.window_label || none : none, selected);
   setLabel($("game-screenshot-label"), selected && s.screenshot_region ? "Selected" : (selected ? "Whole capture" : "Not selected"), selected && !!s.screenshot_region);
   setLabel($("game-text-label"), selected && s.text_region ? "Selected" : "Not selected", selected && !!s.text_region);
@@ -624,6 +643,9 @@ function renderGame() {
   $("game-screenshot-btn").disabled = !(idle && selected);
   $("game-text-btn").disabled = !(idle && selected);
   $("game-continuous").checked = s.continuous;
+  $("game-audio-row").hidden = !(info.sources.find((x) => x.id === G.source) || {}).records_audio;
+  $("game-audio").checked = s.record_audio;
+  $("game-audio-label").textContent = audioLabel(kind, s, selected);
   const hotkey = $("game-hotkey");
   if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, s.hotkey);
   hotkey.value = s.hotkey;
@@ -661,22 +683,45 @@ async function gameRequest(path, body) {
 }
 
 async function loadWindowList() {
-  const { system_picker, windows } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
+  const { system_picker, windows, audio_inputs } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
   G.windows = windows;
   $("window-list").replaceChildren(...windows.map((w) => new Option(w.label, String(w.id))));
+  // Cameras: the audio input of their sound, the capture card's own picked when a camera is.
+  $("window-audio-row").hidden = !audio_inputs;
+  $("window-audio").replaceChildren(new Option("No sound", ""), ...(audio_inputs || []).map((i) => new Option(i.label, i.id)));
   return system_picker;
 }
 
+function suggestWindowAudio() {
+  const window_ = G.windows.find((w) => String(w.id) === $("window-list").value);
+  if (window_ && "audio" in window_) $("window-audio").value = window_.audio || "";
+}
+
+// The AirPlay receiver isn't in the downloaded MiningCat (a component): offered before its device is picked.
+async function airplayReady() {
+  const source = G.info.sources.find((s) => s.id === G.source);
+  if (!source || source.installed !== false) return true;
+  const value = await chooseDialog("Install the AirPlay receiver?",
+    "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
+    "yet (about 45 MB; you can also install it from Settings › Components).", [
+      { label: "Not now", value: "" },
+      { label: "Install", value: "install", primary: true },
+    ]);
+  if (value === "install") {
+    try { await api("/api/install-engines", { engines: "airplay" }); } catch (err) { showError(err); }
+  }
+  return false;
+}
+
 async function selectGameWindow() {
+  if (!(await airplayReady())) return;
   try {
     // Wayland: the OS shows its own dialog, which this request waits for.
     if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source });
   } catch (err) { return showError(err); }
-  const webcam = isWebcamSource();
-  $("window-title").textContent = webcam ? "Select the camera" : "Select the game window";
-  $("window-hint").textContent = webcam
-    ? "Pick the webcam or capture card to capture (it must be plugged in):"
-    : "Pick the window to capture (it must be open, and not minimized):";
+  const kind = sourceKind();
+  $("window-title").textContent = kind.title;
+  $("window-hint").textContent = kind.hint;
   MiningCatUI.showModal($("window-dialog"));
 }
 
@@ -684,7 +729,9 @@ async function confirmGameWindow() {
   const value = $("window-list").value;
   if (!value) return;
   MiningCatUI.hideModal($("window-dialog"));
-  try { await gameRequest("/api/game/window", { source: G.source, id: Number(value) }); } catch (err) { showError(err); }
+  const body = { source: G.source, id: Number(value) };
+  if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
+  try { await gameRequest("/api/game/window", body); } catch (err) { showError(err); }
 }
 
 function selectGameArea(area) {
@@ -740,12 +787,14 @@ function setupGame() {
   $("game-text-btn").addEventListener("click", () => selectGameArea("text"));
   $("game-hotkey").addEventListener("change", (e) => setGameTrigger({ hotkey: e.target.value }));
   $("game-continuous").addEventListener("change", (e) => setGameTrigger({ continuous: e.target.checked }));
+  $("game-audio").addEventListener("change", (e) => setGameTrigger({ record_audio: e.target.checked }));
   $("game-source-name").addEventListener("change", setGameSourceName);
   $("game-start").addEventListener("click", toggleGame);
   $("game-page").addEventListener("click", () => window.open("/game/", "miningcat-game"));
   $("window-refresh").addEventListener("click", () => loadWindowList().catch(showError));
   $("window-ok").addEventListener("click", confirmGameWindow);
   $("window-list").addEventListener("dblclick", confirmGameWindow);
+  $("window-list").addEventListener("change", suggestWindowAudio);
 }
 
 // ---------------------------------------------------------------- frequency lists
@@ -923,7 +972,7 @@ function handleEvent(id, ev) {
       break;
     case "done":
       if (ev.kind === "install") {
-        if (!replay) reloadOptions();
+        if (!replay) { reloadOptions(); refreshGame(); }
         break;
       }
       // On a replay, /api/state already gave the current subtitles (the output may have been cleared since).

@@ -1,5 +1,6 @@
 """The Video game / Screen share source of the converter: the window and areas saved in sources/game_ocr.json (window
 list, a fresh capture for the area picker), and the capture run as a job."""
+import base64
 import io
 import threading
 
@@ -8,13 +9,16 @@ from flask import Blueprint, jsonify, request, send_file
 from miningcat.application.converter import options
 from miningcat.application.converter.jobs import Job
 from miningcat.application.converter.progress import ProgressListener
+from miningcat.application.game_ocr import line_audio
 from miningcat.application.game_ocr.capture_process import GameCaptureProcess
 from miningcat.application.game_ocr.session import crop_region, open_saved_window
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
 from miningcat.infrastructure import capture
+from miningcat.infrastructure.capture import webcam_audio
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.game_page.address import page_url
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import AppState, JobBusyError, current_state
@@ -67,8 +71,16 @@ def describe(settings: GameOcrSettings) -> dict:
         "hotkey": settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY,
         "continuous": settings.continuous,
         "source_name": settings.source_name,
+        "record_audio": settings.record_audio,
+        # A camera's sound comes from an audio input, chosen with it (see webcam_audio.py).
+        "audio_input": (settings.backend_state.get("audio") or {}).get("label") if settings.backend == capture.WEBCAM.id else None,
         "is_ready": settings.is_ready,
     }
+
+
+# The AirPlay receiver is a component (components.py): offered by the panel before the device is picked.
+def _installed(source: capture.BackendInfo) -> bool:
+    return source.id != capture.AIRPLAY.id or components.installed(components.AIRPLAY)
 
 
 @bp.get("/state")
@@ -79,8 +91,9 @@ def api_state():
         language_tag=current_state().game_language,
         supported=bool(sources),
         backend_label=info.label if info else "Not supported on this OS yet",
-        sources=[{"id": s.id, "label": f"Window - {s.label}" if s.id != capture.WEBCAM.id else s.label,
-                  "webcam": s.id == capture.WEBCAM.id} for s in sources],
+        sources=[{"id": s.id, "label": s.label if s in (capture.WEBCAM, capture.AIRPLAY) else f"Window - {s.label}",
+                  "webcam": s.id == capture.WEBCAM.id, "airplay": s.id == capture.AIRPLAY.id,
+                  "records_audio": s.records_audio, "installed": _installed(s)} for s in sources],
         hotkeys=list(HOTKEYS),
         page_url=page_url(),
         running=current_state().game_capture is not None,
@@ -88,18 +101,26 @@ def api_state():
     )
 
 
-# Windows (or cameras) of the `source` query parameter.
+# Windows (or cameras) of the `source` query parameter. Cameras come with the audio inputs their sound can be recorded
+# from (`audio_inputs`), and each with the one that's probably its own (`audio`: a capture card's, else none).
 # Backends with a system picker (Wayland portal) don't list windows: the OS asks the user on select.
 @bp.get("/windows")
 def api_windows():
-    backend = capture.create_source(_source(request.args.get("source")).id)
+    info = _source(request.args.get("source"))
+    backend = capture.create_source(info.id)
     try:
         if backend.has_system_picker:
             return jsonify(system_picker=True, windows=[])
-        windows = backend.list_windows()
+        windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
+        if info.id != capture.WEBCAM.id:
+            return jsonify(system_picker=False, windows=windows)
+        inputs = backend.audio_inputs()
+        for window in windows:
+            match = webcam_audio.suggested(window["id"], window["label"], inputs)
+            window["audio"] = match.id if match else None
     finally:
         backend.close()
-    return jsonify(system_picker=False, windows=[{"id": w.id, "label": w.label} for w in windows])
+    return jsonify(system_picker=False, windows=windows, audio_inputs=[{"id": i.id, "label": i.label} for i in inputs])
 
 
 # Body: {"source": capture source id, "id": window id from /windows}. The id is ignored with a system picker (its dialog
@@ -119,6 +140,8 @@ def api_select_window():
             if window is None:
                 raise _error("This window is gone: refresh the list and pick it again.")
             backend.select_window(window)
+            if info.id == capture.WEBCAM.id and "audio" in body:
+                backend.select_audio(body["audio"])
         settings = load_settings()
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()
@@ -181,7 +204,8 @@ def api_area():
     return jsonify(settings=describe(settings))
 
 
-# How captures are triggered: the capture key, or continuously when the text changes. Remembered for next time.
+# How captures are triggered: the capture key, or continuously when the text changes, and whether the window's sound is
+# recorded. Remembered for next time.
 @bp.post("/trigger")
 def api_trigger():
     _check_unlocked()
@@ -191,6 +215,8 @@ def api_trigger():
         settings.hotkey = body["hotkey"]
     if "continuous" in body:
         settings.continuous = bool(body["continuous"])
+    if "record_audio" in body:
+        settings.record_audio = bool(body["record_audio"])
     settings.save()
     return jsonify(settings=describe(settings))
 
@@ -250,6 +276,7 @@ def api_start():
     process = GameCaptureProcess(
         lang, options.convert_target(body.get("convert"), lang), continuous=settings.continuous,
         hotkey=settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY, open_browser=False,
+        record_audio=settings.record_audio,
     )
     try:
         state.start_job(GameCaptureJob(state, lang, process))
@@ -264,3 +291,25 @@ def api_stop():
     if process is not None:
         threading.Thread(target=process.stop, daemon=True).start()
     return jsonify(stopping=process is not None)
+
+
+def _capture_url() -> str:
+    if current_state().game_capture is None:
+        raise _error("The capture isn't running any more: its sound is gone.", 409)
+    return page_url()
+
+
+# The clip of a capture's line: {id, duration, start, end}, its line's span in it (s). A word of it was looked up.
+@bp.post("/audio/<capture_id>/info")
+def api_audio_info(capture_id: str):
+    return jsonify(line_audio.info(_capture_url(), capture_id))
+
+
+# A span of a capture's clip as a data URL for the card creator: MP3 for the card, `format` "wav" for the waveform.
+@bp.post("/audio/<capture_id>")
+def api_audio(capture_id: str):
+    body = json_body()
+    fmt = "wav" if body.get("format") == "wav" else "mp3"
+    data = line_audio.clip(_capture_url(), capture_id, body.get("start"), body.get("end"), fmt)
+    mime = "audio/wav" if fmt == "wav" else "audio/mpeg"
+    return jsonify(data=f"data:{mime};base64," + base64.b64encode(data).decode("ascii"), name=f"sentence.{fmt}")

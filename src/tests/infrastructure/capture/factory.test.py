@@ -82,12 +82,12 @@ def test_base_backend_context_manager_closes():
     backend.close.assert_called_once()
 
 
-# capture sources: the window backend, then the webcams
+# capture sources: the window backend, then the webcams, then a phone mirroring with AirPlay
 @pytest.mark.parametrize("platform, expected_ids", [
-    ("linux", ["linux_wayland", "webcam"]), ("darwin", ["macos", "webcam"]), ("win32", ["windows", "webcam"]),
-    ("freebsd", []),
+    ("linux", ["linux_wayland", "webcam", "airplay"]), ("darwin", ["macos", "webcam", "airplay"]),
+    ("win32", ["windows", "webcam", "airplay"]), ("freebsd", []),
 ])
-def test_sources_are_the_window_backend_then_webcams(platform, expected_ids):
+def test_sources_are_the_window_backend_then_webcams_then_airplay(platform, expected_ids):
     assert [s.id for s in capture.sources(platform)] == expected_ids
 
 

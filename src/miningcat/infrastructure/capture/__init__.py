@@ -12,6 +12,7 @@ class BackendInfo:
     platforms: tuple[str, ...]  # sys.platform values
     module: str
     class_name: str
+    records_audio: bool = False  # its audio_recorder() records the window's sound, for the cards
 
 
 BACKENDS: tuple[BackendInfo, ...] = (
@@ -28,6 +29,7 @@ BACKENDS: tuple[BackendInfo, ...] = (
         platforms=("darwin",),
         module="miningcat.infrastructure.capture.macos",
         class_name="MacOSCapture",
+        records_audio=True,
     ),
     BackendInfo(
         id="windows",
@@ -46,6 +48,18 @@ WEBCAM = BackendInfo(
     platforms=("linux", "darwin", "win32"),
     module="miningcat.infrastructure.capture.webcam",
     class_name="WebcamCapture",
+    records_audio=True,  # a capture card's sound, or an audio input chosen with the camera (see webcam_audio.py)
+)
+
+
+# A phone or tablet mirroring its screen and sound to MiningCat with AirPlay (MiningCat is the receiver, see airplay/).
+AIRPLAY = BackendInfo(
+    id="airplay",
+    label="iPhone / iPad (AirPlay)",
+    platforms=("linux", "darwin", "win32"),
+    module="miningcat.infrastructure.capture.airplay.backend",
+    class_name="AirPlayCapture",
+    records_audio=True,
 )
 
 
@@ -64,11 +78,12 @@ def create_backend(platform: str | None = None) -> CaptureBackend:
     return _instantiate(info)
 
 
-# What the video game source can capture on the platform: windows (its window backend), then webcams / capture cards.
+# What the video game source can capture on the platform: windows (its window backend), then webcams / capture cards,
+# then a phone or tablet mirroring to MiningCat.
 def sources(platform: str | None = None) -> list[BackendInfo]:
     platform = platform or sys.platform
     window = backend_info(platform)
-    return ([window] if window else []) + ([WEBCAM] if platform in WEBCAM.platforms else [])
+    return ([window] if window else []) + [s for s in (WEBCAM, AIRPLAY) if platform in s.platforms]
 
 
 def source_info(backend_id: str | None, platform: str | None = None) -> BackendInfo | None:
@@ -80,7 +95,7 @@ def create_source(backend_id: str, platform: str | None = None) -> CaptureBacken
     info = source_info(backend_id, platform)
     if info is None:
         raise CaptureError(f"Capture source '{backend_id}' isn't available on '{platform or sys.platform}'.")
-    return _instantiate(WEBCAM) if info.id == WEBCAM.id else create_backend(platform)
+    return _instantiate(info) if info in (WEBCAM, AIRPLAY) else create_backend(platform)
 
 
 def _instantiate(info: BackendInfo) -> CaptureBackend:
@@ -89,6 +104,6 @@ def _instantiate(info: BackendInfo) -> CaptureBackend:
 
 
 __all__ = [
-    "BACKENDS", "WEBCAM", "BackendInfo", "CaptureBackend", "CaptureError", "WindowInfo",
+    "AIRPLAY", "BACKENDS", "WEBCAM", "BackendInfo", "CaptureBackend", "CaptureError", "WindowInfo",
     "backend_info", "create_backend", "create_source", "source_info", "sources",
 ]

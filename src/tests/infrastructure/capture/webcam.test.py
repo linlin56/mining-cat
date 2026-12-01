@@ -48,10 +48,15 @@ def _fake_cv2(devices=(0,), grab_ok=True):
     return cv2
 
 
-def _backend(cv2, platform="linux", devices=((0, "Capture box"), (2, "Webcam"))):
+_MICROPHONE = webcam.AudioInput("MacBook Pro Microphone", "MacBook Pro Microphone")
+_CARD_SOUND = webcam.AudioInput("Capture box Audio", "Capture box Audio")
+
+
+def _backend(cv2, platform="linux", devices=((0, "Capture box"), (2, "Webcam")), inputs=(_MICROPHONE, _CARD_SOUND)):
     with patch.dict("sys.modules", {"cv2": cv2}), patch.object(webcam.sys, "platform", platform):
         backend = webcam.WebcamCapture()
     backend._device_names = lambda: list(devices)
+    backend.audio_inputs = lambda: list(inputs)
     return backend
 
 
@@ -91,8 +96,35 @@ def test_list_windows_without_device_raises():
 def test_select_then_state_and_label():
     backend = _backend(_fake_cv2())
     backend.select_window(WindowInfo(2, "Webcam"))
-    assert backend.state == {"index": 2, "name": "Webcam"}
+    assert backend.state == {"index": 2, "name": "Webcam", "audio": None}
     assert backend.window_label == "Webcam"
+
+
+def test_a_capture_card_comes_with_its_own_sound_a_webcam_without_the_microphone():
+    backend = _backend(_fake_cv2(), platform="darwin")
+    with patch.object(webcam.sys, "platform", "darwin"):
+        backend.select_window(WindowInfo(0, "Capture box"))
+        assert backend.audio_input == _CARD_SOUND
+        assert backend.state["audio"] == {"id": "Capture box Audio", "label": "Capture box Audio"}
+        backend.select_window(WindowInfo(2, "Webcam"))
+    assert backend.audio_input is None
+    assert backend.audio_recorder() is None
+
+
+def test_the_sound_chosen_is_kept_and_restored():
+    backend = _backend(_fake_cv2())
+    backend.select_window(WindowInfo(0, "Capture box"))
+    backend.select_audio(_MICROPHONE.id)
+    state = backend.state
+    assert state["audio"]["id"] == _MICROPHONE.id
+    restored = _backend(_fake_cv2())
+    restored.restore(state)
+    assert restored.audio_input == _MICROPHONE
+    restored.restore({**state, "audio": None})  # "No sound" chosen
+    assert restored.audio_input is None
+    restored.close()
+    with pytest.raises(CaptureError, match="gone"):
+        backend.select_audio("Unplugged")
 
 
 def test_nothing_selected():
@@ -108,7 +140,8 @@ def test_nothing_selected():
 def test_restore_finds_the_device_by_name_when_its_index_changed():
     backend = _backend(_fake_cv2(), devices=((0, "Webcam"), (1, "Capture box")))
     backend.restore({"index": 0, "name": "Capture box"})
-    assert backend.state == {"index": 1, "name": "Capture box"}
+    # saved before the sound was recorded: its sound is found as when it's selected
+    assert backend.state == {"index": 1, "name": "Capture box", "audio": {"id": "Capture box Audio", "label": "Capture box Audio"}}
     backend.close()
 
 
@@ -124,7 +157,7 @@ def test_restore_turns_the_camera_on_so_it_settles_before_the_first_capture(linu
 def test_restore_prefers_the_saved_index_among_devices_of_the_same_name():
     backend = _backend(_fake_cv2(), devices=((0, "USB Video"), (1, "USB Video")))
     backend.restore({"index": 1, "name": "USB Video"})
-    assert backend.state == {"index": 1, "name": "USB Video"}
+    assert backend.state == {"index": 1, "name": "USB Video", "audio": None}
     backend.close()
 
 

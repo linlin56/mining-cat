@@ -152,6 +152,12 @@ class ProjectPaths:
         them."""
         return self.user / "secret.key"
 
+    @property
+    def airplay_identity(self) -> Path:
+        """The AirPlay receiver's identity (its device id and pairing key): a phone that mirrored to MiningCat finds it
+        back under the same name."""
+        return self.user / "airplay.json"
+
     # References to files under the root
 
     def to_ref(self, path: Path) -> str:

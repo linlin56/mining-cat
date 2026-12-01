@@ -8,6 +8,8 @@ from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import BackendInfo, CaptureBackend, CaptureError, WindowInfo
+from miningcat.infrastructure.capture.webcam_audio import AudioInput
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.web import app as web_app
 from miningcat.interfaces.web import jobs as web_jobs
 from miningcat.interfaces.web.blueprints import game
@@ -110,26 +112,44 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert data["sources"] == [{"id": "webcam", "label": "Webcam / capture card", "webcam": True}]
+    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay"]
 
 
-def test_state_lists_windows_then_webcams(client, backend):
+def test_state_lists_windows_then_webcams_then_airplay(client, backend):
     data = client.get("/api/game/state").get_json()
+    airplay_installed = components.installed(components.AIRPLAY)
     assert data["sources"] == [
-        {"id": "fake", "label": "Window - Fake OS", "webcam": False},
-        {"id": "webcam", "label": "Webcam / capture card", "webcam": True},
+        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "airplay": False, "records_audio": False,
+         "installed": True},
+        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": True,
+         "installed": True},
+        # a component: offered by the panel when it's missing
+        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True,
+         "installed": airplay_installed},
     ]
 
 
 def test_select_a_webcam(client, backend, monkeypatch):
     class FakeWebcam(FakeBackend):
         windows = [WindowInfo(0, "Capture box"), WindowInfo(1, "FaceTime")]
+        inputs = [AudioInput("MacBook Pro Microphone", "MacBook Pro Microphone"), AudioInput("Capture box Audio", "Capture box Audio")]
+        audio = None
+
+        def audio_inputs(self):
+            return self.inputs
+
+        def select_audio(self, input_id):
+            FakeWebcam.audio = input_id
 
     created = []
     monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: created.append(backend_id) or FakeWebcam())
     data = client.get("/api/game/windows?source=webcam").get_json()
-    assert data["windows"] == [{"id": 0, "label": "Capture box"}, {"id": 1, "label": "FaceTime"}]
-    data = post(client, "/api/game/window", {"source": "webcam", "id": 0}).get_json()
+    # each camera with the audio input that's probably its own: the capture card's, none for a webcam
+    assert data["windows"] == [{"id": 0, "label": "Capture box", "audio": "Capture box Audio"},
+                               {"id": 1, "label": "FaceTime", "audio": None}]
+    assert [i["id"] for i in data["audio_inputs"]] == ["MacBook Pro Microphone", "Capture box Audio"]
+    data = post(client, "/api/game/window", {"source": "webcam", "id": 0, "audio": "Capture box Audio"}).get_json()
+    assert FakeWebcam.audio == "Capture box Audio"
     assert data["settings"]["source"] == "webcam"
     assert data["settings"]["window_label"] == "Capture box"
     assert created == ["webcam", "webcam"]
@@ -236,6 +256,35 @@ def test_trigger_is_remembered(client, backend):
     assert GameOcrSettings.load().hotkey == "F2"
 
 
+def test_recording_the_sound_is_remembered(client, backend):
+    assert GameOcrSettings.load().record_audio is True
+    data = post(client, "/api/game/trigger", {"record_audio": False}).get_json()
+    assert data["settings"]["record_audio"] is False
+    assert GameOcrSettings.load().record_audio is False
+
+
+def test_sources_tell_whether_they_record_the_sound(client, monkeypatch):
+    monkeypatch.setattr(capture, "sources", lambda platform=None: [
+        BackendInfo(id="mac", label="macOS", platforms=("fake",), module="", class_name="", records_audio=True),
+        capture.WEBCAM])
+    sources = client.get("/api/game/state").get_json()["sources"]
+    assert [s["records_audio"] for s in sources] == [True, True]  # a webcam's: its capture card's sound
+
+
+def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
+    calls = []
+    monkeypatch.setattr(game.line_audio, "info", lambda url, capture_id: calls.append((url, capture_id)) or {"id": capture_id})
+    monkeypatch.setattr(game.line_audio, "clip", lambda url, capture_id, start, end, fmt: calls.append((capture_id, start, end, fmt)) or b"MP3")
+    assert post(client, "/api/game/audio/1-2/info").status_code == 409  # the capture isn't running
+    state.game_capture = object()
+    assert post(client, "/api/game/audio/1-2/info").get_json() == {"id": "1-2"}
+    data = post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5}).get_json()
+    assert data == {"data": "data:audio/mpeg;base64,TVAz", "name": "sentence.mp3"}
+    assert post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"}).get_json()["name"] == "sentence.wav"
+    assert calls == [("http://127.0.0.1:6677/", "1-2"), ("1-2", 1, 2.5, "mp3"), ("1-2", 1, 2.5, "wav")]
+    state.game_capture = None
+
+
 def test_source_name_is_remembered_even_while_capturing(client, backend, state):
     state.game_capture = object()
     data = post(client, "/api/game/source-name", {"source_name": "  Sample Quest - Console  "}).get_json()
@@ -257,7 +306,7 @@ class FakeCapture:
 
     created = []
 
-    def __init__(self, language, convert_target, continuous, hotkey, open_browser=True):
+    def __init__(self, language, convert_target, continuous, hotkey, open_browser=True, record_audio=True):
         self.args = dict(language=language, convert_target=convert_target, continuous=continuous, hotkey=hotkey,
                          open_browser=open_browser)
         self.stopped = False

@@ -32,7 +32,7 @@
 </header>
 
 <main class="container">
-  <div class="col-lg-9 col-xl-8 mx-auto pb-5" id="feed"></div>
+  <div class="col-lg-9 col-xl-8 mx-auto py-3 pb-5" id="feed"></div>
 </main>
 
 <script>
@@ -45,6 +45,9 @@ const count   = document.getElementById("count");
 const capture = document.getElementById("capture");
 const clear   = document.getElementById("clear");
 let n = 0;
+// capture id -> its clip {duration, start, end} (s), true while its line is being recorded (see the "audio" messages)
+const clips = new Map();
+let player = null;
 
 function resetFeed() {
   const how = AUTO
@@ -59,6 +62,7 @@ function resetFeed() {
   </p>`;
   n = 0;
   count.textContent = n;
+  clips.clear();
 }
 resetFeed();
 
@@ -75,11 +79,12 @@ function addCapture(data) {
   const empty = feed.querySelector(".empty");
   if (empty) empty.remove();
 
+  // A card: the time and actions on top, the screenshot as a thumbnail (a click opens it wide) and the line.
   const el = document.createElement("article");
-  el.className = "capture border-bottom py-4";
+  el.className = "capture card shadow-sm mb-3";
 
   const meta = document.createElement("div");
-  meta.className = "d-flex align-items-center gap-3 small text-body-secondary font-monospace mb-3";
+  meta.className = "card-header d-flex align-items-center gap-3 small text-body-secondary font-monospace py-1";
   meta.innerHTML = `<span>${data.ts}</span><span>${data.ms} ms</span>`;
 
   const copy = document.createElement("button");
@@ -94,23 +99,72 @@ function addCapture(data) {
     setTimeout(() => (copy.innerHTML = COPY), 1400);
   };
   meta.appendChild(copy);
+  if (data.id && data.audio) {
+    clips.set(data.id, data.audio);
+    meta.insertBefore(replayButton(data.id), copy);
+  }
 
+  const thumb = document.createElement("button");
+  thumb.type = "button";
+  thumb.className = "thumb rounded";
+  thumb.title = "Show the screenshot larger";
   const img = document.createElement("img");
-  img.className = "shot img-fluid w-100 rounded border mb-3";
+  img.className = "shot";
   img.src = data.image;
   img.alt = "";
+  thumb.append(img);
+  thumb.onclick = () => {
+    const open = el.classList.toggle("open");
+    thumb.title = open ? "Show the screenshot smaller" : "Show the screenshot larger";
+  };
 
   const line = document.createElement("p");
   line.className = "line fs-3 lh-lg m-0";
   line.lang = LANG;
   line.textContent = data.text;
 
-  el.append(meta, img, line);
+  const body = document.createElement("div");
+  body.className = "capture-body card-body";
+  body.append(thumb, line);
+  el.append(meta, body);
   const stick = isNearBottom();
   feed.append(el);
 
   count.textContent = ++n;
   if (stick) el.scrollIntoView({ behavior: "smooth", block: "end" });
+}
+
+// Plays a capture's line again: the span found in its clip (cut now if the line is still being said), a little wider.
+const MARGIN_S = 0.2;
+async function replay(id, button) {
+  if (player) player.pause();
+  button.disabled = true;
+  try {
+    let clip = clips.get(id);
+    if (clip === true || !clip) {
+      const res = await fetch(`/audio/${encodeURIComponent(id)}`, { method: "POST" });
+      if (!res.ok) throw new Error((await res.json()).error);
+      clip = await res.json();
+    }
+    const start = Math.max(0, clip.start - MARGIN_S), end = Math.min(clip.duration, clip.end + MARGIN_S);
+    const res = await fetch(`/audio/${encodeURIComponent(id)}.wav?start=${start}&end=${end}`);
+    if (!res.ok) throw new Error((await res.json()).error);
+    player = new Audio(URL.createObjectURL(await res.blob()));
+    await player.play();
+    button.disabled = false;
+  } catch (err) {
+    button.title = err.message || "This line's sound is gone.";  // older than the last captures kept
+  }
+}
+
+function replayButton(id) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "btn btn-sm btn-outline-secondary";
+  button.title = "Play the line again";
+  button.innerHTML = '<i class="bi bi-play-fill" aria-hidden="true"></i> Play';
+  button.onclick = () => replay(id, button);
+  return button;
 }
 
 // only sticks to the bottom if the user didn't scroll up to read the history
@@ -132,7 +186,15 @@ function toPng(blob) {
   });
 }
 
+// A capture asked for gave nothing (no text in the text area...): said for a few seconds.
+let noticeTimer = null;
+function notice(text) {
+  setStatus(text, false);
+  noticeTimer = setTimeout(() => setStatus("listening", true), 5000);
+}
+
 function setStatus(text, live) {
+  clearTimeout(noticeTimer);
   status.textContent = text;
   status.className = `badge rounded-pill ${live ? "text-bg-success" : "text-bg-warning"}`;
 }
@@ -145,7 +207,11 @@ function connect() {
   ws.onmessage = (e) => {
     const data = JSON.parse(e.data);
     if (data.type === "clear") resetFeed();
-    else addCapture(data);
+    else if (data.type === "capture") addCapture(data);
+    else if (data.type === "audio" && clips.has(data.id)) clips.set(data.id, data);
+    else if (data.type === "skipped") notice(`nothing captured: ${data.reason}`);
+    else if (data.type === "failed") notice(`capture failed: ${data.reason}`);
+    else if (data.type === "silent") notice(`no sound: ${data.reason}`);
   };
 
   ws.onclose = () => {

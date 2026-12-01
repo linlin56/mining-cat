@@ -6,9 +6,9 @@
 // text selected looks the selection up as one word: without a dictionary entry, the popup still has "+ Card".
 // Optional: hasAudio(), sentenceAudio(text, node) -> {url, start, end} and sentenceClip(text, node) -> {data, name}
 // when the text has audio (a book converted by MiningCat): the popup can then play the sentence, and
-// the card creator gets the sentence's audio. With sentenceRange(text, node) -> {start, end, before, after} and
+// the card creator gets the sentence's audio. With sentenceRange(text, node) -> {start, end, before, after, key} and
 // audioSpan(start, end, format) -> {data, name} too (a video), the card creator shows the sentence's waveform
-// to choose the span of its audio. playSentence(text, node) plays it instead of the popup's own player
+// to choose the span of its audio (`key`, optional: the recording the times are in, when there are several). playSentence(text, node) plays it instead of the popup's own player
 // (e.g. in the video). getImage(node) -> {data, name} (or a promise of it): an image for the card, from
 // the text node that was looked up (e.g. the screenshot of a video game capture). blockSentence: the sentence
 // is the whole block that was clicked (a subtitle), not the sentence around the word. onLookup(): a word was
@@ -1136,14 +1136,14 @@
 
   function waveSpans(range) {
     const initial = { start: Math.max(0, range.start - range.before), end: range.end + range.after };
-    return { initial, win: { start: Math.max(0, initial.start - WAVE_CONTEXT_S), end: initial.end + WAVE_CONTEXT_S } };
+    return { initial, win: { start: Math.max(0, initial.start - WAVE_CONTEXT_S), end: initial.end + WAVE_CONTEXT_S }, key: range.key || "" };
   }
 
   // The audio of a span, fetched once: from the lookup on, so that it's ready when the card creator opens.
   // {blob} plays it, {buffer} (decoded) draws it.
   const waveCache = new Map();
-  function waveAudio(start, end) {
-    const key = `${start.toFixed(3)}-${end.toFixed(3)}`;
+  function waveAudio(start, end, recording = "") {
+    const key = `${recording}@${start.toFixed(3)}-${end.toFixed(3)}`;
     if (!waveCache.has(key)) {
       if (waveCache.size >= 6) waveCache.delete(waveCache.keys().next().value);
       const decoded = options.audioSpan(start, end, "wav")
@@ -1163,12 +1163,12 @@
     if (!sentence.text || !node || !hasWave()) return;
     const range = options.sentenceRange(sentence.text, node);
     if (!range) return;
-    const { win } = waveSpans(range);
-    waveAudio(win.start, win.end).catch(() => {});
+    const { win, key } = waveSpans(range);
+    waveAudio(win.start, win.end, key).catch(() => {});
   }
 
   function waveEditor(range, slot) {
-    const { initial, win } = waveSpans(range);
+    const { initial, win, key } = waveSpans(range);
     const sel = { ...initial };
     let buffer = null, layers = null, colors = null, playing = null, keyTimer = null, frame = 0;
     // Played by an <audio>, as the video is: Safari's Web Audio takes seconds to start.
@@ -1421,7 +1421,7 @@
     async function load() {
       wider.disabled = true;
       try {
-        const decoded = await waveAudio(win.start, win.end);
+        const decoded = await waveAudio(win.start, win.end, key);
         if (closed) return false;
         release();
         buffer = decoded.buffer;

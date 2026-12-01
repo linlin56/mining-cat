@@ -53,13 +53,14 @@ src/miningcat/
 │   ├── sentence_readings/    # Mandarin readings chosen from the context, for cards
 │   ├── words/ cards/         # word statuses and forms, card fields
 │   ├── ocr/                  # regions, frame and text similarity, segments from OCR readings, comic page layout
+│   ├── audio/                # where the voice is in a recording (a game's line, for its card)
 │   ├── audiobook/ ebook/ frequency_lists/ library/
 ├── infrastructure/
 │   ├── persistence/          # Database, SettingsStore, repositories (words, cards, dictionaries), DictionaryQueries
 │   ├── media/                # ffmpeg: FfmpegCommand builder, m4b chapters, video files, browser copies, title cards...
 │   ├── speech/               # Whisper, OmniVoice (own environment and process), edge-tts, ElevenLabs; Taigi's Qwen3-ASR, MMS
 │   ├── downloads/            # one VideoHandler per platform (yt-dlp), and their registry
-│   ├── capture/ hotkeys/     # window capture and the global capture key, one module per OS (+ webcams, any OS)
+│   ├── capture/ hotkeys/     # window capture and the global capture key, one module per OS (+ webcams and AirPlay, any OS)
 │   ├── ocr/                  # OcrEngine (owocr), and the OCR worker process of comics
 │   ├── anki/                 # AnkiConnect client, .apkg writer
 │   ├── word_audio/           # one AudioSource per website (JapanesePod101, Wiktionary, Lingua Libre)
@@ -187,6 +188,19 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
    grabs a frame and crops the screenshot area and the text area (`application/game_ocr/session.py`);
 3. reads the text area with `OcrEngine` (in continuous mode, only once it changed and settled);
 4. pushes the screenshot + text to the page through a websocket (`interfaces/game_page/server.py`).
+
+When the backend can record the sound (`CaptureBackend.audio_recorder()`: a window's on macOS, `macos_audio.py`; a
+capture card's audio input with FFmpeg, `webcam_audio.py`; a phone's through the AirPlay service), its recorder keeps
+the last two minutes in memory (`infrastructure/capture/audio.py`). Each capture's clip is cut from it once its line
+is over, with the line's span found by `domain/audio/voice.py` (`application/game_ocr/capture_audio.py`), and the card
+creator gets it through MiningCat's server (`/api/game/audio/...`, `application/game_ocr/line_audio.py`).
+
+The **iPhone / iPad (AirPlay)** source (`infrastructure/capture/airplay/`, the AirPlay component) is a receiver of
+AirPlay screen mirroring, as [UxPlay](https://github.com/FDH2/UxPlay) does it: `python -m miningcat airplay`, started by
+`backend.py` and running as long as MiningCat does, announces itself with Bonjour (`advertise.py`), answers the phone's
+RTSP requests (`receiver.py`: pairing in `pairing.py`, FairPlay in `fairplay/`), decrypts and decodes its screen and
+sound with PyAV (`streams.py`), plays the sound (`playback.py`), and serves the latest frame and the recorded sound to
+the capture process on 127.0.0.1 (`service.py`).
 
 See [Add a capture backend](add-capture-backend.md) to support another OS.
 

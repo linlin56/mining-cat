@@ -79,3 +79,10 @@ def test_describe():
     two = updates.UpdateCheck("a" * 40, "b" * 40, ["fix: x", "feat: y"], 2)
     assert app_updates.describe(two, changes=True) == ["An update is available (2 new commits):", "  - fix: x",
                                                        "  - feat: y"]
+
+
+def test_a_release_update_is_told_by_its_version():
+    check = updates.UpdateCheck("0.1.0", "0.2.0", ["Components"], release=True)
+    assert check.available
+    assert app_updates.describe(check, changes=True) == ["An update is available (version 0.2.0):", "  - Components"]
+    assert app_updates.install_failed(check) == app_updates.RELEASE_INSTALL_FAILED

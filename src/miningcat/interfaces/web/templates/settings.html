@@ -18,6 +18,7 @@
       <li class="nav-item"><a class="nav-link" href="#voice" role="tab" data-tab="voice"><i class="bi bi-megaphone" aria-hidden="true"></i> Voice</a></li>
       <li class="nav-item"><a class="nav-link" href="#cards" role="tab" data-tab="cards"><i class="bi bi-card-text" aria-hidden="true"></i> Cards
         <span class="badge rounded-pill text-bg-primary" id="pending-badge" hidden></span></a></li>
+      <li class="nav-item"><a class="nav-link" href="#components" role="tab" data-tab="components"><i class="bi bi-box-seam" aria-hidden="true"></i> Components</a></li>
       <li class="nav-item"><a class="nav-link" href="#preferences" role="tab" data-tab="preferences"><i class="bi bi-person-gear" aria-hidden="true"></i> User preferences</a></li>
     </ul>
 
@@ -445,6 +446,45 @@
     </section>
 
     <!-- ================= User preferences ================= -->
+    <section id="tab-components" class="tab-panel vstack gap-3" hidden>
+      <p class="small text-body-secondary m-0">MiningCat's large parts are installed when you need them, on this
+        computer. They stay installed through the updates. Also with <code>python -m miningcat install-component &lt;name&gt;</code>.</p>
+      <div class="card">
+        <h2 class="card-header h6">Speech</h2>
+        <div class="card-body vstack gap-2">
+          <p class="small m-0" id="pytorch-state"></p>
+          <div class="vstack gap-2" id="components-speech"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2 class="card-header h6">Text recognition (OCR)</h2>
+        <div class="card-body vstack gap-3">
+          <p class="small text-body-secondary m-0">Comics, hardcoded subtitles and video games are read by OCR.
+            <em>Automatic</em> uses the best engine this computer has: the one of your system first (Apple Live Text,
+            Windows' OneOCR), then the light ones. Online engines are only used when you choose them.</p>
+          <div>
+            <label class="form-label" for="ocr-engine">Engine</label>
+            <select class="form-select w-auto" id="ocr-engine"></select>
+          </div>
+          <p class="small text-warning-emphasis m-0" id="ocr-online-warning" hidden><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+            This engine sends what it reads (the images) to <span id="ocr-online-company"></span>.</p>
+          <div class="vstack gap-2" id="components-ocr"></div>
+          <div class="vstack gap-2" id="gvision-key" hidden>
+            <p class="small text-body-secondary m-0">Google Cloud Vision needs the JSON key of a service account of your
+              Google Cloud project, with the Vision API enabled. It's kept in <code>~/.config/google_vision.json</code>,
+              where owocr reads it, readable by you alone.</p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <input type="file" class="d-none" id="gvision-file" accept=".json,application/json">
+              <button type="button" class="btn btn-sm btn-outline-primary" id="gvision-pick"><i class="bi bi-key" aria-hidden="true"></i> Choose the key…</button>
+              <button type="button" class="btn btn-sm btn-outline-danger" id="gvision-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove the key</button>
+              <span class="small text-body-secondary" id="gvision-state"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <pre class="bg-body-tertiary rounded p-2 m-0 small mc-log" id="components-log" aria-label="Install log" hidden></pre>
+    </section>
+
     <section id="tab-preferences" class="tab-panel vstack gap-3" hidden>
       <div class="card">
         <h2 class="card-header h6">Theme</h2>
@@ -567,10 +607,12 @@
       <div class="card">
         <h2 class="card-header h6">Updates</h2>
         <div class="card-body vstack gap-3">
-          <p class="small text-body-secondary m-0">MiningCat looks for a new version when it starts: the newest one on
-            GitHub whose tests passed. The home page offers it, or MiningCat updates at launch, before opening (the
-            packages that changed are installed too). Only for a clone of MiningCat made with <code>git clone</code>,
-            without changes to its code. Also with <code>make update</code>. Kept in <code>user/user-config.json</code>.</p>
+          <p class="small text-body-secondary m-0">MiningCat looks for a new version when it starts: GitHub's latest
+            release for the downloaded MiningCat, the newest commit whose tests passed for a clone made with
+            <code>git clone</code> (without changes to its code). The home page offers it, or MiningCat updates at
+            launch, before opening. Only the files that changed are downloaded, your library and the components stay,
+            and the packages that changed are installed too. Also with <code>make update</code>. Kept in
+            <code>user/user-config.json</code>.</p>
           <div class="btn-group align-self-start" role="group" aria-label="Updates">
             <button type="button" class="btn btn-outline-primary" data-mc-updates-choice="ask"><i class="bi bi-bell" aria-hidden="true"></i> Offer them on the home page</button>
             <button type="button" class="btn btn-outline-primary" data-mc-updates-choice="launch"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Update at launch</button>

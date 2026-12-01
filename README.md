@@ -44,9 +44,15 @@ It is a Python project with a local web interface, tested on Linux, macOS and Wi
 
 ## Getting started
 
-> There are currently no executable files: installation requires the terminal.
+**Download** the portable version of your system (Windows, macOS Apple Silicon, Linux) from the
+[latest release](https://github.com/linlin56/mining-cat/releases/latest), unpack it and double-click `MiningCat.bat`,
+`MiningCat.command` or `MiningCat.sh`: nothing to install, Python and FFmpeg are included.
+Whisper, the OCR engines and the other large parts install from MiningCat when you need them (Settings › Components),
+and the home page offers each new version. See [Getting started](https://linlin56.github.io/mining-cat/how-to-use/).
 
-**Requirements:** Python 3.14 (tested with 3.14.5), [ffmpeg](https://ffmpeg.org/) (`brew install ffmpeg` / `sudo apt install ffmpeg`), a web browser, and `make`. On Windows, see [Installation on Windows](https://linlin56.github.io/mining-cat/how-to-use/#installation-on-windows).
+### From source
+
+To work on the code. **Requirements:** Python 3.14 (tested with 3.14.5), [ffmpeg](https://ffmpeg.org/) (`brew install ffmpeg` / `sudo apt install ffmpeg`), a web browser, and `make`. On Windows, see [Installation on Windows](https://linlin56.github.io/mining-cat/how-to-use/#installation-on-windows).
 
 ```bash
 git clone https://github.com/linlin56/mining-cat.git
@@ -55,7 +61,8 @@ cd mining-cat
 python3 -m venv .venv
 source .venv/bin/activate      # Windows: .venv\Scripts\activate
 
-make install                   # installs everything else (Whisper, yt-dlp, OpenCC, owocr...)
+make install                   # installs everything else (Whisper, EasyOCR, yt-dlp, OpenCC, owocr...)
+                               # (make install-base: the base alone, as the portable version)
 make gui                       # opens http://127.0.0.1:5050/ in your browser
 ```
 

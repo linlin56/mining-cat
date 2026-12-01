@@ -38,7 +38,7 @@ def test_generate_segments_orchestrates_extraction_ocr_and_dedup(tmp_path, monke
         result = pipeline.generate_segments(video_file, language=Language.FRENCH, fps=1)
 
     mock_extract_cropped_frames.assert_called_once()
-    mock_engine_cls.assert_called_once_with(Language.FRENCH)
+    mock_engine_cls.assert_called_once_with(Language.FRENCH, preferred="auto")
     # Only 2 OCR calls: frame 1 reused frame 0's result instead of running OCR again.
     assert mock_engine.read_text.call_count == 2
     frame_records = mock_build_segments.call_args.args[0]

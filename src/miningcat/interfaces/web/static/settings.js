@@ -530,9 +530,9 @@ async function installTaigiVoice() {
 }
 
 // The log of an install started here, from the converter's events (they start over with each job); an install the
-// Converter page offered keeps its log there. Returns a function closing it.
-function showInstallLog() {
-  const log = $("install-log");
+// Converter page offered keeps its log there. `id`: the element showing it. Returns a function closing it.
+function showInstallLog(id = "install-log") {
+  const log = $(id);
   log.textContent = "";
   let install = false;  // the events are those of an install started here (and not of another job)
   const source = new EventSource("/api/events?last=0");
@@ -997,6 +997,156 @@ async function loadGoals() {
 
 // ---------------------------------------------------------------- init
 
+// ---------------------------------------------------------------- components
+
+// What's installed (infrastructure/system/components.py) and the OCR engines (infrastructure/ocr/engine.py).
+const ONLINE_COMPANIES = { glens: "Google", bing: "Microsoft", gvision: "Google Cloud (your account)" };
+
+async function loadComponents() {
+  const data = await api("/api/components");
+  S.components = data;
+  const { pytorch } = data;
+  $("pytorch-state").textContent = pytorch.installed
+    ? `PyTorch is installed (${pytorch.installed === "cuda" ? "NVIDIA GPU" : pytorch.installed === "cpu" ? "CPU" : "this Mac's"} build).`
+    : "PyTorch comes with the first component needing it" +
+      (pytorch.nvidia ? ": with an NVIDIA GPU, its CUDA build is much faster (about 3 GB), the CPU one is lighter (about 300 MB)." : ".");
+  for (const group of ["speech", "ocr"]) {
+    $(`components-${group}`).replaceChildren(...data.components.filter((c) => c.group === group).map(componentRow));
+  }
+  renderOcrEngines(data.ocr);
+}
+
+function componentRow(c) {
+  const running = S.componentsBusy;
+  const size = `${c.size_mb >= 1000 ? `${(c.size_mb / 1000).toFixed(1)} GB` : `${c.size_mb} MB`}${c.pytorch ? " + PyTorch" : ""}`;
+  return el("div", { class: "d-flex flex-wrap align-items-center gap-2 border-bottom pb-2" },
+    el("div", { class: "me-auto" },
+      el("div", { class: "fw-medium" }, c.label, c.online ? el("span", { class: "badge text-bg-warning ms-2", text: "online" }) : null),
+      el("div", { class: "small text-body-secondary", text: c.description })),
+    c.installed
+      ? el("span", { class: "badge text-bg-success" }, icon("check2"), " Installed")
+      : el("span", { class: "small text-body-secondary", text: size }),
+    c.installed
+      ? (["qwen", "taigi", "omnivoice"].includes(c.id) ? null
+        : el("button", { type: "button", class: "btn btn-sm btn-outline-danger", disabled: running, title: "Uninstall",
+          onclick: () => uninstallComponent(c) }, icon("trash")))
+      : el("button", { type: "button", class: "btn btn-sm btn-outline-primary", disabled: running, onclick: () => installComponent(c) },
+        icon("download"), " Install"));
+}
+
+// PyTorch's build, when the component brings it: CUDA or CPU with an NVIDIA GPU. Resolves to the build, "" for the
+// default one, or null when the user cancels.
+async function choosePytorch(c) {
+  const { pytorch } = S.components;
+  if (!c.pytorch || pytorch.installed || pytorch.builds.length < 2) {
+    const sure = await confirmBox(`Install ${c.label}?`, `${c.description}\n\nIt downloads about ${c.size_mb} MB` +
+      (c.pytorch && !pytorch.installed ? `, and PyTorch (about ${pytorch.sizes_mb[pytorch.builds[0]]} MB)` : "") +
+      ", then installs it on this computer (a few minutes).", "Install");
+    return sure ? "" : null;
+  }
+  const value = await MiningCatUI.dialog(`Install ${c.label}?`,
+    `${c.description}\n\nIt needs PyTorch. This computer has an NVIDIA GPU: PyTorch's CUDA build uses it (much faster, ` +
+    `about ${pytorch.sizes_mb.cuda} MB to download); the CPU build is lighter (about ${pytorch.sizes_mb.cpu} MB).`, [
+      { label: "Cancel", value: "" },
+      { label: "CPU", value: "cpu" },
+      { label: "NVIDIA GPU (CUDA)", value: "cuda", primary: true },
+    ]);
+  return value || null;
+}
+
+async function installComponent(c) {
+  const pytorch = await choosePytorch(c);
+  if (pytorch === null) return;
+  try {
+    await api(`/api/components/${c.id}/install`, pytorch ? { pytorch } : {});
+    followComponents();
+  } catch (err) { showError(err); }
+}
+
+async function uninstallComponent(c) {
+  const sure = await confirmBox(`Uninstall ${c.label}?`, "Its packages are removed (PyTorch stays: other components use it).", "Uninstall");
+  if (!sure) return;
+  try {
+    await api(`/api/components/${c.id}/uninstall`, {});
+    followComponents();
+  } catch (err) { showError(err); }
+}
+
+// The install runs as a job: followed until it ends, its log under the components, then the list again.
+let componentsPoll = null;
+async function followComponents() {
+  if (componentsPoll) return;
+  let closeLog = null;
+  const check = async () => {
+    let job;
+    try { ({ job } = await api("/api/state")); } catch { return; }
+    const busy = job.running && job.kind === "install";
+    if (busy && !closeLog) closeLog = showInstallLog("components-log");
+    if (busy !== Boolean(S.componentsBusy)) {
+      S.componentsBusy = busy;
+      await loadComponents().catch(showError);
+    }
+    if (busy) return;
+    clearInterval(componentsPoll);
+    componentsPoll = null;
+    if (closeLog) setTimeout(closeLog, 3000);
+    await loadComponents().catch(showError);
+  };
+  componentsPoll = setInterval(check, 2000);
+  await check();
+}
+
+function renderOcrEngines(ocr) {
+  const select = $("ocr-engine");
+  const auto = ocr.engines.find((e) => e.auto && e.installed);
+  select.replaceChildren(
+    new Option(`Automatic${auto ? ` (${auto.label})` : " (none installed)"}`, "auto"),
+    ...ocr.engines.map((e) => {
+      const option = new Option(`${e.label}${e.online ? " · online" : ""}${e.installed ? "" : " (not installed)"}`, e.name);
+      option.disabled = !e.installed;
+      return option;
+    }));
+  select.value = ocr.preferred;
+  const online = ONLINE_COMPANIES[ocr.preferred];
+  $("ocr-online-warning").hidden = !online;
+  $("ocr-online-company").textContent = online || "";
+  const gvisionPackages = S.components.components.find((c) => c.id === "gvision");
+  $("gvision-key").hidden = !(gvisionPackages && gvisionPackages.installed);
+  $("gvision-remove").hidden = !ocr.google_vision_key;
+  $("gvision-state").textContent = ocr.google_vision_key ? "A key is saved." : "No key yet.";
+}
+
+async function saveOcrEngine() {
+  const engine = $("ocr-engine").value;
+  if (ONLINE_COMPANIES[engine]) {
+    const sure = await confirmBox("Use an online engine?",
+      `The images MiningCat reads (comic pages, video frames, game captures) will be sent to ${ONLINE_COMPANIES[engine]}.`, "Use it");
+    if (!sure) { $("ocr-engine").value = S.components.ocr.preferred; return; }
+  }
+  try {
+    await api("/api/preferences", { ocr_engine: engine });
+    await loadComponents();
+  } catch (err) { showError(err); }
+}
+
+async function uploadGoogleVisionKey(file) {
+  if (!file) return;
+  const form = new FormData();
+  form.append("key", file);
+  const res = await fetch("/api/ocr/google-vision-key", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) return showError({ title: data.title || "Error", message: data.error || `Request failed (${res.status})` });
+  await loadComponents().catch(showError);
+}
+
+async function removeGoogleVisionKey() {
+  const sure = await confirmBox("Remove the key?", "Google Cloud Vision won't be usable until you give a key again.", "Remove");
+  if (!sure) return;
+  const res = await fetch("/api/ocr/google-vision-key", { method: "DELETE", headers: { "X-MiningCat": "1" } });
+  if (!res.ok) return showError({ title: "Error", message: `Request failed (${res.status})` });
+  await loadComponents().catch(showError);
+}
+
 async function init() {
   try {
     loadChoices().catch(showError);
@@ -1048,6 +1198,11 @@ async function init() {
     $("ereader-enabled").addEventListener("change", () => saveEreader({ enabled: $("ereader-enabled").checked }));
     $("ereader-port-save").addEventListener("click", () => saveEreader({ port: $("ereader-port").value }));
     $("ereader-token-new").addEventListener("click", renewEreaderToken);
+    $("ocr-engine").addEventListener("change", saveOcrEngine);
+    $("gvision-pick").addEventListener("click", () => $("gvision-file").click());
+    $("gvision-file").addEventListener("change", (e) => { const f = e.target.files[0]; e.target.value = ""; uploadGoogleVisionKey(f); });
+    $("gvision-remove").addEventListener("click", removeGoogleVisionKey);
+    loadComponents().then(followComponents).catch(showError);  // an install started before the page loaded
     window.addEventListener("hashchange", showTab);
     showTab();
     updateBadge();

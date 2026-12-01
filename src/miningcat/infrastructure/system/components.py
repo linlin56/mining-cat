@@ -1,0 +1,199 @@
+"""The optional parts of MiningCat: what the release's archive doesn't ship (requirements.txt is its base), installed
+from Settings › Components, offered by the page that needs one, or with `python -m miningcat install-component <id>`
+(`make install-<id>`). PyTorch comes with the first component needing it, in the build that fits the computer
+(pip.pytorch_builds: CUDA with an NVIDIA GPU, else CPU; PyPI's on macOS), and serves the others.
+
+The speech engines of Qwen3-ASR, Taigi and OmniVoice keep their own install (engine_install.py): they're components
+here too, their commands coming from there."""
+import importlib.metadata
+import importlib.util
+import platform
+import re
+from dataclasses import dataclass
+
+from miningcat.config.paths import PROJECT_ROOT
+from miningcat.config.runtime import PYTHON
+from miningcat.infrastructure.system import pip
+
+SPEECH, EASYOCR, RAPIDOCR, MEIKIOCR, GOOGLE_VISION = "speech", "easyocr", "rapidocr", "meikiocr", "gvision"
+QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"  # same ids as engine_install's
+
+
+@dataclass(frozen=True)
+class Component:
+    id: str
+    label: str
+    description: str
+    # Roughly what the install downloads, in MB, without PyTorch (PYTORCH_MB) nor the models downloaded at first use.
+    size_mb: int
+    group: str  # "speech" or "ocr": the section of the page
+    requires: tuple[str, ...] = ()  # components installed first
+    pytorch: bool = False
+    requirements: str = ""  # a requirements file of the project root
+    packages: tuple[str, ...] = ()  # pip install's
+    no_deps: tuple[str, ...] = ()  # pip install --no-deps'
+    modules: tuple[str, ...] = ()  # importable once installed
+    systems: tuple[str, ...] = ("Windows", "Darwin", "Linux")  # platform.system()'s
+    online: bool = False  # sends what it reads to a company's servers
+    engines: str = ""  # installed by engine_install (QWEN, TAIGI, OMNIVOICE)
+    # Packages its dependencies bring that only run on an NVIDIA GPU: uninstalled after it with PyTorch's CPU build.
+    gpu_only: tuple[str, ...] = ()
+
+    @property
+    def supported(self) -> bool:
+        return platform.system() in self.systems
+
+
+# Downloads, in MB, of PyTorch's builds (torch, torchaudio, torchvision) for Python 3.14, measured on torch 2.14-2.15:
+# CPU 125 (Windows) to 200 (Linux), CUDA 13.0 1900 (Windows; Linux's 530 plus the nvidia-* packages), macOS's 140.
+PYTORCH_MB = {pip.CPU: 200, pip.CUDA: 2000, pip.DEFAULT: 150}
+
+COMPONENTS: dict[str, Component] = {c.id: c for c in [
+    Component(SPEECH, "Transcription & alignment (Whisper)",
+              "Aligns a book on its audiobook and transcribes audio and videos without subtitles.",
+              150, "speech", pytorch=True, requirements="requirements-speech.txt",
+              modules=("stable_whisper", "faster_whisper"),
+              gpu_only=("triton",)),  # openai-whisper's on Linux x86_64 (1 GB), its CUDA kernels
+    Component(QWEN, "Qwen3-ASR", "Transcribes the languages it knows, instead of Whisper (optional).",
+              600, "speech", requires=(SPEECH,), engines=QWEN, modules=("qwen_asr",)),
+    Component(TAIGI, "Taigi speech engines", "Qwen3-ASR transcribes Taigi, Meta's MMS reads it and aligns its books.",
+              700, "speech", requires=(SPEECH,), engines=TAIGI, modules=("qwen_asr", "transformers")),
+    Component(OMNIVOICE, "OmniVoice", "The local voice of every language (sentences of the cards, books read aloud).",
+              5000, "speech", engines=OMNIVOICE),
+    Component(RAPIDOCR, "RapidOCR", "Light local OCR (ONNX), for Chinese, Japanese, Korean and the Latin alphabet.",
+              40, "ocr", packages=("rapidocr>=3.4.0", "onnxruntime"), modules=("rapidocr", "onnxruntime")),
+    Component(MEIKIOCR, "meikiocr", "Light local OCR made for Japanese video games.",
+              40, "ocr", packages=("meikiocr>=0.3.2",), modules=("meikiocr",)),
+    Component(EASYOCR, "EasyOCR", "Local OCR of last resort, when no lighter engine works on this computer.",
+              150, "ocr", pytorch=True, requirements="requirements-easyocr.txt", modules=("easyocr",)),
+    Component(GOOGLE_VISION, "Google Cloud Vision",
+              "Google's OCR, online, with your own Google Cloud account (a service account key).",
+              10, "ocr", packages=("google-cloud-vision",), modules=("google.cloud.vision",), online=True),
+]}
+
+
+def _importable(module: str) -> bool:
+    try:
+        return importlib.util.find_spec(module) is not None
+    except (ImportError, ValueError):  # a parent package missing
+        return False
+
+
+def installed(component_id: str) -> bool:
+    component = COMPONENTS[component_id]
+    if component.engines:
+        from miningcat.infrastructure.speech import engine_install
+        return engine_install.installed(component.engines)
+    return all(_importable(module) for module in component.modules)
+
+
+def pytorch_installed() -> bool:
+    return pip.installed_pytorch_build() is not None
+
+
+def commands(component_id: str, pytorch_build: str | None = None, dependencies: bool = True) -> list[list[str]]:
+    """The commands installing a component: the components it requires and PyTorch first when they're missing (unless
+    not `dependencies`: an update installs again only what changed). `pytorch_build`: pip.CPU or pip.CUDA, the best
+    this computer takes by default."""
+    component = COMPONENTS[component_id]
+    result: list[list[str]] = []
+    if dependencies:
+        for required in component.requires:
+            if not installed(required):
+                result += commands(required, pytorch_build)
+        if component.pytorch and not pytorch_installed():
+            result.append(pip.install_pytorch(pytorch_build))
+    if component.engines:
+        from miningcat.infrastructure.speech import engine_install
+        return result + engine_install.commands(component.engines)
+    if component.requirements:
+        result.append(pip.install("-r", str(PROJECT_ROOT / component.requirements)))
+    if component.packages:
+        result.append(pip.install(*component.packages))
+    if component.no_deps:
+        result.append(pip.install("--no-deps", *component.no_deps))
+    if component.gpu_only and platform.system() == "Linux" and \
+            (pytorch_build or pip.installed_pytorch_build() or pip.pytorch_builds()[0]) == pip.CPU:
+        result.append([PYTHON, "-m", "pip", "uninstall", "-y", *component.gpu_only])
+    return result
+
+
+def install(component_id: str, pytorch_build: str | None = None) -> int:
+    """Installs a component, pip's output going to this process's. Returns the exit code of the first command that
+    fails, else 0."""
+    return pip.run(commands(component_id, pytorch_build))
+
+
+def _name(spec: str) -> str:
+    """A requirement's package name: "rapidocr>=3.4.0" -> "rapidocr"."""
+    match = re.match(r"\s*([A-Za-z0-9._-]+)", spec)
+    return match.group(1) if match else ""
+
+
+def _normalized(name: str) -> str:
+    """A package name as pip compares them: "Stable_TS" -> "stable-ts"."""
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def _needed_by_others(names: set[str]) -> set[str]:
+    """Those of `names` (normalized) another installed package needs, the extras' needs aside: onnxruntime is also
+    pymupdf's, faster-whisper's. The packages of `names` don't count, being uninstalled together."""
+    needed = set()
+    for distribution in importlib.metadata.distributions():
+        if _normalized(distribution.metadata["Name"] or "") in names:
+            continue
+        for requirement in distribution.requires or []:
+            if not re.search(r"extra\s*==", requirement):
+                needed.add(_normalized(_name(requirement)))
+    return names & needed
+
+
+def required_by(component_id: str) -> list[str]:
+    """The installed components needing this one (Qwen3-ASR needs Whisper's): it can't be uninstalled before them."""
+    return [c.label for c in COMPONENTS.values()
+            if component_id in c.requires and c.supported and installed(c.id)]
+
+
+def uninstall_commands(component_id: str) -> list[list[str]]:
+    """pip uninstall of the component's own packages, but those another installed package still needs. PyTorch,
+    shared by several, stays; the engines of engine_install.py have no uninstall."""
+    component = COMPONENTS[component_id]
+    if component.engines:
+        return []
+    specs = [*component.packages, *component.no_deps]
+    if component.requirements:
+        specs += [line for line in (PROJECT_ROOT / component.requirements).read_text(encoding="utf-8").splitlines()
+                  if line.strip() and not line.lstrip().startswith(("#", "-"))]
+    names = [name for name in map(_name, specs) if name]
+    kept = _needed_by_others({_normalized(name) for name in names})
+    names = [name for name in names if _normalized(name) not in kept]
+    return [[PYTHON, "-m", "pip", "uninstall", "-y", *names]] if names else []
+
+
+def reinstall_commands(changed: set[str], changed_components_file: bool) -> list[list[str]]:
+    """After an update: the commands installing again the components already installed whose requirements changed
+    (`changed`: the files the update changed; `changed_components_file`: this file's install lines changed). The
+    engines of engine_install.py are left to updates.engine_commands."""
+    result: list[list[str]] = []
+    for component in COMPONENTS.values():
+        if component.engines or not component.supported or not installed(component.id):
+            continue
+        if changed_components_file or (component.requirements and component.requirements in changed):
+            result += commands(component.id, dependencies=False)
+    return result
+
+
+def status() -> list[dict]:
+    """The components of this computer's system, for Settings › Components."""
+    return [{
+        "id": c.id, "label": c.label, "description": c.description, "group": c.group, "online": c.online,
+        "size_mb": c.size_mb, "pytorch": c.pytorch or any(COMPONENTS[r].pytorch for r in c.requires),
+        "requires": list(c.requires), "installed": installed(c.id),
+    } for c in COMPONENTS.values() if c.supported]
+
+
+def pytorch_status() -> dict:
+    """PyTorch: its build when installed, the builds this computer takes and their download sizes."""
+    builds = pip.pytorch_builds()
+    return {"installed": pip.installed_pytorch_build(), "builds": builds,
+            "sizes_mb": {build: PYTORCH_MB[build] for build in builds}, "nvidia": pip.nvidia_gpu()}

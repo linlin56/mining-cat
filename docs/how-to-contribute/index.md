@@ -13,7 +13,7 @@ Contributions are very welcome, whether it's a bug report, a new language, a new
 
 ## Development setup
 
-Follow the [installation steps](../how-to-use/index.md#installation), then check that everything works:
+Follow the [installation steps](../how-to-use/index.md#installation-from-source), then check that everything works:
 
 ```bash
 make test
@@ -52,6 +52,41 @@ On every push and pull request, GitHub Actions (`.github/workflows/actions.yml`)
 2. runs `make coverage`.
 
 On `main`, it then builds these docs and deploys them to GitHub Pages.
+
+## Components
+
+`requirements.txt` is MiningCat's base: what the portable version ships. The large, optional parts are components
+(`src/miningcat/infrastructure/system/components.py`): Whisper (`requirements-speech.txt`), EasyOCR
+(`requirements-easyocr.txt`), RapidOCR, meikiocr, Google Cloud Vision, and the speech engines of
+`infrastructure/speech/engine_install.py` (Qwen3-ASR, Taigi, OmniVoice). Each says what it installs, which components it
+needs first, and whether it needs PyTorch, installed once with the first component needing it.
+
+```bash
+make install-base                                  # the base alone, to run MiningCat as the portable version does
+python -m miningcat components                     # the components, and which are installed
+python -m miningcat install-component rapidocr     # one of them (--pytorch cpu|cuda with an NVIDIA GPU)
+```
+
+A new dependency goes in `requirements.txt` only if MiningCat's base needs it. Code using a component imports it
+where it's used, and tells which component to install when it's missing.
+
+## Releases
+
+MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). As you go, add an entry to the **Unreleased** section of
+`CHANGELOG.md` for each change users will see, under *Added*, *Changed* or *Fixed*, one bullet each with a bold title.
+
+To publish a release: **Actions › Release › Run workflow** (`.github/workflows/release.yml`), choosing which number to
+raise (or an exact version), and *draft* to check it before publishing. The workflow:
+
+1. computes the version and checks that *Unreleased* lists something;
+2. builds a portable archive per system (`.github/scripts/build-portable.sh`: MiningCat's files, an embedded Python with
+   the base, FFmpeg on Windows and Linux, the launcher of `packaging/`), unpacks it and starts it (`smoke-test.sh`);
+3. builds the update archive (`build-update.sh`: the code alone, that a portable MiningCat downloads to update in place);
+4. moves the *Unreleased* entries under the new version in `CHANGELOG.md` (a commit by `github-actions[bot]`), then
+   publishes the release, its notes from those entries and `.github/release-footer.md`, with `SHA256SUMS.txt`.
+
+A portable MiningCat is a folder with a `VERSION` file and no `.git`: its updates come from the releases
+(`infrastructure/system/updates.py`), a clone's from `main`.
 
 ## Pull requests
 

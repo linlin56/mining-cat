@@ -1,4 +1,5 @@
-"""The OCR of comics and manga, in its own process: `python -m miningcat.infrastructure.ocr.worker <language id>`
+"""The OCR of comics and manga, in its own process: `python -m miningcat.infrastructure.ocr.worker <language id>
+[<engine>]`
 reads image paths on stdin and answers each one with a line of JSON (see application/library/comics/ocr.py)."""
 import json
 import sys
@@ -10,9 +11,10 @@ def main() -> None:
     from PIL import Image
 
     from miningcat.domain.languages import Language
-    from miningcat.infrastructure.ocr.engine import OcrEngine
+    from miningcat.infrastructure.ocr.engine import AUTO, OcrEngine
 
-    engine = OcrEngine(Language.from_id(sys.argv[1]), vertical=True)
+    preferred = sys.argv[2] if len(sys.argv) > 2 else AUTO
+    engine = OcrEngine(Language.from_id(sys.argv[1]), vertical=True, preferred=preferred)
     print(RESULT_PREFIX + json.dumps({"ready": True}), flush=True)
     for request in sys.stdin:
         path = request.strip()

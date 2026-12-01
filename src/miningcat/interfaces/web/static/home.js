@@ -733,10 +733,12 @@ function setUpdating(updating) {
 }
 
 function showUpdate(update) {
-  $("update-title").textContent = "A new version of MiningCat is available";
-  $("update-message").textContent = update.commits === 1 ? "1 change since your version." : `${update.commits} changes since your version.`;
+  // The portable release tells its version (and its CHANGELOG's entries), a clone its new commits.
+  $("update-title").textContent = update.release ? `MiningCat ${update.target} is available` : "A new version of MiningCat is available";
+  $("update-message").textContent = update.release ? `You have ${update.current}. What's new:`
+    : update.commits === 1 ? "1 change since your version." : `${update.commits} changes since your version.`;
   $("update-changes").replaceChildren(...update.changes.map((subject) => Object.assign(document.createElement("li"), { textContent: subject })));
-  if (update.changes.length < update.commits) {
+  if (!update.release && update.changes.length < update.commits) {
     $("update-changes").append(Object.assign(document.createElement("li"), { textContent: "…", className: "list-unstyled" }));
   }
   $("update-details").hidden = false;

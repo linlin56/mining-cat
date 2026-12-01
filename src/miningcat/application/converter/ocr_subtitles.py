@@ -12,6 +12,7 @@ from miningcat.domain.ocr.regions import region_to_pixels
 from miningcat.domain.ocr.sampling import DEFAULT_REGION, OCR_FPS_DEFAULT
 from miningcat.domain.subtitles.segment import Segment
 from miningcat.infrastructure.media import video_frames
+from miningcat.application import user_preferences
 from miningcat.infrastructure.ocr.engine import OcrEngine
 
 
@@ -35,7 +36,8 @@ def generate_segments(
     try:
         # Extract frames cropped to the specified region and sampled at the given FPS, then perform OCR on each frame.
         frame_paths = video_frames.extract_cropped_frames(video_file, frames_dir, region_px, fps=fps)
-        engine = OcrEngine(language)
+        engine = OcrEngine(language, preferred=user_preferences.ocr_engine())
+        print(f"OCR engine: {engine.engine_name}")
         for i, frame_path in enumerate(frame_paths):
             image = Image.open(frame_path)
             # If the current frame is visually similar to the previous one, reuse the previous OCR result to avoid redundant processing.

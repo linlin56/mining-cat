@@ -234,6 +234,7 @@ def test_watch_parent(monkeypatch):
     monkeypatch.setattr(process, "STDIN", read_end)
     stopped = threading.Event()
     process.watch_parent(stopped.set)
+    assert os.read(read_end, 1) == b""  # stdin is the null device: the processes started next don't inherit the pipe
     os.write(write_end, b"x")
     assert not stopped.wait(0.2)  # the parent is there
     os.close(write_end)  # gone
@@ -251,3 +252,16 @@ def test_the_server_process(monkeypatch):
     monkeypatch.setenv(UP_TO_DATE_ENV, "1")
     serve.main(["--port", "8080"])
     assert not calls[1]["update_check"].available and not calls[1]["with_parent"]
+
+
+def test_the_packages_of_an_unfinished_release_update_are_installed_at_launch(monkeypatch):
+    installs = []
+    monkeypatch.setattr(updates, "pending_install", lambda: "0.1.0")
+    monkeypatch.setattr(updates, "install_packages", lambda old: installs.append(old) or 0)
+    web_main.install_pending()
+    assert installs == ["0.1.0"]
+    monkeypatch.setattr(updates, "install_packages", lambda old: 1)
+    with pytest.raises(SystemExit, match="start MiningCat again"):
+        web_main.install_pending()
+    monkeypatch.setattr(updates, "pending_install", lambda: "")
+    web_main.install_pending()  # nothing pending: nothing installed

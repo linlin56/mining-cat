@@ -28,12 +28,24 @@ class UpdateOutcome:
 
 
 INSTALL_FAILED = "MiningCat is updated, but installing its packages failed (see pip's output in the terminal): run make install."
+# The portable release: the next launch tries the install again (updates.pending_install).
+RELEASE_INSTALL_FAILED = ("MiningCat is updated, but installing its packages failed (see the terminal): start MiningCat "
+                          "again to try again.")
 # After INSTALL_FAILED: the server isn't running (neither the old code nor the new one would run right).
 START_AGAIN = "Then start MiningCat again (make gui)."
 
 
 def commits(n: int) -> str:
     return f"{n} new commit{'s' * (n > 1)}"
+
+
+def what(check: updates.UpdateCheck) -> str:
+    """What an update brings: a version of the release, or commits of a clone."""
+    return f"version {check.target}" if check.release else commits(check.commits)
+
+
+def install_failed(check: updates.UpdateCheck) -> str:
+    return RELEASE_INSTALL_FAILED if check.release else INSTALL_FAILED
 
 
 def describe(check: updates.UpdateCheck, changes: bool = False) -> list[str]:
@@ -44,7 +56,7 @@ def describe(check: updates.UpdateCheck, changes: bool = False) -> list[str]:
         return [f"Can't look for an update: {check.error}"]
     if not check.available:
         return ["MiningCat is up to date."]
-    lines = [f"An update is available ({commits(check.commits)})" + (":" if changes else ".")]
+    lines = [f"An update is available ({what(check)})" + (":" if changes else ".")]
     return lines + [f"  - {subject}" for subject in check.changes] if changes else lines
 
 
@@ -61,14 +73,14 @@ def update_now(say: Callable[[str], None] = print, say_up_to_date: bool = True,
         if check.error:
             return UpdateOutcome(Outcome.FAILED, check, describe(check)[0])
         return UpdateOutcome(Outcome.OFF if check.off else Outcome.UP_TO_DATE, check)
-    say(f"Updating MiningCat ({commits(check.commits)})…")
+    say(f"Updating MiningCat ({what(check)})…")
     try:
         result = updates.update(check, install)
     except updates.UpdateError as exc:
         say(f"Update failed: {exc}")
         return UpdateOutcome(Outcome.FAILED, check, str(exc))
     if result.returncode != 0:
-        say(INSTALL_FAILED)
-        return UpdateOutcome(Outcome.INSTALL_FAILED, check, INSTALL_FAILED)
-    say(f"MiningCat is updated to {check.target[:7]}.")
+        say(install_failed(check))
+        return UpdateOutcome(Outcome.INSTALL_FAILED, check, install_failed(check))
+    say(f"MiningCat is updated to {check.short(check.target)}.")
     return UpdateOutcome(Outcome.UPDATED, check)

@@ -1,3 +1,6 @@
+# MiningCat's base: what the portable release ships. The large parts are components, installed from
+# Settings › Components or with make (see infrastructure/system/components.py): requirements-speech.txt
+# (Whisper, with PyTorch), requirements-easyocr.txt, requirements-qwen.txt... `make install` installs them all.
 ffmpeg-python>=0.2.0
 yt-dlp>=2024.8.6
 ebooklib>=0.18
@@ -7,14 +10,20 @@ tqdm>=4.66
 Pillow>=10.0
 # renders the pages of PDFs (scans) imported as comics
 pymupdf>=1.24
-stable-ts>=2.16.1
-faster-whisper>=1.0.0
 # owocr itself is installed separately with --no-deps by `make install` (see Makefile)
 numpy
 loguru
 curl_cffi
-easyocr
-# webcams / capture cards for the video game source (already a dependency of easyocr)
+# The light OCR engines owocr recommends (see infrastructure/ocr/engine.py): OneOCR and WinRT OCR use what Windows
+# has already (Snipping Tool's model, the OS's OCR), protobuf is Chrome Screen AI's and Google Lens'.
+oneocr>=1.0.12; platform_system == "Windows"
+winocrfix; platform_system == "Windows"
+protobuf>=6.33.2
+# Linux has no OCR of its own (and Chrome Screen AI doesn't download there with owocr 1.26.8): RapidOCR is its base's,
+# a component elsewhere (onnxruntime comes with pymupdf already).
+rapidocr>=3.4.0; platform_system == "Linux"
+onnxruntime; platform_system == "Linux"
+# webcams / capture cards for the video game source
 opencv-python-headless
 pyobjc; platform_system == "Darwin"
 opencc-python-reimplemented>=0.1.7
@@ -29,5 +38,3 @@ pypresence>=4.3
 genanki>=0.13
 jieba>=0.42
 janome>=0.5
-pytest>=8.0
-pytest-cov>=4.0

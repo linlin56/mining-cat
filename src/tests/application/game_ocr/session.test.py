@@ -201,7 +201,7 @@ def test_repeats_are_compared_before_conversion_and_joining():
 def test_session_builds_ocr_engine_for_language_by_default():
     with patch("miningcat.infrastructure.ocr.engine.OcrEngine") as engine_cls:
         GameOcrSession(FakeBackend(Image.new("RGB", (1, 1))), _settings(), Language.JAPANESE)
-    engine_cls.assert_called_once_with(Language.JAPANESE)
+    engine_cls.assert_called_once_with(Language.JAPANESE, preferred="auto")
 
 
 # open_saved_window

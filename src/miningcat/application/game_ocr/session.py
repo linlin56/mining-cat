@@ -92,8 +92,9 @@ class GameOcrSession:
         self._convert_target = convert_target
         self._join = join
         if engine is None:
+            from miningcat.application import user_preferences
             from miningcat.infrastructure.ocr.engine import OcrEngine
-            engine = OcrEngine(language)
+            engine = OcrEngine(language, preferred=user_preferences.ocr_engine())
         self._engine = engine
         self._detector = ChangeDetector()
         # Raw OCR reading (one line per dialog box line) of the last capture pushed to the page, for repeat detection.

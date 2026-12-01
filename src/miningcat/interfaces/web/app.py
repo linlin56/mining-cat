@@ -15,6 +15,7 @@ from miningcat.interfaces.web.blueprints import (
     books,
     cards,
     comics,
+    components,
     converter,
     converter_files,
     converter_results,
@@ -37,7 +38,7 @@ from miningcat.interfaces.web.lan import LanListener
 BLUEPRINTS = [
     pages.bp, preferences.bp, profile.bp, converter.bp, converter_files.bp, converter_results.bp, words.bp, dictionaries.bp,
     cards.bp, sentence_tools.bp, books.bp, book_audio.bp, comics.bp, library_folders.bp, videos.bp, game.bp, inbox.bp,
-    updates.bp,
+    updates.bp, components.bp,
 ]
 
 

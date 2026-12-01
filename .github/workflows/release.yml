@@ -1,0 +1,170 @@
+# Publishes a MiningCat release, versioned MAJOR.MINOR.PATCH (tag vX.Y.Z, first
+# release 0.1.0), its notes taken from the "## Unreleased" section of CHANGELOG.md:
+# - a portable archive per system: MiningCat's files, an embedded Python with the
+#   base (requirements.txt), FFmpeg, a launcher. The components (Whisper, EasyOCR...)
+#   are installed from MiningCat when needed.
+# - the update archive: MiningCat's files alone, that a portable MiningCat downloads
+#   to update in place (infrastructure/system/updates.py).
+#
+# Run it from Actions > Release > Run workflow.
+
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Which number to raise (ignored for the first release, which is 0.1.0)"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+      version:
+        description: "Or give the exact version (e.g. 0.3.0); leave empty to use the choice above"
+        type: string
+        default: ""
+      draft:
+        description: "Create the release as a draft (to check it before publishing)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.14"
+  FFMPEG_BRANCH: "8.1"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check CHANGELOG.md has unreleased entries
+        run: python3 .github/scripts/changelog.py extract
+
+      - name: Compute the version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+          EXACT: ${{ inputs.version }}
+        run: |
+          last="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -n "$EXACT" ]; then
+            version="${EXACT#v}"
+          elif [ -z "$last" ]; then
+            version="0.1.0"
+          else
+            IFS=. read -r major minor patch <<< "${last#v}"
+            case "$BUMP" in
+              major) version="$((major + 1)).0.0" ;;
+              minor) version="$major.$((minor + 1)).0" ;;
+              patch) version="$major.$minor.$((patch + 1))" ;;
+            esac
+          fi
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::'$version' is not a MAJOR.MINOR.PATCH version."; exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::v$version already exists."; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "### MiningCat $version (previous: ${last:-none})" >> "$GITHUB_STEP_SUMMARY"
+
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: true
+      matrix:
+        include:
+          - platform: windows
+            os: windows-latest
+          - platform: macos
+            os: macos-latest       # Apple Silicon
+          - platform: linux
+            os: ubuntu-22.04       # older glibc, so the build runs on more distros
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Build the portable folder
+        run: bash .github/scripts/build-portable.sh "${{ matrix.platform }}" "${{ needs.prepare.outputs.version }}"
+
+      - name: Smoke test (unpack the archive and start the web interface)
+        run: bash .github/scripts/smoke-test.sh "${{ matrix.platform }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miningcat-${{ matrix.platform }}
+          path: dist/MiningCat-*
+          compression-level: 0
+          if-no-files-found: error
+
+  update-archive:
+    # The code alone, the same for every system: what a portable MiningCat downloads to update in place.
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the update archive
+        run: bash .github/scripts/build-update.sh "${{ needs.prepare.outputs.version }}"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miningcat-update
+          path: dist/MiningCat-*-update.tar.gz
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build, update-archive]
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+
+      - name: Checksums
+        run: cd assets && sha256sum MiningCat-* > SHA256SUMS.txt
+
+      - name: Release notes
+        run: |
+          python3 .github/scripts/changelog.py extract > notes.md
+          printf '\n' >> notes.md
+          cat .github/release-footer.md >> notes.md
+
+      - name: Move the Unreleased entries under the new version
+        run: |
+          python3 .github/scripts/changelog.py stamp "$VERSION ($(TZ=Europe/Paris date +%Y-%m-%d))"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Release $VERSION"
+          git push origin "HEAD:${{ github.ref_name }}"
+          echo "TARGET=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        run: |
+          gh release create "v$VERSION" assets/* \
+            --target "$TARGET" \
+            --title "MiningCat $VERSION" \
+            --notes-file notes.md \
+            ${{ inputs.draft && '--draft' || '' }}

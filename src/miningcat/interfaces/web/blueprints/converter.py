@@ -10,7 +10,7 @@ from miningcat.application.converter.jobs import AudiobookJob, InstallJob, Video
 from miningcat.application.converter.modes import ConversionMode
 from miningcat.application.converter.video_request import VideoRequestBuilder
 from miningcat.domain.languages import Language
-from miningcat.infrastructure.speech import engine_install
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.web import uploads
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import JobBusyError, current_state
@@ -73,8 +73,9 @@ def api_events():
 def api_install_engines():
     body = json_body()
     engines = body.get("engines")
-    # OmniVoice: offered by Settings › Voice, which follows the install with /api/state and shows its log.
-    if engines not in (engine_install.QWEN, engine_install.TAIGI, engine_install.OMNIVOICE):
+    # Any component (components.py): the language's speech engines, Whisper when a run needs it... OmniVoice is
+    # offered by Settings › Voice, which follows the install with /api/state and shows its log.
+    if engines not in components.COMPONENTS:
         raise UserError("Unknown engines", f"Unknown speech engines: {engines!r}")
     page = "settings" if body.get("page") == "settings" else "converter"
     state = current_state()

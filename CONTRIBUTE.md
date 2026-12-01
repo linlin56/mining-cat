@@ -11,7 +11,7 @@ The full contributor guide is on the [documentation site](https://linlin56.githu
 ## In short
 
 ```bash
-make install        # dependencies
+make install        # dependencies (make install-base: the base alone, as the portable version; see Components)
 make test           # the tests (the CI also requires 80% coverage: `make coverage`)
 make gui            # the web GUI, at http://127.0.0.1:5050/
 cd src && python -m miningcat --help    # the CLI
@@ -23,3 +23,12 @@ cd src && python -m miningcat --help    # the CLI
 - Tests live in `src/tests/`, in folders mirroring the layers. They never touch the network nor your own files.
 - Priority goes to languages supported by Whisper and edge-tts. Languages can be added by people who don't speak them,
   but please ask a native speaker to double-check, and say so in your pull request.
+
+## Components and releases
+
+- `requirements.txt` is the base, what the portable version ships. Whisper, EasyOCR and the other large parts are
+  components (`infrastructure/system/components.py`), installed from Settings › Components or with
+  `python -m miningcat install-component <id>`.
+- Add an entry to the *Unreleased* section of `CHANGELOG.md` for each change users will see. Releases are published
+  from **Actions › Release** (`.github/workflows/release.yml`); see
+  [Releases](docs/how-to-contribute/index.md#releases).

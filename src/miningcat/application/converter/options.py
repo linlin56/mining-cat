@@ -9,6 +9,7 @@ from miningcat.domain.text.script_conversion import CONVERSION_TARGETS
 from miningcat.infrastructure.downloads.registry import video_handlers
 from miningcat.infrastructure.media.audio_files import AUDIO_EXTENSIONS
 from miningcat.infrastructure.speech import engine_install, qwen3_asr
+from miningcat.infrastructure.system import components
 
 SOURCES = ["Audiobook / Ebook", "Video", "Video game / Screen share", "CSV to cards"]
 PRECISION_VALUES = ["Tiny", "Base (default)", "Small", "Medium", "Large", "Turbo (fast, large-v3)"]
@@ -123,6 +124,8 @@ def all_options(languages: list[Language]) -> dict:
         },
         "github_url": GITHUB_URL,
         "translation_target": translation_target(),
+        # Whisper (transcription & alignment): the page offers its install before a run that needs it.
+        "speech_installed": components.installed(components.SPEECH),
     }
 
 

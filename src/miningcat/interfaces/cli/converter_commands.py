@@ -16,6 +16,7 @@ from miningcat.domain.ocr.regions import valid_region
 from miningcat.domain.ocr.sampling import OCR_FPS_DEFAULT, OCR_FPS_MAX, OCR_FPS_MIN
 from miningcat.application.converter.errors import ConverterError
 from miningcat.infrastructure.speech import engine_install
+from miningcat.infrastructure.system import components
 from miningcat.interfaces.cli.command import CONVERT_TARGETS, Command
 
 
@@ -197,7 +198,8 @@ class InstallCommand(Command):
         self.engines, self.name, self.help = engines, f"install-{engines}", help
 
     def run(self, args):
-        if engine_install.install(self.engines) != 0:
+        # through components: Qwen3-ASR and Taigi's need the speech component (PyTorch, faster-whisper) first
+        if components.install(self.engines) != 0:
             raise ConverterError("The install failed: see pip's output above.")
 
 

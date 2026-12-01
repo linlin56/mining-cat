@@ -4,9 +4,15 @@ from miningcat.application.converter.errors import ConverterError
 from miningcat.domain.languages import Language, SpeechEngine
 from miningcat.infrastructure.speech import qwen3_asr
 from miningcat.infrastructure.speech.whisper import Whisper
+from miningcat.infrastructure.system import components
+
+MISSING_SPEECH = ("Transcription & alignment (Whisper) isn't installed: install it in Settings › Components "
+                  "(or `make install-speech`).")
 
 
 def _whisper(model_name: str, lang: Language) -> Whisper:
+    if not components.installed(components.SPEECH):
+        raise ConverterError(MISSING_SPEECH)
     print(f"Loading stable-whisper model '{model_name}'...")
     whisper = Whisper.load(model_name)
     whisper.ensure_supports(lang)

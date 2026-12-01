@@ -11,7 +11,7 @@ from miningcat.application.converter.source_files import copy_sources
 from miningcat.application.converter.steps.script_conversion import convert_srt_dir
 from miningcat.application.converter.video_request import VideoRequest
 from miningcat.config.paths import paths
-from miningcat.infrastructure.system import processes
+from miningcat.infrastructure.system import components, processes
 
 
 class Job(ABC):
@@ -81,21 +81,29 @@ class AudiobookJob(Job):
 
 
 class InstallJob(Job):
-    """The install of local speech engines (python -m miningcat install-qwen|install-taigi|install-omnivoice), offered
-    when a language needs them, and OmniVoice by Settings › Voice."""
+    """The install of a component (python -m miningcat install-component <id>, see components.py): Whisper, an OCR
+    engine, the local speech engines (offered when a language needs them)... by Settings › Components or the page
+    needing it. `pytorch`: PyTorch's build (pip.CPU, pip.CUDA) when it comes with it; `uninstall`: removes it."""
 
     kind = "install"
 
-    def __init__(self, engines: str, page: str = "converter"):
-        self.engines = engines
+    def __init__(self, engines: str, page: str = "converter", pytorch: str | None = None, uninstall: bool = False):
+        self.engines = engines  # the component's id (engine_install's names are components too)
         self.page = page
+        self.pytorch = pytorch
+        self.uninstall = uninstall
 
     def run(self, listener: ProgressListener) -> None:
-        listener.status("Installing the speech engines (large, it takes a few minutes)…", 10)
-        command = f"install-{self.engines}"
-        self._run_command(CliCommand(command).build(), command, listener)
+        label = components.COMPONENTS[self.engines].label if self.engines in components.COMPONENTS else self.engines
+        if self.uninstall:
+            listener.status(f"Uninstalling {label}…", 10)
+            self._run_command(CliCommand("uninstall-component", self.engines).build(), "uninstall-component", listener)
+        else:
+            listener.status(f"Installing {label} (it can take a few minutes)…", 10)
+            command = CliCommand("install-component", self.engines).option("--pytorch", self.pytorch).build()
+            self._run_command(command, "install-component", listener)
         listener.status("Done", 100)
-        listener.log("\nInstalled.\n")
+        listener.log("\nUninstalled.\n" if self.uninstall else "\nInstalled.\n")
 
 
 def _latest_file(directory: Path, pattern: str, exclude: str | None = None) -> Path | None:

@@ -32,7 +32,7 @@
 </header>
 
 <main class="container">
-  <div class="col-lg-9 col-xl-8 mx-auto pb-5" id="feed"></div>
+  <div class="col-lg-9 col-xl-8 mx-auto py-3 pb-5" id="feed"></div>
 </main>
 
 <script>
@@ -79,11 +79,12 @@ function addCapture(data) {
   const empty = feed.querySelector(".empty");
   if (empty) empty.remove();
 
+  // A card: the time and actions on top, the screenshot as a thumbnail (a click opens it wide) and the line.
   const el = document.createElement("article");
-  el.className = "capture border-bottom py-4";
+  el.className = "capture card shadow-sm mb-3";
 
   const meta = document.createElement("div");
-  meta.className = "d-flex align-items-center gap-3 small text-body-secondary font-monospace mb-3";
+  meta.className = "card-header d-flex align-items-center gap-3 small text-body-secondary font-monospace py-1";
   meta.innerHTML = `<span>${data.ts}</span><span>${data.ms} ms</span>`;
 
   const copy = document.createElement("button");
@@ -103,17 +104,29 @@ function addCapture(data) {
     meta.insertBefore(replayButton(data.id), copy);
   }
 
+  const thumb = document.createElement("button");
+  thumb.type = "button";
+  thumb.className = "thumb rounded";
+  thumb.title = "Show the screenshot larger";
   const img = document.createElement("img");
-  img.className = "shot img-fluid w-100 rounded border mb-3";
+  img.className = "shot";
   img.src = data.image;
   img.alt = "";
+  thumb.append(img);
+  thumb.onclick = () => {
+    const open = el.classList.toggle("open");
+    thumb.title = open ? "Show the screenshot smaller" : "Show the screenshot larger";
+  };
 
   const line = document.createElement("p");
   line.className = "line fs-3 lh-lg m-0";
   line.lang = LANG;
   line.textContent = data.text;
 
-  el.append(meta, img, line);
+  const body = document.createElement("div");
+  body.className = "capture-body card-body";
+  body.append(thumb, line);
+  el.append(meta, body);
   const stick = isNearBottom();
   feed.append(el);
 

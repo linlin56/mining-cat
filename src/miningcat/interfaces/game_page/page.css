@@ -9,9 +9,22 @@
 }
 .line:lang(nan) { font-family: var(--mc-taigi-serif), "Noto Serif TC", serif; }
 
-/* the screenshot is context: dimmed, it wakes up on hover */
-.shot { filter: saturate(0.55) brightness(0.7); transition: filter 180ms ease; }
-.capture:hover .shot { filter: none; }
+/* the screenshot is context: a dimmed thumbnail of the same size whatever its shape (a phone in portrait, a console's
+   16:9), which wakes up on hover and opens wide above the line on a click */
+.capture-body { display: flex; align-items: flex-start; gap: 1rem; }
+.capture-body .line { flex: 1; min-width: 0; }
+.thumb { flex: none; width: 9rem; height: 6rem; padding: 0; border: 0; overflow: hidden; background: #000; cursor: zoom-in; }
+.shot {
+  display: block; width: 100%; height: 100%; object-fit: contain;
+  filter: saturate(0.55) brightness(0.7); transition: filter 180ms ease;
+}
+.capture:hover .shot, .capture.open .shot { filter: none; }
+.capture.open .capture-body { flex-direction: column; }
+.capture.open .thumb { width: 100%; height: auto; background: none; cursor: zoom-out; }
+.capture.open .shot { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; }
+@media (max-width: 575.98px) {
+  .thumb { width: 5.5rem; height: 4rem; }
+}
 
 .capture { animation: rise 240ms ease-out; }
 @keyframes rise {

@@ -58,21 +58,37 @@ function markRecommended(key) {
 
 function addCapture(data) {
   $("empty").hidden = true;
+  // A card: the time on top, the screenshot as a thumbnail (a click opens it wide) and the line, which is what's mined.
   const article = document.createElement("article");
-  article.className = "mc-capture border-bottom pb-3";
+  article.className = "mc-capture card shadow-sm";
   const meta = document.createElement("div");
-  meta.className = "mc-capture-meta small text-body-secondary mb-2";
+  meta.className = "mc-capture-meta card-header small text-body-secondary py-1";
   // shown by CSS: not text, so that it's neither coloured nor looked up
   meta.dataset.meta = `${data.ts} · ${data.ms} ms`;
+  const body = document.createElement("div");
+  body.className = "mc-capture-body card-body";
+  const thumb = document.createElement("button");
+  thumb.type = "button";
+  thumb.className = "mc-capture-thumb rounded";
+  thumb.title = "Show the screenshot larger";
+  thumb.setAttribute("aria-label", "Show the screenshot larger");
   const img = document.createElement("img");
-  img.className = "mc-capture-shot img-fluid w-100 rounded";
+  img.className = "mc-capture-shot";
   img.src = data.image;
   img.alt = "";
+  thumb.append(img);
+  thumb.addEventListener("click", (e) => {
+    e.stopPropagation();  // not a lookup
+    const open = article.classList.toggle("open");
+    thumb.title = open ? "Show the screenshot smaller" : "Show the screenshot larger";
+    thumb.setAttribute("aria-label", thumb.title);
+  });
   const line = document.createElement("p");
-  line.className = "mc-text fs-2 lh-lg mt-2 mb-0";
+  line.className = "mc-text fs-3 lh-lg m-0";
   line.lang = G.language;
   line.textContent = data.text;
-  article.append(meta, img, line);
+  body.append(thumb, line);
+  article.append(meta, body);
   G.images.set(article, data.image);
   if (data.id && data.audio) {
     article.dataset.capture = data.id;
@@ -169,7 +185,7 @@ async function replay(id, button) {
 function replayButton(id) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-link btn-sm p-0 ms-2 align-baseline mc-replay";
+  button.className = "btn btn-link btn-sm p-0 ms-2 align-baseline lh-1 mc-replay";
   button.title = "Play the line again";
   button.setAttribute("aria-label", "Play the line again");
   button.innerHTML = '<i class="bi bi-play-circle" aria-hidden="true"></i>';

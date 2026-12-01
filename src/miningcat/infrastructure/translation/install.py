@@ -21,8 +21,11 @@ def engine_of(name: str) -> type:
 
 
 def commands(name: str) -> list[list[str]]:
-    """The pip commands installing the packages of a model's engine. Same as the Makefile's."""
-    return [pip.install("-r", str(PROJECT_ROOT / ENGINES[engine_of(name)]))]
+    """The pip commands installing the packages of a model's engine. Same as the Makefile's. Qwen3 runs with
+    PyTorch, installed first when no component brought it yet (it isn't in the release's base)."""
+    engine = engine_of(name)
+    pytorch = [pip.install_pytorch()] if engine is Qwen3 and pip.installed_pytorch_build() is None else []
+    return [*pytorch, pip.install("-r", str(PROJECT_ROOT / ENGINES[engine]))]
 
 
 def install_packages(name: str) -> int:

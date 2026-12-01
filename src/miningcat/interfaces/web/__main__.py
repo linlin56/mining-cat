@@ -54,6 +54,17 @@ def update_at_launch() -> tuple[bool, bool]:
             outcome.outcome in (updates.Outcome.UPDATED, updates.Outcome.UP_TO_DATE))
 
 
+def install_pending() -> None:
+    """The portable release: an update whose packages weren't installed (it failed, or MiningCat stopped meanwhile)
+    installs them now, before any server loads them."""
+    old = system_updates.pending_install()
+    if not old:
+        return
+    print("Installing the packages of the last update…", flush=True)
+    if system_updates.install_packages(old) != 0:
+        sys.exit(updates.RELEASE_INSTALL_FAILED)
+
+
 def _env(**values: str) -> dict:
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(SRC_DIR), os.environ.get("PYTHONPATH")]))}
     env.pop(UP_TO_DATE_ENV, None)
@@ -119,6 +130,7 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(port_taken(args.port))
     launch_args = ["--port", str(args.port), *(["--reader"] if args.reader else []),
                    *(["--player"] if args.player else [])]
+    install_pending()
     moved, up_to_date = update_at_launch()
     if moved:
         relaunch([*launch_args, *(["--no-browser"] if args.no_browser else []), "--up-to-date"])
@@ -134,7 +146,7 @@ def main(argv: list[str] | None = None) -> None:
     # Updated from the home page: the code moved, its packages next, then the new launcher (the page is open: no
     # browser again; it looks for an update again).
     if not old or system_updates.install_packages(old) != 0:
-        print(updates.INSTALL_FAILED, flush=True)
+        print(updates.RELEASE_INSTALL_FAILED if system_updates.is_release() else updates.INSTALL_FAILED, flush=True)
         sys.exit(updates.START_AGAIN)
     print("MiningCat starts again.", flush=True)
     relaunch([*launch_args, "--no-browser"])

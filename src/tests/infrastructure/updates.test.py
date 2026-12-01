@@ -92,7 +92,8 @@ def test_newer_passing_commits_are_offered_newest_first(repos, github):
     assert check.available and check.target == github.passing
     assert check.commits == 2 and check.changes == ["add b.txt", "add a.txt"]
     assert check.to_dict() == {"available": True, "current": check.current[:7], "target": github.passing[:7],
-                               "commits": 2, "changes": ["add b.txt", "add a.txt"], "off": "", "error": ""}
+                               "commits": 2, "changes": ["add b.txt", "add a.txt"], "off": "", "error": "",
+                               "release": False}
 
 
 def test_a_commit_whose_tests_did_not_pass_waits(repos, github):
@@ -259,6 +260,7 @@ def engines(monkeypatch):
 
     installed = Installed()
     monkeypatch.setattr(engine_install, "installed", lambda engines: engines in installed)
+    monkeypatch.setattr(updates.components, "installed", lambda component: component in installed)
     for engine in (Nllb, Qwen3):
         monkeypatch.setattr(engine, "available", staticmethod(lambda engine=engine: engine in installed))
     installed.classes = SimpleNamespace(Nllb=Nllb, Qwen3=Qwen3)
@@ -273,11 +275,9 @@ def pip_r(requirements):
     return [updates.PYTHON, "-m", "pip", "install", "-r", str(updates.PROJECT_ROOT / requirements)]
 
 
-def test_install_commands_of_miningcat_with_pytorch_cpu(engines, monkeypatch):
-    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: True)  # Linux without an NVIDIA GPU, as make install
-    assert install_commands({"requirements.txt"})[0] == [
-        updates.PYTHON, "-m", "pip", "install", "torch", "torchaudio", "torchvision", "--index-url",
-        updates.pip.PYTORCH_CPU_INDEX]
+def test_install_commands_of_miningcat_have_no_pytorch(engines, monkeypatch):
+    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: True)  # PyTorch comes with the components now
+    assert not any("torch" in command for command in install_commands({"requirements.txt"}))
 
 
 def test_install_commands_of_miningcat(engines, monkeypatch):
@@ -302,14 +302,15 @@ def test_install_commands_of_the_installed_engines_only(engines):
     assert install_commands({"requirements-omnivoice.txt"}) == engine_install.commands(engine_install.OMNIVOICE)
 
 
-def test_install_commands_of_the_translation_engines(engines):
+def test_install_commands_of_the_translation_engines(engines, monkeypatch):
     assert install_commands({"requirements-nllb.txt", "requirements-qwen.txt"}) == []
     engines.add(engines.classes.Nllb)
     assert install_commands({updates.TRANSLATION_INSTALL}) == [pip_r("requirements-nllb.txt")]  # how they install
     engines.discard(engines.classes.Nllb)
     engines.add(engines.classes.Nllb)
     assert install_commands({"requirements-nllb.txt", "requirements-qwen.txt"}) == [pip_r("requirements-nllb.txt")]
-    # Qwen3 without Qwen3-ASR
+    # Qwen3 without Qwen3-ASR (PyTorch is there: Qwen3 runs with it)
+    monkeypatch.setattr(updates.pip, "installed_pytorch_build", lambda: updates.pip.CPU)
     engines.add(engines.classes.Qwen3)
     assert install_commands({"requirements-qwen.txt"}) == [pip_r("requirements-qwen.txt")]
     # With it: its packages once

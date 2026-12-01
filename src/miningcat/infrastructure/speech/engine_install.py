@@ -1,7 +1,10 @@
 """The packages of the local speech engines, installed with `make install-qwen` / `make install-taigi` /
 `make install-omnivoice` or by the converter, which offers it when a language needs them. Qwen3-ASR is optional for
 the languages Whisper knows; Taigi needs it (its transcriber) and Meta's MMS (its voice and aligner). OmniVoice, the
-local voice of every language, gets its own environment (.venv-omnivoice, see omnivoice_tts.py)."""
+local voice of every language, gets its own environment (.venv-omnivoice, see omnivoice_tts.py).
+
+Qwen3-ASR and Taigi's run with the PyTorch and faster-whisper of the speech component: install them with
+components.install (which installs it first), not with commands() alone."""
 import importlib.util
 
 from miningcat.config.paths import PROJECT_ROOT

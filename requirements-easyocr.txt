@@ -1,0 +1,3 @@
+# EasyOCR (component "easyocr", `make install-easyocr`): the OCR of last resort, when no lighter engine works
+# (see infrastructure/ocr/engine.py). It needs PyTorch, installed first like the speech component's.
+easyocr

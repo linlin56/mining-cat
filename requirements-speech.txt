@@ -1,0 +1,5 @@
+# Transcription and alignment with Whisper (component "speech", `make install-speech`): stable-ts aligns a book on
+# its audio and transcribes, faster-whisper's VAD cuts Qwen3-ASR's audio. PyTorch is installed first, apart, in the
+# build that fits the computer (CUDA with an NVIDIA GPU, else CPU): see components.py.
+stable-ts>=2.16.1
+faster-whisper>=1.0.0

@@ -7,6 +7,7 @@ import threading
 import time
 from pathlib import Path
 
+from miningcat.application import user_preferences
 from miningcat.application.library.comics.library import comic_folder, get_meta, lock, page_path
 from miningcat.application.library.comics.progress import right_to_left
 from miningcat.domain.languages import LANGUAGES, Language, is_no_space, language_key
@@ -76,7 +77,7 @@ def _ocr(comic_id: str, number: int, lang: Language, background: bool = False) -
         else:
             _shown_waiting += 1
     try:
-        result = _worker.read(lang, path)
+        result = _worker.read(lang, path, user_preferences.ocr_engine())
     finally:
         if not background:
             with _turn:

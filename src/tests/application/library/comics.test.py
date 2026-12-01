@@ -235,7 +235,7 @@ class FakeWorker:
     def __init__(self):
         self.calls = []
 
-    def read(self, language, image):
+    def read(self, language, image, engine="auto"):
         self.calls.append((language.name, image.name))
         return {"width": 60, "height": 90, "lines": [
             ["吾輩は猫である", 40, 5, 6, 40], ["名前はまだ無い", 32, 5, 6, 40], ["!!", 2, 80, 10, 5]]}
@@ -333,7 +333,7 @@ def wait_for_background_reading():
 class FailingWorker(FakeWorker):
     """Can't read page 1, reads the others."""
 
-    def read(self, language, image):
+    def read(self, language, image, engine="auto"):
         from miningcat.infrastructure.ocr.worker_client import OcrPageError
         if image.name.startswith("0001"):
             self.calls.append((language.name, image.name))
@@ -366,7 +366,7 @@ def test_background_reading_doesnt_write_into_a_removed_comic(client, tmp_path, 
     comic_id = client.post("/reader/api/comics?name=neko.cbz", data=archive.read_bytes(), headers=HEADERS).json["comic"]["id"]
 
     class RemovingWorker(FakeWorker):
-        def read(self, language, image):
+        def read(self, language, image, engine="auto"):
             comics.delete_comic(comic_id)  # while the page is read
             return super().read(language, image)
 
@@ -380,7 +380,7 @@ def test_a_temporary_ocr_failure_is_tried_again(client, tmp_path, monkeypatch):
     from miningcat.infrastructure.ocr.worker_client import OcrWorkerError
 
     class BrokenWorker(FakeWorker):
-        def read(self, language, image):
+        def read(self, language, image, engine="auto"):
             raise OcrWorkerError("The text recognition stopped unexpectedly.")
 
     monkeypatch.setattr(page_text, "_worker", BrokenWorker())

@@ -27,10 +27,18 @@ def port_taken(port: int) -> str:
 
 def watch_parent(stop) -> None:
     """Calls `stop()` once the process that started this one (with stdin=PIPE) is gone, however it went (killed,
-    terminated on Windows): its end of the pipe closes."""
+    terminated on Windows): its end of the pipe closes.
+    The pipe is read from a copy of its descriptor, and stdin becomes the null device: the processes this one starts
+    (jobs, pip, git, ffmpeg) inherit stdin, and on Windows a process starting on a pipe that another reads waits for
+    that read to end, forever."""
+    pipe = os.dup(STDIN)
+    null = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(null, STDIN)
+    os.close(null)
+
     def watch() -> None:
         # The file descriptor, not sys.stdin: its lock, held by this thread, would crash the interpreter's end.
-        while os.read(STDIN, 4096):
+        while os.read(pipe, 4096):
             pass
         stop()
 

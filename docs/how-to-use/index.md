@@ -1,8 +1,50 @@
 # Getting started
-!!! warning
-    Currently, there's not executable files for this project. Installation requires to use the terminal.
+
+## Download
+
+The simplest way: the **portable version**, with nothing to install. Download the archive of your system from the
+[latest release](https://github.com/linlin56/mining-cat/releases/latest), unpack it where you want to keep MiningCat
+(not in a folder synced to the cloud), then:
+
+| System | Archive | Start |
+|---|---|---|
+| Windows 10/11 (64 bits) | `MiningCat-X.Y.Z-windows-x64.zip` | double-click `MiningCat.bat` |
+| macOS (Apple Silicon) | `MiningCat-X.Y.Z-macos-arm64.tar.gz` | double-click `MiningCat.command` (see below the first time) |
+| Linux (64 bits) | `MiningCat-X.Y.Z-linux-x64.tar.gz` | run `./MiningCat.sh` |
+
+It holds its own Python and FFmpeg (on macOS, an FFmpeg you installed already, with Homebrew for instance, is used
+instead). Keep the window that opens while you use MiningCat.
+
+!!! note "macOS: the first launch"
+    MiningCat isn't signed by Apple: the first time, macOS refuses to open `MiningCat.command`. Open **System
+    Settings › Privacy & Security**, click **Open Anyway** next to its name, then double-click it again. (Or, in the
+    Terminal, from the MiningCat folder: `xattr -dr com.apple.quarantine .`)
+
+Your books, dictionaries, words and settings are in the folder, in `sources/`, `library/` and `user/`: take them along
+if you move MiningCat. The [updates](#updates) never touch them.
+
+### Components
+
+The archive holds MiningCat's base. The large parts are **components**, installed when you need them: MiningCat offers
+them (Whisper before aligning an audiobook, for instance), or install them from **Settings › Components**:
+
+- **Transcription & alignment (Whisper)**: aligns a book on its audiobook, transcribes the videos without subtitles;
+- **Qwen3-ASR**, **Taigi speech engines**, **OmniVoice**: see [Taigi](taigi.md) and [Requirements](#requirements);
+- OCR engines: **RapidOCR**, **meikiocr** (Japanese video games), **EasyOCR**, **Google Cloud Vision**.
+
+The components needing [PyTorch](https://pytorch.org/) install it first, once. With an NVIDIA graphics card, MiningCat
+asks which build: **CUDA** (fast, about 2 GB) or **CPU** (about 200 MB).
+
+**OCR engine.** By default (*Automatic*), MiningCat uses the best local engine your computer has, as
+[owocr](https://github.com/AuroraWright/owocr) recommends: Apple's on macOS (Live Text for vertical text, Vision),
+OneOCR (Windows 11's Snipping Tool) and Windows OCR on Windows, Chrome Screen AI (macOS and Windows, downloaded at its
+first use, about 130 MB), then RapidOCR (included on Linux) and EasyOCR when installed. Choose another in Settings › Components. The online engines (Google
+Lens, Bing, Google Cloud Vision) send the image to a company's servers: they're only used when you choose them. Google
+Cloud Vision needs a service account key of your own Google Cloud project (a JSON file), sent from the same page.
 
 ## Requirements
+
+To install MiningCat from its source instead (to work on its code, or on a system without a portable version):
 
 - **Python** 3.14 (the version used in CI; tested with 3.14.5)
 - **ffmpeg**, used to split, convert and render audio and video
@@ -12,7 +54,10 @@
 - **A web browser**: the GUI is a local web page (nothing is sent online)
 - **make**, to use the shortcuts below (you can also call `python -m miningcat` directly, see [CLI reference](cli.md))
 
-Everything else (Whisper, yt-dlp, edge-tts, OpenCC, [owocr](https://pypi.org/project/owocr/)...) is installed by `make install`.
+Everything else (Whisper, yt-dlp, edge-tts, OpenCC, [owocr](https://pypi.org/project/owocr/)...) is installed by `make install`:
+the base and the Whisper and EasyOCR components. `make install-base` installs the base alone, as the portable version
+has it; the components then install from Settings › Components, `make install-speech`, `make install-easyocr`, or
+`python -m miningcat install-component <id>` (`python -m miningcat components` lists them).
 The local voice reading the sentences and the books, [OmniVoice](https://github.com/k2-fsa/OmniVoice), is large: install
 it from Settings › Voice (Install OmniVoice), or with `make install-omnivoice` (about 4 GB with its model, in its own
 environment `.venv-omnivoice`). The first use can be long: the model is put in the cache, and each language's voice is made up once.
@@ -41,7 +86,7 @@ without audio of the cards you make (and every word without a recording) and be 
 character read uses credits, and the audio isn't generated once they run out. The text in square brackets (the
 readings of `字[zi4]`) is never sent: the recent models would read it as audio tags.
 
-## Installation
+## Installation from source
 
 ```bash
 git clone https://github.com/linlin56/mining-cat.git
@@ -120,7 +165,12 @@ MiningCat starts a small local server and opens the GUI in your browser at <http
 
 ### Updates
 
-When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the converter's job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
+**Portable version.** MiningCat looks for a newer release on GitHub, and the home page offers it with what's new.
+**Update** downloads the code alone (about 1 MB), writes only the files that changed, and installs only the packages
+whose requirements changed: your components stay. A copy of the database is kept first in `library/backups/` (the last
+three updates'). If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
+
+**Installed with git.** When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the converter's job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
 
 In **Settings › User preferences › Updates**, choose **Update at launch** to update without being asked: `make gui` then updates MiningCat before opening it. You can also update from the terminal with `make update`.
 

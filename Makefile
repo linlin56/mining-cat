@@ -1,4 +1,4 @@
-.PHONY: help venv gui reader player install update install-translation install-qwen install-taigi install-omnivoice test coverage screenshots audio epub align export chapter1 chapter run clean video game-setup game
+.PHONY: help venv gui reader player install install-base install-speech install-easyocr update install-translation install-qwen install-taigi install-omnivoice test coverage screenshots audio epub align export chapter1 chapter run clean video game-setup game
 
 # Defaults
 CHAPTER  ?= 1
@@ -59,7 +59,11 @@ help:
 	@echo "MiningCat"
 	@echo ""
 	@echo "Usage:"
-	@echo "  make install                    Install dependencies"
+	@echo "  make install                    Install dependencies (the base, Whisper, EasyOCR and the tests')"
+	@echo "  make install-base               Install only the base (what the portable release ships)"
+	@echo "  make install-speech             Install Whisper (transcription & alignment), with PyTorch"
+	@echo "  make install-easyocr            Install EasyOCR, with PyTorch"
+	@echo "  python -m miningcat components  List the optional components (install-component <id> installs one)"
 	@echo "  make update                     Update MiningCat (the newest version whose tests passed)"
 	@echo "  make install-qwen               Install Qwen3-ASR, optional instead of Whisper (MODEL=qwen3-0.6b|qwen3-1.7b)"
 	@echo "  make install-translation [TRANSLATION=nllb-1.3b|qwen3-4b] Install a translation model (nllb-600m by default)"
@@ -98,9 +102,21 @@ ifneq ($(OS),Windows_NT)
 		$(PYTHON) -m pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cpu; \
 	fi
 endif
-	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements.txt -r requirements-speech.txt -r requirements-easyocr.txt -r requirements-dev.txt
 # Install separately with --no-deps to avoid the PyGObject build error on Linux.
 	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
+
+# The base alone, as in the portable release: the components are then installed from Settings › Components.
+install-base:
+	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
+
+# Components (infrastructure/system/components.py): PyTorch first when missing, in the build that fits the computer.
+install-speech:
+	$(MAIN) install-component speech
+
+install-easyocr:
+	$(MAIN) install-component easyocr
 
 # The newest commit of main whose tests passed (the CI's), then the packages that changed.
 # Same as the home page's update (infrastructure/system/updates.py).
@@ -115,7 +131,8 @@ install-translation:
 # Local speech engines, not in the regular install because very large. Same commands as
 # infrastructure/speech/engine_install.py (the converter's offer).
 # Qwen3-ASR: optional instead of Whisper for the languages it knows.
-install-qwen:
+# Both need the speech component (PyTorch, faster-whisper): installed first.
+install-qwen: install-speech
 	$(PYTHON) -m pip install -r requirements-qwen.txt
 	$(PYTHON) -m pip install --no-deps "qwen-asr==0.0.6"
 

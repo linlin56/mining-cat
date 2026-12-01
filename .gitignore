@@ -25,3 +25,8 @@ coverage.xml
 .vscode/
 # Docs (zensical build)
 site/
+
+# The portable release: an update being applied, the files it replaced
+.update/
+# The release scripts' output (.github/scripts/build-*.sh)
+dist/

@@ -134,7 +134,11 @@ def test_install_job_runs_the_install_command(monkeypatch):
     monkeypatch.setattr(jobs.processes, "run", lambda args, on_line: commands.append(args[3:]) or 0)
     listener = Listener()
     assert run_job(InstallJob("taigi"), listener)[0]
-    assert commands == [["install-taigi"]] and listener.statuses[-1] == ("Done", 100)
+    assert commands == [["install-component", "taigi"]] and listener.statuses[-1] == ("Done", 100)
+    assert run_job(InstallJob("speech", pytorch="cuda"), listener)[0]
+    assert commands[-1] == ["install-component", "speech", "--pytorch", "cuda"]
+    assert run_job(InstallJob("rapidocr", uninstall=True), listener)[0]
+    assert commands[-1] == ["uninstall-component", "rapidocr"]
 
 
 # the audiobook job

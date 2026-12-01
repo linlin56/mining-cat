@@ -807,7 +807,28 @@ function common() {
   return { language: S.lang.id, convert: $("convert").value, precision: S.precision };
 }
 
+// Whisper (the speech component) isn't in the downloaded MiningCat: offered before a run that needs it. Resolves to
+// whether the run goes on.
+async function speechReady(why, optional = false) {
+  if (S.opts.speech_installed) return true;
+  const value = await chooseDialog("Install Whisper?",
+    `${why} Whisper (transcription & alignment) isn't installed yet. It runs on this computer: a large install ` +
+    "(PyTorch with it, a few minutes; you can also install it from Settings › Components).", [
+      { label: "Not now", value: "" },
+      ...(optional ? [{ label: "Run without it", value: "run" }] : []),
+      { label: "Install", value: "install", primary: true },
+    ]);
+  if (value === "install") {
+    try { await api("/api/install-engines", { engines: "speech" }); } catch (err) { showError(err); }
+    return false;
+  }
+  return value === "run";
+}
+
 async function startAudiobook() {
+  const mode = $("mode").value;
+  if (mode !== "Generate audio" && !(await speechReady(
+    mode === "Standard" ? "The book is aligned on its audio by Whisper." : "The audio is transcribed by Whisper."))) return;
   const body = {
     ...common(),
     mode: $("mode").value,
@@ -827,6 +848,8 @@ async function startAudiobook() {
 
 async function startVideo() {
   const v = S.video;
+  // without subtitles (from the platform or by OCR), the video is transcribed
+  if (!v.ocr && !(await speechReady("A video without subtitles is transcribed by Whisper.", true))) return;
   if (v.mode !== "Local file" && v.url) {
     try {
       const { error } = await api("/api/video/validate", { url: v.url, website: v.website });

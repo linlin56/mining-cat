@@ -72,7 +72,8 @@ def wait_for_the_job(state):
 def test_the_check_is_kept_a_while(client, state, checks):
     assert client.get("/api/update").get_json() == {"available": True, "current": "aaaaaaa", "target": "bbbbbbb",
                                                     "commits": 2, "changes": ["fix: x", "feat: y"], "off": "",
-                                                    "error": "", "status": "", "server": state.server_id}
+                                                    "error": "", "release": False, "status": "",
+                                                    "server": state.server_id}
     client.get("/api/update")
     assert len(checks[0]) == 1
     state.update_checked_at -= updates_bp.CHECK_TTL_S + 1

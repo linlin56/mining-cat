@@ -621,6 +621,7 @@ function renderGame() {
   const info = G.info;
   if (!info) return;
   const s = info.settings;
+  renderProfiles();
   const source = $("game-source");
   if (source.options.length !== info.sources.length) {
     source.replaceChildren(...info.sources.map((x) => new Option(x.label, x.id)));
@@ -650,6 +651,13 @@ function renderGame() {
   if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, s.hotkey);
   hotkey.value = s.hotkey;
   hotkey.disabled = s.continuous;
+  const freeze = $("game-freeze-hotkey");
+  if (!freeze.options.length) {
+    freeze.add(new Option("None", ""));
+    for (const key of info.hotkeys) freeze.add(new Option(key, key));
+  }
+  freeze.value = s.freeze_hotkey;
+  for (const option of freeze.options) option.disabled = !s.continuous && option.value === s.hotkey;
   $("game-hotkey-hint").hidden = s.continuous;
   const sourceName = $("game-source-name");
   if (document.activeElement !== sourceName) sourceName.value = s.source_name || "";
@@ -659,6 +667,112 @@ function renderGame() {
   start.textContent = running ? "Stop" : "Start";
   start.disabled = running ? false : (S.running || G.busy || !(info.supported && selected && s.is_ready));
   $("game-page").disabled = !running;
+}
+
+function renderProfiles() {
+  const { profiles, settings: s } = G.info;
+  const select = $("game-profile");
+  select.replaceChildren(new Option("None", ""), ...profiles.map((p) => new Option(p.name, p.id)));
+  const known = profiles.some((p) => p.id === s.profile);
+  select.value = known ? s.profile : "";
+  const locked = G.busy || (S.running && S.jobKind === "game");
+  select.disabled = locked || !profiles.length;
+  $("game-profile-new").disabled = locked;
+  $("game-profile-rename").hidden = $("game-profile-delete").hidden = !known;
+  $("game-profile-rename").disabled = G.busy;
+  $("game-profile-delete").disabled = locked;
+  $("game-profile-hint").textContent = known ? "Follows the changes made below." : "Keeps what's below (and the language), for each game.";
+}
+
+async function profileRequest(path, body) {
+  const data = await gameRequest(path, body);
+  G.info.profiles = data.profiles;
+  renderGame();
+  return data;
+}
+
+async function selectProfile(id) {
+  try {
+    await profileRequest("/api/game/profiles/select", { id });
+  } catch (err) {
+    renderGame();
+    showError(err);
+    return;
+  }
+  if (!id) return;
+  const s = G.info.settings;
+  G.source = null;  // the profile's
+  renderGame();
+  if (s.language) showProfileLanguage(s);
+  try { await phoneReady(); } catch (err) { showError(err); }
+}
+
+function showProfileLanguage(s) {
+  if (!S.opts.languages.some((l) => l.id === s.language)) {
+    MiningCatUI.toast("This profile's language isn't a variant of the one you study: change it on the home page.", "warning");
+    return;
+  }
+  if ($("language").value !== s.language) {
+    $("language").value = s.language;
+    onLanguageChange();
+  }
+  if (S.lang.convert.includes(s.convert)) $("convert").value = s.convert;
+}
+
+// Asks for a profile's name: `submit(name)` makes or renames it, its error is shown in the dialog.
+function askProfileName(title, name, submit) {
+  const box = $("profile-dialog"), input = $("profile-name");
+  $("profile-title").textContent = title;
+  $("profile-error").textContent = "";
+  input.value = name;
+  $("profile-form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+      await submit(input.value);
+      MiningCatUI.hideModal(box);
+    } catch (err) { $("profile-error").textContent = err.message; }
+  };
+  box.addEventListener("shown.bs.modal", () => input.select(), { once: true });
+  MiningCatUI.showModal(box);
+}
+
+const profileName = () => (G.info.profiles.find((p) => p.id === G.info.settings.profile) || {}).name || "";
+
+function newProfile() {
+  askProfileName("New profile", G.info.settings.profile ? "" : G.info.settings.source_name || "", async (name) => {
+    await profileRequest("/api/game/profiles", { name, language: S.lang.id, convert: $("convert").value });
+  });
+}
+
+function renameProfile() {
+  const id = G.info.settings.profile;
+  askProfileName("Rename the profile", profileName(), (name) => profileRequest("/api/game/profiles/rename", { id, name }));
+}
+
+async function deleteProfile() {
+  const id = G.info.settings.profile;
+  const value = await chooseDialog("Delete the profile?", `“${profileName()}” is deleted. What it captures stays selected.`, [
+    { label: "Cancel", value: "" },
+    { label: "Delete", value: "delete", primary: true },
+  ]);
+  if (value !== "delete") return;
+  try { await profileRequest("/api/game/profiles/delete", { id }); } catch (err) { showError(err); }
+}
+
+// Another window is picked with a profile in use: it would replace its window, and reset its areas. Whether to go on.
+async function windowForProfile() {
+  G.leaveProfile = false;
+  const name = profileName();
+  if (!name || !G.info.settings.has_window) return true;
+  const value = await chooseDialog(`Change “${name}”?`,
+    "The window picked replaces the one of this profile, and its areas are selected again. For another game, leave the "
+    + "profile first: you can make a new one afterwards.", [
+      { label: "Cancel", value: "" },
+      { label: "Another game", value: "leave" },
+      { label: "Change the profile", value: "change", primary: true },
+    ]);
+  G.leaveProfile = value === "leave";  // once a window is picked
+  return Boolean(value);
 }
 
 async function refreshGame() {
@@ -698,8 +812,8 @@ function suggestWindowAudio() {
 }
 
 // The AirPlay receiver isn't in the downloaded MiningCat (a component): offered before its device is picked.
-async function airplayReady() {
-  const source = G.info.sources.find((s) => s.id === G.source);
+async function airplayReady(id = G.source) {
+  const source = G.info.sources.find((s) => s.id === id);
   if (!source || source.installed !== false) return true;
   const value = await chooseDialog("Install the AirPlay receiver?",
     "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
@@ -713,11 +827,61 @@ async function airplayReady() {
   return false;
 }
 
+// Whether the phone of the selection mirrors (true for any other source). If not, asks to connect it and waits.
+// `start`: for the capture to start, with the dialog's button: its page's tab would be blocked without a click.
+async function phoneReady({ start = false } = {}) {
+  const s = G.info.settings;
+  const source = G.info.sources.find((x) => x.id === s.source);
+  if (!source || !source.airplay) return true;
+  if (!(await airplayReady(source.id))) return false;
+  let state = await api("/api/game/phone", {});
+  if (state.ready) return true;
+  const box = $("phone-dialog"), button = $("phone-start");
+  $("phone-name").textContent = s.window_label || "the phone or tablet";
+  $("phone-receiver").textContent = state.receiver;
+  $("phone-status").textContent = "Waiting for it…";
+  button.hidden = !start;
+  button.disabled = true;
+  return new Promise((resolve) => {
+    let timer = null, open = true, ready = false;
+    const poll = async () => {
+      try {
+        state = await api("/api/game/phone", {});
+        if (!open) return;
+        ready = state.ready;
+        button.disabled = !ready;
+        $("phone-status").textContent = ready ? `${state.device} is connected.` : "Waiting for it…";
+        if (ready && !start) { MiningCatUI.hideModal(box); return; }
+      } catch (err) {
+        if (!open) return;
+        ready = false;
+        button.disabled = true;
+        $("phone-status").textContent = err.message;
+      }
+      timer = setTimeout(poll, 1000);
+    };
+    let started = false;
+    button.onclick = () => {
+      started = true;
+      MiningCatUI.hideModal(box);
+      resolve(true);  // within the click
+    };
+    box.addEventListener("hide.bs.modal", () => {
+      open = false;
+      clearTimeout(timer);
+      if (!started) resolve(!start && ready);
+    }, { once: true });
+    MiningCatUI.showModal(box);
+    timer = setTimeout(poll, 1000);
+  });
+}
+
 async function selectGameWindow() {
   if (!(await airplayReady())) return;
   try {
+    if (!(await windowForProfile())) return;
     // Wayland: the OS shows its own dialog, which this request waits for.
-    if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source });
+    if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source, leave_profile: G.leaveProfile });
   } catch (err) { return showError(err); }
   const kind = sourceKind();
   $("window-title").textContent = kind.title;
@@ -729,12 +893,13 @@ async function confirmGameWindow() {
   const value = $("window-list").value;
   if (!value) return;
   MiningCatUI.hideModal($("window-dialog"));
-  const body = { source: G.source, id: Number(value) };
+  const body = { source: G.source, id: Number(value), leave_profile: G.leaveProfile };
   if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
   try { await gameRequest("/api/game/window", body); } catch (err) { showError(err); }
 }
 
-function selectGameArea(area) {
+async function selectGameArea(area) {
+  try { if (!(await phoneReady())) return; } catch (err) { return showError(err); }
   openRegionDialog({
     ...GAME_AREAS[area],
     loading: "Capturing…",
@@ -760,6 +925,13 @@ async function toggleGame() {
     try { await api("/api/game/stop", {}); } catch (err) { showError(err); }
     return;
   }
+  if (G.starting) return;  // a double click
+  G.starting = true;
+  try { await startGame(); } finally { G.starting = false; }
+}
+
+async function startGame() {
+  try { if (!(await phoneReady({ start: true }))) return; } catch (err) { return showError(err); }
   // Opened right away: a tab opened after waiting for the server would be blocked as a pop-up.
   const tab = window.open("/game/", "miningcat-game");
   try {
@@ -782,10 +954,15 @@ async function setGameSourceName(e) {
 
 function setupGame() {
   $("game-source").addEventListener("change", (e) => { G.source = e.target.value; renderGame(); });
+  $("game-profile").addEventListener("change", (e) => selectProfile(e.target.value));
+  $("game-profile-new").addEventListener("click", newProfile);
+  $("game-profile-rename").addEventListener("click", renameProfile);
+  $("game-profile-delete").addEventListener("click", deleteProfile);
   $("game-window-btn").addEventListener("click", selectGameWindow);
   $("game-screenshot-btn").addEventListener("click", () => selectGameArea("screenshot"));
   $("game-text-btn").addEventListener("click", () => selectGameArea("text"));
   $("game-hotkey").addEventListener("change", (e) => setGameTrigger({ hotkey: e.target.value }));
+  $("game-freeze-hotkey").addEventListener("change", (e) => setGameTrigger({ freeze_hotkey: e.target.value }));
   $("game-continuous").addEventListener("change", (e) => setGameTrigger({ continuous: e.target.checked }));
   $("game-audio").addEventListener("change", (e) => setGameTrigger({ record_audio: e.target.checked }));
   $("game-source-name").addEventListener("change", setGameSourceName);

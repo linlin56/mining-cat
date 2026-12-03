@@ -110,6 +110,7 @@ def serve(
     join: bool = True,
     open_browser: bool = True,
     record_audio: bool = True,
+    freeze_hotkey: str | None = None,
 ) -> None:
     from miningcat.application.game_ocr.capture_audio import CaptureAudio
     from miningcat.application.game_ocr.session import GameOcrSession, open_saved_window
@@ -136,9 +137,20 @@ def serve(
                 key = create_hotkey(hotkey)
             except HotkeyError as exc:
                 print(f"[capture key] {exc}", flush=True)
+        freeze_key = None
+        if freeze_hotkey and key is not None and freeze_hotkey == hotkey:
+            print(f"[freeze key] {freeze_hotkey} is the capture key: choose another one.", flush=True)
+        elif freeze_hotkey:
+            try:
+                freeze_key = create_hotkey(freeze_hotkey, action="freeze")
+            except HotkeyError as exc:
+                print(f"[freeze key] {exc}", flush=True)
         recorder = start_recorder(backend) if record_audio else None
         audio = CaptureAudio(recorder.ring) if recorder is not None else None
-        app = server.create_app(session, language, auto=auto, interval=interval, hotkey=key, port=port, audio=audio)
+        # the lines looked up in the Live view don't push the captures' clips out
+        live_audio = CaptureAudio(recorder.ring) if recorder is not None else None
+        app = server.create_app(session, language, auto=auto, interval=interval, hotkey=key, port=port, audio=audio,
+                                live_audio=live_audio, freeze_hotkey=freeze_key)
         print(f"Mode:      {'continuous, every ' + str(interval) + ' s' if auto else 'capture key ' + (hotkey or 'off')}")
         print(f"Page:      {server.page_url(port)}")
         print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)
@@ -164,6 +176,7 @@ def main(args) -> None:
                 join=not args.keep_line_breaks,
                 open_browser=not args.no_browser,
                 record_audio=not args.no_audio,
+                freeze_hotkey=args.freeze_hotkey,
             )
     except CaptureError as exc:
         sys.exit(f"Error: {exc}")

@@ -12,10 +12,10 @@ W, H = 4, 2
 _BGRA_BLUE = bytes([255, 0, 0, 255]) * (W * H)
 
 
-def _window_info(number, owner, name="", layer=0, pid=123, width=800, height=600):
+def _window_info(number, owner, name="", layer=0, pid=123, width=800, height=600, onscreen=True):
     return {
         "kCGWindowNumber": number, "kCGWindowOwnerName": owner, "kCGWindowName": name,
-        "kCGWindowLayer": layer, "kCGWindowOwnerPID": pid,
+        "kCGWindowLayer": layer, "kCGWindowOwnerPID": pid, "kCGWindowIsOnscreen": onscreen or None,
         "kCGWindowBounds": {"X": 0, "Y": 0, "Width": width, "Height": height},
     }
 
@@ -86,6 +86,13 @@ def test_list_windows_keeps_normal_windows_of_other_apps():
     with _macos_modules(_fake_quartz(WINDOWS)):
         windows = macos.MacOSCapture().list_windows()
     assert windows == [WindowInfo(10, "SampleApp", "Sample Quest"), WindowInfo(11, "Launcher", "")]
+
+
+# A full screen window has its own Space: it isn't on screen while another app is used.
+def test_list_windows_keeps_the_titled_windows_of_other_spaces_after_those_on_screen():
+    windows = [_window_info(20, "Game", "Full screen", onscreen=False), _window_info(21, "Game", "", onscreen=False), *WINDOWS]
+    with _macos_modules(_fake_quartz(windows)):
+        assert [w.id for w in macos.MacOSCapture().list_windows()] == [10, 11, 20]
 
 
 def test_list_windows_without_permission_asks_for_it():

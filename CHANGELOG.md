@@ -5,10 +5,16 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Profiles (video game).** Each game keeps its window, areas, language, conversion and source name: pick its profile to play it again. An iPhone or iPad that no longer mirrors is asked to connect again, the profile stays as it is.
+- **Live view (video game).** The **Live** button of the video game page shows the captured window, camera or phone live. Click a word of the text area to look it up: the image stays while the popup is open, and goes on the card. In Chinese, the text can be shown in traditional or simplified characters, over the game's own. A click anywhere else reads the whole image. The cards have the voice of the line. The lines go in the history (hidden until asked for) as you play, the i+1 ones are outlined, and **Full screen** shows only the game. The **freeze key** (F8) freezes the image and brings the page to the front; again, it gives the game back.
 
 ### Changed
 
 ### Fixed
+- **Video game page: other websites kept out.** A website open in the browser could connect to the running capture, and get its text and screenshots.
+- **iPhone and iPad: the sound on time.** The sound played on the computer could stay up to 2 seconds behind the image.
+- **iPhone and iPad: a lost mirroring is told.** When the phone went quiet, its last image was still given as if it were live.
+- **macOS: full screen windows.** The video game source finds windows that are full screen or on another Space.
 
 ## 0.2.0 (2026-12-01)
 

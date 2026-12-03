@@ -27,6 +27,8 @@ class GameCommand(Command):
         serve.add_argument("--port", type=int, default=None, help="Web page port (default: 6677)")
         serve.add_argument("--hotkey", default=DEFAULT_HOTKEY, choices=HOTKEYS,
                            help=f"Global key that triggers a capture, even with the game focused (default: {DEFAULT_HOTKEY})")
+        serve.add_argument("--freeze-hotkey", dest="freeze_hotkey", default=None, choices=HOTKEYS,
+                           help="Global key that freezes the Live view and brings it to the front (default: none)")
         serve.add_argument("--continuous", action="store_true",
                            help="Capture continuously, whenever the text changes, instead of with the capture key")
         serve.add_argument("--interval", type=float, default=None,

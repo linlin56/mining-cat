@@ -138,3 +138,16 @@ def test_a_line_with_sound_is_not_silent(ring, clock):
     audio.add("1", at=clock.now, appeared=False)
     _play(ring, clock, capture_audio.AFTER_S + 1)
     assert "silent" not in audio.cut("1")
+
+
+def test_live_lines_end_with_their_text_without_ending_the_others(ring, clock):
+    audio = CaptureAudio(ring)
+    _play(ring, clock, 1)
+    audio.add("1", at=clock.now, appeared=True)
+    first = clock.now
+    _play(ring, clock, 2, 0.3)
+    audio.add_line("live-1", at=first, end=None)
+    audio.end_line("live-1", clock.now)
+    _play(ring, clock, 5)
+    assert audio.cut("live-1")["duration"] == pytest.approx(3.0, abs=0.01)
+    assert audio.cut("1")["duration"] == pytest.approx(8.0, abs=0.01)

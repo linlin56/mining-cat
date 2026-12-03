@@ -2,9 +2,10 @@
 phone stays connected while the areas are picked and the capture is started and stopped. MiningCat's processes ask it
 for the screen and the sound on 127.0.0.1 (see backend.py):
 
-    GET /status                 {"device": the phone's name or null, "width", "height", "frames"}
+    GET /status                 {"device": the phone's name or null, "idle": it went quiet, "width", "height", "frames"}
     GET /frame                  the latest image: raw RGB, its size in the X-Width and X-Height headers, X-Frame its
-                                number (404: none). Raw, as it's local: encoding it would take longer than sending it
+                                number (404: none, 410: the phone went quiet). Raw, as it's local: encoding it would
+                                take longer than sending it. ?after=number waits for another image (204: none came)
     GET /audio?start=&end=      the sound between two time.monotonic() times: mono float32 at X-Rate Hz, X-Start being
                                 the time of its first sample (the clock is the system's, shared by MiningCat's processes)
 
@@ -12,6 +13,7 @@ It stops when its standard input closes: the process that started it ended (see 
 import asyncio
 import sys
 import threading
+import time
 
 import numpy as np
 from aiohttp import web
@@ -25,6 +27,9 @@ from miningcat.infrastructure.capture.airplay.receiver import Receiver, StreamPo
 from miningcat.infrastructure.capture.airplay.streams import AUDIO_RATE
 from miningcat.infrastructure.capture.audio import AudioRing
 
+# How long /frame?after= waits for a new image.
+FRAME_WAIT_S = 1.0
+
 
 def log(message: str) -> None:
     print(f"[airplay] {message}", flush=True)
@@ -34,24 +39,47 @@ def api(receiver: Receiver, ring: AudioRing) -> web.Application:
     app = web.Application()
     # The latest image as sent: converted once, however often it's asked for (continuous capture asks twice a second,
     # the phone's screen often stays the same).
-    converted = {"video": None, "frames": -1, "body": b"", "size": (0, 0)}
+    # "number" goes on from one mirroring to the next, when "frames" starts over.
+    converted = {"video": None, "frames": -1, "number": 0, "body": b"", "size": (0, 0)}
+    converting = asyncio.Lock()
 
     async def status(_request):
         video = receiver.video
         frame = video.frame if video else None
         return web.json_response({"device": receiver.device, "frames": video.frames if video else 0,
+                                  "idle": receiver.mirroring is not None and receiver.mirroring.idle,
                                   "width": frame.width if frame else 0, "height": frame.height if frame else 0})
 
-    async def frame(_request):
-        video = receiver.video
-        if video is None or video.frame is None:
-            return web.json_response({"error": "Nothing is mirrored to MiningCat."}, status=404)
-        if converted["video"] is not video or converted["frames"] != video.frames:
-            image = video.frame.to_ndarray(format="rgb24")
-            converted.update(video=video, frames=video.frames, body=image.tobytes(), size=(image.shape[1], image.shape[0]))
-        width, height = converted["size"]
-        return web.Response(body=converted["body"], content_type="application/octet-stream",
-                            headers={"X-Width": str(width), "X-Height": str(height), "X-Frame": str(converted["frames"])})
+    def is_converted(video) -> bool:
+        return converted["video"] is video and converted["frames"] == video.frames
+
+    async def frame(request):
+        try:
+            after = int(request.query.get("after", 0))
+        except ValueError:
+            return web.json_response({"error": "after is an image's number."}, status=400)
+        deadline = time.monotonic() + FRAME_WAIT_S
+        while True:
+            video = receiver.video
+            if video is None or video.frame is None:
+                return web.json_response({"error": "Nothing is mirrored to MiningCat."}, status=404)
+            if receiver.mirroring.idle:
+                return web.json_response({"error": "The phone went quiet."}, status=410)
+            if not after or not is_converted(video) or converted["number"] != after:
+                break
+            left = deadline - time.monotonic()
+            if left <= 0:
+                return web.Response(status=204)
+            await receiver.wait_frame(left)
+        async with converting:
+            if not is_converted(video):
+                image, frames = video.frame, video.frames
+                rgb = await asyncio.to_thread(image.to_ndarray, format="rgb24")
+                converted.update(video=video, frames=frames, number=converted["number"] + 1, body=rgb.tobytes(),
+                                 size=(rgb.shape[1], rgb.shape[0]))
+            (width, height), number, body = converted["size"], converted["number"], converted["body"]
+        return web.Response(body=body, content_type="application/octet-stream",
+                            headers={"X-Width": str(width), "X-Height": str(height), "X-Frame": str(number)})
 
     async def audio(request):
         try:

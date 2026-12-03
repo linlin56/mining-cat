@@ -2,6 +2,7 @@ from typing import Callable
 
 HOTKEYS: tuple[str, ...] = tuple(f"F{i}" for i in range(1, 13))
 DEFAULT_HOTKEY = "F9"
+DEFAULT_FREEZE_HOTKEY = "F8"
 
 class HotkeyError(RuntimeError):
     pass

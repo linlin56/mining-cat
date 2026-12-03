@@ -397,34 +397,7 @@ function renderBlocks(box, blocks) {
   renderSelection();
 }
 
-// Each line's font fills the box where it was read: its thickness gives the size, and the characters are spread
-// along its length (CJK), or the font made smaller when the line would overflow.
-function fitLines(box) {
-  const width = box.clientWidth, height = box.clientHeight;
-  if (!width || !height) return;
-  const lines = [...box.querySelectorAll(".cl")];
-  const sizes = lines.map((span) => {
-    const block = span.parentElement;
-    const vertical = block.classList.contains("vertical");
-    const [, , w, h] = JSON.parse(span.dataset.box);
-    const bw = parseFloat(block.style.width) / 100 * width, bh = parseFloat(block.style.height) / 100 * height;
-    const thickness = vertical ? w * bw : h * bh;
-    const length = vertical ? h * bh : w * bw;
-    const count = Math.max(1, [...span.textContent].length);
-    const cjk = NO_SPACE.test(effectiveLanguage());
-    const size = Math.max(6, Math.min(thickness * 0.88, cjk ? length / count : thickness * 0.88));
-    span.style.fontSize = `${size}px`;
-    span.style.letterSpacing = "0px";
-    return { span, vertical, length, count, size, cjk };
-  });
-  // measured all at once: one layout for the page
-  const measured = sizes.map((s) => (s.vertical ? s.span.scrollHeight : s.span.scrollWidth));
-  sizes.forEach((s, i) => {
-    const natural = measured[i];
-    if (natural > s.length + 1) s.span.style.fontSize = `${Math.max(6, s.size * s.length / natural)}px`;
-    else if (s.cjk && s.count > 1) s.span.style.letterSpacing = `${Math.max(0, (s.length - natural) / s.count)}px`;
-  });
-}
+function fitLines(box) { MiningCatOcrLayer.fitLines(box, NO_SPACE.test(effectiveLanguage())); }
 
 function syncTextMode() {
   const mode = C.settings.text;

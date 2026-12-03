@@ -67,3 +67,9 @@ def test_stop_ignores_finished_process():
     proc = MagicMock(**{"poll.return_value": 0})
     processes.stop(proc)
     proc.terminate.assert_not_called()
+
+
+def test_passes_the_freeze_key():
+    args, _, _ = _start(continuous=True, freeze_hotkey="F8")
+    assert args[args.index("--freeze-hotkey") + 1] == "F8"
+    assert "--freeze-hotkey" not in _start()[0]

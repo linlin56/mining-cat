@@ -25,8 +25,13 @@ def _parse_gsettings_list(value: str) -> list[str]:
 
 
 class GnomeHotkey(Hotkey):
-    def __init__(self, key: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run):
+    def __init__(self, key: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
+                 action: str = "capture"):
         super().__init__(key)
+        # each action has its own shortcut
+        self._action = action
+        self._path = _GNOME_BINDING_PATH if action == "capture" else f"{_GNOME_BINDING_PATH[:-1]}-{action}/"
+        self._schema = f"{_GNOME_SCHEMA}.custom-keybinding:{self._path}"
         self._run = run
         self._registered = False
 
@@ -46,11 +51,11 @@ class GnomeHotkey(Hotkey):
             raise HotkeyError(_GNOME_HINT.format(url=capture_url))
         try:
             paths = self._bindings()
-            if _GNOME_BINDING_PATH not in paths:
-                self._set_bindings(paths + [_GNOME_BINDING_PATH])
-            self._gsettings("set", _GNOME_BINDING_SCHEMA, "name", "MiningCat capture")
-            self._gsettings("set", _GNOME_BINDING_SCHEMA, "command", f"curl -s -X POST {capture_url}")
-            self._gsettings("set", _GNOME_BINDING_SCHEMA, "binding", self.key)
+            if self._path not in paths:
+                self._set_bindings(paths + [self._path])
+            self._gsettings("set", self._schema, "name", f"MiningCat {self._action}")
+            self._gsettings("set", self._schema, "command", f"curl -s -X POST {capture_url}")
+            self._gsettings("set", self._schema, "binding", self.key)
         except (subprocess.CalledProcessError, ValueError, SyntaxError) as exc:
             raise HotkeyError(f"Could not register the GNOME shortcut: {exc}\n" + _GNOME_HINT.format(url=capture_url)) from exc
         self._registered = True
@@ -61,9 +66,9 @@ class GnomeHotkey(Hotkey):
             return
         self._registered = False
         try:
-            self._set_bindings([p for p in self._bindings() if p != _GNOME_BINDING_PATH])
+            self._set_bindings([p for p in self._bindings() if p != self._path])
             for key in ("name", "command", "binding"):
-                self._gsettings("reset", _GNOME_BINDING_SCHEMA, key)
+                self._gsettings("reset", self._schema, key)
         except (subprocess.CalledProcessError, ValueError, SyntaxError):
             pass
 

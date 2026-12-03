@@ -14,6 +14,8 @@ const G = {
   count: 0,
   images: new WeakMap(),  // capture element -> screenshot data URL
   audio: new Map(),       // capture id -> its clip {duration, start, end} (s), true while it's being recorded
+  profile: "",            // the profile (game) in use
+  recording: false,       // the game's sound is recorded
   lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
   player: null,           // the <audio> playing a line again
   colourTimer: null,
@@ -53,6 +55,7 @@ function scheduleColours() {
 
 // Captures whose every word is known but one new word (i+1) are marked: the best ones to make a card with.
 function markRecommended(key) {
+  if (key === "live") { MiningCatLive.markRecommended(); return; }
   if (key !== "main") return;
   const a = MiningCatMining.analyse("main", (node) => node.parentElement && node.parentElement.closest(".mc-capture"));
   for (const article of $("feed").querySelectorAll(".mc-capture")) {
@@ -66,7 +69,20 @@ function markRecommended(key) {
   }
 }
 
+// A live line that went on after a pause: its entry is replaced by the whole line.
+function replaceLine(data) {
+  const article = data.live && [...$("feed").querySelectorAll(".mc-capture")].find((a) => a.dataset.live === data.id);
+  if (!article) return false;
+  article.querySelector(".mc-text").textContent = data.text;
+  article.querySelector(".mc-capture-shot").src = data.image;
+  G.images.set(article, data.image);
+  if (data.audio) G.audio.set(data.id, data.audio);
+  scheduleColours();
+  return true;
+}
+
 function addCapture(data) {
+  if (replaceLine(data)) return;
   $("empty").hidden = true;
   // A card: the time on top, the screenshot as a thumbnail (a click opens it wide) and the line, which is what's mined.
   const article = document.createElement("article");
@@ -74,7 +90,7 @@ function addCapture(data) {
   const meta = document.createElement("div");
   meta.className = "mc-capture-meta card-header small text-body-secondary py-1";
   // shown by CSS: not text, so that it's neither coloured nor looked up
-  meta.dataset.meta = `${data.ts} · ${data.ms} ms`;
+  meta.dataset.meta = data.live ? data.ts : `${data.ts} · ${data.ms} ms`;
   const body = document.createElement("div");
   body.className = "mc-capture-body card-body";
   const thumb = document.createElement("button");
@@ -95,17 +111,19 @@ function addCapture(data) {
   });
   const line = document.createElement("p");
   line.className = "mc-text fs-3 lh-lg m-0";
+  line.style.whiteSpace = "pre-line";
   line.lang = G.language;
   line.textContent = data.text;
   body.append(thumb, line);
   article.append(meta, body);
   G.images.set(article, data.image);
+  if (data.live) article.dataset.live = data.id;
   if (data.id && data.audio) {
     article.dataset.capture = data.id;
     G.audio.set(data.id, data.audio);
     meta.append(replayButton(data.id));
   }
-  const stick = window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
+  const stick = $("live").hidden && window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
   $("feed").append(article);
   G.count += 1;
   $("count").textContent = `${G.count} capture${G.count > 1 ? "s" : ""}`;
@@ -138,6 +156,8 @@ async function waitForCapture() {
     const state = await MiningCatMining.api("/api/game/state");
     G.pageUrl = state.page_url;
     G.sourceName = state.settings.source_name;
+    G.profile = state.settings.profile;
+    G.recording = state.settings.record_audio;
     if (state.running && state.language_tag) {
       G.language = state.language_tag;
       setStatus("connecting…");
@@ -153,7 +173,7 @@ async function waitForCapture() {
 
 function captureOf(node) {
   const article = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
-  return article ? article.closest(".mc-capture") : null;
+  return article ? article.closest(".mc-capture, .mc-live-line") : null;
 }
 
 // A word of a capture is being looked up: its clip is cut now (it would be within seconds anyway), for the card creator
@@ -161,6 +181,8 @@ function captureOf(node) {
 async function cutClip(event) {
   const article = captureOf(event.target);
   const id = article && article.dataset.capture;
+  // a live line's clip is only asked for when a word of it is looked up
+  if (id && article.matches(".mc-live-line") && !G.audio.has(id) && G.recording) G.audio.set(id, true);
   if (!id || G.audio.get(id) !== true || event.target.closest(".mc-replay")) return;
   try {
     await clipOf(id);
@@ -240,13 +262,14 @@ function post(path) {
 
 function init() {
   resetFeed();
+  MiningCatLive.init({ pageUrl: () => G.pageUrl, language: () => G.language || "und", profile: () => G.profile });
   $("capture").addEventListener("click", () => post("capture"));
   $("clear").addEventListener("click", () => post("clear"));
   window.addEventListener("focus", refreshSourceName);
   MiningCatMining.onAnalysis(markRecommended);
   // Before the popup's own click handler, so that the clip is being cut while the definitions load.
-  $("feed").addEventListener("pointerdown", cutClip, true);
-  MiningCatMining.attach($("feed"), {
+  $("game").addEventListener("pointerdown", cutClip, true);
+  MiningCatMining.attach($("game"), {
     getLanguage: () => G.language || "und",
     getSource: () => G.sourceName || "Video game",
     getMode: () => "click",
@@ -255,6 +278,8 @@ function init() {
     sentenceRange,
     audioSpan,
     getImage: (node) => {
+      const live = MiningCatLive.imageOf(node);
+      if (live) return { data: live, name: "screenshot.webp" };
       const article = captureOf(node);
       const data = article && G.images.get(article);
       return data ? { data, name: "screenshot.webp" } : null;

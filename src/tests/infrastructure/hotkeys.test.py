@@ -307,3 +307,10 @@ def test_windows_stop_unhooks_and_posts_quit():
     dlls["user32"].PostThreadMessageW.assert_called_once_with(4242, windows._WM_QUIT, 0, 0)
     key.stop()  # idempotent
     dlls["user32"].UnhookWindowsHookEx.assert_called_once()
+
+
+def test_gnome_freeze_key_has_its_own_shortcut():
+    gsettings = FakeGsettings()
+    capture, freeze = GnomeHotkey("F9", run=gsettings), GnomeHotkey("F8", run=gsettings, action="freeze")
+    assert capture._path != freeze._path
+    assert freeze._path.endswith("/miningcat-freeze/")

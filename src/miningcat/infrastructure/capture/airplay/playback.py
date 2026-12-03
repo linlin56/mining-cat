@@ -1,15 +1,19 @@
 """Plays the mirrored sound on the computer: while it mirrors, the phone sends its sound to the receiver instead of
 playing it. With sounddevice (PortAudio, in the AirPlay component), else with ffplay (when FFmpeg comes with it: not
 in MiningCat's download), fed raw samples."""
-import queue
 import shutil
 import subprocess
 import threading
+from collections import deque
 
 import numpy as np
 
-# About 1.5 s of sound waiting to be played: beyond it (the output stuck), the newest sound is dropped rather than delayed.
-_MAX_CHUNKS = 150
+# The sound waiting to be played (s): played at the speed it comes, a delay once taken (the output opening, a burst
+# after a Wi-Fi hiccup) would stay. Beyond MAX, the oldest sound is dropped, down to CUSHION.
+MAX_WAITING_S = 0.15
+# Kept ahead when the sound starts, or runs out: the packets don't come at a regular pace.
+CUSHION_S = 0.05
+_FRAME_BYTES = 8  # a float32 for each of the two channels
 
 
 class _SoundDevice:
@@ -19,8 +23,9 @@ class _SoundDevice:
         self._stream = sounddevice.RawOutputStream(samplerate=rate, channels=2, dtype="float32", latency="low")
         self._stream.start()
 
-    def write(self, data: bytes) -> None:
-        self._stream.write(data)
+    def write(self, data: bytes) -> bool:
+        """Whether the sound had run out before it."""
+        return bool(self._stream.write(data))
 
     def close(self) -> None:
         self._stream.stop()
@@ -34,11 +39,12 @@ class _Ffplay:
              "-ch_layout", "stereo", "-i", "pipe:0"],
             stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    def write(self, data: bytes) -> None:
+    def write(self, data: bytes) -> bool:
         if self._process.poll() is not None:
             raise OSError("ffplay stopped")
         self._process.stdin.write(data)
         self._process.stdin.flush()
+        return False
 
     def close(self) -> None:
         self._process.kill()
@@ -57,7 +63,10 @@ class Player:
     def __init__(self, rate: int, log=print):
         self._rate = rate
         self._log = log
-        self._chunks: queue.Queue[bytes | None] = queue.Queue(maxsize=_MAX_CHUNKS)
+        self._chunks: deque[bytes] = deque()
+        self._waiting = 0  # samples in them
+        self._changed = threading.Condition()
+        self._closing = False
         self._output = None
         self._thread: threading.Thread | None = None
         self._output_class = _output_class()
@@ -74,20 +83,35 @@ class Player:
         if self._thread is None:
             self._thread = threading.Thread(target=self._feed, name="airplay-playback", daemon=True)
             self._thread.start()
-        try:
-            self._chunks.put_nowait((samples.T * self.gain).astype("<f4").tobytes())
-        except queue.Full:
-            pass
+        with self._changed:
+            self._chunks.append((samples.T * self.gain).astype("<f4").tobytes())
+            self._waiting += samples.shape[1]
+            if self._waiting > MAX_WAITING_S * self._rate:
+                while len(self._chunks) > 1 and self._waiting > CUSHION_S * self._rate:
+                    self._waiting -= len(self._chunks.popleft()) // _FRAME_BYTES
+            self._changed.notify()
+
+    @property
+    def waiting_s(self) -> float:
+        return self._waiting / self._rate
+
+    def _next(self) -> bytes | None:
+        with self._changed:
+            self._changed.wait_for(lambda: self._chunks or self._closing)
+            if self._closing:
+                return None
+            chunk = self._chunks.popleft()
+            self._waiting -= len(chunk) // _FRAME_BYTES
+            return chunk
 
     def _feed(self) -> None:
-        while True:
-            chunk = self._chunks.get()
-            if chunk is None:
-                break
+        silence = bytes(int(CUSHION_S * self._rate) * _FRAME_BYTES)
+        while (chunk := self._next()) is not None:
             try:
                 if self._output is None:
                     self._output = self._output_class(self._rate)
-                self._output.write(chunk)
+                if self._output.write(chunk):
+                    self._output.write(silence)  # the next sound gathers meanwhile
             except Exception as exc:  # no output device, unplugged, ffplay gone...: opened again with the next sound
                 if not self._failed:
                     self._failed = True
@@ -106,8 +130,7 @@ class Player:
     def close(self) -> None:
         if self._thread is None:
             return
-        try:
-            self._chunks.put_nowait(None)
-        except queue.Full:
-            pass
+        with self._changed:
+            self._closing = True
+            self._changed.notify()
         self._thread.join(timeout=2)

@@ -55,6 +55,10 @@ class CaptureBackend:
     def audio_recorder(self):
         return None
 
+    # Its images as a live video (see capture/video.py), not started yet. None: its images are grabbed one by one.
+    def video_stream(self, fps: int):
+        return None
+
     def close(self) -> None:
         pass
 

@@ -263,3 +263,72 @@ def test_open_saved_window_closes_backend_when_restore_fails():
             game_session.open_saved_window(_settings(), save=save)
     assert backend.closed
     save.assert_not_called()
+
+
+class LinesEngine:
+    def __init__(self, lines):
+        self.lines = lines
+
+    def read_lines(self, _image):
+        return self.lines
+
+
+def test_read_blocks_places_the_text_in_the_screenshot():
+    session = _session(engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)]))  # text area: the bottom half of 200 x 100
+    assert session.read_blocks(Image.new("RGB", (200, 100)))[0]["box"] == [0.1, 0.6, 0.2, 0.2]
+
+
+def test_read_blocks_drops_text_of_another_script():
+    assert _session(engine=LinesEngine([("HP 100", 0.0, 0.0, 40.0, 10.0)])).read_blocks(Image.new("RGB", (200, 100))) == []
+
+
+_CUT_WORD = [("我的头", 0.0, 0.0, 60.0, 20.0), ("发很长", 0.0, 22.0, 60.0, 20.0)]
+
+
+def _blocks(session):
+    return session.read_blocks(Image.new("RGB", (200, 100)))
+
+
+def _texts(blocks):
+    return [line["text"] for block in blocks for line in block["lines"]]
+
+
+def test_convert_blocks_converts_a_word_cut_by_the_end_of_a_line():
+    session = _session(engine=LinesEngine(_CUT_WORD))
+    blocks = _blocks(session)
+    converted = session.convert_blocks(blocks, "traditional")
+    assert _texts(converted) == ["我的頭", "髮很長"]
+    assert converted[0]["text"] == "我的頭髮很長"
+    assert all(line["converted"] for line in converted[0]["lines"])
+    assert _texts(blocks) == ["我的头", "发很长"]  # the reading is kept, for the other pages
+    assert session.convert_blocks(blocks, None) == blocks
+
+
+def test_convert_blocks_marks_only_the_lines_it_changed():
+    session = _session(engine=LinesEngine([("你好", 0.0, 0.0, 40.0, 20.0), ("头发", 0.0, 22.0, 40.0, 20.0)]))
+    lines = session.convert_blocks(_blocks(session), "traditional")[0]["lines"]
+    assert [line["converted"] for line in lines] == [False, True]
+
+
+def test_convert_blocks_to_simplified():
+    session = _session(engine=LinesEngine([("頭髮", 0.0, 0.0, 40.0, 20.0)]))
+    assert _texts(session.convert_blocks(_blocks(session), "simplified")) == ["头发"]
+
+
+def test_chinese_target_is_the_captures():
+    assert _session().chinese_target is None
+    assert _session(convert_target="s").chinese_target == "simplified"
+    assert _session(language=Language.MANDARIN_CN, convert_target="t").chinese_target == "traditional"
+    assert not _session(language=Language.JAPANESE).is_chinese
+
+
+def test_other_languages_are_not_converted():
+    session = _session(engine=LinesEngine([("学校", 0.0, 0.0, 40.0, 20.0)]), language=Language.JAPANESE)
+    blocks = _blocks(session)
+    assert "bg" not in blocks[0]["lines"][0]
+    assert session.convert_blocks(blocks, "traditional") == blocks
+
+
+def test_text_boxes_are_in_the_text_crop():
+    session = _session(engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)]))
+    assert session.text_boxes(_blocks(session), Image.new("RGB", (200, 100))) == [(0, 0, 100, 40)]

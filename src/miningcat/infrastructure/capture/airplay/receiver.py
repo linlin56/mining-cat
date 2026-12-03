@@ -57,7 +57,7 @@ def info(identity: Identity, name: str) -> dict:
         "audioLatencies": [{"type": t, "audioType": "default", "inputLatencyMicros": False} for t in (100, 101)],
         "displays": [{"uuid": "e0ff8a27-6738-3d56-8a16-cc53aacee925", "width": DISPLAY[0], "height": DISPLAY[1],
                       "widthPixels": DISPLAY[0], "heightPixels": DISPLAY[1], "widthPhysical": 0, "heightPhysical": 0,
-                      "refreshRate": 60.0, "maxFPS": 30, "features": 14, "overscanned": False, "rotation": False}],
+                      "refreshRate": 60.0, "maxFPS": 60, "features": 14, "overscanned": False, "rotation": False}],
     }
 
 
@@ -149,6 +149,14 @@ class Receiver:
         self.mirroring: Mirroring | None = None
         self._server: asyncio.Server | None = None
         self.port = 0
+        self._new_frame = asyncio.Event()
+
+    async def wait_frame(self, timeout: float) -> None:
+        """Until the next screen image, `timeout` s at most."""
+        try:
+            await asyncio.wait_for(self._new_frame.wait(), timeout)
+        except asyncio.TimeoutError:
+            pass
 
     @property
     def device(self) -> str | None:
@@ -308,6 +316,9 @@ class Receiver:
                 mirroring.heard()
                 if mirroring.video is not None:
                     mirroring.video.feed(header, payload)
+                    # wakes up the ones waiting now; the next ones wait for the next image
+                    self._new_frame.set()
+                    self._new_frame = asyncio.Event()
         except StreamError as exc:
             self.log(f"Screen stream: {exc}")
         except (asyncio.IncompleteReadError, ConnectionError):

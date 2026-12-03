@@ -17,6 +17,11 @@
     <span class="small text-body-secondary" id="status">connecting…</span>
     <span class="small text-body-secondary" id="count"></span>
     <span class="small text-body-secondary ms-auto" id="live-stats"></span>
+    <select class="form-select form-select-sm w-auto" id="live-convert" aria-label="Chinese characters" title="The Chinese characters of the live text" hidden>
+      <option value="">As in the game</option>
+      <option value="traditional">In traditional</option>
+      <option value="simplified">In simplified</option>
+    </select>
     <div class="d-flex gap-2">
       <button type="button" class="btn btn-link link-body-emphasis btn-sm" data-mc-theme-toggle title="Night mode" aria-label="Night mode">
       <i class="bi bi-moon-stars" aria-hidden="true"></i>
@@ -27,7 +32,7 @@
     </div>
   </header>
   <div id="game">
-  <section class="mc-live" id="live" hidden><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="The game, live"></canvas><div class="mc-live-text" id="live-text"></div></div></section>
+  <section class="mc-live" id="live" hidden><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="The game, live"></canvas><div class="mc-live-text" id="live-text"></div><span class="mc-live-notice badge text-bg-dark" id="live-notice" role="status" hidden></span></div></section>
   <main class="container pt-3 pb-4 vstack gap-3 mc-feed" id="feed">
     <p class="text-center text-body-secondary lh-lg mt-5" id="empty"></p>
   </main>

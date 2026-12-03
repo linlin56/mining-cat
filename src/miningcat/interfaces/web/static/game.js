@@ -14,6 +14,7 @@ const G = {
   count: 0,
   images: new WeakMap(),  // capture element -> screenshot data URL
   audio: new Map(),       // capture id -> its clip {duration, start, end} (s), true while it's being recorded
+  recording: false,       // the game's sound is recorded
   lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
   player: null,           // the <audio> playing a line again
   colourTimer: null,
@@ -138,6 +139,7 @@ async function waitForCapture() {
     const state = await MiningCatMining.api("/api/game/state");
     G.pageUrl = state.page_url;
     G.sourceName = state.settings.source_name;
+    G.recording = state.settings.record_audio;
     if (state.running && state.language_tag) {
       G.language = state.language_tag;
       setStatus("connecting…");
@@ -153,7 +155,7 @@ async function waitForCapture() {
 
 function captureOf(node) {
   const article = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
-  return article ? article.closest(".mc-capture") : null;
+  return article ? article.closest(".mc-capture, .mc-live-line") : null;
 }
 
 // A word of a capture is being looked up: its clip is cut now (it would be within seconds anyway), for the card creator
@@ -161,6 +163,8 @@ function captureOf(node) {
 async function cutClip(event) {
   const article = captureOf(event.target);
   const id = article && article.dataset.capture;
+  // a live line's clip is only asked for when a word of it is looked up
+  if (id && article.matches(".mc-live-line") && !G.audio.has(id) && G.recording) G.audio.set(id, true);
   if (!id || G.audio.get(id) !== true || event.target.closest(".mc-replay")) return;
   try {
     await clipOf(id);
@@ -246,7 +250,7 @@ function init() {
   window.addEventListener("focus", refreshSourceName);
   MiningCatMining.onAnalysis(markRecommended);
   // Before the popup's own click handler, so that the clip is being cut while the definitions load.
-  $("feed").addEventListener("pointerdown", cutClip, true);
+  $("game").addEventListener("pointerdown", cutClip, true);
   MiningCatMining.attach($("game"), {
     getLanguage: () => G.language || "und",
     getSource: () => G.sourceName || "Video game",

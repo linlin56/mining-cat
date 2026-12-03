@@ -8,13 +8,17 @@ from PIL import Image
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language, is_no_space
 from miningcat.domain.ocr import layout, segment_builder
+from miningcat.domain.ocr.colours import line_colours
 from miningcat.domain.ocr.frame_similarity import frames_are_similar
 from miningcat.domain.ocr.plausibility import is_plausible_text
 from miningcat.domain.ocr.regions import FULL_REGION, Region, region_to_pixels
-from miningcat.domain.text.script_conversion import convert_text
+from miningcat.domain.text.script_conversion import convert_chinese, convert_text
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError
 from miningcat.infrastructure.capture.video import PollingVideoStream, VideoFrame, VideoStream
+
+# The languages written in traditional or simplified characters (Taigi's Hanji aren't converted).
+CHINESE = ("zh", "yue")
 
 
 # Opens the backend saved in `settings` (the window backend of the current OS, or the webcams) on the window / camera saved
@@ -155,29 +159,78 @@ class GameOcrSession:
     def grab(self) -> tuple[Image.Image, Image.Image]:
         return crop_areas(self._grab_frame(), self._settings.screenshot_region, self._settings.text_region)
 
-    # The blocks of text of a screenshot's text area, where they were read (layout.to_json(), fractions of the screenshot),
-    # in the script converted to.
-    def read_blocks(self, screenshot: Image.Image) -> list[dict]:
-        x, y, w, h = region_to_pixels(self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
+    # Whether its text can be shown in other Chinese characters (see convert_blocks()).
+    @property
+    def is_chinese(self) -> bool:
+        return self._language.profile.key in CHINESE
+
+    # The characters the text is converted to since the start of the capture: "traditional", "simplified" or None.
+    @property
+    def chinese_target(self) -> str | None:
+        if not self.is_chinese or self._convert_target is None:
+            return None
+        return "simplified" if self._convert_target == "s" else "traditional"
+
+    # The blocks of text of a screenshot's text area (or of `region` of it), as read, where they were read (layout.to_json(), fractions of the
+    # screenshot). The lines of a Chinese text have their colours too ("bg", "fg").
+    def read_blocks(self, screenshot: Image.Image, region: Region | None = None) -> list[dict]:
+        x, y, w, h = region_to_pixels(region or self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
         lines = [layout.Line(text, x + lx, y + ly, lw, lh)
                  for text, lx, ly, lw, lh in self._engine.read_lines(screenshot.crop((x, y, x + w, y + h)))]
         blocks = [b for b in layout.group_lines(lines) if is_plausible_text(layout.block_text(b, True), self._language)]
+        data = layout.to_json(blocks, screenshot.width, screenshot.height, is_no_space(self._language.profile.key))
+        if self.is_chinese:
+            for block, described in zip(blocks, data):
+                for line, described_line in zip(block.lines, described["lines"]):
+                    described_line["bg"], described_line["fg"] = line_colours(screenshot, (line.x, line.y, line.w, line.h))
+        return data
+
+    # Where the blocks' texts are in the text crop (pixels), with a margin for the characters that may follow.
+    def text_boxes(self, blocks: list[dict], screenshot: Image.Image) -> list[tuple[int, int, int, int]]:
+        x, y, w, h = region_to_pixels(self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
+        boxes = []
         for block in blocks:
-            self._convert_block(block)
-        return layout.to_json(blocks, screenshot.width, screenshot.height, is_no_space(self._language.profile.key))
+            for line in block["lines"]:
+                bx, by, bw, bh = line["box"]
+                left, top = bx * screenshot.width - x, by * screenshot.height - y
+                width, height = bw * screenshot.width, bh * screenshot.height
+                margin = 2 * min(width, height)
+                box = (max(0, round(left - margin)), max(0, round(top - margin / 4)),
+                       min(w, round(left + width + margin)), min(h, round(top + height + margin / 4)))
+                if box[2] > box[0] and box[3] > box[1]:
+                    boxes.append(box)
+        return boxes
+
+    # Copies of read_blocks()'s blocks in "traditional" or "simplified" characters, or as read (None). The lines the
+    # conversion changed are marked "converted". Taigi's text is in the writing system of the capture, if it has one.
+    def convert_blocks(self, blocks: list[dict], target: str | None) -> list[dict]:
+        if self.is_chinese:
+            if target is None:
+                return blocks
+
+            def convert(text: str) -> str:
+                if target == self.chinese_target and self._convert_target == "t":  # not Taiwan's forms
+                    return convert_text(text, self._convert_source, self._convert_target)
+                return convert_chinese(text, self._language.profile.key, target)
+        elif self._convert_source is not None:
+            def convert(text: str) -> str:
+                return convert_text(text, self._convert_source, self._convert_target)
+        else:
+            return blocks
+        return [self._convert_block(block, convert) for block in blocks]
 
     # The whole block at once: a word cut by the end of a line (头/发) is only converted right with its other half.
-    def _convert_block(self, block: layout.Block) -> None:
-        if self._convert_source is None:
-            return
-        texts = [line.text.strip() for line in block.lines]
-        whole = convert_text("".join(texts), self._convert_source, self._convert_target)
+    def _convert_block(self, block: dict, convert: Callable[[str], str]) -> dict:
+        texts = [line["text"] for line in block["lines"]]
+        whole = convert("".join(texts))
         same_length = len(whole) == sum(map(len, texts)) and is_no_space(self._language.profile.key)
-        start = 0
-        for line, text in zip(block.lines, texts):
-            line.text = (whole[start:start + len(text)] if same_length
-                         else convert_text(text, self._convert_source, self._convert_target))
+        lines, start = [], 0
+        for line, text in zip(block["lines"], texts):
+            converted = whole[start:start + len(text)] if same_length else convert(text)
             start += len(text)
+            lines.append({**line, "text": converted, "converted": self.is_chinese and converted != text})
+        separator = "" if is_no_space(self._language.profile.key) else " "
+        return {**block, "lines": lines, "text": separator.join(line["text"] for line in lines)}
 
     def read(self, text_crop: Image.Image) -> str:
         return self._format(self._read_lines(text_crop))

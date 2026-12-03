@@ -166,6 +166,12 @@ From the terminal (`game serve`), the capture has its own simpler page at <http:
 
 Both pages keep the history while the capture runs: reloading, or opening another tab, replays the last 20 captures.
 
+## The Live view
+
+**Live** shows the game in the page as you play. The text of the text area can be clicked as it is: the image stays while the popup or the card creator is open, and goes on the card. A click anywhere else reads the whole image, for menus, items... Keyboard and mouse don't reach the game from the page: play with a controller, on the console or on the phone.
+
+In Mandarin and Cantonese, the text can be shown in traditional or simplified characters over the game's own.
+
 ## The line's audio
 
 MiningCat also records the sound of what it captures: **+ Card** then gives the card the voice of the line, like in the [video player](player.md#watching-and-mining), and **▶** plays it again in the page.

@@ -18,6 +18,7 @@ from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureError
 from miningcat.infrastructure.hotkeys import Hotkey
 from miningcat.interfaces.game_page import live
+from miningcat.interfaces.game_page.access import local_only
 from miningcat.interfaces.game_page.address import DEFAULT_HOST, DEFAULT_PORT, page_url
 
 DEFAULT_INTERVAL_S = 0.5
@@ -167,10 +168,11 @@ async def _audio_cut_loop(app: web.Application) -> None:
     audio: CaptureAudio = app[AUDIO_KEY]
     while True:
         await asyncio.sleep(_AUDIO_CUT_INTERVAL_S)
-        for capture_id in audio.due():
-            info = audio.cut(capture_id)
-            if info is not None:
-                await tell_audio(app, info)
+        for clips in (audio, app[live.LIVE_KEY].audio):
+            for capture_id in clips.due() if clips is not None else ():
+                info = clips.cut(capture_id)
+                if info is not None:
+                    await tell_audio(app, info)
 
 
 async def _audio_cut_ctx(app: web.Application):
@@ -240,8 +242,12 @@ async def handle_clear(request: web.Request) -> web.Response:
 # The clip of a capture's line, cut now if its line isn't over yet (a word of it was looked up: a card is coming).
 # Asked for by MiningCat's server (blueprints/game.py), not by the page.
 async def handle_audio_info(request: web.Request) -> web.Response:
-    audio: CaptureAudio | None = request.app[AUDIO_KEY]
-    info = audio.cut(request.match_info["id"]) if audio is not None else None
+    capture_id = request.match_info["id"]
+    if capture_id.startswith("live-"):
+        info = request.app[live.LIVE_KEY].line_audio(capture_id)
+    else:
+        audio: CaptureAudio | None = request.app[AUDIO_KEY]
+        info = audio.cut(capture_id) if audio is not None else None
     if info is None:
         return web.json_response({"error": "This capture has no sound (any more)."}, status=404)
     await tell_audio(request.app, info)
@@ -250,7 +256,8 @@ async def handle_audio_info(request: web.Request) -> web.Response:
 
 # A span of a capture's clip as WAV: ?start=&end= in seconds from the clip's start.
 async def handle_audio(request: web.Request) -> web.Response:
-    audio: CaptureAudio | None = request.app[AUDIO_KEY]
+    audio: CaptureAudio | None = (request.app[live.LIVE_KEY].audio if request.match_info["id"].startswith("live-")
+                                  else request.app[AUDIO_KEY])
     try:
         start, end = float(request.query["start"]), float(request.query["end"])
     except (KeyError, ValueError):
@@ -301,8 +308,9 @@ def create_app(
     hotkey: Hotkey | None = None,
     port: int = DEFAULT_PORT,
     audio: CaptureAudio | None = None,
+    live_audio: CaptureAudio | None = None,
 ) -> web.Application:
-    app = web.Application()
+    app = web.Application(middlewares=[local_only])
     app[SESSION_KEY] = session
     app[LANGUAGE_KEY] = language
     app[HUB_KEY] = Hub()
@@ -318,7 +326,7 @@ def create_app(
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
     app.router.add_get("/ws", handle_ws)
-    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY])
+    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY], audio=live_audio)
     app.router.add_get("/live", live.handle_live)
     app.router.add_post("/capture", handle_capture)
     app.router.add_post("/clear", handle_clear)

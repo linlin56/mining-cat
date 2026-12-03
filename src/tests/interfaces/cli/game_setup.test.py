@@ -167,7 +167,7 @@ def test_serve_wires_session_and_server_then_closes_backend():
     assert language is Language.MANDARIN_TW
     assert session_cls.call_args[1] == {"convert_target": "s", "join": False}
     create_app.assert_called_once_with(
-        session_cls.return_value, Language.MANDARIN_TW, auto=True, interval=1.5, hotkey=None, port=7002, audio=None,
+        session_cls.return_value, Language.MANDARIN_TW, auto=True, interval=1.5, hotkey=None, port=7002, audio=None, live_audio=None,
     )
     run.assert_called_once_with(create_app.return_value, port=7002, open_browser=False)
     assert backend.closed

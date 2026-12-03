@@ -138,7 +138,10 @@ def serve(
                 print(f"[capture key] {exc}", flush=True)
         recorder = start_recorder(backend) if record_audio else None
         audio = CaptureAudio(recorder.ring) if recorder is not None else None
-        app = server.create_app(session, language, auto=auto, interval=interval, hotkey=key, port=port, audio=audio)
+        # the lines looked up in the Live view don't push the captures' clips out
+        live_audio = CaptureAudio(recorder.ring) if recorder is not None else None
+        app = server.create_app(session, language, auto=auto, interval=interval, hotkey=key, port=port, audio=audio,
+                                live_audio=live_audio)
         print(f"Mode:      {'continuous, every ' + str(interval) + ' s' if auto else 'capture key ' + (hotkey or 'off')}")
         print(f"Page:      {server.page_url(port)}")
         print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)

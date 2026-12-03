@@ -53,6 +53,20 @@ class CaptureAudio:
             del self._clips[next(iter(self._clips))]
         return [self.cut(previous_id) for previous_id in cut]
 
+    def add_line(self, line_id: str, at: float, end: float | None) -> None:
+        """A line whose text appeared at `at`, gone at `end` (None: still there). Other lines go on: unlike captures, they
+        are added when a word of them is looked up, in any order."""
+        if line_id not in self._clips:
+            self._clips[line_id] = _Clip(at=at, appeared=True, end=at + AFTER_S)
+            while len(self._clips) > KEEP:
+                del self._clips[next(iter(self._clips))]
+        self.end_line(line_id, end)
+
+    def end_line(self, line_id: str, end: float | None) -> None:
+        clip = self._clips.get(line_id)
+        if clip is not None and end is not None and not clip.over:
+            clip.end = min(clip.end, max(end, clip.at))
+
     def due(self) -> list[str]:
         """Captures whose line is over, but whose clip isn't cut up to its end yet."""
         now = self._ring.now()

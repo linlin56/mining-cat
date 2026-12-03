@@ -66,7 +66,12 @@ class Hub:
         self.history: list[dict] = []
 
     async def broadcast(self, payload: dict) -> None:
-        self.history = (self.history + [payload])[-_HISTORY_MAX:]
+        # a live line that went on after a pause takes the place of its beginning
+        index = next((i for i, p in enumerate(self.history) if payload.get("live") and p.get("id") == payload["id"]), None)
+        if index is None:
+            self.history = (self.history + [payload])[-_HISTORY_MAX:]
+        else:
+            self.history = [*self.history[:index], payload, *self.history[index + 1:]]
         await self._send_all(payload)
 
     # The clip of a capture's line, once cut: kept in the capture's payload too, for the tabs opened later.
@@ -86,7 +91,7 @@ class Hub:
 
     async def _send_all(self, payload: dict) -> None:
         dead = []
-        for ws in self.sockets:
+        for ws in list(self.sockets):  # tabs come and go meanwhile
             try:
                 await ws.send_json(payload)
             except ConnectionResetError:
@@ -195,29 +200,28 @@ async def _auto_capture_ctx(app: web.Application):
         pass
 
 
-# Starts listening to the capture key, and stops with the server.
+# Starts listening to a global key, and stops with the server.
 # A key that can't be set up (missing permission...) is explained in the log, but doesn't stop the capture:
-# the page's button still works.
-async def _hotkey_ctx(app: web.Application):
-    hotkey: Hotkey = app[HOTKEY_KEY]
+# the page's buttons still work.
+async def _key_ctx(app: web.Application, hotkey: Hotkey, action, path: str):
     loop = asyncio.get_running_loop()
 
     def report(future) -> None:
         exc = future.exception()
         if exc is not None and not isinstance(exc, CaptureError):  # a CaptureError is told already
-            print(f"[capture] failed: {exc}", flush=True)
+            print(f"[{path}] failed: {exc}", flush=True)
 
     # Called from the hotkey's own thread.
     def on_press() -> None:
-        asyncio.run_coroutine_threadsafe(capture_and_broadcast(app, force=True), loop).add_done_callback(report)
+        asyncio.run_coroutine_threadsafe(action(app), loop).add_done_callback(report)
 
     started = False
     try:
-        hotkey.start(on_press, page_url(app[PORT_KEY]) + "capture")
+        hotkey.start(on_press, page_url(app[PORT_KEY]) + path)
         started = True
-        print(f"Key:       press {hotkey.key} to capture", flush=True)
+        print(f"Key:       press {hotkey.key} to {path}", flush=True)
     except Exception as exc:
-        print(f"[capture key] {hotkey.key} unavailable: {exc}", flush=True)
+        print(f"[{path} key] {hotkey.key} unavailable: {exc}", flush=True)
     yield
     if started:
         hotkey.stop()
@@ -233,8 +237,20 @@ async def handle_capture(request: web.Request) -> web.Response:
     return web.json_response({"ok": True, "ms": payload["ms"]})
 
 
+async def toggle_freeze(app: web.Application) -> bool:
+    frozen = await app[live.LIVE_KEY].toggle_freeze()
+    if not frozen:
+        await app[HUB_KEY].notice({"type": "skipped", "reason": "open the Live view first, to freeze it"})
+    return frozen
+
+
+async def handle_freeze(request: web.Request) -> web.Response:
+    return web.json_response({"ok": await toggle_freeze(request.app)})
+
+
 async def handle_clear(request: web.Request) -> web.Response:
     request.app[SESSION_KEY].forget_last_text()
+    request.app[live.LIVE_KEY].history_cleared()
     await request.app[HUB_KEY].clear()
     return web.json_response({"ok": True})
 
@@ -309,6 +325,7 @@ def create_app(
     port: int = DEFAULT_PORT,
     audio: CaptureAudio | None = None,
     live_audio: CaptureAudio | None = None,
+    freeze_hotkey: Hotkey | None = None,
 ) -> web.Application:
     app = web.Application(middlewares=[local_only])
     app[SESSION_KEY] = session
@@ -326,9 +343,17 @@ def create_app(
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
     app.router.add_get("/ws", handle_ws)
-    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY], audio=live_audio)
+    # A line of the live text, in the history like a capture.
+    async def add_line(result: CaptureResult, line_id: str) -> None:
+        payload = await asyncio.to_thread(build_payload, result, line_id, live_audio is not None)
+        await app[HUB_KEY].broadcast({**payload, "live": True})
+
+    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY], audio=live_audio,
+                                        # continuous capture fills the history already
+                                        on_line=None if auto else add_line)
     app.router.add_get("/live", live.handle_live)
     app.router.add_post("/capture", handle_capture)
+    app.router.add_post("/freeze", handle_freeze)
     app.router.add_post("/clear", handle_clear)
     app.router.add_post("/audio/{id}", handle_audio_info)
     app.router.add_get("/audio/{id}.wav", handle_audio)
@@ -337,7 +362,9 @@ def create_app(
     if auto:
         app.cleanup_ctx.append(_auto_capture_ctx)
     if hotkey is not None:
-        app.cleanup_ctx.append(_hotkey_ctx)
+        app.cleanup_ctx.append(lambda app: _key_ctx(app, hotkey, lambda app: capture_and_broadcast(app, force=True), "capture"))
+    if freeze_hotkey is not None:
+        app.cleanup_ctx.append(lambda app: _key_ctx(app, freeze_hotkey, toggle_freeze, "freeze"))
 
     async def shutdown_executor(app):
         app[EXECUTOR_KEY].shutdown(wait=False, cancel_futures=True)

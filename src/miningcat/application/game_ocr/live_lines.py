@@ -2,7 +2,8 @@
 find its voice in the recording."""
 import itertools
 import uuid
-from dataclasses import dataclass
+from collections import deque
+from dataclasses import dataclass, replace
 from difflib import SequenceMatcher
 
 # A line missing this long from the readings (its box flickered...) is still the same one when it comes back.
@@ -12,6 +13,14 @@ _MIN_RATIO = 0.7
 # ...and the second one isn't much shorter.
 _MIN_LENGTH_RATIO = 0.6
 _KEEP = 200
+# A line goes in the history once its text stays the same this long (it isn't being drawn any more): longer than the
+# time between two readings of an area that hardly changes (game_page/live.py), for its final punctuation to be read...
+_SETTLED_S = 1.5
+# ...or once it's gone for this long, if it was skipped before: sooner, for the lines to stay in order.
+_GONE_S = 0.8
+# One of the last lines told that comes back (a screen scrolled, the page opened again...) isn't told again. Only the
+# very same text: two real lines can differ by a character (他 / 她, a number...).
+_RECENT = 30
 
 
 @dataclass
@@ -22,12 +31,29 @@ class LiveLine:
     at: float                  # when it appeared
     seen: float                # when it was last read
     end: float | None = None   # when it was gone
+    changed: float = 0.0       # when its text last changed
+    block: dict | None = None  # as last read, with the screenshot it was read on: until it's told
+    screenshot: object = None
+    told: bool = False         # it's in the history, with this text
+
+
+def _letters(text: str) -> str:
+    return "".join(c for c in text if c.isalnum()) or text
+
+
+def _grown(old: str, new: str) -> bool:
+    """Whether `new` is `old` and more of it."""
+    old, new = _letters(old), _letters(new)
+    return len(new) > len(old) and new.startswith(old)
 
 
 def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
     ax, ay, aw, ah = line.box
     bx, by, bw, bh = box
     if min(ax + aw, bx + bw) <= max(ax, bx) or min(ay + ah, by + bh) <= max(ay, by):
+        return False
+    # In the history already: other letters are another line in its place, not the line still being drawn.
+    if line.told and _letters(text) != _letters(line.text) and not _grown(line.text, text):
         return False
     if len(text) < _MIN_LENGTH_RATIO * len(line.text):
         return False
@@ -39,11 +65,12 @@ class LiveLines:
         run = uuid.uuid4().hex[:8]
         self._ids = (f"live-{run}-{n}" for n in itertools.count(1))
         self._lines: dict[str, LiveLine] = {}
+        self._recent: deque[str] = deque(maxlen=_RECENT)
 
     def get(self, line_id: str) -> LiveLine | None:
         return self._lines.get(line_id)
 
-    def update(self, blocks: list[dict], appeared_at: float, now: float) -> list[LiveLine]:
+    def update(self, blocks: list[dict], appeared_at: float, now: float, screenshot=None) -> list[LiveLine]:
         """Gives each block of a new reading its line's "id". `appeared_at`: when a text new in it can have appeared at
         the earliest. Returns the lines gone since the last reading."""
         free = {line.id: line for line in self._lines.values() if now - line.seen <= _GRACE_S or line.end is None}
@@ -51,12 +78,18 @@ class LiveLines:
         for block in blocks:
             line = next((l for l in free.values() if _same_line(l, block["text"], block["box"])), None)
             if line is None:
-                line = LiveLine(next(self._ids), block["text"], block["box"], at=appeared_at, seen=now)
+                line = LiveLine(next(self._ids), block["text"], block["box"], at=appeared_at, seen=now, changed=now)
                 self._lines[line.id] = line
             else:
                 del free[line.id]
+                if line.text != block["text"]:
+                    line.changed = now
+                    if line.told and _letters(line.text) != _letters(block["text"]):
+                        line.told = False  # it went on after a pause: its entry is told again, whole
                 line.text, line.box, line.seen, line.end = block["text"], block["box"], now, None
             block["id"] = line.id
+            if not line.told and (line.block is None or line.changed == now):
+                line.block, line.screenshot = block, screenshot
             shown.add(line.id)
         gone = [line for line in self._lines.values() if line.end is None and line.id not in shown]
         for line in gone:
@@ -68,3 +101,36 @@ class LiveLines:
                 break
             del self._lines[oldest]
         return gone
+
+    def settled(self, now: float) -> list[LiveLine]:
+        """Copies of the lines to add to the history, or to replace in it (same id): whole, or gone, and not told yet.
+        They're told from then on."""
+        return self._tell([line for line in self._lines.values()
+                           if ((now - line.changed >= _SETTLED_S) if line.end is None else (now - line.seen >= _GONE_S))])
+
+    def close(self, now: float) -> tuple[list[LiveLine], list[LiveLine]]:
+        """Nothing is read any more: (the lines gone, those of them to add to the history)."""
+        gone = [line for line in self._lines.values() if line.end is None]
+        for line in gone:
+            line.end = line.seen = now
+        told = self._tell(list(self._lines.values()))
+        for line in gone:
+            line.seen = float("-inf")  # the next reading, whenever it is, starts over
+        return gone, told
+
+    def _tell(self, lines: list[LiveLine]) -> list[LiveLine]:
+        told = []
+        for line in lines:
+            if line.told or line.block is None:
+                continue
+            line.told = True
+            if line.text not in self._recent:
+                self._recent.append(line.text)
+                told.append(replace(line))
+            line.block = line.screenshot = None
+        return told
+
+    def clear_history(self) -> None:
+        """The history was cleared: its lines can go in it again when they come back (not those still shown, which
+        would come back at once)."""
+        self._recent.clear()

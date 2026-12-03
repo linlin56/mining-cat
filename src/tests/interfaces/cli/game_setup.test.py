@@ -168,6 +168,7 @@ def test_serve_wires_session_and_server_then_closes_backend():
     assert session_cls.call_args[1] == {"convert_target": "s", "join": False}
     create_app.assert_called_once_with(
         session_cls.return_value, Language.MANDARIN_TW, auto=True, interval=1.5, hotkey=None, port=7002, audio=None, live_audio=None,
+        freeze_hotkey=None,
     )
     run.assert_called_once_with(create_app.return_value, port=7002, open_browser=False)
     assert backend.closed
@@ -228,10 +229,10 @@ def _args(**overrides):
 
 def test_main_dispatches_serve_options():
     with patch.object(cli, "serve") as serve:
-        cli.main(_args(continuous=True, hotkey="F2", keep_line_breaks=True, no_browser=True, port=7003, no_audio=True))
+        cli.main(_args(continuous=True, hotkey="F2", keep_line_breaks=True, no_browser=True, port=7003, no_audio=True, freeze_hotkey="F8"))
     serve.assert_called_once_with(
         language=Language.JAPANESE, convert_target=None, port=7003, auto=True, hotkey="F2", interval=None,
-        join=False, open_browser=False, record_audio=False,
+        join=False, open_browser=False, record_audio=False, freeze_hotkey="F8",
     )
 
 

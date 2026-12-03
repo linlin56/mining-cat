@@ -650,6 +650,13 @@ function renderGame() {
   if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, s.hotkey);
   hotkey.value = s.hotkey;
   hotkey.disabled = s.continuous;
+  const freeze = $("game-freeze-hotkey");
+  if (!freeze.options.length) {
+    freeze.add(new Option("None", ""));
+    for (const key of info.hotkeys) freeze.add(new Option(key, key));
+  }
+  freeze.value = s.freeze_hotkey;
+  for (const option of freeze.options) option.disabled = !s.continuous && option.value === s.hotkey;
   $("game-hotkey-hint").hidden = s.continuous;
   const sourceName = $("game-source-name");
   if (document.activeElement !== sourceName) sourceName.value = s.source_name || "";
@@ -786,6 +793,7 @@ function setupGame() {
   $("game-screenshot-btn").addEventListener("click", () => selectGameArea("screenshot"));
   $("game-text-btn").addEventListener("click", () => selectGameArea("text"));
   $("game-hotkey").addEventListener("change", (e) => setGameTrigger({ hotkey: e.target.value }));
+  $("game-freeze-hotkey").addEventListener("change", (e) => setGameTrigger({ freeze_hotkey: e.target.value }));
   $("game-continuous").addEventListener("change", (e) => setGameTrigger({ continuous: e.target.checked }));
   $("game-audio").addEventListener("change", (e) => setGameTrigger({ record_audio: e.target.checked }));
   $("game-source-name").addEventListener("change", setGameSourceName);

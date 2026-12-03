@@ -120,8 +120,16 @@ textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
 /* ...or written in other Chinese characters than the game's: over it, in its colours */
 .mc-live-text .cl.converted { border-radius: 2px; box-shadow: 0 0 0 2px var(--mc-live-bg); background: var(--mc-live-bg); color: var(--mc-live-fg); font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; }
 .mc-live-text :lang(zh-Hans) .cl.converted, .mc-live-text :lang(zh-Hans).cb .cl.converted { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
+.mc-live-text .cb.i1 { outline: 2px solid var(--bs-success); outline-offset: 2px; }
 .mc-live-text .cb:hover { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: 2px; }
 .mc-live-screen.frozen { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: -3px; }
 .mc-live-screen { cursor: pointer; }
 .mc-live-screen.reading, .mc-live-screen.reading .cb { cursor: progress; }
 .mc-live-notice { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); pointer-events: none; }
+/* Full screen: only the game, the header coming back with the mouse at the top */
+.mc-live-full { overflow: hidden; background: #000; }
+.mc-live-full #feed { display: none; }
+.mc-live-full .mc-live { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
+.mc-live-full .mc-live-screen canvas { width: min(100vw, 100vh * var(--mc-live-ratio, 1.7778)); height: auto; max-height: none; }
+.mc-live-full > header { position: fixed; top: 0; left: 0; right: 0; transform: translateY(-100%); transition: transform .2s; }
+.mc-live-full.mc-live-header > header, .mc-live-full > header:has(:focus-visible) { transform: none; }

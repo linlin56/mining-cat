@@ -54,6 +54,7 @@ function scheduleColours() {
 
 // Captures whose every word is known but one new word (i+1) are marked: the best ones to make a card with.
 function markRecommended(key) {
+  if (key === "live") { MiningCatLive.markRecommended(); return; }
   if (key !== "main") return;
   const a = MiningCatMining.analyse("main", (node) => node.parentElement && node.parentElement.closest(".mc-capture"));
   for (const article of $("feed").querySelectorAll(".mc-capture")) {
@@ -67,7 +68,20 @@ function markRecommended(key) {
   }
 }
 
+// A live line that went on after a pause: its entry is replaced by the whole line.
+function replaceLine(data) {
+  const article = data.live && [...$("feed").querySelectorAll(".mc-capture")].find((a) => a.dataset.live === data.id);
+  if (!article) return false;
+  article.querySelector(".mc-text").textContent = data.text;
+  article.querySelector(".mc-capture-shot").src = data.image;
+  G.images.set(article, data.image);
+  if (data.audio) G.audio.set(data.id, data.audio);
+  scheduleColours();
+  return true;
+}
+
 function addCapture(data) {
+  if (replaceLine(data)) return;
   $("empty").hidden = true;
   // A card: the time on top, the screenshot as a thumbnail (a click opens it wide) and the line, which is what's mined.
   const article = document.createElement("article");
@@ -75,7 +89,7 @@ function addCapture(data) {
   const meta = document.createElement("div");
   meta.className = "mc-capture-meta card-header small text-body-secondary py-1";
   // shown by CSS: not text, so that it's neither coloured nor looked up
-  meta.dataset.meta = `${data.ts} · ${data.ms} ms`;
+  meta.dataset.meta = data.live ? data.ts : `${data.ts} · ${data.ms} ms`;
   const body = document.createElement("div");
   body.className = "mc-capture-body card-body";
   const thumb = document.createElement("button");
@@ -96,17 +110,19 @@ function addCapture(data) {
   });
   const line = document.createElement("p");
   line.className = "mc-text fs-3 lh-lg m-0";
+  line.style.whiteSpace = "pre-line";
   line.lang = G.language;
   line.textContent = data.text;
   body.append(thumb, line);
   article.append(meta, body);
   G.images.set(article, data.image);
+  if (data.live) article.dataset.live = data.id;
   if (data.id && data.audio) {
     article.dataset.capture = data.id;
     G.audio.set(data.id, data.audio);
     meta.append(replayButton(data.id));
   }
-  const stick = window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
+  const stick = $("live").hidden && window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
   $("feed").append(article);
   G.count += 1;
   $("count").textContent = `${G.count} capture${G.count > 1 ? "s" : ""}`;

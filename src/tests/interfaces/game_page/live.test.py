@@ -1,5 +1,6 @@
 import asyncio
 import io
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -8,11 +9,13 @@ from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
 from miningcat.application.game_ocr.capture_audio import CaptureAudio
+from miningcat.application.game_ocr.live_lines import LiveLine
 from miningcat.application.game_ocr.session import GameOcrSession
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError
 from miningcat.infrastructure.capture.audio import AudioRing
+from miningcat.infrastructure.capture.video import VideoFrame
 from miningcat.interfaces.game_page import live, server
 
 
@@ -191,3 +194,92 @@ def test_the_voice_of_a_live_line():
                 await ws.send_str("ok")
         raise AssertionError("no line")
     _run(check, live_audio=CaptureAudio(ring))
+
+
+def test_live_lines_go_in_the_history_in_the_characters_chosen():
+    async def check(client, _session):
+        history = await client.ws_connect("/ws")
+        ws = await client.ws_connect("/live")
+        await ws.send_str('{"convert": "traditional"}')
+
+        async def watch():
+            async for message in ws:
+                data = {} if message.type == WSMsgType.BINARY else message.json()
+                if data.get("type") in (None, "idle"):
+                    await ws.send_str("ok")
+        task = asyncio.create_task(watch())
+        data = await history.receive_json(timeout=5)
+        assert (data["type"], data["text"], data["live"]) == ("capture", "頭髮", True)
+        assert data["id"].startswith("live-")
+        task.cancel()
+    _run(check, text="头发")
+
+
+def test_larger_images_in_full_screen():
+    frame = VideoFrame(1, np.zeros((1000, 3000, 3), dtype=np.uint8), 0.0)
+    data = live.encode_frame(frame, None, live.FULLSCREEN_DIM)
+    assert Image.open(io.BytesIO(data[live.HEADER.size:])).width == 1920
+    assert live.boolean('{"fullscreen": true}', "fullscreen") is True
+    assert live.boolean('{"fullscreen": 1}', "fullscreen") is None
+    assert live.boolean("ok", "fullscreen") is None
+
+
+async def _answer(ws, until):
+    for _ in range(200):
+        message = await ws.receive(timeout=3)
+        data = {} if message.type == WSMsgType.BINARY else message.json()
+        if data.get("type") in (None, "idle"):
+            await ws.send_str("ok")
+        if until(data):
+            return data
+    raise AssertionError("not told")
+
+
+def test_the_freeze_key_goes_to_the_page_and_back_to_the_game():
+    front, raised = ["browser"], []
+
+    def activate(target):
+        raised.append(target)
+        front[0] = target
+        return True
+
+    async def check(client, _session):
+        assert await (await client.post("/freeze")).json() == {"ok": False}  # no page
+        ws = await client.ws_connect("/live")
+        await ws.send_str('{"focused": true}')
+        for _ in range(3):
+            await _answer(ws, lambda data: data.get("type") is None)
+        front[0] = "game"
+        assert await (await client.post("/freeze")).json() == {"ok": True}
+        assert (await _answer(ws, lambda data: data.get("type") == "freeze"))["on"] is True
+        assert raised == ["browser"]
+        await client.post("/freeze")
+        assert (await _answer(ws, lambda data: data.get("type") == "freeze"))["on"] is False
+        assert raised == ["browser", "game"]
+        # in the page already: nothing to raise, now nor after
+        front[0] = "browser"
+        await client.post("/freeze")
+        await client.post("/freeze")
+        assert raised[2:] in ([], [None])
+
+    with patch.object(live.foreground, "foreground", lambda: front[0]), patch.object(live.foreground, "activate", activate):
+        _run(check)
+
+
+def test_a_line_that_cannot_be_told_does_not_lose_the_next_ones(capsys):
+    told = []
+
+    async def on_line(result, line_id):
+        told.append(line_id)
+        if len(told) == 1:
+            raise RuntimeError("tab gone")
+
+    async def main():
+        session = GameOcrSession(FakeBackend(), GameOcrSettings(), Language.MANDARIN_TW, engine=FakeEngine("你好"))
+        video = live.LiveVideo(session, on_line=on_line)
+        lines = [LiveLine(str(i), "你好", [0, 0, 1, 1], 0.0, 0.0, block={"text": "你好"}, screenshot=object()) for i in range(2)]
+        video._tell(lines)
+        await video._teller
+    asyncio.run(main())
+    assert told == ["0", "1"]
+    assert "tab gone" in capsys.readouterr().out

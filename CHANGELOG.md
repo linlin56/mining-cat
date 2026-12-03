@@ -5,7 +5,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
-- **Live view (video game).** The **Live** button of the video game page shows the captured window, camera or phone live. Click a word of the text area to look it up: the image stays while the popup is open, and goes on the card. In Chinese, the text can be shown in traditional or simplified characters, over the game's own. A click anywhere else reads the whole image. The cards have the voice of the line.
+- **Live view (video game).** The **Live** button of the video game page shows the captured window, camera or phone live. Click a word of the text area to look it up: the image stays while the popup is open, and goes on the card. In Chinese, the text can be shown in traditional or simplified characters, over the game's own. A click anywhere else reads the whole image. The cards have the voice of the line. The lines go in the history as you play, the i+1 ones are outlined, and **Full screen** shows only the game. The **freeze key** (F8) freezes the image and brings the page to the front; again, it gives the game back.
 
 ### Changed
 

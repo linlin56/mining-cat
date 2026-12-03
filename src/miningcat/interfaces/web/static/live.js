@@ -12,6 +12,7 @@ const MiningCatLive = (() => {
   let chinese = "";        // the characters shown: "traditional", "simplified", "" for the game's
   const images = new WeakMap();  // block of text -> the image it was looked up on
   let options = null;
+  let paused = false;      // frozen by the freeze key (or button), until it's pressed again
   let frozen = null;       // {at, opened, reading}: a word is looked up, its image stays
   let textBlocks = [];     // the text area's, as last read
   let drawn = 0;           // number of the image shown
@@ -53,6 +54,7 @@ const MiningCatLive = (() => {
     if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
+      $("live-screen").style.setProperty("--mc-live-ratio", bitmap.width / bitmap.height);
     }
     canvas.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0);
     drawn = number;
@@ -80,6 +82,10 @@ const MiningCatLive = (() => {
           if (!frozen) showText(textBlocks);
           return;
         }
+        if (message.type === "freeze") {
+          pause(message.on);
+          return;
+        }
         if (message.type === "read") {
           showWhole(message);
           return;
@@ -99,10 +105,12 @@ const MiningCatLive = (() => {
       if (ws.readyState === WebSocket.OPEN) ws.send("ok");
     };
     let opened = false, failed = false;
-    ws.onopen = () => { opened = true; };
+    ws.onopen = () => { opened = true; tellFocus(); if (isFullscreen()) ws.send(JSON.stringify({ fullscreen: true })); };
     ws.onclose = () => {
       if (socket === ws) {
         $("live-stats").textContent = "";
+        setPaused(false);
+        unfreeze();
         if (!opened) notRunning();
         else if (!failed) say("The live view stopped: connecting again…");
         socket = null;
@@ -114,6 +122,10 @@ const MiningCatLive = (() => {
   function toggle() {
     wanted = !wanted;
     $("live").hidden = !wanted;
+    $("live-full").hidden = !wanted;
+    $("live-freeze").hidden = !wanted;
+    setPaused(false);
+    if (!wanted && isFullscreen()) document.exitFullscreen();
     $("live-toggle").classList.toggle("active", wanted);
     $("live-toggle").setAttribute("aria-pressed", String(wanted));
     $("live-stats").textContent = "";
@@ -131,6 +143,40 @@ const MiningCatLive = (() => {
     socket = null;
     if (open) open.close();
     connect();
+  }
+
+  // ------------------------------------------------------------ full screen
+
+  // The whole page is (the popup and the card creator are in it), with only the game shown.
+  const isFullscreen = () => Boolean(document.fullscreenElement);
+
+  function toggleFullscreen() {
+    if (isFullscreen()) document.exitFullscreen();
+    else if (wanted) document.documentElement.requestFullscreen().catch((err) => notice(err.message));
+  }
+
+  function onFullscreen() {
+    document.body.classList.toggle("mc-live-full", isFullscreen());
+    document.body.classList.remove("mc-live-header");
+    if (isFullscreen() && document.activeElement) document.activeElement.blur();
+    $("live-full").setAttribute("aria-pressed", String(isFullscreen()));
+    if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ fullscreen: isFullscreen() }));
+  }
+
+  // The header comes with the mouse at the very top, and stays while it's over it: it covers none of the game otherwise.
+  function onMouse(e) {
+    if (!isFullscreen()) return;
+    const header = document.querySelector("body > header");
+    if (e.clientY <= 4) document.body.classList.add("mc-live-header");
+    else if (e.clientY > header.offsetHeight + 8) document.body.classList.remove("mc-live-header");
+  }
+
+  function onKey(e) {
+    if ((e.key !== "f" && e.key !== " ") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !wanted) return;
+    if (e.target.closest && e.target.closest("input, select, textarea, button, a, [contenteditable], .modal")) return;
+    if (e.key === "f") { toggleFullscreen(); return; }
+    e.preventDefault();
+    togglePause();
   }
 
   // ------------------------------------------------------------ Chinese characters
@@ -164,6 +210,20 @@ const MiningCatLive = (() => {
   // ------------------------------------------------------------ the text read on the image
 
   const fit = () => MiningCatOcrLayer.fitLines($("live-text"), NO_SPACE.test(options.language()));
+
+  // The lines whose every word is known but one new word are outlined (as in the history).
+  function markRecommended() {
+    for (const block of $("live-text").querySelectorAll(".i1")) {
+      block.classList.remove("i1");
+      block.removeAttribute("title");
+    }
+    const a = MiningCatMining.analyse("live", (node) => node.parentElement && node.parentElement.closest(".mc-live-line"));
+    for (const unit of a ? a.units : []) {
+      if (!unit.recommended) continue;
+      unit.element.classList.add("i1");
+      unit.element.title = `Recommended: “${unit.targetRange.toString()}” is the only new word`;
+    }
+  }
 
   function showText(blocks) {
     const spaced = !NO_SPACE.test(options.language());
@@ -214,7 +274,8 @@ const MiningCatLive = (() => {
   function readWhole(e) {
     if (e.target.closest(".cb") || popupWasOpen || clicked || e.button !== 0) return;
     if (!socket || socket.readyState !== WebSocket.OPEN || !drawn) return;
-    if (frozen) { unfreeze(); return; }
+    if (frozen && !paused) { unfreeze(); return; }
+    if (paused) return;  // the whole image is read already
     clicked = { number: drawn, x: e.clientX, y: e.clientY };
     hold(true);
     socket.send(JSON.stringify({ read: drawn }));
@@ -225,7 +286,8 @@ const MiningCatLive = (() => {
     clicked = null;
     if (!frozen || !at || at.number !== message.number) return;
     hold();
-    showText(message.blocks);
+    showText(withTextArea(message.blocks));
+    if (at.x === null) return;
     const target = document.elementFromPoint(at.x, at.y);
     if (!target || !target.closest("#live-text .cb")) {
       unfreeze();
@@ -235,6 +297,47 @@ const MiningCatLive = (() => {
     const where = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 0 };
     target.dispatchEvent(new PointerEvent("pointerdown", where));
     target.dispatchEvent(new MouseEvent("click", where));
+  }
+
+  // The whole image's text, but the text area's as it was read: its lines have their voice.
+  function withTextArea(blocks) {
+    const inside = ([x, y, w, h], [bx, by, bw, bh]) => x + w / 2 >= bx && x + w / 2 <= bx + bw && y + h / 2 >= by && y + h / 2 <= by + bh;
+    const others = blocks.filter((b) => !textBlocks.some((t) => inside(b.box, t.box) || inside(t.box, b.box)));
+    return [...textBlocks, ...others];
+  }
+
+  // ------------------------------------------------------------ freezing on purpose
+
+  function pause(on) {
+    if (on === paused || !wanted || (on && !drawn)) return;
+    setPaused(on);
+    if (!on) {
+      MiningCatMining.hide();
+      unfreeze();
+      return;
+    }
+    hold();
+    clicked = { number: drawn, x: null, y: null };
+    socket.send(JSON.stringify({ read: drawn }));
+  }
+
+  function setPaused(on) {
+    paused = on;
+    $("live-freeze").classList.toggle("active", on);
+    $("live-freeze").setAttribute("aria-pressed", String(on));
+  }
+
+  function togglePause() {
+    if (!socket || socket.readyState !== WebSocket.OPEN) return;
+    pause(!paused);
+    socket.send(JSON.stringify({ freeze: paused }));
+  }
+
+  // The freeze key brings back the window that had the focus with this page.
+  function tellFocus() {
+    setTimeout(() => {
+      if (document.hasFocus() && socket && socket.readyState === WebSocket.OPEN) socket.send('{"focused": true}');
+    }, 200);
   }
 
   function notice(text) {
@@ -261,7 +364,7 @@ const MiningCatLive = (() => {
   }
 
   function watchFreeze() {
-    if (!frozen) return;
+    if (!frozen || paused) return;
     const selection = window.getSelection();
     const selecting = selection && !selection.isCollapsed && $("live-text").contains(selection.anchorNode);
     if (MiningCatMining.isOpen() || document.querySelector(".modal.show") || selecting) frozen.opened = true;
@@ -276,14 +379,20 @@ const MiningCatLive = (() => {
 
   function init(opts) {
     options = opts;
+    $("live-full").addEventListener("click", toggleFullscreen);
+    document.addEventListener("fullscreenchange", onFullscreen);
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousemove", onMouse);
+    window.addEventListener("focus", tellFocus);
+    $("live-freeze").addEventListener("click", () => { togglePause(); $("live-freeze").blur(); });
     $("live-convert").addEventListener("change", chooseChinese);
     $("live-screen").addEventListener("pointerdown", () => { popupWasOpen = MiningCatMining.isOpen(); }, true);
     $("live-text").addEventListener("pointerdown", freeze);
     $("live-screen").addEventListener("click", readWhole);
     setInterval(watchFreeze, 150);
     new ResizeObserver(fit).observe($("live-screen"));
-    $("live-toggle").addEventListener("click", toggle);
+    $("live-toggle").addEventListener("click", () => { toggle(); $("live-toggle").blur(); });  // else Space would press it again
   }
 
-  return { init, imageOf };
+  return { init, imageOf, markRecommended };
 })();

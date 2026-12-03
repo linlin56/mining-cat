@@ -254,6 +254,11 @@ def test_trigger_is_remembered(client, backend):
     assert (settings.hotkey, settings.continuous) == ("F2", True)
     post(client, "/api/game/trigger", {"hotkey": "Escape"})
     assert GameOcrSettings.load().hotkey == "F2"
+    post(client, "/api/game/trigger", {"freeze_hotkey": "F7"})
+    post(client, "/api/game/trigger", {"freeze_hotkey": "Escape"})
+    assert GameOcrSettings.load().freeze_hotkey == "F7"
+    post(client, "/api/game/trigger", {"freeze_hotkey": ""})
+    assert GameOcrSettings.load().freeze_hotkey == ""
 
 
 def test_recording_the_sound_is_remembered(client, backend):
@@ -306,7 +311,7 @@ class FakeCapture:
 
     created = []
 
-    def __init__(self, language, convert_target, continuous, hotkey, open_browser=True, record_audio=True):
+    def __init__(self, language, convert_target, continuous, hotkey, open_browser=True, record_audio=True, freeze_hotkey=""):
         self.args = dict(language=language, convert_target=convert_target, continuous=continuous, hotkey=hotkey,
                          open_browser=open_browser)
         self.stopped = False

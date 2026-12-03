@@ -69,6 +69,7 @@ def describe(settings: GameOcrSettings) -> dict:
         "screenshot_region": list(settings.screenshot_region) if settings.screenshot_region else None,
         "text_region": list(settings.text_region) if settings.text_region else None,
         "hotkey": settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY,
+        "freeze_hotkey": settings.freeze_hotkey if settings.freeze_hotkey in HOTKEYS else "",
         "continuous": settings.continuous,
         "source_name": settings.source_name,
         "record_audio": settings.record_audio,
@@ -213,6 +214,8 @@ def api_trigger():
     settings = load_settings()
     if body.get("hotkey") in HOTKEYS:
         settings.hotkey = body["hotkey"]
+    if body.get("freeze_hotkey") in ("", *HOTKEYS):
+        settings.freeze_hotkey = body["freeze_hotkey"]
     if "continuous" in body:
         settings.continuous = bool(body["continuous"])
     if "record_audio" in body:
@@ -277,6 +280,7 @@ def api_start():
         lang, options.convert_target(body.get("convert"), lang), continuous=settings.continuous,
         hotkey=settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY, open_browser=False,
         record_audio=settings.record_audio,
+        freeze_hotkey=settings.freeze_hotkey if settings.freeze_hotkey in HOTKEYS else "",
     )
     try:
         state.start_job(GameCaptureJob(state, lang, process))

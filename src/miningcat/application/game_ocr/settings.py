@@ -4,7 +4,7 @@ from pathlib import Path
 
 from miningcat.config.paths import paths
 from miningcat.domain.ocr.regions import Region
-from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY
+from miningcat.infrastructure.hotkeys import DEFAULT_FREEZE_HOTKEY, DEFAULT_HOTKEY
 
 
 # What the user picked, persisted between runs (and between the GUI and the `game serve` subprocess).
@@ -22,6 +22,8 @@ class GameOcrSettings:
     # How captures are triggered: the capture key (default), or continuously when the text changes.
     hotkey: str = DEFAULT_HOTKEY
     continuous: bool = False
+    # Freezes the Live view and brings it to the front, then the game back ("": none).
+    freeze_hotkey: str = DEFAULT_FREEZE_HOTKEY
     # The card creator's Source field ("Video game" when empty), e.g. the game and its console.
     source_name: str = ""
     # Record the window's sound, for the lines' audio on the cards (when the capture source can, see capture.BackendInfo).

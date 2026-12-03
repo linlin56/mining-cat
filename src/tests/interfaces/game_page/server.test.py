@@ -373,3 +373,13 @@ def test_unavailable_capture_key_keeps_serving(capsys):
     _run(FakeSession(), check, hotkey=hotkey)
     assert "F9 unavailable: needs Input Monitoring" in capsys.readouterr().out
     assert not hotkey.stopped
+
+
+def test_a_live_line_told_again_replaces_its_beginning():
+    async def main():
+        hub = server.Hub()
+        await hub.broadcast({"type": "capture", "id": "live-1", "live": True, "text": "我想"})
+        await hub.broadcast({"type": "capture", "id": "x-1", "text": "好"})
+        await hub.broadcast({"type": "capture", "id": "live-1", "live": True, "text": "我想去"})
+        assert [p["text"] for p in hub.history] == ["我想去", "好"]
+    asyncio.run(main())

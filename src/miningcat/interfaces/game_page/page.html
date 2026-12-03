@@ -76,23 +76,31 @@ const COPY = '<i class="bi bi-clipboard" aria-hidden="true"></i> Copy image';
 const COPIED = '<i class="bi bi-check-lg" aria-hidden="true"></i> Copied';
 
 function addCapture(data) {
+  // a live line that went on after a pause: its entry is replaced by the whole line
+  const shown = data.live && [...feed.querySelectorAll(".capture")].find((c) => c.dataset.live === data.id);
+  if (shown) {
+    shown.querySelector(".line").textContent = data.text;
+    shown.querySelector(".shot").src = data.image;
+    return;
+  }
   const empty = feed.querySelector(".empty");
   if (empty) empty.remove();
 
   // A card: the time and actions on top, the screenshot as a thumbnail (a click opens it wide) and the line.
   const el = document.createElement("article");
   el.className = "capture card shadow-sm mb-3";
+  if (data.live) el.dataset.live = data.id;
 
   const meta = document.createElement("div");
   meta.className = "card-header d-flex align-items-center gap-3 small text-body-secondary font-monospace py-1";
-  meta.innerHTML = `<span>${data.ts}</span><span>${data.ms} ms</span>`;
+  meta.innerHTML = `<span>${data.ts}</span>${data.live ? "" : `<span>${data.ms} ms</span>`}`;
 
   const copy = document.createElement("button");
   copy.type = "button";
   copy.className = "btn btn-sm btn-outline-secondary ms-auto";
   copy.innerHTML = COPY;
   copy.onclick = async () => {
-    const blob = await (await fetch(data.image)).blob();
+    const blob = await (await fetch(el.querySelector(".shot").src)).blob();
     const png = await toPng(blob);
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
     copy.innerHTML = COPIED;
@@ -120,6 +128,7 @@ function addCapture(data) {
 
   const line = document.createElement("p");
   line.className = "line fs-3 lh-lg m-0";
+  line.style.whiteSpace = "pre-line";
   line.lang = LANG;
   line.textContent = data.text;
 

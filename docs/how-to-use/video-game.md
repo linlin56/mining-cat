@@ -170,7 +170,11 @@ Both pages keep the history while the capture runs: reloading, or opening anothe
 
 **Live** shows the game in the page as you play. The text of the text area can be clicked as it is: the image stays while the popup or the card creator is open, and goes on the card. A click anywhere else reads the whole image, for menus, items... Keyboard and mouse don't reach the game from the page: play with a controller, on the console or on the phone.
 
+The lines go in the history below, with their screenshot and their voice (continuous capture fills it instead when it's on), and those with a single new word (i+1) are outlined. **Full screen** (or **F**) shows only the game: move the mouse to the top for the buttons, press **Esc** to leave.
+
 In Mandarin and Cantonese, the text can be shown in traditional or simplified characters over the game's own.
+
+The **freeze key** (`F8`, chosen next to the capture key) is for a game on the same computer: pressed in the game, it freezes the image, makes all its text clickable, and brings the page to the front; pressed again, it goes back to the game. The page must have had the focus once, with **Live** on. It needs the same permission as the capture key (see below). On Linux, it freezes the image but can't switch windows. **Space** or **Freeze** does the same in the page, without switching. The game itself isn't paused.
 
 ## The line's audio
 

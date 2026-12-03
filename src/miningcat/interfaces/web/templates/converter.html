@@ -202,6 +202,14 @@
         <section class="card">
           <h2 class="card-header h6">Video game / Screen share</h2>
           <div class="card-body vstack gap-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 border-bottom pb-3">
+              <label class="form-label m-0" for="game-profile">Profile</label>
+              <select class="form-select w-auto mw-100" id="game-profile"></select>
+              <button type="button" class="btn btn-outline-secondary" id="game-profile-new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New profile…</button>
+              <button type="button" class="btn btn-outline-secondary" id="game-profile-rename" title="Rename the profile" aria-label="Rename the profile" hidden><i class="bi bi-pencil" aria-hidden="true"></i></button>
+              <button type="button" class="btn btn-outline-secondary" id="game-profile-delete" title="Delete the profile" aria-label="Delete the profile" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
+              <span class="form-text m-0" id="game-profile-hint"></span>
+            </div>
             <div class="d-flex flex-wrap align-items-center gap-2">
               <label class="form-label m-0" for="game-source">Capture</label>
               <select class="form-select w-auto" id="game-source"></select>
@@ -424,6 +432,50 @@
   </div>
 
   <!-- Game window picker, for OSes without a system picker -->
+  <div class="modal" id="profile-dialog" tabindex="-1" aria-labelledby="profile-title">
+    <div class="modal-dialog modal-dialog-centered">
+      <form class="modal-content" id="profile-form">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="profile-title">New profile</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <label class="form-label text-body-secondary" for="profile-name">Name of the game:</label>
+          <input type="text" class="form-control" id="profile-name" maxlength="80" autocomplete="off" required>
+          <div class="form-text text-danger" id="profile-error" role="alert"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">OK</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- The phone isn't mirroring (any more): closes once it does -->
+  <div class="modal" id="phone-dialog" tabindex="-1" aria-labelledby="phone-title">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2 class="modal-title fs-5" id="phone-title">Connect your iPhone or iPad</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <p>On <b id="phone-name"></b>, on the same Wi-Fi as this computer:</p>
+          <ol>
+            <li>Unlock it, and open <b>Control Center</b>.</li>
+            <li>Tap <b>Screen Mirroring</b>, then <b id="phone-receiver"></b>.</li>
+          </ol>
+          <p class="form-text m-0" id="phone-status" role="status"></p>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-primary" id="phone-start">Start</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal" id="window-dialog" tabindex="-1" aria-labelledby="window-title">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">

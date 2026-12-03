@@ -4,7 +4,11 @@ from pathlib import Path
 
 from miningcat.config.paths import paths
 from miningcat.domain.ocr.regions import Region
+from miningcat.infrastructure.files.json_files import read_json, write_json
 from miningcat.infrastructure.hotkeys import DEFAULT_FREEZE_HOTKEY, DEFAULT_HOTKEY
+
+# The keys are the user's habits: the same in every game.
+_NOT_IN_PROFILES = ("profile", "hotkey", "freeze_hotkey")
 
 
 # What the user picked, persisted between runs (and between the GUI and the `game serve` subprocess).
@@ -28,6 +32,11 @@ class GameOcrSettings:
     source_name: str = ""
     # Record the window's sound, for the lines' audio on the cards (when the capture source can, see capture.BackendInfo).
     record_audio: bool = True
+    # The language variant (Language's id) and conversion (its label in the GUI) of the last capture.
+    language: str = ""
+    convert: str = ""
+    # The profile in use (see profiles.py), "" for none.
+    profile: str = ""
 
     @property
     def has_window(self) -> bool:
@@ -42,6 +51,20 @@ class GameOcrSettings:
         self.backend, self.backend_state, self.window_label = backend, state, label
         self.screenshot_region = None
         self.text_region = None
+
+    # The same window, restored: its state may have changed (a Wayland restore token is single-use), in the other
+    # profiles of this window too (one made from another, or kept as it was when left).
+    def renew_window(self, state: dict) -> None:
+        old, self.backend_state = self.backend_state, state
+        profiles = read_json(paths.game_profiles, None) if old != state else None
+        if not isinstance(profiles, dict):
+            return
+        shared = [p["settings"] for p in profiles.values() if isinstance(p, dict) and isinstance(p.get("settings"), dict)
+                  and p["settings"].get("backend") == self.backend and p["settings"].get("backend_state") == old]
+        for settings in shared:
+            settings["backend_state"] = state
+        if shared:
+            write_json(paths.game_profiles, profiles)
 
     # The text area is relative to the screenshot area, so it can't be kept when the latter changes.
     def set_screenshot_region(self, region: Region) -> None:
@@ -59,13 +82,27 @@ class GameOcrSettings:
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return cls()
+        return cls.from_dict(data) if isinstance(data, dict) else cls()
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "GameOcrSettings":
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         for key in ("screenshot_region", "text_region"):
             if known.get(key) is not None:
                 known[key] = tuple(known[key])
         return cls(**known)
 
+    # The profile in use follows: a Wayland window's restore token is single-use, the one before wouldn't work again.
     def save(self, path: Path | None = None) -> None:
+        if path is None:
+            self._save_profile()
         path = path or paths.game_ocr_settings
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), encoding="utf-8")
+
+    def _save_profile(self) -> None:
+        profiles = read_json(paths.game_profiles, None) if self.profile else None
+        if not isinstance(profiles, dict) or not isinstance(profiles.get(self.profile), dict):
+            return
+        profiles[self.profile]["settings"] = {k: v for k, v in asdict(self).items() if k not in _NOT_IN_PROFILES}
+        write_json(paths.game_profiles, profiles)

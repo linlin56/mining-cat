@@ -65,7 +65,7 @@ def test_images_are_sent_one_per_answer_cropped_and_scaled_and_the_video_stops_w
             numbers.append(number)
             assert at > 0
             image = Image.open(io.BytesIO(data[live.HEADER.size:]))
-            assert image.size == (1280, 533)  # 2400 x 1000
+            assert image.size == (1920, 800)  # 2400 x 1000
             assert image.convert("RGB").getpixel((5, 5))[0] > 180
             await ws.send_str("ok")
         assert numbers == sorted(set(numbers))
@@ -171,7 +171,7 @@ def test_a_whole_image_is_read_on_demand():
 
 @pytest.mark.parametrize("message, number", [('{"read": 3}', 3), ('{"read": true}', None), ('{"read": "3"}', None), ("?", None)])
 def test_read_request(message, number):
-    assert live.read_request(message) == number
+    assert live.image_number(message, "read") == number
 
 
 def test_the_voice_of_a_live_line():
@@ -218,7 +218,7 @@ def test_live_lines_go_in_the_history_in_the_characters_chosen():
 def test_larger_images_in_full_screen():
     frame = VideoFrame(1, np.zeros((1000, 3000, 3), dtype=np.uint8), 0.0)
     data = live.encode_frame(frame, None, live.FULLSCREEN_DIM)
-    assert Image.open(io.BytesIO(data[live.HEADER.size:])).width == 1920
+    assert Image.open(io.BytesIO(data[live.HEADER.size:])).width == 2560
     assert live.boolean('{"fullscreen": true}', "fullscreen") is True
     assert live.boolean('{"fullscreen": 1}', "fullscreen") is None
     assert live.boolean("ok", "fullscreen") is None
@@ -283,3 +283,34 @@ def test_a_line_that_cannot_be_told_does_not_lose_the_next_ones(capsys):
     asyncio.run(main())
     assert told == ["0", "1"]
     assert "tab gone" in capsys.readouterr().out
+
+
+def test_the_image_kept_is_read_later_and_a_gone_one_is_not_replaced():
+    async def check(client, session):
+        seen = []
+
+        def read(screenshot, region=None):
+            seen.append(region)
+            return []
+        session.read_blocks = read
+        ws = await client.ws_connect("/live")
+        first = int(live.HEADER.unpack((await _next_image(ws))[:live.HEADER.size])[0])
+        await ws.send_str('{"hold": %d}' % first)
+        await ws.send_str("ok")
+        for _ in range(10):
+            await _next_image(ws)
+            await ws.send_str("ok")
+        answers = {}
+        for number in (first, first + 1):
+            await ws.send_str('{"read": %d}' % number)
+            for _ in range(300):
+                message = await ws.receive(timeout=3)
+                data = {} if message.type == WSMsgType.BINARY else message.json()
+                if data.get("type") == "read":
+                    answers[data["number"]] = data["error"]
+                    break
+                if data.get("type") in (None, "idle"):
+                    await ws.send_str("ok")
+        assert answers[first] is None
+        assert "gone" in answers[first + 1]
+    _run(check)

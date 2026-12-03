@@ -32,7 +32,7 @@ def open_saved_window(settings: GameOcrSettings, save: Callable[[GameOcrSettings
     except Exception:
         backend.close()
         raise
-    settings.backend_state = backend.state
+    settings.renew_window(backend.state)
     # The window may have been found back under a new title (macOS): keep the GUI's label in sync.
     settings.window_label = backend.window_label or settings.window_label
     save(settings)

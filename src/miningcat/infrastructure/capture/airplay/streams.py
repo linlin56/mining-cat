@@ -43,6 +43,8 @@ class Video:
         self._cipher = Cipher(algorithms.AES(stream_key), modes.CTR(stream_iv)).decryptor()
         self._parameter_sets = b""
         self._decoder = av.CodecContext.create("h264", "r")
+        # each frame as soon as it's decoded: phones send them in order
+        self._decoder.flags |= av.codec.context.Flags.low_delay
         self.frame: av.VideoFrame | None = None
         self.frames = 0
 

@@ -134,7 +134,7 @@ class MacOSCapture(CaptureBackend):
         if self._window is None:
             raise CaptureError("No window selected.")
         _content, sck_window = self._find_sck_window()
-        return MacOSVideoStream(self._SCK, sck_window, self._window_bounds, fps)
+        return MacOSVideoStream(self._SCK, sck_window, self._window_bounds, fps, lambda: self._find_sck_window()[1])
 
     # helpers
 

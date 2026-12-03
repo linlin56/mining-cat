@@ -9,7 +9,7 @@ from flask import Blueprint, jsonify, request, send_file
 from miningcat.application.converter import options
 from miningcat.application.converter.jobs import Job
 from miningcat.application.converter.progress import ProgressListener
-from miningcat.application.game_ocr import line_audio
+from miningcat.application.game_ocr import line_audio, profiles
 from miningcat.application.game_ocr.capture_process import GameCaptureProcess
 from miningcat.application.game_ocr.session import crop_region, open_saved_window
 from miningcat.application.game_ocr.settings import GameOcrSettings
@@ -17,6 +17,8 @@ from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import webcam_audio
+from miningcat.infrastructure.capture.airplay import NAME as AIRPLAY_NAME
+from miningcat.infrastructure.capture.airplay import backend as airplay
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
 from miningcat.infrastructure.system import components
 from miningcat.interfaces.game_page.address import page_url
@@ -76,6 +78,9 @@ def describe(settings: GameOcrSettings) -> dict:
         # A camera's sound comes from an audio input, chosen with it (see webcam_audio.py).
         "audio_input": (settings.backend_state.get("audio") or {}).get("label") if settings.backend == capture.WEBCAM.id else None,
         "is_ready": settings.is_ready,
+        "profile": settings.profile,
+        "language": settings.language,
+        "convert": settings.convert,
     }
 
 
@@ -99,6 +104,7 @@ def api_state():
         page_url=page_url(),
         running=current_state().game_capture is not None,
         settings=describe(load_settings()),
+        profiles=profiles.listing(),
     )
 
 
@@ -124,7 +130,8 @@ def api_windows():
     return jsonify(system_picker=False, windows=windows, audio_inputs=[{"id": i.id, "label": i.label} for i in inputs])
 
 
-# Body: {"source": capture source id, "id": window id from /windows}. The id is ignored with a system picker (its dialog
+# Body: {"source": capture source id, "id": window id from /windows, "leave_profile": it's for another game than the
+# profile in use}. The id is ignored with a system picker (its dialog
 # blocks until the user answers).
 @bp.post("/window")
 def api_select_window():
@@ -144,6 +151,8 @@ def api_select_window():
             if info.id == capture.WEBCAM.id and "audio" in body:
                 backend.select_audio(body["audio"])
         settings = load_settings()
+        if body.get("leave_profile"):
+            settings.profile = settings.source_name = ""
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()
     return jsonify(settings=describe(settings))
@@ -236,6 +245,77 @@ def api_source_name():
     return jsonify(settings=describe(settings))
 
 
+# The phone mirroring to MiningCat, asked again until there's one: mirroring stops with MiningCat, and phones only list
+# MiningCat while its AirPlay receiver runs. Started here, not by the capture, it stays when the capture stops.
+@bp.post("/phone")
+def api_phone():
+    status = airplay.ensure_service()
+    ready = bool(status.get("device") and status.get("frames")) and not status.get("idle")
+    return jsonify(ready=ready, device=status.get("device"), receiver=AIRPLAY_NAME)
+
+
+# ---- profiles (one per game): each answer has the profiles and the settings
+
+def _profiles(settings: GameOcrSettings):
+    discord = current_state().discord
+    if discord is not None:
+        discord.game_renamed(settings.source_name)
+    return jsonify(profiles=profiles.listing(), settings=describe(settings))
+
+
+# Body: {"name", "language", "convert"}: a profile of the current selection.
+@bp.post("/profiles")
+def api_create_profile():
+    _check_unlocked()
+    body = json_body()
+    settings = load_settings()
+    if body.get("language"):
+        settings.language = converter_language(body["language"]).id
+        settings.convert = str(body.get("convert") or "")
+    try:
+        return _profiles(profiles.create(body.get("name"), settings))
+    except profiles.ProfileError as exc:
+        raise _error(str(exc))
+
+
+# Body: {"id"}, "" to go on without a profile (what it captures stays selected, its changes aren't kept in it any more).
+@bp.post("/profiles/select")
+def api_select_profile():
+    _check_unlocked()
+    profile_id = str(json_body().get("id") or "")
+    settings = load_settings()
+    if profile_id:
+        try:
+            settings = profiles.settings_of(profile_id, settings)
+        except profiles.ProfileError as exc:
+            raise _error(str(exc), 404)
+        if settings.backend is not None and capture.source_info(settings.backend) is None:
+            raise _error("This profile was made on another system: what it captures doesn't exist on this one.")
+    settings.profile = profile_id
+    settings.save()
+    return _profiles(settings)
+
+
+@bp.post("/profiles/rename")
+def api_rename_profile():
+    body = json_body()
+    try:
+        profiles.rename(str(body.get("id") or ""), body.get("name"))
+    except profiles.ProfileError as exc:
+        raise _error(str(exc))
+    return _profiles(load_settings())
+
+
+@bp.post("/profiles/delete")
+def api_delete_profile():
+    _check_unlocked()
+    try:
+        profiles.delete(str(json_body().get("id") or ""))
+    except profiles.ProfileError as exc:
+        raise _error(str(exc), 404)
+    return _profiles(load_settings())
+
+
 class GameCaptureJob(Job):
     """Runs `python -m miningcat game serve` until it exits (Stop button, or error), its output in the job's log."""
 
@@ -275,6 +355,8 @@ def api_start():
         raise UserError("Not supported", "Video game / screen share capture isn't supported on this OS yet.")
     if not settings.is_ready:
         raise UserError("Missing selection", "Select the game window and its text area first.")
+    settings.language, settings.convert = lang.id, str(body.get("convert") or "")
+    settings.save()
     state = current_state()
     process = GameCaptureProcess(
         lang, options.convert_target(body.get("convert"), lang), continuous=settings.continuous,

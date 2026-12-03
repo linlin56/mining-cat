@@ -1,12 +1,15 @@
 """The "iPhone / iPad (AirPlay)" capture source: the screen and sound a phone mirrors to MiningCat, asked for to the
 AirPlay service (service.py), which this starts if it isn't running yet."""
+import http.client
 import json
 import os
 import subprocess
+import threading
 import time
 import urllib.error
 import urllib.request
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -15,14 +18,20 @@ from miningcat.config.runtime import SRC_DIR, module_command
 from miningcat.infrastructure.capture.airplay import HOST, NAME, PORT
 from miningcat.infrastructure.capture.audio import AudioRecorder
 from miningcat.infrastructure.capture.base import CaptureBackend, CaptureError, WindowInfo
+from miningcat.infrastructure.capture.video import VideoStream
 
 _URL = f"http://{HOST}:{PORT}/"
 _START_TIMEOUT_S = 10
 NOT_MIRRORING = (f"Nothing is mirrored to MiningCat: on the phone or tablet, open Control Center > Screen Mirroring, "
                  f"and choose {NAME} (on the same Wi-Fi as this computer).")
+QUIET = ("The phone stopped sending its screen (locked, out of the Wi-Fi...). Unlock it; if the image doesn't come back, "
+         f"stop Screen Mirroring on it and choose {NAME} again.")
+STOPPED = "The AirPlay receiver stopped: select the source again."
+_RETRY_S = 0.5
 
 # The service this process started: kept for its lifetime, as the service stops when its standard input closes.
 _service: subprocess.Popen | None = None
+_starting = threading.Lock()
 
 
 def _get(path: str, timeout: float = 5) -> tuple[bytes, dict]:
@@ -40,6 +49,12 @@ def status() -> dict | None:
 
 def ensure_service() -> dict:
     """Starts the AirPlay service if it isn't running: phones list MiningCat from then on. Returns its status."""
+    # one at a time: a second service would replace the first one, whose end closes it
+    with _starting:
+        return _ensure_service()
+
+
+def _ensure_service() -> dict:
     global _service
     current = status()
     if current is not None:
@@ -97,14 +112,69 @@ class AirPlayCapture(CaptureBackend):
         try:
             data, headers = _get("frame")
         except urllib.error.HTTPError as exc:
-            raise CaptureError(NOT_MIRRORING) from exc
+            raise CaptureError(_refusal(exc.code)) from exc
         except (urllib.error.URLError, OSError) as exc:
-            raise CaptureError("The AirPlay receiver stopped: select the source again.") from exc
+            raise CaptureError(STOPPED) from exc
         size = (int(headers["X-Width"]), int(headers["X-Height"]))
         return Image.frombytes("RGB", size, data)
 
+    def video_stream(self, fps: int):
+        return AirPlayVideoStream()
+
     def audio_recorder(self):
         return AirPlayAudioRecorder()
+
+
+def _refusal(status: int) -> str:
+    return QUIET if status == 410 else NOT_MIRRORING
+
+
+class AirPlayVideoStream(VideoStream):
+    """The phone's images as they come: asked for one after the other on one connection, the service answering when
+    there's a new one."""
+
+    def __init__(self, host: str = HOST, port: int = PORT):
+        super().__init__()
+        self._address = host, port
+        self._stopping = threading.Event()
+        self._thread = threading.Thread(target=self._run, daemon=True, name="airplay-video")
+
+    def start(self) -> None:
+        self._thread.start()
+
+    def close(self) -> None:
+        self._stopping.set()
+        if self._thread.is_alive():
+            self._thread.join(timeout=6)
+
+    def _run(self) -> None:
+        connection, number = None, "0"
+        while not self._stopping.is_set():
+            try:
+                if connection is None:
+                    connection = http.client.HTTPConnection(*self._address, timeout=5)
+                connection.request("GET", f"/frame?after={number}")
+                response = connection.getresponse()
+                data = response.read()
+                if response.status == 204:
+                    continue
+                if response.status != 200:
+                    self._fail(_refusal(response.status))
+                    number = "0"  # the image is sent again when the phone is back, even unchanged
+                    self._stopping.wait(_RETRY_S)
+                    continue
+                number = response.headers["X-Frame"]
+                shape = int(response.headers["X-Height"]), int(response.headers["X-Width"]), 3
+                self._put(cv2.cvtColor(np.frombuffer(data, np.uint8).reshape(shape), cv2.COLOR_RGB2BGR))
+            except (OSError, http.client.HTTPException):
+                connection, number = None, "0"
+                self._fail(STOPPED)
+                self._stopping.wait(_RETRY_S)
+            except Exception as exc:
+                self._fail(f"{type(exc).__name__}: {exc}")
+                self._stopping.wait(_RETRY_S)
+        if connection is not None:
+            connection.close()
 
 
 class RemoteRing:

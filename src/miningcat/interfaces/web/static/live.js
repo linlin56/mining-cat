@@ -22,6 +22,14 @@ const MiningCatLive = (() => {
   let socket = null, wanted = false, retry = null;
   let delays = [], statsAt = 0;
 
+  // The history is out of the way while the game is shown, until it's asked for.
+  function showHistory(on) {
+    document.body.classList.toggle("mc-live-only", wanted && !on);
+    $("live-history").hidden = !wanted;
+    $("live-history").classList.toggle("active", on);
+    $("live-history").setAttribute("aria-pressed", String(on));
+  }
+
   // Over the last image when there's one (the window was closed...), instead of it before the first one.
   function say(text) { $("live-message").textContent = text || ""; }
 
@@ -124,6 +132,7 @@ const MiningCatLive = (() => {
     $("live").hidden = !wanted;
     $("live-full").hidden = !wanted;
     $("live-freeze").hidden = !wanted;
+    showHistory(false);
     setPaused(false);
     if (!wanted && isFullscreen()) document.exitFullscreen();
     $("live-toggle").classList.toggle("active", wanted);
@@ -181,10 +190,13 @@ const MiningCatLive = (() => {
 
   // ------------------------------------------------------------ Chinese characters
 
+  // Each profile (game) has its own choice.
+  const storeConvert = () => (options.profile() ? `${STORE_CONVERT}-${options.profile()}` : STORE_CONVERT);
+
   // The choice made here lasts; until one is made, it's the capture's (chosen when it was started).
   function offerChinese(ws, target) {
     let saved = null;
-    try { saved = localStorage.getItem(STORE_CONVERT); } catch { /* private window */ }
+    try { saved = localStorage.getItem(storeConvert()); } catch { /* private window */ }
     const select = $("live-convert");
     chinese = saved !== null ? saved : target;
     select.value = chinese;
@@ -195,7 +207,7 @@ const MiningCatLive = (() => {
 
   function chooseChinese() {
     chinese = $("live-convert").value;
-    try { localStorage.setItem(STORE_CONVERT, chinese); } catch { /* private window */ }
+    try { localStorage.setItem(storeConvert(), chinese); } catch { /* private window */ }
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ convert: chinese }));
   }
 
@@ -268,6 +280,7 @@ const MiningCatLive = (() => {
     $("live-screen").classList.add("frozen");
     $("live-screen").classList.toggle("reading", reading);
     frozen = { at: performance.now(), opened: false, reading };
+    if (socket && socket.readyState === WebSocket.OPEN && drawn) socket.send(JSON.stringify({ hold: drawn }));
   }
 
   // A click out of the text read: the whole image is, and the word there looked up. Not a click that closes the popup.
@@ -283,11 +296,15 @@ const MiningCatLive = (() => {
 
   function showWhole(message) {
     const at = clicked;
+    if (!at || at.number !== message.number) return;  // another one is being read
     clicked = null;
-    if (!frozen || !at || at.number !== message.number) return;
+    if (!frozen) return;
     hold();
     showText(withTextArea(message.blocks));
-    if (at.x === null) return;
+    if (at.x === null) {
+      if (message.error) notice(message.error);
+      return;
+    }
     const target = document.elementFromPoint(at.x, at.y);
     if (!target || !target.closest("#live-text .cb")) {
       unfreeze();
@@ -384,6 +401,14 @@ const MiningCatLive = (() => {
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousemove", onMouse);
     window.addEventListener("focus", tellFocus);
+    // A page in the background may be put to sleep, and its timers with it: connected again as soon as it's back.
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && wanted && !socket) connect(); });
+    $("live-history").addEventListener("click", () => {
+      const on = document.body.classList.contains("mc-live-only");
+      showHistory(on);
+      $("live-history").blur();
+      if (on) $("feed").scrollIntoView({ behavior: "smooth" });
+    });
     $("live-freeze").addEventListener("click", () => { togglePause(); $("live-freeze").blur(); });
     $("live-convert").addEventListener("change", chooseChinese);
     $("live-screen").addEventListener("pointerdown", () => { popupWasOpen = MiningCatMining.isOpen(); }, true);

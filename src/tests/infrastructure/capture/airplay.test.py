@@ -4,11 +4,13 @@ import asyncio
 import hashlib
 import plistlib
 import struct
+import threading
+import time
 
 import numpy as np
 import pytest
 
-pytest.importorskip("av")
+av = pytest.importorskip("av")
 
 from aiohttp.test_utils import TestClient, TestServer
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -16,7 +18,7 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from miningcat.infrastructure.capture.airplay import advertise, fairplay, receiver, service, streams
+from miningcat.infrastructure.capture.airplay import advertise, backend, fairplay, playback, receiver, service, streams
 from miningcat.infrastructure.capture.airplay.pairing import Identity, PairingError, PairVerify
 from miningcat.infrastructure.capture.audio import AudioRing
 
@@ -307,9 +309,111 @@ def test_the_service_gives_the_sound_by_the_shared_clock(identity):
             return status, frame.status, await sound.read(), dict(sound.headers), bad.status
 
     status, frame_status, data, headers, bad = asyncio.run(scenario())
-    assert status == {"device": None, "frames": 0, "width": 0, "height": 0}
+    assert status == {"device": None, "idle": False, "frames": 0, "width": 0, "height": 0}
     assert frame_status == 404  # nothing mirrored
     samples = np.frombuffer(data, dtype="<f4")
     assert len(samples) == 500 and samples[-1] == pytest.approx(1.0)
     assert (float(headers["X-Start"]), int(headers["X-Rate"])) == (49.5, 1000)
     assert bad == 400
+
+
+# ---------------------------------------------------------------- the live video
+
+class FakeScreen:
+    """A mirroring's video, its images given by the test."""
+
+    def __init__(self):
+        self.frame, self.frames = None, 0
+
+    def show(self, level: int) -> None:
+        self.frame = av.VideoFrame.from_ndarray(np.full((8, 16, 3), level, np.uint8), format="rgb24")
+        self.frames += 1
+
+
+def mirroring_of(phone: receiver.Receiver, clock=lambda: 0.0) -> FakeScreen:
+    phone.mirroring = receiver.Mirroring("iPhone", "10.0.0.1", KEY, IV, 0, clock=clock)
+    phone.mirroring.video = FakeScreen()
+    return phone.mirroring.video
+
+
+def test_only_new_images_are_given_to_the_live_video(identity, monkeypatch):
+    monkeypatch.setattr(service, "FRAME_WAIT_S", 0.1)
+    now = [0.0]
+
+    async def scenario():
+        phone = receiver.Receiver(identity)
+        screen = mirroring_of(phone, lambda: now[0])
+        screen.show(10)
+        async with TestClient(TestServer(service.api(phone, AudioRing(1000)))) as client:
+            first = (await client.get("/frame")).headers["X-Frame"]
+            unchanged = (await client.get(f"/frame?after={first}")).status
+            screen.show(20)
+            second = (await client.get(f"/frame?after={first}")).headers["X-Frame"]
+            # another mirroring starts over: its first image is a new one
+            mirroring_of(phone, lambda: now[0]).show(30)
+            third = (await client.get(f"/frame?after={second}")).headers["X-Frame"]
+            now[0] = receiver.IDLE_S + 1
+            return first, unchanged, second, third, (await client.get("/frame")).status
+
+    first, unchanged, second, third, quiet = asyncio.run(scenario())
+    assert (unchanged, quiet) == (204, 410)
+    assert int(first) < int(second) < int(third)
+
+
+def test_the_live_video_says_the_phone_went_quiet_and_comes_back_with_it(identity):
+    now = [0.0]
+
+    async def scenario():
+        phone = receiver.Receiver(identity)
+        screen = mirroring_of(phone, lambda: now[0])
+        screen.show(200)
+        async with TestServer(service.api(phone, AudioRing(1000))) as server:
+            video = backend.AirPlayVideoStream("127.0.0.1", server.port)
+            video.start()
+            try:
+                frame = await asyncio.to_thread(video.wait_next, 0, 3)
+                assert frame.pixels.shape == (8, 16, 3)
+                assert await asyncio.to_thread(video.wait_next, frame.number, 0.3) is None  # the same image isn't new
+                now[0] = receiver.IDLE_S + 1
+                for _ in range(40):
+                    if video.error:
+                        break
+                    await asyncio.sleep(0.1)
+                assert video.error == backend.QUIET
+                phone.mirroring.heard()
+                assert await asyncio.to_thread(video.wait_next, frame.number, 3) is not None
+                assert video.error is None
+            finally:
+                await asyncio.to_thread(video.close)
+
+    asyncio.run(scenario())
+
+
+# ---------------------------------------------------------------- playback
+
+def test_the_sound_played_never_stays_behind(monkeypatch):
+    written, opened = [], threading.Event()
+
+    class SlowToOpen:
+        def __init__(self, _rate):
+            opened.wait(5)
+
+        def write(self, data):
+            written.append(np.frombuffer(data, "<f4")[0])
+            return False
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(playback, "_output_class", lambda: SlowToOpen)
+    player = playback.Player(44100, log=lambda _message: None)
+    for i in range(200):  # more than 2 s come while the output opens
+        player.play(np.full((2, 480), i, np.float32))
+        assert player.waiting_s <= playback.MAX_WAITING_S
+    opened.set()
+    deadline = time.monotonic() + 3
+    while player.waiting_s and time.monotonic() < deadline:
+        time.sleep(0.01)
+    player.close()
+    assert written[-1] == 199  # the latest sound is the one kept
+    assert len(written) < 20

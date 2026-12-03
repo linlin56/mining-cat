@@ -5,7 +5,9 @@ The page answers "ok" to each image, and tells the Chinese characters it wants: 
 or ""}. Without it, the text is in those chosen for the capture: told by {"type": "chinese", "target": ...}.
 {"freeze": true or false} is the freeze key, pressed, or the page freezing by itself; {"focused": true} tells the page
 has the focus. {"fullscreen": true or false} asks for larger images or not.
-{"read": number}, for an image it was sent, reads the whole image: {"type": "read", "number", "blocks"}."""
+{"hold": number} keeps an image it was sent: the one it stays on, as the next ones come.
+{"read": number}, for one of the last images or the one kept, reads the whole image: {"type": "read", "number",
+"blocks", "error"}. Asked again meanwhile, only the last one asked is read next."""
 import asyncio
 import json
 import struct
@@ -28,9 +30,9 @@ from miningcat.infrastructure.capture.video import VideoFrame, VideoStream
 from miningcat.infrastructure.system import foreground
 
 FPS = 30
-MAX_DIM = 1280
-FULLSCREEN_DIM = 1920
-JPEG_QUALITY = 75
+MAX_DIM = 1920
+FULLSCREEN_DIM = 2560
+JPEG_QUALITY = 88
 HEADER = struct.Struct(">dd")
 _CHECK_INTERVAL_S = 1.0
 _ACK_TIMEOUT_S = 10
@@ -266,10 +268,10 @@ def boolean(message: str, key: str) -> bool | None:
     return choice if isinstance(choice, bool) else None
 
 
-def read_request(message: str) -> int | None:
-    """The number of the image a page wants read."""
+def image_number(message: str, key: str) -> int | None:
+    """The number of the image a page wants read ("read") or kept ("hold")."""
     try:
-        number = json.loads(message).get("read")
+        number = json.loads(message).get(key)
     except (ValueError, AttributeError):
         return None
     return number if isinstance(number, int) and not isinstance(number, bool) else None
@@ -280,7 +282,9 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
     number, checked, told, text = 0, time.monotonic(), None, -1
     size, frozen = MAX_DIM, False
     sent: deque[VideoFrame] = deque(maxlen=_SENT_KEPT)
+    held: VideoFrame | None = None
     reading: tuple[int, asyncio.Task] | None = None
+    asked_next: VideoFrame | None = None
     target = live.session.chinese_target
     if live.session.is_chinese:
         await ws.send_json({"type": "chinese", "target": target or ""})
@@ -292,7 +296,7 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
         if stream.error != told:
             told = stream.error
             await ws.send_json({"type": "error", "message": told})  # None: it works again
-        if live.frozen != frozen:
+        if live.frozen != frozen and sent:  # a page freezes on an image
             frozen = live.frozen
             await ws.send_json({"type": "freeze", "on": frozen})
         if live.version != text:
@@ -307,6 +311,9 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
                 error = str(exc)
                 print(f"[live text] failed: {exc}", flush=True)
             await ws.send_json({"type": "read", "number": asked, "blocks": blocks, "error": error})
+        if reading is None and asked_next is not None:
+            reading = asked_next.number, asyncio.create_task(live.read_whole(asked_next))
+            asked_next = None
         if frame is None:
             # a page that closed is only seen when reading or writing
             await ws.send_json({"type": "idle"})
@@ -333,7 +340,12 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             if fullscreen is not None:
                 size = FULLSCREEN_DIM if fullscreen else MAX_DIM
                 number = 0  # the image shown, sent again: a still window sends no other
-            asked = read_request(message.data)
-            if asked is not None and reading is None and sent:
-                clicked = next((f for f in sent if f.number == asked), sent[-1])
-                reading = asked, asyncio.create_task(live.read_whole(clicked))
+            kept = image_number(message.data, "hold")
+            if kept is not None:
+                held = next((f for f in (*sent, held) if f is not None and f.number == kept), None)
+            asked = image_number(message.data, "read")
+            if asked is not None:
+                asked_next = next((f for f in (*sent, held) if f is not None and f.number == asked), None)
+                if asked_next is None:
+                    await ws.send_json({"type": "read", "number": asked, "blocks": [],
+                                        "error": "This image is gone: try again."})

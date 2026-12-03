@@ -14,6 +14,7 @@ const G = {
   count: 0,
   images: new WeakMap(),  // capture element -> screenshot data URL
   audio: new Map(),       // capture id -> its clip {duration, start, end} (s), true while it's being recorded
+  profile: "",            // the profile (game) in use
   recording: false,       // the game's sound is recorded
   lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
   player: null,           // the <audio> playing a line again
@@ -155,6 +156,7 @@ async function waitForCapture() {
     const state = await MiningCatMining.api("/api/game/state");
     G.pageUrl = state.page_url;
     G.sourceName = state.settings.source_name;
+    G.profile = state.settings.profile;
     G.recording = state.settings.record_audio;
     if (state.running && state.language_tag) {
       G.language = state.language_tag;
@@ -260,7 +262,7 @@ function post(path) {
 
 function init() {
   resetFeed();
-  MiningCatLive.init({ pageUrl: () => G.pageUrl, language: () => G.language || "und" });
+  MiningCatLive.init({ pageUrl: () => G.pageUrl, language: () => G.language || "und", profile: () => G.profile });
   $("capture").addEventListener("click", () => post("capture"));
   $("clear").addEventListener("click", () => post("clear"));
   window.addEventListener("focus", refreshSourceName);

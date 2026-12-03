@@ -1,6 +1,7 @@
 """The captured window as a video, with ScreenCaptureKit's stream: about 30 ms behind the window at 30 images/s, when
 screenshots one by one (MacOSCapture.grab_frame) give 10 images/s."""
 import queue
+import threading
 
 import numpy as np
 
@@ -10,6 +11,7 @@ from miningcat.infrastructure.capture.video import VideoStream
 _BGRA = 0x42475241  # kCVPixelFormatType_32BGRA
 _READ_ONLY = 1      # kCVPixelBufferLock_ReadOnly
 _TIMEOUT_S = 5
+_USER_STOPPED = -3817  # SCStreamErrorUserStopped: from the menu bar
 
 _sink_class = None
 
@@ -51,67 +53,87 @@ def _video_sink_class():
                 self.on_image(pixels)
 
             def stream_didStopWithError_(self, _stream, error):
-                self.on_stopped(str(error.localizedDescription()) if error else "The capture stopped.")
+                self.on_stopped(str(error.localizedDescription()) if error else "The capture stopped.",
+                                error.code() if error else 0)
 
         _sink_class = MiningCatVideoSink
     return _sink_class
 
 
 class MacOSVideoStream(VideoStream):
-    """`bounds`: the window's bounds now (raises CaptureError when it's gone)."""
+    """`bounds`: the window's bounds now, `find`: its SCWindow now (they raise CaptureError when it's gone)."""
 
-    def __init__(self, SCK, sck_window, bounds, fps: int):
+    def __init__(self, SCK, sck_window, bounds, fps: int, find):
         super().__init__()
+        self._SCK, self._bounds, self._fps, self._find = SCK, bounds, fps, find
+        self._lock = threading.Lock()  # each page watching calls check()
+        self._started = self._stopped = False
+        self._open(sck_window)
+
+    def _open(self, sck_window) -> None:
         import dispatch
 
-        self._SCK, self._bounds, self._fps = SCK, bounds, fps
+        SCK = self._SCK
         content_filter = SCK.SCContentFilter.alloc().initWithDesktopIndependentWindow_(sck_window)
         self._scale = content_filter.pointPixelScale() or 1.0
         self._size = self._window_size()
-        self._sink = _video_sink_class().alloc().initWithImage_stopped_(self._put, self._fail)
+        self._sink = _video_sink_class().alloc().initWithImage_stopped_(self._put, self._on_stopped)
         self._stream = SCK.SCStream.alloc().initWithFilter_configuration_delegate_(
-            content_filter, self._config(), self._sink)
+            content_filter, self._config(self._size), self._sink)
         self._queue = dispatch.dispatch_queue_create(b"miningcat.capture.video", None)
         added, error = self._stream.addStreamOutput_type_sampleHandlerQueue_error_(
             self._sink, SCK.SCStreamOutputTypeScreen, self._queue, None)
         if not added:
             raise CaptureError(f"Couldn't show the window live: {error.localizedDescription() if error else 'unknown error'}")
-        self._started = False
+
+    # macOS stopped the stream (the display slept...): check() starts it again, unless the user stopped it.
+    def _on_stopped(self, message: str, code: int) -> None:
+        self._fail(message)
+        self._stopped = code != _USER_STOPPED
 
     def start(self) -> None:
         self._call(self._stream.startCaptureWithCompletionHandler_, "show the window live")
         self._started = True
 
     def close(self) -> None:
-        if self._started:
-            self._started = False
-            try:
-                self._call(self._stream.stopCaptureWithCompletionHandler_, "stop the live view")
-            except CaptureError:
-                pass  # stopped already (window closed)
+        with self._lock:
+            if self._started:
+                self._started = False
+                try:
+                    self._call(self._stream.stopCaptureWithCompletionHandler_, "stop the live view")
+                except CaptureError:
+                    pass  # stopped already (window closed)
 
     # A resized window: the stream would keep sending images of its first size. A closed one sends nothing more.
     def check(self) -> None:
-        try:
-            size = self._window_size()
-            if size != self._size:
-                self._size = size
-                self._call(lambda done: self._stream.updateConfiguration_completionHandler_(self._config(), done),
-                           "follow the window's size")
-        except CaptureError as exc:
-            self._fail(str(exc))
+        with self._lock:
+            if not self._started:
+                return
+            try:
+                if self._stopped:
+                    self._open(self._find())
+                    self._call(self._stream.startCaptureWithCompletionHandler_, "show the window live")
+                    self._stopped = False
+                    return
+                size = self._window_size()
+                if size != self._size:
+                    self._call(lambda done: self._stream.updateConfiguration_completionHandler_(self._config(size), done),
+                               "follow the window's size")
+                    self._size = size  # once it worked: else it's tried again
+            except CaptureError as exc:
+                self._fail(str(exc))
 
     def _window_size(self) -> tuple[int, int]:
         bounds = self._bounds()
         return round(bounds["Width"] * self._scale), round(bounds["Height"] * self._scale)
 
-    def _config(self):
+    def _config(self, size: tuple[int, int]):
         import CoreMedia
 
         config = self._SCK.SCStreamConfiguration.alloc().init()
         # Full Retina resolution, for the OCR: the page gets smaller images.
-        config.setWidth_(self._size[0])
-        config.setHeight_(self._size[1])
+        config.setWidth_(size[0])
+        config.setHeight_(size[1])
         config.setShowsCursor_(False)
         config.setIgnoreGlobalClipSingleWindow_(True)
         config.setPixelFormat_(_BGRA)

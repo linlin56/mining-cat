@@ -8,6 +8,7 @@ from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import BackendInfo, CaptureBackend, CaptureError, WindowInfo
+from miningcat.infrastructure.capture.airplay import backend as airplay
 from miningcat.infrastructure.capture.webcam_audio import AudioInput
 from miningcat.infrastructure.system import components
 from miningcat.interfaces.web import app as web_app
@@ -397,3 +398,66 @@ def test_language_tag_of_the_running_game(client, state, backend):
 def test_game_page(client):
     page = client.get("/game/")
     assert page.status_code == 200 and b"game.js" in page.data
+
+
+def test_profiles(client, backend, state):
+    ready_settings()
+    data = post(client, "/api/game/profiles", {"name": "Quest", "language": "mandarin_tw", "convert": "Simplified - China"}).get_json()
+    quest = data["profiles"][0]["id"]
+    assert data["settings"]["profile"] == quest
+    assert (data["settings"]["language"], data["settings"]["convert"]) == ("mandarin_tw", "Simplified - China")
+    post(client, "/api/game/profiles/select", {"id": ""})
+    post(client, "/api/game/window", {"id": 2})
+    assert client.get("/api/game/state").get_json()["settings"]["text_region"] is None
+    settings = post(client, "/api/game/profiles/select", {"id": quest}).get_json()["settings"]
+    assert (settings["window_label"], settings["text_region"]) == ("SampleApp - Sample Quest", [0, 0.5, 1, 0.5])
+    assert post(client, "/api/game/profiles/rename", {"id": quest, "name": "Quest 2"}).get_json()["profiles"][0]["name"] == "Quest 2"
+    assert post(client, "/api/game/profiles", {"name": "quest 2"}).status_code == 400
+    assert post(client, "/api/game/profiles/select", {"id": "unknown"}).status_code == 404
+    state.game_capture = object()
+    for path in ("profiles", "profiles/select", "profiles/delete"):
+        assert post(client, f"/api/game/{path}", {"id": quest, "name": "x"}).status_code == 409
+    state.game_capture = None
+    assert post(client, "/api/game/profiles/delete", {"id": quest}).get_json()["profiles"] == []
+
+
+def test_a_profile_of_another_system_is_not_selected(client, backend):
+    ready_settings()
+    quest = post(client, "/api/game/profiles", {"name": "Quest"}).get_json()["settings"]["profile"]
+    post(client, "/api/game/profiles/select", {"id": ""})
+    settings = GameOcrSettings.load()
+    from miningcat.application.game_ocr import profiles
+    other = profiles.settings_of(quest, settings)
+    other.backend = "elsewhere"
+    other.save()
+    settings.save()
+    assert post(client, "/api/game/profiles/select", {"id": quest}).status_code == 400
+    assert GameOcrSettings.load().backend == "fake"
+
+
+def test_start_remembers_the_language(client, backend, monkeypatch):
+    ready_settings()
+    monkeypatch.setattr(game, "GameCaptureProcess", FakeCapture)
+    monkeypatch.setattr(web_jobs.threading, "Thread", SyncThread)
+    post(client, "/api/game/start", {"language": "mandarin_tw", "convert": "Simplified - China"})
+    settings = GameOcrSettings.load()
+    assert (settings.language, settings.convert) == ("mandarin_tw", "Simplified - China")
+
+
+@pytest.mark.parametrize("status, ready", [
+    ({"device": None, "frames": 0, "idle": False}, False),
+    ({"device": "iPhone", "frames": 0, "idle": False}, False),  # no image yet
+    ({"device": "iPhone", "frames": 9, "idle": True}, False),
+    ({"device": "iPhone", "frames": 9, "idle": False}, True),
+])
+def test_the_phone_is_ready_once_it_sends_its_screen(client, monkeypatch, status, ready):
+    monkeypatch.setattr(airplay, "ensure_service", lambda: status)
+    assert post(client, "/api/game/phone").get_json() == {"ready": ready, "device": status["device"], "receiver": "MiningCat"}
+
+
+def test_the_profile_is_left_with_the_window_picked_for_another_game(client, backend):
+    settings = ready_settings()
+    settings.profile, settings.source_name = "abc", "Quest"
+    settings.save()
+    data = post(client, "/api/game/window", {"source": "fake", "id": 2, "leave_profile": True}).get_json()["settings"]
+    assert (data["profile"], data["source_name"], data["window_label"]) == ("", "", "Browser")

@@ -127,6 +127,10 @@ While the capture runs, the selection is locked and its log shows in the GUI's *
 
 The window (or camera), the areas, the capture mode and the source name are remembered for next time, in `sources/game_ocr.json`. Selecting a new window resets the areas, and selecting a new screenshot area resets the text area (it's relative to the screenshot area).
 
+### Profiles
+
+**New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Profile** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `sources/game_profiles.json`.
+
 !!! tip "Moving or resizing the window"
     Areas are stored as fractions of the window, so moving the window is fine, and resizing it keeps working as long as the game layout scales with it.
 
@@ -170,7 +174,9 @@ Both pages keep the history while the capture runs: reloading, or opening anothe
 
 **Live** shows the game in the page as you play. The text of the text area can be clicked as it is: the image stays while the popup or the card creator is open, and goes on the card. A click anywhere else reads the whole image, for menus, items... Keyboard and mouse don't reach the game from the page: play with a controller, on the console or on the phone.
 
-The lines go in the history below, with their screenshot and their voice (continuous capture fills it instead when it's on), and those with a single new word (i+1) are outlined. **Full screen** (or **F**) shows only the game: move the mouse to the top for the buttons, press **Esc** to leave.
+The lines go in the history, shown under the game with the **History** button, with their screenshot and their voice (continuous capture fills it instead when it's on), and those with a single new word (i+1) are outlined. **Full screen** (or **F**) shows only the game: move the mouse to the top for the buttons, press **Esc** to leave.
+
+The figures at the top are the images shown per second and their delay since MiningCat received them. With an iPhone or iPad, a still screen sends no images; a message tells when the phone stops sending its screen.
 
 In Mandarin and Cantonese, the text can be shown in traditional or simplified characters over the game's own.
 

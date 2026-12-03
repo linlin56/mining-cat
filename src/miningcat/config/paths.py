@@ -40,6 +40,11 @@ class ProjectPaths:
         """The window and areas of the video game capture. Kept in sources/, so that "Clear output" keeps them."""
         return self.sources / "game_ocr.json"
 
+    @property
+    def game_profiles(self) -> Path:
+        """The profiles of the video game capture, one per game (application/game_ocr/profiles.py)."""
+        return self.sources / "game_profiles.json"
+
     # Output: what the converter makes
 
     @property

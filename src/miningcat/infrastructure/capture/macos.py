@@ -56,9 +56,10 @@ class MacOSCapture(CaptureBackend):
     def list_windows(self) -> list[WindowInfo]:
         self._ensure_permission()
         Q = self._Quartz
-        infos = Q.CGWindowListCopyWindowInfo(
-            Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID,
-        ) or []
+        # The windows on other Spaces too (a full screen game has its own): they can be captured like the others.
+        infos = Q.CGWindowListCopyWindowInfo(Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID) or []
+        # Those on screen first: restore() prefers them.
+        infos = sorted(infos, key=lambda info: not info.get("kCGWindowIsOnscreen"))
         own_pid = os.getpid()
         windows = []
         for info in infos:
@@ -66,6 +67,9 @@ class MacOSCapture(CaptureBackend):
             if info.get("kCGWindowLayer", 0) != 0 or info.get("kCGWindowOwnerPID") == own_pid:
                 continue
             if bounds.get("Width", 0) < _MIN_WINDOW_SIZE or bounds.get("Height", 0) < _MIN_WINDOW_SIZE:
+                continue
+            # Apps keep many hidden helper windows: those have no title.
+            if not info.get("kCGWindowIsOnscreen") and not info.get("kCGWindowName"):
                 continue
             windows.append(WindowInfo(
                 id=int(info["kCGWindowNumber"]),
@@ -122,6 +126,15 @@ class MacOSCapture(CaptureBackend):
         if application is None or not content.displays():
             raise CaptureError(f"The app of '{self._window.label}' can't be recorded.")
         return MacOSAudioRecorder(self._SCK, content.displays()[0], application)
+
+    # The window as a video (see macos_video.py).
+    def video_stream(self, fps: int):
+        from miningcat.infrastructure.capture.macos_video import MacOSVideoStream
+
+        if self._window is None:
+            raise CaptureError("No window selected.")
+        _content, sck_window = self._find_sck_window()
+        return MacOSVideoStream(self._SCK, sck_window, self._window_bounds, fps)
 
     # helpers
 

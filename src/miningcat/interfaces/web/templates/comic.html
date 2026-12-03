@@ -8,6 +8,7 @@
 {% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='ocr_layer.js') }}" defer></script>
   <script src="{{ url_for('static', filename='comic.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}

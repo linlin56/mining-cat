@@ -1,3 +1,4 @@
+import threading
 import time
 from dataclasses import dataclass
 from typing import Callable
@@ -6,13 +7,14 @@ from PIL import Image
 
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language, is_no_space
-from miningcat.domain.ocr import segment_builder
+from miningcat.domain.ocr import layout, segment_builder
 from miningcat.domain.ocr.frame_similarity import frames_are_similar
 from miningcat.domain.ocr.plausibility import is_plausible_text
 from miningcat.domain.ocr.regions import FULL_REGION, Region, region_to_pixels
 from miningcat.domain.text.script_conversion import convert_text
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError
+from miningcat.infrastructure.capture.video import PollingVideoStream, VideoFrame, VideoStream
 
 
 # Opens the backend saved in `settings` (the window backend of the current OS, or the webcams) on the window / camera saved
@@ -116,9 +118,66 @@ class GameOcrSession:
         self._detector = ChangeDetector()
         # Raw OCR reading (one line per dialog box line) of the last capture pushed to the page, for repeat detection.
         self._last_reading: str | None = None
+        # Backends aren't thread-safe: the live video of a backend without its own stream grabs in another thread.
+        self._backend_lock = threading.Lock()
+        self._video: VideoStream | None = None
+
+    @property
+    def screenshot_region(self) -> Region | None:
+        return self._settings.screenshot_region
+
+    # The live video: while it's open, the captures use its latest image.
+    def open_video(self, fps: int) -> VideoStream:
+        with self._backend_lock:
+            video = self._backend.video_stream(fps) or PollingVideoStream(self._grab_backend, fps)
+        video.start()
+        self._video = video
+        return video
+
+    def close_video(self) -> None:
+        video, self._video = self._video, None
+        if video is not None:
+            video.close()
+
+    def _grab_backend(self) -> Image.Image:
+        with self._backend_lock:
+            return self._backend.grab_frame()
+
+    def _grab_frame(self) -> Image.Image:
+        video = self._video
+        frame = video.latest if video is not None and video.error is None else None
+        return frame.image() if frame is not None else self._grab_backend()
+
+    # The screenshot and text crop of an image of the live video.
+    def crop(self, frame: VideoFrame) -> tuple[Image.Image, Image.Image]:
+        return crop_areas(frame.image(), self._settings.screenshot_region, self._settings.text_region)
 
     def grab(self) -> tuple[Image.Image, Image.Image]:
-        return crop_areas(self._backend.grab_frame(), self._settings.screenshot_region, self._settings.text_region)
+        return crop_areas(self._grab_frame(), self._settings.screenshot_region, self._settings.text_region)
+
+    # The blocks of text of a screenshot's text area, where they were read (layout.to_json(), fractions of the screenshot),
+    # in the script converted to.
+    def read_blocks(self, screenshot: Image.Image) -> list[dict]:
+        x, y, w, h = region_to_pixels(self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
+        lines = [layout.Line(text, x + lx, y + ly, lw, lh)
+                 for text, lx, ly, lw, lh in self._engine.read_lines(screenshot.crop((x, y, x + w, y + h)))]
+        blocks = [b for b in layout.group_lines(lines) if is_plausible_text(layout.block_text(b, True), self._language)]
+        for block in blocks:
+            self._convert_block(block)
+        return layout.to_json(blocks, screenshot.width, screenshot.height, is_no_space(self._language.profile.key))
+
+    # The whole block at once: a word cut by the end of a line (头/发) is only converted right with its other half.
+    def _convert_block(self, block: layout.Block) -> None:
+        if self._convert_source is None:
+            return
+        texts = [line.text.strip() for line in block.lines]
+        whole = convert_text("".join(texts), self._convert_source, self._convert_target)
+        same_length = len(whole) == sum(map(len, texts)) and is_no_space(self._language.profile.key)
+        start = 0
+        for line, text in zip(block.lines, texts):
+            line.text = (whole[start:start + len(text)] if same_length
+                         else convert_text(text, self._convert_source, self._convert_target))
+            start += len(text)
 
     def read(self, text_crop: Image.Image) -> str:
         return self._format(self._read_lines(text_crop))

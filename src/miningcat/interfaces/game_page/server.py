@@ -17,6 +17,7 @@ from miningcat.application.game_ocr.session import CaptureResult, GameOcrSession
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureError
 from miningcat.infrastructure.hotkeys import Hotkey
+from miningcat.interfaces.game_page import live
 from miningcat.interfaces.game_page.address import DEFAULT_HOST, DEFAULT_PORT, page_url
 
 DEFAULT_INTERVAL_S = 0.5
@@ -317,6 +318,8 @@ def create_app(
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
     app.router.add_get("/ws", handle_ws)
+    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY])
+    app.router.add_get("/live", live.handle_live)
     app.router.add_post("/capture", handle_capture)
     app.router.add_post("/clear", handle_clear)
     app.router.add_post("/audio/{id}", handle_audio_info)

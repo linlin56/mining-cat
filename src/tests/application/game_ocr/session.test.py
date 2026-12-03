@@ -263,3 +263,27 @@ def test_open_saved_window_closes_backend_when_restore_fails():
             game_session.open_saved_window(_settings(), save=save)
     assert backend.closed
     save.assert_not_called()
+
+
+class LinesEngine:
+    def __init__(self, lines):
+        self.lines = lines
+
+    def read_lines(self, _image):
+        return self.lines
+
+
+def test_read_blocks_places_the_text_in_the_screenshot():
+    session = _session(engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)]))  # text area: the bottom half of 200 x 100
+    assert session.read_blocks(Image.new("RGB", (200, 100)))[0]["box"] == [0.1, 0.6, 0.2, 0.2]
+
+
+def test_read_blocks_drops_text_of_another_script():
+    assert _session(engine=LinesEngine([("HP 100", 0.0, 0.0, 40.0, 10.0)])).read_blocks(Image.new("RGB", (200, 100))) == []
+
+
+def test_read_blocks_converts_a_word_cut_by_the_end_of_a_line():
+    engine = LinesEngine([("我的头", 0.0, 0.0, 60.0, 20.0), ("发很长", 0.0, 22.0, 60.0, 20.0)])
+    session = _session(engine=engine, language=Language.MANDARIN_CN, convert_target="tw")
+    blocks = session.read_blocks(Image.new("RGB", (200, 100)))
+    assert [line["text"] for line in blocks[0]["lines"]] == ["我的頭", "髮很長"]

@@ -5,10 +5,12 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Live view (video game).** The **Live** button of the video game page shows the captured window, camera or phone live. Click a word of the text area to look it up: the image stays while the popup is open, and goes on the card.
 
 ### Changed
 
 ### Fixed
+- **macOS: full screen windows.** The video game source finds windows that are full screen or on another Space.
 
 ## 0.2.0 (2026-12-01)
 

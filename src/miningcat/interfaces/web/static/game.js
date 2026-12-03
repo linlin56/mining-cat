@@ -240,13 +240,14 @@ function post(path) {
 
 function init() {
   resetFeed();
+  MiningCatLive.init({ pageUrl: () => G.pageUrl, language: () => G.language || "und" });
   $("capture").addEventListener("click", () => post("capture"));
   $("clear").addEventListener("click", () => post("clear"));
   window.addEventListener("focus", refreshSourceName);
   MiningCatMining.onAnalysis(markRecommended);
   // Before the popup's own click handler, so that the clip is being cut while the definitions load.
   $("feed").addEventListener("pointerdown", cutClip, true);
-  MiningCatMining.attach($("feed"), {
+  MiningCatMining.attach($("game"), {
     getLanguage: () => G.language || "und",
     getSource: () => G.sourceName || "Video game",
     getMode: () => "click",
@@ -255,6 +256,8 @@ function init() {
     sentenceRange,
     audioSpan,
     getImage: (node) => {
+      const live = MiningCatLive.imageOf(node);
+      if (live) return { data: live, name: "screenshot.webp" };
       const article = captureOf(node);
       const data = article && G.images.get(article);
       return data ? { data, name: "screenshot.webp" } : null;

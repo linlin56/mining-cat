@@ -103,3 +103,19 @@ textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
   padding: .25rem .5rem; border-radius: var(--bs-border-radius); font-size: .8rem;
   background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); box-shadow: var(--bs-box-shadow-sm);
 }
+
+/* Video game page: the game, live */
+.mc-live { background: #000; text-align: center; }
+.mc-live-message { color: #ddd; margin: 0; padding: 4rem 1rem; }
+.mc-live-message:empty { display: none; }
+.mc-live-message a { color: inherit; }
+.mc-live-screen:not([hidden]) { display: inline-block; position: relative; vertical-align: top; max-width: 100%; }
+.mc-live-screen canvas { display: block; max-width: 100%; max-height: calc(100vh - 60px); }
+/* The text read on the image: invisible over the game's own, until it's under the mouse */
+.mc-live-text { position: absolute; inset: 0; overflow: hidden; text-align: left; }
+.mc-live-text .cb { position: absolute; color: transparent; cursor: pointer; border-radius: 2px; }
+.mc-live-text .cl { position: absolute; white-space: nowrap; line-height: 1; }
+.mc-live-text .cb.vertical .cl { writing-mode: vertical-rl; text-orientation: upright; }
+.mc-live-text .cb .sep { display: none; }
+.mc-live-text .cb:hover { box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .8); }
+.mc-live-screen.frozen { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: -3px; }

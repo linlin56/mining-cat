@@ -1,0 +1,131 @@
+"""The captured window as a video, with ScreenCaptureKit's stream: about 30 ms behind the window at 30 images/s, when
+screenshots one by one (MacOSCapture.grab_frame) give 10 images/s."""
+import queue
+
+import numpy as np
+
+from miningcat.infrastructure.capture.base import CaptureError
+from miningcat.infrastructure.capture.video import VideoStream
+
+_BGRA = 0x42475241  # kCVPixelFormatType_32BGRA
+_READ_ONLY = 1      # kCVPixelBufferLock_ReadOnly
+_TIMEOUT_S = 5
+
+_sink_class = None
+
+
+# Defined once, when the first stream starts: pyobjc classes are registered with the Objective-C runtime by name.
+def _video_sink_class():
+    global _sink_class
+    if _sink_class is None:
+        import CoreMedia
+        import objc
+        import Quartz
+        import ScreenCaptureKit
+        from Foundation import NSObject
+
+        class MiningCatVideoSink(NSObject, protocols=[objc.protocolNamed("SCStreamOutput"),
+                                                      objc.protocolNamed("SCStreamDelegate")]):
+            def initWithImage_stopped_(self, on_image, on_stopped):
+                self = objc.super(MiningCatVideoSink, self).init()
+                if self is not None:
+                    self.on_image, self.on_stopped = on_image, on_stopped
+                return self
+
+            def stream_didOutputSampleBuffer_ofType_(self, _stream, sample_buffer, output_type):
+                if output_type != ScreenCaptureKit.SCStreamOutputTypeScreen:
+                    return
+                buffer = CoreMedia.CMSampleBufferGetImageBuffer(sample_buffer)
+                if buffer is None:  # nothing changed in the window
+                    return
+                Quartz.CVPixelBufferLockBaseAddress(buffer, _READ_ONLY)
+                try:
+                    height = Quartz.CVPixelBufferGetHeight(buffer)
+                    width = Quartz.CVPixelBufferGetWidth(buffer)
+                    row = Quartz.CVPixelBufferGetBytesPerRow(buffer)
+                    data = Quartz.CVPixelBufferGetBaseAddress(buffer).as_buffer(row * height)
+                    # copied: the buffer goes back to the stream
+                    pixels = np.frombuffer(data, np.uint8).reshape(height, row // 4, 4)[:, :width].copy()
+                finally:
+                    Quartz.CVPixelBufferUnlockBaseAddress(buffer, _READ_ONLY)
+                self.on_image(pixels)
+
+            def stream_didStopWithError_(self, _stream, error):
+                self.on_stopped(str(error.localizedDescription()) if error else "The capture stopped.")
+
+        _sink_class = MiningCatVideoSink
+    return _sink_class
+
+
+class MacOSVideoStream(VideoStream):
+    """`bounds`: the window's bounds now (raises CaptureError when it's gone)."""
+
+    def __init__(self, SCK, sck_window, bounds, fps: int):
+        super().__init__()
+        import dispatch
+
+        self._SCK, self._bounds, self._fps = SCK, bounds, fps
+        content_filter = SCK.SCContentFilter.alloc().initWithDesktopIndependentWindow_(sck_window)
+        self._scale = content_filter.pointPixelScale() or 1.0
+        self._size = self._window_size()
+        self._sink = _video_sink_class().alloc().initWithImage_stopped_(self._put, self._fail)
+        self._stream = SCK.SCStream.alloc().initWithFilter_configuration_delegate_(
+            content_filter, self._config(), self._sink)
+        self._queue = dispatch.dispatch_queue_create(b"miningcat.capture.video", None)
+        added, error = self._stream.addStreamOutput_type_sampleHandlerQueue_error_(
+            self._sink, SCK.SCStreamOutputTypeScreen, self._queue, None)
+        if not added:
+            raise CaptureError(f"Couldn't show the window live: {error.localizedDescription() if error else 'unknown error'}")
+        self._started = False
+
+    def start(self) -> None:
+        self._call(self._stream.startCaptureWithCompletionHandler_, "show the window live")
+        self._started = True
+
+    def close(self) -> None:
+        if self._started:
+            self._started = False
+            try:
+                self._call(self._stream.stopCaptureWithCompletionHandler_, "stop the live view")
+            except CaptureError:
+                pass  # stopped already (window closed)
+
+    # A resized window: the stream would keep sending images of its first size. A closed one sends nothing more.
+    def check(self) -> None:
+        try:
+            size = self._window_size()
+            if size != self._size:
+                self._size = size
+                self._call(lambda done: self._stream.updateConfiguration_completionHandler_(self._config(), done),
+                           "follow the window's size")
+        except CaptureError as exc:
+            self._fail(str(exc))
+
+    def _window_size(self) -> tuple[int, int]:
+        bounds = self._bounds()
+        return round(bounds["Width"] * self._scale), round(bounds["Height"] * self._scale)
+
+    def _config(self):
+        import CoreMedia
+
+        config = self._SCK.SCStreamConfiguration.alloc().init()
+        # Full Retina resolution, for the OCR: the page gets smaller images.
+        config.setWidth_(self._size[0])
+        config.setHeight_(self._size[1])
+        config.setShowsCursor_(False)
+        config.setIgnoreGlobalClipSingleWindow_(True)
+        config.setPixelFormat_(_BGRA)
+        config.setQueueDepth_(3)
+        config.setMinimumFrameInterval_(CoreMedia.CMTimeMake(1, self._fps))
+        return config
+
+    @staticmethod
+    def _call(method, action: str) -> None:
+        results = queue.Queue()
+        method(results.put)
+        try:
+            error = results.get(timeout=_TIMEOUT_S)
+        except queue.Empty:
+            raise CaptureError(f"macOS didn't {action} in time (timeout)") from None
+        if error is not None:
+            raise CaptureError(f"Couldn't {action}: {error.localizedDescription()}")

@@ -10,6 +10,9 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Changed
 
 ### Fixed
+- **A non-Japanese dictionary may contain kana.** The system was binary: if the dictionary contains kana as headword, it Japanese.
+This is not always true, some dictionaries had kana for other languages (e.g. の sometimes has entries in Mandarin/Cantonese dictionaries!)
+Now the baseline is 10% kana to be flagged as Japanese.
 
 ## 0.3.0 (2026-12-03)
 

@@ -99,6 +99,10 @@ def test_dictionary_language_guess():
     assert guess_dictionary_language([("說話", "shuōhuà"), ("我們", "wǒmen")]) == "zh"
     assert guess_dictionary_language([("食飯", "sik6 faan6"), ("我哋", "ngo5 dei6")]) == "yue"
     assert guess_dictionary_language([("사랑", "")]) == "ko"
+    # some dictionaries have の: a kana among Cantonese words doesn't make it Japanese
+    cantonese = [("食飯", "sik6 faan6"), ("我哋", "ngo5 dei6"), ("佢哋", "keoi5 dei6")] * 10 + [("の", "zi1")]
+    assert guess_dictionary_language(cantonese) == "yue"
+    assert guess_dictionary_language([("日本", "にほん"), ("学生", "がくせい"), ("先生", "せんせい")]) == "ja"
 
 
 def test_text_variants():

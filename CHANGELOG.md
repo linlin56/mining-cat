@@ -5,10 +5,15 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Releases announced on Discord.** Each new version is now posted on Discord with its notes, as soon as it is published.
 
 ### Changed
+- **Code checked and formatted automatically.** MiningCat's Python and JavaScript are now checked by linters (Ruff and Biome) and formatted the same way everywhere, before each commit and on each change.
+They caught a few small mistakes on the way, none of them visible in the app.
+Nothing changes in how MiningCat works: this release is behind the scenes.
 
 ### Fixed
+- **Documentation updates.** When publishing the documentation site failed, trying again could never succeed; it now can.
 
 ## 0.4.0 (2026-12-04)
 

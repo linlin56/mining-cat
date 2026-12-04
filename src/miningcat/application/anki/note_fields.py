@@ -5,6 +5,7 @@ from miningcat.application.mining import preferences, sentence_readings
 from miningcat.domain.cards.fields import render_template
 from miningcat.domain.sentence_readings.card_sentence import word_field
 from miningcat.domain.text import taigi
+from miningcat.domain.text.japanese_reading import furigana
 from zhuyin_converter import pinyin_to_zhuyin
 
 
@@ -22,6 +23,10 @@ def derived_fields(language: str, fields: dict) -> dict:
             derived["sentence_readings"] = sentence_readings.annotate(language, fields["sentence"], reading)["field"]
     elif language == "nan":
         derived.update(_taigi_fields(fields))
+    elif language == "ja" and not fields.get("word_readings"):
+        # the word's furigana, over its kanji only (食[た]べる), for the back of the card
+        word = re.sub(r"<[^>]+>", "", fields.get("word", "")).strip()
+        derived["word_readings"] = furigana(word, re.sub(r"<[^>]+>", "", fields.get("reading", "")).strip())
     return derived
 
 

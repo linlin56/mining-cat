@@ -1,0 +1,315 @@
+{
+ "title": "KRDICT EN",
+ "license": "CC BY-SA 2.0 KR (National Institute of Korean Language)",
+ "source": "https://github.com/Lyroxide/yomitan-ko-dic",
+ "rows": [
+  [
+   "가",
+   "",
+   "Noun",
+   "n",
+   198,
+   [
+    {
+     "type": "structured-content",
+     "content": {
+      "tag": "div",
+      "data": {
+       "class": "entry"
+      },
+      "lang": "ko",
+      "content": [
+       {
+        "tag": "div",
+        "data": {
+         "class": "head"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "hw"
+          },
+          "content": "가"
+         },
+         {
+          "tag": "span",
+          "data": {
+           "class": "homonym"
+          },
+          "content": "1"
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "data": {
+         "class": "senses"
+        },
+        "content": [
+         {
+          "tag": "li",
+          "content": [
+           {
+            "tag": "span",
+            "data": {
+             "class": "lemma"
+            },
+            "lang": "en",
+            "content": "edge; verge"
+           },
+           {
+            "tag": "div",
+            "data": {
+             "class": "def"
+            },
+            "lang": "en",
+            "content": "The perimeter or outer limits of a place or a thing."
+           },
+           {
+            "tag": "details",
+            "data": {
+             "class": "examples"
+            },
+            "lang": "ko",
+            "content": [
+             {
+              "tag": "summary",
+              "content": "Examples 10"
+             },
+             {
+              "tag": "div",
+              "data": {
+               "class": "ex-phrases"
+              },
+              "content": "가를 꾸미다. · 가를 장식하다. · 가에 걸치다. · 가에 달다. · 가에 달라붙다. · 가에 세우다. · 가에 앉다."
+             },
+             {
+              "tag": "ul",
+              "data": {
+               "class": "ex-list"
+              },
+              "content": [
+               {
+                "tag": "li",
+                "content": "공원의 중앙에는 잔디밭이 있고 가에는 울타리가 둘러쳐져 있었다."
+               },
+               {
+                "tag": "li",
+                "content": "민준이는 금방이라도 일어날 듯이 의자 가에 엉덩이만 살짝 걸치고 앉았다."
+               },
+               {
+                "tag": "li",
+                "content": [
+                 {
+                  "tag": "span",
+                  "data": {
+                   "class": "speaker"
+                  },
+                  "content": "가"
+                 },
+                 " ",
+                 "차는 어디에 주차했어요?",
+                 {
+                  "tag": "br"
+                 },
+                 {
+                  "tag": "span",
+                  "data": {
+                   "class": "speaker"
+                  },
+                  "content": "나"
+                 },
+                 " ",
+                 "저기 운동장 가에 세워 뒀어요."
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "li",
+          "content": [
+           {
+            "tag": "span",
+            "data": {
+             "class": "lemma"
+            },
+            "lang": "en",
+            "content": "by; fringe"
+           },
+           {
+            "tag": "div",
+            "data": {
+             "class": "def"
+            },
+            "lang": "en",
+            "content": "The surrounding area of a place."
+           },
+           {
+            "tag": "div",
+            "data": {
+             "class": "info"
+            },
+            "content": [
+             {
+              "tag": "span",
+              "data": {
+               "class": "label"
+              },
+              "content": "※"
+             },
+             " ",
+             "일부 명사 뒤에 붙여 쓴다."
+            ]
+           },
+           {
+            "tag": "details",
+            "data": {
+             "class": "examples"
+            },
+            "lang": "ko",
+            "content": [
+             {
+              "tag": "summary",
+              "content": "Examples 9"
+             },
+             {
+              "tag": "div",
+              "data": {
+               "class": "ex-phrases"
+              },
+              "content": "강가. · 길가. · 냇가. · 문가. · 시냇가. · 우물가. · 창가. · 창문가. · 호숫가."
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   1,
+   "★"
+  ],
+  [
+   "가",
+   "",
+   "Affix",
+   "",
+   298,
+   [
+    {
+     "type": "structured-content",
+     "content": {
+      "tag": "div",
+      "data": {
+       "class": "entry"
+      },
+      "lang": "ko",
+      "content": [
+       {
+        "tag": "div",
+        "data": {
+         "class": "head"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "hw"
+          },
+          "content": "-가"
+         },
+         {
+          "tag": "span",
+          "data": {
+           "class": "homonym"
+          },
+          "content": "1"
+         },
+         " ",
+         {
+          "tag": "span",
+          "data": {
+           "class": "origin"
+          },
+          "content": "哥"
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "data": {
+         "class": "info"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "label"
+          },
+          "content": "※"
+         },
+         " ",
+         "‘성’을 나타내는 대다수 명사 뒤에 붙는다."
+        ]
+       },
+       {
+        "tag": "div",
+        "data": {
+         "class": "sense"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "lemma"
+          },
+          "lang": "en",
+          "content": "-ga"
+         },
+         {
+          "tag": "div",
+          "data": {
+           "class": "def"
+          },
+          "lang": "en",
+          "content": "A suffix used to mean a person who has that family name."
+         },
+         {
+          "tag": "details",
+          "data": {
+           "class": "examples"
+          },
+          "lang": "ko",
+          "content": [
+           {
+            "tag": "summary",
+            "content": "Examples 3"
+           },
+           {
+            "tag": "div",
+            "data": {
+             "class": "ex-phrases"
+            },
+            "content": "김가 · 박가 · 이가"
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   2,
+   "★★"
+  ]
+ ]
+}

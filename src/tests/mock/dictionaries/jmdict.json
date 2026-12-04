@@ -1,0 +1,61 @@
+{
+ "title": "JMdict [2026-12-04] (English, with examples)",
+ "license": "CC BY-SA 4.0 (EDRDG)",
+ "source": "https://github.com/yomidevs/jmdict-yomitan",
+ "rows": [
+  [
+   "食べる",
+   "たべる",
+   "1 v1 vt",
+   "v1",
+   1999800,
+   [
+    {
+     "content": [
+      {
+       "content": {
+        "content": "to eat",
+        "tag": "li"
+       },
+       "data": {
+        "content": "glossary"
+       },
+       "lang": "en",
+       "style": {
+        "listStyleType": "circle"
+       },
+       "tag": "ul"
+      },
+      {
+       "content": [
+        {
+         "content": "もっと果物を食べるべきです。",
+         "tag": "li"
+        },
+        {
+         "content": "You should eat more fruit.",
+         "lang": "en",
+         "style": {
+          "listStyleType": "'🇬🇧 '"
+         },
+         "tag": "li"
+        }
+       ],
+       "data": {
+        "content": "examples"
+       },
+       "lang": "ja",
+       "style": {
+        "listStyleType": "'🇯🇵 '"
+       },
+       "tag": "ul"
+      }
+     ],
+     "type": "structured-content"
+    }
+   ],
+   1358280,
+   "⭐ ichi news13k"
+  ]
+ ]
+}

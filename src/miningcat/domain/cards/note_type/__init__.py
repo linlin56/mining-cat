@@ -11,8 +11,10 @@ TEMPLATE_NAME = "Recognition"
 FIELDS = ["Word", "Reading", "Word with reading", "Sentence", "Sentence translation", "Definition", "Word audio",
           "Sentence audio", "Image", "Notes", "Source", "Language"]
 
-# The languages whose cards get their readings in brackets (application.anki.note_fields.derived_fields).
+# The languages whose cards get their readings in brackets (application.anki.note_fields.derived_fields): the word's
+# and the sentence's, or the word's only (Japanese: 食[た]べる).
 _BRACKET_LANGUAGES = ("zh", "nan")
+_WORD_READING_LANGUAGES = ("zh", "nan", "ja")
 
 
 def field_templates(language: str) -> dict[str, str]:
@@ -21,7 +23,7 @@ def field_templates(language: str) -> dict[str, str]:
     return {
         "Word": "{word}",
         "Reading": "{reading}",
-        "Word with reading": "{word_readings}" if brackets else "",
+        "Word with reading": "{word_readings}" if language in _WORD_READING_LANGUAGES else "",
         "Sentence": "{sentence_readings}" if brackets else "{sentence}",
         "Sentence translation": "{sentence_translation}",
         "Definition": "{definition}",

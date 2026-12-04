@@ -426,6 +426,8 @@
     const out = document.createElement(tag);
     if (node.style && typeof node.style === "object") {
       for (const key of SC_STYLES) if (typeof node.style[key] === "string" || typeof node.style[key] === "number") out.style[key] = node.style[key];
+      // a list marker of its own ("①", Jitendex's senses): none, the lists already have theirs
+      if (typeof node.style.listStyleType === "string" && /^["']/.test(node.style.listStyleType.trim())) out.style.listStyleType = "none";
     }
     if (node.data && typeof node.data === "object") {
       for (const [k, v] of Object.entries(node.data)) {
@@ -480,13 +482,27 @@
     return list;
   }
 
-  // The definitions of an entry in three blocks, whatever their dictionary: translations (definitions in another
-  // language), definitions in the word's language (monolingual dictionaries) and examples. A block is a list of senses
-  // {tags, text | sc | items, dictId, subs} and of {reading} (the senses after it are of that pronunciation).
-  const BLOCKS = [["translations", "Translations"], ["monolingual", "Definitions"], ["examples", "Examples"]];
+  // The definitions of an entry in six blocks, whatever their dictionary: translations (definitions in another
+  // language), definitions in the word's language (monolingual dictionaries), examples, forms of other words
+  // (Wiktionary's "non-lemma": casa is also a form of casar), notes (grammar, etymology, spellings) and sources (the
+  // links to the entries on the dictionaries' sites). A block is a list of senses {tags, text | sc | items, dictId, subs} and of
+  // {reading} (the senses after it are of that pronunciation). Each dictionary says which blocks the popup shows and
+  // which ones its cards take (definition.display, Settings › Dictionaries).
+  const BLOCKS = [["translations", "Translations"], ["monolingual", "Definitions"], ["examples", "Examples"], ["forms", "Forms of other words"], ["notes", "Notes"], ["source", "Source"]];
+  const ALL_BLOCKS = BLOCKS.map(([key]) => key);
   const MONOLINGUAL = { zh: "Chinese definitions", yue: "Cantonese definitions", ja: "Japanese definitions", ko: "Korean definitions" };
   const SCRIPTS = { zh: /[\u3400-\u9fff\uf900-\ufaff]/gu, yue: /[\u3400-\u9fff\uf900-\ufaff]/gu,
     ja: /[\u3040-\u30ff\u3400-\u9fff]/gu, ko: /[\uac00-\ud7af]/gu };
+
+  // Tags about how common the word is, not about a sense (JMdict's ⭐ ichi news13k): the popup gives its frequency rank.
+  const WORD_TAG_CATEGORIES = new Set(["popular", "frequent", "frequency"]);
+
+  // Whether a part of a definition marked with its language (glossary.py) is in the word's language: Cantonese and
+  // Mandarin explain each other's words.
+  const CHINESE = new Set(["zh", "yue", "cmn"]);
+  function sameLanguage(lang, language) {
+    return lang === language || (CHINESE.has(lang) && CHINESE.has(language));
+  }
 
   // Whether a definition is written in the word's language: more of its script than Latin letters.
   function isMonolingual(text, language) {
@@ -528,15 +544,25 @@
   }
 
   function definitionBlocks(entry, language) {
-    const blocks = { translations: [], monolingual: [], examples: [] };
-    const add = (piece, text) => blocks[isMonolingual(text, language) ? "monolingual" : "translations"].push(piece);
-    const stripExamples = (sense) => {
-      blocks.examples.push(...sense.examples);
-      return { ...sense, examples: [], subs: sense.subs.map(stripExamples) };
-    };
+    const blocks = { translations: [], monolingual: [], examples: [], forms: [], notes: [], source: [] };
+    blocks.display = {};  // dictionary id -> {popup, card}
+    const add = (piece, text, lang) => blocks[(lang ? sameLanguage(lang, language) : isMonolingual(text, language))
+      ? "monolingual" : "translations"].push(piece);
     for (const d of entry.definitions) {
+      blocks.display[d.dict_id] = d.display || { popup: ALL_BLOCKS, card: null };
+      const example = (x) => ({ ...x, dictId: d.dict_id });
+      const stripExamples = (sense) => {
+        blocks.examples.push(...sense.examples.map(example));
+        return { ...sense, examples: [], subs: sense.subs.map(stripExamples) };
+      };
       const tags = [...new Set([...d.tags, ...d.term_tags])].filter((t) => !/^\d+$/.test(t))
+        .filter((t) => !WORD_TAG_CATEGORIES.has((d.tag_info[t] || {}).category))
         .map((t) => ({ name: t, title: (d.tag_info[t] && d.tag_info[t].notes) || undefined }));
+      // only links to other words ("→ casar"): the forms of other words, without their "non-lemma" tag
+      if (d.glossary.length && d.glossary.every(Array.isArray)) {
+        blocks.forms.push({ items: d.glossary, dictId: d.dict_id, tags: tags.filter((t) => t.name !== "non-lemma"), subs: [] });
+        continue;
+      }
       const rest = [];
       for (const item of d.glossary) {
         if (item && item.type === "senses") {
@@ -548,9 +574,13 @@
             if (reading) { add({ reading }, text); reading = null; }
             add(piece, text);
           }
-          blocks.examples.push(...item.examples);
+          blocks.examples.push(...item.examples.map(example));
+        } else if (item && item.type === "structured-content" && (item.role === "source" || item.role === "notes")) {
+          blocks[item.role].push({ items: [item], dictId: d.dict_id, tags: [], subs: [] });
         } else if (item && item.type === "structured-content" && scListItems(item.content)) {
-          for (const node of scListItems(item.content)) add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node));
+          for (const node of scListItems(item.content)) add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node), item.lang);
+        } else if (item && item.type === "structured-content" && item.lang) {
+          add({ items: [item], dictId: d.dict_id, tags, subs: [] }, scText(item.content), item.lang);
         } else {
           rest.push(item);
         }
@@ -560,12 +590,34 @@
     return blocks;
   }
 
+  // The blocks with only the pieces `keep(key, piece)` takes, and the readings still followed by a sense.
+  function keepPieces(blocks, keep) {
+    const out = { display: blocks.display };
+    for (const [key] of BLOCKS) {
+      const kept = blocks[key].filter((piece) => piece.reading || keep(key, piece));
+      out[key] = kept.filter((piece, i) => !piece.reading || (kept[i + 1] && !kept[i + 1].reading));
+    }
+    return out;
+  }
+
+  const shownInPopup = (blocks) => keepPieces(blocks, (key, piece) => (blocks.display[piece.dictId] || { popup: ALL_BLOCKS }).popup.includes(key));
+
+  // What the card creator takes of each block at first: the parts each dictionary's cards take (the translations when
+  // not chosen). When they take nothing of this entry (a word only in a monolingual dictionary), its first block: a
+  // card never starts without a definition.
+  function cardDefaults(blocks) {
+    const takes = (key, piece) => ((blocks.display[piece.dictId] || {}).card || ["translations"]).includes(key);
+    if (BLOCKS.some(([key]) => blocks[key].some((piece) => !piece.reading && takes(key, piece)))) return takes;
+    const first = BLOCKS.find(([key]) => blocks[key].some((piece) => !piece.reading));
+    return (key) => Boolean(first) && key === first[0];
+  }
+
   function senseNode(sense) {
     let content = null;
     if (sense.text) content = senseText(sense.text);
     else if (sense.sc !== undefined) content = renderSC(sense.sc, sense.dictId);
     else if (sense.items) content = renderGlossary(sense.items, sense.dictId);
-    return el("li", {},
+    return el("li", { "data-dict": sense.dictId },
       ...sense.tags.flatMap((t) => [el("span", { class: TAG, text: t.name, title: t.title }), " "]),
       content,
       sense.examples && sense.examples.length ? examplesList(sense.examples) : null,
@@ -786,14 +838,40 @@
     return tag.toLowerCase().startsWith(language) ? tag : language;
   }
 
+  // A Japanese word with its reading over its kanji only: 食[た]べる, the kana it shares with its reading left bare.
+  // When the kana don't line up with the reading, over the whole word.
+  const KANA_RUN = /[\u3040-\u30ff\u30fc]+|[^\u3040-\u30ff\u30fc]+/g;
+  const toHiragana = (text) => text.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+  const isKana = (text) => /^[\u3040-\u30ff\u30fc]+$/.test(text);
+  function furigana(expression, reading) {
+    const runs = expression.match(KANA_RUN) || [expression];
+    const whole = [el("ruby", {}, expression, el("rt", { text: reading }))];
+    if (!runs.some(isKana)) return whole;
+    const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // matched in hiragana, shown as the reading writes it (ＣＤ: シーディー): hiragana and katakana have the same
+    // length, so each part of the match is at the same place in the reading
+    const pattern = new RegExp(`^${runs.map((run) => (isKana(run) ? escape(toHiragana(run)) : "(.+?)")).join("")}$`);
+    const match = toHiragana(reading).match(pattern);
+    if (!match) return whole;
+    let group = 1, at = 0;
+    return runs.map((run) => {
+      const length = isKana(run) ? run.length : match[group++].length;
+      const part = reading.slice(at, at + length);
+      at += length;
+      return isKana(run) ? run : el("ruby", {}, run, el("rt", { text: part }));
+    });
+  }
+
   function headword(entry, language) {
     const word = el("span", { class: "mc-word fs-3 fw-semibold lh-sm", lang: displayLang(language) });
     if (language === "ja" && entry.reading && entry.reading !== entry.expression) {
-      word.append(el("ruby", {}, entry.expression, el("rt", { text: entry.reading })));
+      word.append(...furigana(entry.expression, entry.reading));
     } else {
       word.append(entry.expression);
     }
     const parts = [word];
+    const written = writtenChip(entry);
+    if (written) parts.push(written);
     if (language !== "ja" && entry.reading && entry.reading !== entry.expression) {
       const taiwan = entry.taiwan_reading;
       // a reading forced by "Force Taiwanese pronunciation": coloured, the dictionaries' one struck through after it
@@ -838,6 +916,15 @@
     return el("span", { class: `${CHIP} mc-tw-chip` }, "TW reading ",
       el("span", { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": "Taiwanese pronunciation forced" }, "?",
         el("span", { class: "mc-tw-tip" }, ...tip)));
+  }
+
+  // The badge of an entry found by the kana reading of the word (たべる for 食べる): how the word is written, its "?"
+  // explaining it on hover, like the "TW reading" one.
+  function writtenChip(entry) {
+    if (!entry.written || entry.written === entry.expression) return null;
+    return el("span", { class: `${CHIP} mc-tw-chip mc-written-chip align-self-center`, lang: "ja" }, entry.written, " ",
+      el("span", { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": `Written ${entry.written}` }, "?",
+        el("span", { class: "mc-tw-tip", lang: "en" }, `The word as written in the text. Your dictionary defines it under its kana reading, ${entry.expression}.`)));
   }
 
   function renderEntries(data, language) {
@@ -898,7 +985,7 @@
       }
 
       const defs = el("div", { class: "vstack gap-2 mt-1" });
-      const blocks = definitionBlocks(entry, language);
+      const blocks = shownInPopup(definitionBlocks(entry, language));
       for (const [key] of BLOCKS) if (blocks[key].length) defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
 
       const chars = characterSection(entry, language);
@@ -1012,9 +1099,25 @@
 
   let creator = null;
 
-  function definitionHtml(blocks, selected) {
+  // `take(key, piece)`: whether the card takes a piece of a block.
+  function definitionHtml(blocks, take) {
     const box = document.createElement("div");
-    for (const [key] of BLOCKS) if (selected.has(key) && blocks[key].length) box.append(blockNode(key, blocks[key]));
+    const taken = keepPieces(blocks, take);
+    for (const [key] of BLOCKS) if (taken[key].some((piece) => !piece.reading)) box.append(blockNode(key, taken[key]));
+    // a sense's tags only when they change from the sense before (JMdict gives "v1 vt" to each sense of 食べる)
+    for (const list of box.querySelectorAll("ol")) {
+      let before = null;
+      for (const item of list.children) {
+        const tags = [...item.children].filter((node) => node.matches(".badge"));
+        // the same tags from another dictionary are its own: compared within a dictionary
+        const names = tags.length ? `${item.dataset.dict} ${tags.map((tag) => tag.textContent).join(" ")}` : "";
+        if (names && names === before) for (const tag of tags) { tag.nextSibling?.nodeType === Node.TEXT_NODE && tag.nextSibling.remove(); tag.remove(); }
+        before = names;
+      }
+    }
+    for (const node of box.querySelectorAll("[data-dict]")) node.removeAttribute("data-dict");
+    // a tag's name rather than its code, which the popup explains on hover: "Ichidan verb" for v1, "noun" for n
+    for (const tag of box.querySelectorAll(".badge[title]")) if (tag.title.length <= 40) tag.textContent = tag.title;
     for (const img of box.querySelectorAll("img")) img.remove();
     for (const node of box.querySelectorAll("[data-query]")) { node.removeAttribute("href"); node.removeAttribute("data-query"); }
     for (const node of box.querySelectorAll("[class]")) node.removeAttribute("class");
@@ -1539,13 +1642,17 @@
     if (creator) creator.modal.hide();
     const sentence = ctx ? ctx.sentence : { text: "", before: "", word: entry.source, after: "" };
     const blocks = definitionBlocks(entry, language);
-    const present = BLOCKS.filter(([key]) => blocks[key].length);
-    const selected = new Set(present.length ? [present[0][0]] : []);
+    const present = BLOCKS.filter(([key]) => blocks[key].some((piece) => !piece.reading));
+    // each block: its dictionaries' choice (Settings › Dictionaries) until its box is ticked or unticked
+    const defaults = cardDefaults(blocks);
+    const forced = {};
+    const take = (key, piece) => forced[key] ?? defaults(key, piece);
+    const taken = (key) => blocks[key].some((piece) => !piece.reading && take(key, piece));
 
     const word = el("input", { type: "text", class: "form-control", value: entry.form, lang: displayLang(language) });
-    const reading = el("input", { type: "text", class: "form-control", value: entry.reading !== entry.expression ? entry.display_reading || entry.reading : "", lang: displayLang(language) });
+    const reading = el("input", { type: "text", class: "form-control", value: entry.reading !== entry.form ? entry.display_reading || entry.reading : "", lang: displayLang(language) });
     const definition = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", "aria-multiline": "true" });
-    definition.innerHTML = definitionHtml(blocks, selected);
+    definition.innerHTML = definitionHtml(blocks, take);
     const sentenceBox = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", lang: displayLang(language) });
     sentenceBox.innerHTML = sentence.text
       ? `${escapeHtml(sentence.before)}<b>${escapeHtml(sentence.word)}</b>${escapeHtml(sentence.after)}`.replace(/\n/g, "<br>") : "";
@@ -1575,10 +1682,10 @@
 
     const dictChoice = el("div", { class: "small" });
     for (const [key, label] of present) {
-      const box = el("input", { type: "checkbox", class: "form-check-input", checked: selected.has(key) });
+      const box = el("input", { type: "checkbox", class: "form-check-input", checked: taken(key) });
       box.addEventListener("change", () => {
-        if (box.checked) selected.add(key); else selected.delete(key);
-        definition.innerHTML = definitionHtml(blocks, selected);
+        forced[key] = box.checked;
+        definition.innerHTML = definitionHtml(blocks, take);
       });
       dictChoice.append(el("label", { class: "form-check form-check-inline" }, box,
         el("span", { class: "form-check-label", text: key === "monolingual" ? MONOLINGUAL[language] || label : label })));
@@ -1859,7 +1966,7 @@
   // language can have ([key, label]), the HTML of an entry's chosen blocks, the word's recordings, the sentence's translation.
   const cardParts = {
     definitionKinds: (language) => BLOCKS.map(([key, label]) => [key, key === "monolingual" ? MONOLINGUAL[language] || label : label]),
-    definitionHtml: (entry, language, keys) => definitionHtml(definitionBlocks(entry, language), new Set(keys)),
+    definitionHtml: (entry, language, keys) => definitionHtml(definitionBlocks(entry, language), (key) => keys.includes(key)),
     wordAudio, translateSentence,
   };
 

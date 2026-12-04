@@ -1,0 +1,497 @@
+{
+ "title": "Words.hk 粵典 (made-up entry)",
+ "license": "AGPL-3.0 (MiningCat's own text)",
+ "source": "https://github.com/MarvNC/wordshk-yomitan",
+ "note": "Words.hk's data isn't open source (Non-Commercial Open Data License): this entry has the structure of its Yomitan dictionary (tags, data attributes, languages, ruby), with MiningCat's own text.",
+ "rows": [
+  [
+   "你好",
+   "nei5 hou2",
+   "語句",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "data": {
+        "wordshk": "headword"
+       },
+       "style": {
+        "fontSize": "1.2em"
+       },
+       "lang": "yue",
+       "content": [
+        "【",
+        {
+         "tag": "ruby",
+         "content": [
+          "你好",
+          {
+           "tag": "rt",
+           "content": "nei5 hou2"
+          }
+         ]
+        },
+        "】"
+       ]
+      },
+      {
+       "tag": "div",
+       "data": {
+        "wordshk": "definition"
+       },
+       "lang": "yue",
+       "content": {
+        "tag": "ul",
+        "data": {
+         "wordshk": "sense-list"
+        },
+        "content": [
+         {
+          "tag": "li",
+          "data": {
+           "wordshk": "sense"
+          },
+          "content": [
+           {
+            "tag": "div",
+            "data": {
+             "wordshk": "explanation"
+            },
+            "content": {
+             "tag": "div",
+             "style": {
+              "marginBottom": "0.3em"
+             },
+             "data": {
+              "wordshk": "explanation"
+             },
+             "content": [
+              {
+               "tag": "ul",
+               "style": {
+                "paddingLeft": "0"
+               },
+               "content": {
+                "tag": "li",
+                "lang": "yue",
+                "content": [
+                 "見面嗰陣同人講嘅說話"
+                ],
+                "style": {
+                 "listStyleType": "none",
+                 "fontSize": "1.2em"
+                },
+                "data": {
+                 "wordshk": "yue"
+                }
+               }
+              },
+              {
+               "tag": "ul",
+               "style": {
+                "paddingLeft": "0"
+               },
+               "content": {
+                "tag": "li",
+                "lang": "en",
+                "content": [
+                 "hello; a greeting"
+                ],
+                "style": {
+                 "listStyleType": "none",
+                 "fontSize": "1em"
+                },
+                "data": {
+                 "wordshk": "en"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "tag": "div",
+            "data": {
+             "wordshk": "examples"
+            },
+            "content": [
+             {
+              "tag": "ul",
+              "data": {
+               "wordshk": "phrase"
+              },
+              "content": [
+               {
+                "tag": "li",
+                "style": {
+                 "listStyleType": "\"📝\"",
+                 "fontWeight": "bold"
+                },
+                "data": {
+                 "wordshk": "example-type-header"
+                },
+                "content": "配詞 / 用法"
+               },
+               {
+                "tag": "ul",
+                "data": {
+                 "wordshk": "phrase-list"
+                },
+                "content": [
+                 {
+                  "tag": "li",
+                  "style": {
+                   "marginBottom": "0.5em",
+                   "listStyleType": "circle"
+                  },
+                  "data": {
+                   "wordshk": "example"
+                  },
+                  "content": [
+                   {
+                    "tag": "ul",
+                    "style": {
+                     "paddingLeft": "0"
+                    },
+                    "content": {
+                     "tag": "li",
+                     "lang": "yue",
+                     "content": [
+                      [
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "講",
+                         {
+                          "tag": "rt",
+                          "content": "gong2"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "你",
+                         {
+                          "tag": "rt",
+                          "content": "nei5"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "好",
+                         {
+                          "tag": "rt",
+                          "content": "hou2"
+                         }
+                        ]
+                       }
+                      ]
+                     ],
+                     "style": {
+                      "listStyleType": "none",
+                      "fontSize": "1.2em"
+                     },
+                     "data": {
+                      "wordshk": "yue"
+                     }
+                    }
+                   },
+                   {
+                    "tag": "ul",
+                    "style": {
+                     "paddingLeft": "0"
+                    },
+                    "content": {
+                     "tag": "li",
+                     "lang": "en",
+                     "content": [
+                      "to say hello"
+                     ],
+                     "style": {
+                      "listStyleType": "none",
+                      "fontSize": "0.75em"
+                     },
+                     "data": {
+                      "wordshk": "en"
+                     }
+                    }
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             },
+             {
+              "tag": "ul",
+              "data": {
+               "wordshk": "sentence"
+              },
+              "content": [
+               {
+                "tag": "li",
+                "style": {
+                 "listStyleType": "\"📝\"",
+                 "fontWeight": "bold"
+                },
+                "data": {
+                 "wordshk": "example-type-header"
+                },
+                "content": "例句"
+               },
+               {
+                "tag": "ul",
+                "data": {
+                 "wordshk": "sentence-list"
+                },
+                "content": [
+                 {
+                  "tag": "li",
+                  "style": {
+                   "marginBottom": "0.5em",
+                   "listStyleType": "circle"
+                  },
+                  "data": {
+                   "wordshk": "example"
+                  },
+                  "content": [
+                   {
+                    "tag": "ul",
+                    "style": {
+                     "paddingLeft": "0"
+                    },
+                    "content": {
+                     "tag": "li",
+                     "lang": "yue",
+                     "content": [
+                      [
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "你",
+                         {
+                          "tag": "rt",
+                          "content": "nei5"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "好",
+                         {
+                          "tag": "rt",
+                          "content": "hou2"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "，",
+                         {
+                          "tag": "rt",
+                          "content": ""
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "我",
+                         {
+                          "tag": "rt",
+                          "content": "ngo5"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "係",
+                         {
+                          "tag": "rt",
+                          "content": "hai6"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "阿",
+                         {
+                          "tag": "rt",
+                          "content": "aa3"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "明",
+                         {
+                          "tag": "rt",
+                          "content": "ming4"
+                         }
+                        ]
+                       },
+                       {
+                        "tag": "ruby",
+                        "content": [
+                         "。",
+                         {
+                          "tag": "rt",
+                          "content": ""
+                         }
+                        ]
+                       }
+                      ]
+                     ],
+                     "style": {
+                      "listStyleType": "none",
+                      "fontSize": "1.2em"
+                     },
+                     "data": {
+                      "wordshk": "yue"
+                     }
+                    }
+                   },
+                   {
+                    "tag": "ul",
+                    "style": {
+                     "paddingLeft": "0"
+                    },
+                    "content": {
+                     "tag": "li",
+                     "lang": "en",
+                     "content": [
+                      "Hello, I'm Ming."
+                     ],
+                     "style": {
+                      "listStyleType": "none",
+                      "fontSize": "0.75em"
+                     },
+                     "data": {
+                      "wordshk": "en"
+                     }
+                    }
+                   }
+                  ]
+                 }
+                ]
+               }
+              ]
+             }
+            ]
+           }
+          ]
+         },
+         {
+          "tag": "li",
+          "data": {
+           "wordshk": "sense"
+          },
+          "content": [
+           {
+            "tag": "div",
+            "data": {
+             "wordshk": "explanation"
+            },
+            "content": {
+             "tag": "div",
+             "style": {
+              "marginBottom": "0.3em"
+             },
+             "data": {
+              "wordshk": "explanation"
+             },
+             "content": [
+              {
+               "tag": "ul",
+               "style": {
+                "paddingLeft": "0"
+               },
+               "content": {
+                "tag": "li",
+                "lang": "yue",
+                "content": [
+                 "寫信開頭嘅客氣說話"
+                ],
+                "style": {
+                 "listStyleType": "none",
+                 "fontSize": "1.2em"
+                },
+                "data": {
+                 "wordshk": "yue"
+                }
+               }
+              },
+              {
+               "tag": "ul",
+               "style": {
+                "paddingLeft": "0"
+               },
+               "content": {
+                "tag": "li",
+                "lang": "en",
+                "content": [
+                 "a polite opening of a letter"
+                ],
+                "style": {
+                 "listStyleType": "none",
+                 "fontSize": "1em"
+                },
+                "data": {
+                 "wordshk": "en"
+                }
+               }
+              }
+             ]
+            }
+           },
+           {
+            "tag": "div",
+            "data": {
+             "wordshk": "examples"
+            },
+            "content": []
+           }
+          ]
+         }
+        ]
+       }
+      },
+      {
+       "tag": "div",
+       "data": {
+        "wordshk": "attribution"
+       },
+       "lang": "yue",
+       "style": {
+        "fontSize": "0.7em",
+        "textAlign": "right",
+        "marginTop": "-0.4em"
+       },
+       "content": [
+        {
+         "tag": "a",
+         "href": "https://words.hk/",
+         "content": "粵典 words.hk"
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   1,
+   ""
+  ]
+ ]
+}

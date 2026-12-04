@@ -1,0 +1,243 @@
+{
+ "title": "caocaochan's dictionaries (made-up entries)",
+ "license": "AGPL-3.0 (MiningCat's own text)",
+ "source": "https://github.com/caocaochan",
+ "rows": [
+  [
+   "學習",
+   "xué xí",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": {
+      "tag": "span",
+      "content": [
+       {
+        "tag": "span",
+        "content": [
+         {
+          "tag": "span",
+          "content": [
+           {
+            "tag": "span",
+            "content": "學習",
+            "data": {
+             "content": "traditional-term"
+            }
+           },
+           {
+            "tag": "span",
+            "content": "学习",
+            "data": {
+             "content": "simplified-term"
+            }
+           }
+          ],
+          "data": {
+           "content": "terms-parent"
+          }
+         }
+        ],
+        "data": {
+         "content": "first-row-parent"
+        }
+       },
+       {
+        "tag": "div",
+        "data": {
+         "content": "sense"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "content": "❶",
+          "data": {
+           "content": "sense-number"
+          }
+         },
+         "通过读书、练习等方法得到新的知识或本领。",
+         {
+          "tag": "details",
+          "data": {
+           "content": "examples"
+          },
+          "open": false,
+          "content": [
+           {
+            "tag": "summary",
+            "content": "例证"
+           },
+           {
+            "tag": "div",
+            "content": [
+             {
+              "tag": "div",
+              "data": {
+               "content": "example"
+              },
+              "content": [
+               "她每天晚上学习一个小时的中文。"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "data": {
+         "content": "sense"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "content": "❷",
+          "data": {
+           "content": "sense-number"
+          }
+         },
+         "照着别人的样子去做。",
+         {
+          "tag": "details",
+          "data": {
+           "content": "examples"
+          },
+          "open": false,
+          "content": [
+           {
+            "tag": "summary",
+            "content": "例证"
+           },
+           {
+            "tag": "div",
+            "content": [
+             {
+              "tag": "div",
+              "data": {
+               "content": "example"
+              },
+              "content": [
+               "我们要学习他认真的态度。"
+              ]
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   1,
+   ""
+  ],
+  [
+   "苹果",
+   "píngguǒ",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": {
+      "tag": "span",
+      "data": {
+       "content": "genshin-entry"
+      },
+      "content": [
+       {
+        "tag": "span",
+        "lang": "zh-Hans",
+        "data": {
+         "content": "first-row-parent"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "content": [
+           {
+            "tag": "span",
+            "content": "蘋果",
+            "data": {
+             "content": "traditional-term"
+            }
+           },
+           {
+            "tag": "span",
+            "content": "苹果",
+            "data": {
+             "content": "simplified-term"
+            }
+           }
+          ],
+          "data": {
+           "content": "terms-parent"
+          }
+         }
+        ]
+       },
+       {
+        "tag": "ol",
+        "lang": "zh-Hans",
+        "content": [
+         {
+          "tag": "li",
+          "content": [
+           {
+            "tag": "div",
+            "content": [
+             {
+              "tag": "span",
+              "content": "道具",
+              "data": {
+               "content": "source-label"
+              }
+             },
+             " ",
+             {
+              "tag": "span",
+              "content": "Apple",
+              "data": {
+               "content": "alternate"
+              },
+              "lang": "en"
+             }
+            ]
+           },
+           {
+            "tag": "div",
+            "content": "食材 · 一星",
+            "data": {
+             "content": "phonology"
+            }
+           },
+           {
+            "tag": "div",
+            "data": {
+             "content": "sense"
+            },
+            "content": [
+             "一种常见的水果，味道甜，可以直接吃，也可以用来做菜。"
+            ]
+           }
+          ]
+         }
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   2,
+   ""
+  ]
+ ]
+}

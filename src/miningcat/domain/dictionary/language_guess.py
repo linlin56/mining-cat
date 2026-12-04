@@ -1,6 +1,8 @@
 import re
 import unicodedata
 
+# The share of samples with kana that makes a dictionary Japanese.
+KANA_SHARE = 0.1
 _KANA = re.compile(r"[\u3040-\u30ff]")
 _HANGUL = re.compile(r"[\uac00-\ud7af]")
 _HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
@@ -16,7 +18,9 @@ def guess_dictionary_language(samples: list[tuple[str, str]]) -> str:
     """Guesses the headword language of a dictionary from (expression, reading) samples ("" when unsure)."""
     text = " ".join(e for e, _ in samples)
     readings = " ".join(r for _, r in samples)
-    if _KANA.search(text) or _KANA.search(readings):
+    # Japanese: kana in many headwords or readings. A few aren't enough: Cantonese writes の (zi1) too.
+    with_kana = sum(1 for e, r in samples if _KANA.search(e) or _KANA.search(r))
+    if with_kana and with_kana >= len(samples) * KANA_SHARE:
         return "ja"
     if len(_HANGUL.findall(text)) > len(_HAN.findall(text)):
         return "ko"

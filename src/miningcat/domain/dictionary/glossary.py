@@ -81,14 +81,29 @@ def split_senses(text: str, expression: str) -> dict | None:
 
 
 def structure(glossary: list, expression: str) -> list:
-    """The glossary of a dictionary row, its block texts split into senses."""
+    """The glossary of a dictionary row, its block texts split into senses. Structured content is split by role: its
+    examples go to a senses item of their own (the popup's Examples block), its source (words.hk's link) and its notes
+    (kaikki's etymology) to an item with "role": "source" or "notes", and its parts in different languages (words.hk's
+    Cantonese explanation and English translation) to an item each, with their "lang"."""
     out = []
     for item in glossary:
         if isinstance(item, str):
-            item = split_senses(item, expression) or item
-        elif isinstance(item, dict) and item.get("type") == "structured-content":
-            item = {**item, "content": _without_headword(item.get("content"), expression)}
-        out.append(item)
+            out.append(split_senses(item, expression) or item)
+            continue
+        if not (isinstance(item, dict) and item.get("type") == "structured-content"):
+            out.append(item)
+            continue
+        taken: dict[str, list] = {"examples": [], "notes": [], "source": []}
+        content = _take(_without_headword(item.get("content"), expression), taken)
+        if not _empty(content):  # else all of it was examples, notes or source
+            for lang, part in _by_language(content):
+                out.append({**item, "content": part, **({"lang": lang} if lang else {})})
+        for role in ("notes", "source"):
+            if taken[role]:
+                out.append({"type": "structured-content", "content": taken[role], "role": role})
+        examples = [x for x in taken["examples"] if x["text"]]
+        if examples:
+            out.append({"type": "senses", "senses": [], "examples": examples})
     return out
 
 
@@ -102,12 +117,296 @@ def node_text(node) -> str:
     return ""
 
 
+def plain_text(node) -> str:
+    """The text of structured content without its ruby readings: 你(nei5)好(hou2) is 你好."""
+    if isinstance(node, (str, int, float)):
+        return str(node)
+    if isinstance(node, list):
+        return "".join(plain_text(n) for n in node)
+    if isinstance(node, dict) and node.get("tag") not in ("rt", "rp"):
+        return plain_text(node.get("content"))
+    return ""
+
+
+def _marker(node) -> dict:
+    data = node.get("data") if isinstance(node, dict) else None
+    return data if isinstance(data, dict) else {}
+
+
+# The roles of structured content's nodes, from the values of their "data" attributes: "key=value" for one key only,
+# else the value whatever the key. words.hk writes {"wordshk": "example"}, Jitendex and kaikki's Wiktionary
+# dictionaries {"content": "example-sentence"} (the sentence in "example-sentence-a", its translation in
+# "example-sentence-b"). A dictionary marking its parts with other values is shown as it is.
+ROLES = {
+    "example": "example", "example-sentence": "example",
+    # a box of examples, its examples taken and the rest dropped: words.hk's (with its "例句" header), kaikki's
+    # <details> (with its "2 examples" summary), JMdict's and KRDICT's (a line each, see _box_examples)
+    "examples": "examples", "details-entry-examples": "examples",
+    # dropped: the headword, which the popup already shows (CC-CEDICT's 【學習・学习】, caocaochan's 學習学习, KRDICT's
+    # 가1), and caocaochan's sense numbers (❶ ❷), its senses being lines of their own
+    "headword": "drop", "terms-parent": "drop", "class=head": "drop", "sense-number": "drop",
+    "attribution": "source", "backlink": "source",  # the link to the entry on the dictionary's site
+    # what isn't a definition: kaikki's grammar, etymology and morphemes, Jitendex's table of spellings and readings
+    "details-entry-Grammar": "notes", "details-entry-Etymology": "notes", "details-entry-Morphemes": "notes",
+    "forms": "notes",
+    # related words (KRDICT's and STDICT's antonyms, synonyms and derived words, words.hk's 近義 and 反義) and
+    # caocaochan's labels (NAER's field, 电子计算机; Genshin's kind of thing, 道具)
+    "class=rel": "notes", "sim-list": "notes", "ant-list": "notes", "source-label": "notes",
+}
+
+
+def _role(node) -> str | None:
+    for key, value in _marker(node).items():
+        if isinstance(value, str) and (role := ROLES.get(f"{key}={value}") or ROLES.get(value)):
+            return role
+    return None
+
+
+def _find(node, wanted):
+    if isinstance(node, list):
+        return next((found for n in node if (found := _find(n, wanted)) is not None), None)
+    if isinstance(node, dict):
+        return node if wanted(node) else _find(node.get("content"), wanted)
+    return None
+
+
+def _lang_nodes(node, found: list) -> list:
+    """The outermost nodes of `node`'s content that tell their language."""
+    for child in node if isinstance(node, list) else [node]:
+        if isinstance(child, list):
+            _lang_nodes(child, found)
+        elif isinstance(child, dict):
+            if isinstance(child.get("lang"), str):
+                found.append(child)
+            else:
+                _lang_nodes(child.get("content"), found)
+    return found
+
+
+def _example(node: dict) -> dict:
+    """{"text", "translation"} of an example node."""
+    if "example-sentence" in _marker(node).values():
+        part = lambda name: plain_text(_find(node, lambda n: name in _marker(n).values()))
+        text, translation = part("example-sentence-a"), part("example-sentence-b")
+    else:  # the sentence in the word's language, then its translations (words.hk: Cantonese, then English)
+        parts = _lang_nodes(node.get("content"), [])
+        if not parts:
+            text, translation = plain_text(node), ""
+        else:
+            rest = parts[1:]
+            english = [p for p in rest if p["lang"] == "en"]
+            text = plain_text(parts[0])
+            translation = " / ".join(plain_text(p).strip() for p in english or rest if plain_text(p).strip())
+    example = {"text": text.strip()}
+    if translation.strip():
+        example["translation"] = translation.strip()
+    return example
+
+
+# A sense that only names the word's other spelling (the Japanese Wiktionary's "たべるの漢字表記。", the kanji spelling
+# of たべる): no definition, it goes. An entry left with nothing else isn't shown.
+_SPELLING_POINTER = re.compile(r"^\S+の(?:漢字表記|別表記|旧字体|新字体|異体字)。?$")
+
+
+def has_content(glossary: list) -> bool:
+    """Whether a structured glossary shows something besides its source link."""
+    for item in glossary:
+        if isinstance(item, (str, list)) or not isinstance(item, dict):
+            if item:
+                return True
+            continue
+        if item.get("type") == "senses":
+            if item["senses"] or item["examples"]:
+                return True
+        elif item.get("role") != "source":
+            return True
+    return False
+
+
+def has_definition(glossary: list) -> bool:
+    """Whether a structured glossary defines the word: more than links to other words ("→ たべる") and its source."""
+    return has_content([item for item in glossary if not isinstance(item, list)])
+
+
+def _take(node, taken: dict):
+    """`node` without its examples, notes and source, which go to `taken`. None when `node` itself was one of them."""
+    if isinstance(node, list):
+        return [kept for n in node if (kept := _take(n, taken)) is not None]
+    if isinstance(node, dict):
+        role = _role(node)
+        if role == "example":
+            taken["examples"].append(_example(node))
+            return None
+        if role == "drop":
+            return None
+        if role == "examples":
+            before = len(taken["examples"])
+            _take(node.get("content"), taken)
+            if len(taken["examples"]) == before:  # its examples aren't marked one by one
+                taken["examples"] += _box_examples(node)
+            return None
+        if role in ("notes", "source"):
+            taken[role].append(node)
+            return None
+        if node.get("tag") == "li" and _SPELLING_POINTER.match(plain_text(node).strip()):
+            return None
+        if "content" in node:
+            content = _take(node["content"], taken)
+            if _empty(content) and not _empty(node["content"]):
+                return None  # emptied (kaikki's preamble without its grammar and etymology)
+            return {**node, "content": content if content is not None else ""}
+    return node
+
+
+_BLOCK_TAGS = {"ul", "ol", "li", "div", "p", "table", "details"}
+
+
+def _line(node) -> str:
+    """The text of a line of structured content, its line breaks as spaces (KRDICT's dialogues)."""
+    if isinstance(node, (str, int, float)):
+        return str(node)
+    if isinstance(node, list):
+        return "".join(_line(n) for n in node)
+    if isinstance(node, dict):
+        return " " if node.get("tag") == "br" else "" if node.get("tag") in ("rt", "rp") else _line(node.get("content"))
+    return ""
+
+
+def _box_examples(box: dict) -> list[dict]:
+    """The examples of a box that doesn't mark them one by one: a line each (JMdict's and KRDICT's <li>). A line in
+    another language than the one before translates it (JMdict's English line under its Japanese one), and phrases
+    written on one line between " · " are an example each (KRDICT's)."""
+    examples: list[dict] = []
+
+    def add(text: str, lang: str):
+        text = " ".join(text.split())
+        if not text:
+            return
+        last = examples[-1] if examples else None
+        if last and lang and last["lang"] and lang != last["lang"] and "translation" not in last:
+            last["translation"] = text
+            return
+        examples.extend({"text": part.strip(), "lang": lang} for part in text.split(" · ") if part.strip())
+
+    def walk(node, lang: str):
+        if isinstance(node, list):
+            for n in node:
+                walk(n, lang)
+        elif isinstance(node, (str, int, float)):
+            add(str(node), lang)
+        elif isinstance(node, dict) and node.get("tag") != "summary":  # "Examples 10", "例文"
+            lang = _primary(node.get("lang")) or lang
+            content = node.get("content")
+            children = content if isinstance(content, list) else [content]
+            if node.get("tag") == "li" or not any(isinstance(c, dict) and c.get("tag") in _BLOCK_TAGS for c in children):
+                add(_line(content), lang)
+            else:
+                walk(content, lang)
+
+    walk(box.get("content"), _primary(box.get("lang")))
+    return [{k: v for k, v in x.items() if k != "lang"} for x in examples]
+
+
+def _empty(content) -> bool:
+    """Whether structured content shows nothing: none, or only blank text."""
+    if content is None or isinstance(content, (str, int, float)):
+        return content is None or not str(content).strip()
+    if isinstance(content, list):
+        return all(_empty(n) for n in content)
+    return False
+
+
+def _primary(lang) -> str:
+    """The language of a "lang" attribute, without its script or region: zh-Hant is zh."""
+    return lang.split("-")[0].lower() if isinstance(lang, str) else ""
+
+
+_INLINE_TAGS = {"span", "a", "ruby", "b", "i", "em", "strong", "small", "sup", "sub", "u", "s"}
+
+
+def _in_sentence(nodes) -> bool:
+    """Whether nodes are the words of a sentence: some of its text is among them, loose or in an inline tag without a
+    language of its own (CC-CEDICT's "abbr. for B型超聲" and "CL: 座", their Chinese marked with its language). Their
+    languages are then the sentence's."""
+    if not isinstance(nodes, list):
+        return False
+    return any((isinstance(n, (str, int, float)) and str(n).strip())
+               or (isinstance(n, dict) and n.get("tag") in _INLINE_TAGS and not n.get("lang") and plain_text(n).strip())
+               for n in nodes)
+
+
+def _lang_of(node: dict, lang: str, in_sentence: bool) -> str:
+    return lang if in_sentence and lang else _primary(node.get("lang")) or lang
+
+
+def _texts(node, lang: str, found: list, in_sentence: bool = False) -> list:
+    """(language, text) of each text of structured content, the language of its nearest "lang" ("" without any)."""
+    if isinstance(node, (str, int, float)):
+        if str(node).strip():
+            found.append((lang, str(node)))
+    elif isinstance(node, list):
+        for n in node:
+            _texts(n, lang, found, in_sentence or _in_sentence(node))
+    elif isinstance(node, dict) and node.get("tag") not in ("rt", "rp"):
+        _texts(node.get("content"), _lang_of(node, lang, in_sentence), found, in_sentence)
+    return found
+
+
+# A language holding less of an entry's text is a few marked words, not a part of its own (Genshin's English name,
+# Jitendex's "See also"). A Chinese, Japanese or Korean character says about as much as three Latin letters.
+SMALL_PART = 0.15
+
+
+def _weight(text: str) -> int:
+    return sum(3 if ord(c) >= 0x2E80 else 1 for c in text if not c.isspace())
+
+
+def _only(node, lang: str, keep, in_sentence: bool = False) -> tuple:
+    """(the part of `node` in a language `keep` takes, whether it shows something: a text, an image, a line break)."""
+    if isinstance(node, (str, int, float)):
+        if not str(node).strip():
+            return node, False
+        return (node, True) if keep(lang) else (None, False)
+    if isinstance(node, list):
+        out, shows = [], False
+        for n in node:
+            kept, shown = _only(n, lang, keep, in_sentence or _in_sentence(node))
+            if kept is not None:
+                out.append(kept)
+                shows |= shown
+        return out, shows
+    if isinstance(node, dict):
+        lang = _lang_of(node, lang, in_sentence)
+        if "content" not in node:  # an image, a line break
+            return (node, True) if keep(lang) else (None, False)
+        content, shows = _only(node["content"], lang, keep, in_sentence)
+        return ({**node, "content": content}, True) if shows else (None, False)
+    return node, False
+
+
+def _by_language(content) -> list[tuple[str, object]]:
+    """[(language, content)]: the parts of structured content in each language, when all its texts tell their
+    language and there are several (words.hk's Cantonese explanations and English translations). Else the content as
+    it is, without a language: a "lang" over a whole entry can be wrong (CC-CEDICT's "zh" over its English
+    definitions), and a few marked words don't make a part (Jitendex's "See also", Genshin's English name)."""
+    found = _texts(content, "", [])
+    weights: dict[str, int] = {}
+    for lang, text in found:
+        weights[lang] = weights.get(lang, 0) + _weight(text)
+    languages = list(weights)
+    if len(languages) < 2 or "" in languages or min(weights.values()) < SMALL_PART * sum(weights.values()):
+        return [("", content)]
+    # an image or a line break outside every language goes with the first part
+    keep = lambda wanted: lambda lang: lang == wanted or (not lang and wanted == languages[0])
+    return [(language, _only(content, "", keep(language))[0]) for language in languages]
+
+
 def _without_headword(node, expression: str):
-    """Structured content without its "【除非】" line: the popup already shows the word. A different headword
-    (the simplified form 这 of 這) is kept."""
+    """Structured content without its "【除非】" line (its reading aside: words.hk's 【你好 nei5 hou2】): the popup
+    already shows the word. A different headword (the simplified form 这 of 這) is kept."""
     if isinstance(node, list):
         return [_without_headword(n, expression) for n in node
-                if not (isinstance(n, dict) and node_text(n).strip() == f"【{expression}】")]
+                if not (isinstance(n, dict) and plain_text(n).strip() == f"【{expression}】")]
     if isinstance(node, dict) and "content" in node:
         return {**node, "content": _without_headword(node["content"], expression)}
     return node

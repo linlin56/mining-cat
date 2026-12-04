@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.4.1 (2026-12-04)
+
+### Added
 - **Releases announced on Discord.** Each new version is now posted on Discord with its notes, as soon as it is published.
 
 ### Changed

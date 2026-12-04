@@ -1,10 +1,11 @@
 """The job the converter page runs (one at a time), and the server's state."""
+
 import threading
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import Callable
 
 from miningcat.application.converter.jobs import Job, run_job
 from miningcat.application.game_ocr.capture_process import GameCaptureProcess
@@ -29,7 +30,7 @@ class UpdateStatus(StrEnum):
     NONE = ""
     UPDATING = "updating"
     RESTARTING = "restarting"
-    FAILED = "failed"                  # the code didn't move: told once
+    FAILED = "failed"  # the code didn't move: told once
 
     @property
     def busy(self) -> bool:

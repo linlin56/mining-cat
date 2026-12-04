@@ -1,4 +1,5 @@
 """Audio and subtitle tracks of video files, with ffmpeg."""
+
 import subprocess
 from pathlib import Path
 
@@ -24,13 +25,7 @@ def extract_audio(video_file: Path, output_dir: Path, audio_track: int | None = 
     delay_ms = round(audio_delay(video_file, track) * 1000)
     if delay_ms > 0:
         output_kwargs["af"] = f"adelay={delay_ms}:all=1"
-    (
-        ffmpeg
-        .input(str(video_file))
-        .output(str(audio_path), **output_kwargs)
-        .overwrite_output()
-        .run(quiet=True)
-    )
+    (ffmpeg.input(str(video_file)).output(str(audio_path), **output_kwargs).overwrite_output().run(quiet=True))
     return audio_path
 
 
@@ -60,13 +55,15 @@ def list_audio_tracks(video_file: Path) -> list[dict]:
     tracks = []
     for i, stream in enumerate(s for s in probe.get("streams", []) if s.get("codec_type") == "audio"):
         tags = stream.get("tags", {})
-        tracks.append({
-            "index": i,
-            "language": tags.get("language", ""),
-            "title": tags.get("title", ""),
-            "channels": stream.get("channels"),
-            "codec": stream.get("codec_name"),
-        })
+        tracks.append(
+            {
+                "index": i,
+                "language": tags.get("language", ""),
+                "title": tags.get("title", ""),
+                "channels": stream.get("channels"),
+                "codec": stream.get("codec_name"),
+            }
+        )
     return tracks
 
 
@@ -78,10 +75,10 @@ def find_platform_subtitles(directory: Path, video_stem: str) -> list[Path]:
 
 # Tag identifying a sidecar subtitle file, e.g. "video.zh-Hant.srt" with stem "video" -> "zh-Hant".
 def sidecar_tag(srt_file: Path, video_stem: str) -> str:
-    return srt_file.stem[len(video_stem) + 1:]
+    return srt_file.stem[len(video_stem) + 1 :]
 
 
-# Extracts every text-based subtitle stream muxed into the video container itself, e.g. a local .mkv/.mp4 that carries one or more subtitle tracks. 
+# Extracts every text-based subtitle stream muxed into the video container itself, e.g. a local .mkv/.mp4 that carries one or more subtitle tracks.
 # Streams that can't be converted to SRT are skipped.
 # Returns (path, tag) pairs, tag being the stream's title/language tag if present (falls back to "Track N").
 def extract_embedded_subtitles(video_file: Path, output_dir: Path) -> list[tuple[Path, str]]:
@@ -99,7 +96,8 @@ def extract_embedded_subtitles(video_file: Path, output_dir: Path) -> list[tuple
         srt_path = output_dir / f"{video_file.stem}_embedded_{i}.srt"
         result = subprocess.run(
             ["ffmpeg", "-y", "-i", str(video_file), "-map", f"0:s:{i}", str(srt_path)],
-            capture_output=True, check=False,
+            capture_output=True,
+            check=False,
         )
         if result.returncode != 0 or not srt_path.exists() or srt_path.stat().st_size == 0:
             continue
@@ -120,8 +118,11 @@ def source_subtitle_labels(video_file: Path) -> list[str]:
     except ffmpeg.Error:
         return []
     streams = [s for s in probe.get("streams", []) if s.get("codec_type") == "subtitle"]
-    return [(s.get("tags") or {}).get("title") or (s.get("tags") or {}).get("language") or f"Track {i}"
-            for i, s in enumerate(streams) if s.get("codec_name") in TEXT_SUBTITLE_CODECS]
+    return [
+        (s.get("tags") or {}).get("title") or (s.get("tags") or {}).get("language") or f"Track {i}"
+        for i, s in enumerate(streams)
+        if s.get("codec_name") in TEXT_SUBTITLE_CODECS
+    ]
 
 
 def source_subtitles(video_file: Path, scratch_dir: Path) -> list[tuple[Path, str]]:

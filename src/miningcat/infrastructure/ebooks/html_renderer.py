@@ -1,5 +1,6 @@
 """Chapters of ebooks rendered to clean HTML fragments: the publisher's scripts, styles and unknown tags are
 dropped, links and images rewritten for the reader."""
+
 import posixpath
 import re
 from urllib.parse import quote, unquote, urlsplit
@@ -7,6 +8,7 @@ from urllib.parse import quote, unquote, urlsplit
 from lxml import etree
 from lxml import html as lxml_html
 
+# fmt: off
 _KEEP_TAGS = {
     "p", "div", "span", "br", "hr", "h1", "h2", "h3", "h4", "h5", "h6",
     "em", "strong", "b", "i", "u", "s", "sub", "sup", "small", "big", "mark",
@@ -15,15 +17,20 @@ _KEEP_TAGS = {
     "section", "article", "aside", "header", "footer", "nav", "main", "pre", "code", "q", "cite",
     "abbr", "wbr", "svg", "image", "g",
 }
+# fmt: on
 
 # Removed with their content.
+# fmt: off
 _DROP_TAGS = {
     "script", "style", "head", "title", "link", "meta", "iframe", "object", "embed", "form",
     "input", "button", "select", "textarea", "audio", "video", "source", "track", "noscript", "canvas",
 }
+# fmt: on
 
+# fmt: off
 _KEEP_ATTRS = {"id", "href", "src", "alt", "title", "colspan", "rowspan", "width", "height",
                "viewbox", "preserveaspectratio", "lang", "dir", "type"}
+# fmt: on
 
 WHITESPACE = re.compile(r"\s+")
 
@@ -40,8 +47,8 @@ class RenderContext:
     def __init__(self, book_id: str, chapter_path: str, spine_index: dict[str, int], resources: set[str]):
         self.book_id = book_id
         self.chapter_path = chapter_path  # path of the chapter inside the EPUB ("" for TXT/HTML)
-        self.spine_index = spine_index    # EPUB path -> chapter number
-        self.resources = resources        # EPUB paths of extracted images
+        self.spine_index = spine_index  # EPUB path -> chapter number
+        self.resources = resources  # EPUB paths of extracted images
 
     def resolve(self, ref: str) -> tuple[str, str]:
         parts = urlsplit(ref)
@@ -208,6 +215,6 @@ def render_document(data: bytes, ctx: RenderContext) -> tuple[str, int, str]:
     fragment = etree.tostring(container, method="html", encoding="unicode")
     fragment = re.sub(r'\sxmlns(:\w+)?="[^"]*"', "", fragment)
     # strip the wrapping <div>...</div>
-    inner = fragment[fragment.index(">") + 1: fragment.rindex("</div>")]
+    inner = fragment[fragment.index(">") + 1 : fragment.rindex("</div>")]
     text = "".join(container.itertext())
     return inner.strip(), count_chars(container), WHITESPACE.sub(" ", text)[:5000]

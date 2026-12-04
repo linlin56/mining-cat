@@ -15,7 +15,10 @@ def test_text_similarity_completely_different_strings():
 
 def test_text_similarity_minor_variation_above_threshold():
     # A single-character OCR misread should still be considered "the same line".
-    assert text_similarity.text_similarity("Bonjour tout le monde", "Bonjour tout le mondc") >= text_similarity.TEXT_SIMILARITY_THRESHOLD
+    assert (
+        text_similarity.text_similarity("Bonjour tout le monde", "Bonjour tout le mondc")
+        >= text_similarity.TEXT_SIMILARITY_THRESHOLD
+    )
 
 
 # frames_are_similar

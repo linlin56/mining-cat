@@ -5,6 +5,7 @@ from miningcat.domain.audiobook.source_mode import AudioSourceMode
 
 # --- Chapter dataclass ---
 
+
 def test_chapter_duration():
     ch = Chapter(1, "Intro", 10.0, 70.0)
     assert ch.duration == 60.0
@@ -32,6 +33,7 @@ def test_chapter_slug_replaces_spaces():
 
 # --- format_timestamp ---
 
+
 def test_seconds_to_hhmmss_zero():
     assert format_timestamp(0) == "00:00:00.000"
 
@@ -41,6 +43,7 @@ def test_seconds_to_hhmmss_complex():
 
 
 # --- AudioSourceMode ---
+
 
 def test_one_file_is_one_chapter():
     assert AudioSourceMode.of([Path("audio.mp3")]) is AudioSourceMode.SINGLE_AUDIO

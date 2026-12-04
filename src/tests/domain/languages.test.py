@@ -10,66 +10,86 @@ MANDARIN_PATTERN = re.compile(Language.MANDARIN_TW.profile.vocab_annotation_patt
 JAPANESE_PATTERN = re.compile(Language.JAPANESE.profile.vocab_annotation_pattern)
 CANTONESE_PATTERN = re.compile(Language.CANTONESE_HK.profile.vocab_annotation_pattern)
 
-@pytest.mark.parametrize("text,expected", [
-    ("學習[1]很重要", "學習很重要"),
-    ("一[12]二[345]三", "一二三"),
-    ("沒有標記", "沒有標記"),
-    ("[1]開頭", "開頭"),
-    ("結尾[99]", "結尾"),
-])
+
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("學習[1]很重要", "學習很重要"),
+        ("一[12]二[345]三", "一二三"),
+        ("沒有標記", "沒有標記"),
+        ("[1]開頭", "開頭"),
+        ("結尾[99]", "結尾"),
+    ],
+)
 def test_mandarin_vocab_annotation_pattern(text, expected):
     assert MANDARIN_PATTERN.sub("", text) == expected
 
 
-@pytest.mark.parametrize("text", [
-    "学习很重要",       # no annotation
-    "[abc]",           # letters, not digits - should NOT match
-    "[ 1]",            # space before digit - should NOT match
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "学习很重要",  # no annotation
+        "[abc]",  # letters, not digits - should NOT match
+        "[ 1]",  # space before digit - should NOT match
+    ],
+)
 def test_mandarin_vocab_annotation_no_false_positives(text):
     assert MANDARIN_PATTERN.sub("", text) == text
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("學習[1]好緊要", "學習好緊要"),
-    ("一[12]二[345]三", "一二三"),
-    ("冇標記", "冇標記"),
-    ("[1]開頭", "開頭"),
-    ("結尾[99]", "結尾"),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("學習[1]好緊要", "學習好緊要"),
+        ("一[12]二[345]三", "一二三"),
+        ("冇標記", "冇標記"),
+        ("[1]開頭", "開頭"),
+        ("結尾[99]", "結尾"),
+    ],
+)
 def test_cantonese_vocab_annotation_pattern(text, expected):
     assert CANTONESE_PATTERN.sub("", text) == expected
 
 
-@pytest.mark.parametrize("text", [
-    "學習好緊要",       # no annotation
-    "[abc]",           # letters, not digits - should NOT match
-    "[ 1]",            # space before digit - should NOT match
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "學習好緊要",  # no annotation
+        "[abc]",  # letters, not digits - should NOT match
+        "[ 1]",  # space before digit - should NOT match
+    ],
+)
 def test_cantonese_vocab_annotation_no_false_positives(text):
     assert CANTONESE_PATTERN.sub("", text) == text
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("本文［＃「」は二重山括弧に変える］終わり", "本文終わり"),
-    ("始め［＃ここから太字］本文［＃ここで太字終わり］", "始め本文"),
-    ("アノテーションなし", "アノテーションなし"),
-    ("［＃改ページ］", ""),
-])
+@pytest.mark.parametrize(
+    "text,expected",
+    [
+        ("本文［＃「」は二重山括弧に変える］終わり", "本文終わり"),
+        ("始め［＃ここから太字］本文［＃ここで太字終わり］", "始め本文"),
+        ("アノテーションなし", "アノテーションなし"),
+        ("［＃改ページ］", ""),
+    ],
+)
 def test_japanese_vocab_annotation_pattern(text, expected):
     assert JAPANESE_PATTERN.sub("", text) == expected
 
 
-@pytest.mark.parametrize("text", [
-    "[＃半角bracket]",    # opening bracket is ASCII - should NOT match
-    "［＃",               # unclosed - should NOT match (no closing ］)
-    "普通のテキスト",
-])
+@pytest.mark.parametrize(
+    "text",
+    [
+        "[＃半角bracket]",  # opening bracket is ASCII - should NOT match
+        "［＃",  # unclosed - should NOT match (no closing ］)
+        "普通のテキスト",
+    ],
+)
 def test_japanese_vocab_annotation_no_false_positives(text):
     assert JAPANESE_PATTERN.sub("", text) == text
 
 
 # iso639_2 used for subtitles in mp4
+
 
 def test_iso639_2_values():
     assert Language.MANDARIN_TW.profile.iso639_2 == "zho"
@@ -90,6 +110,7 @@ def test_iso639_2_values():
 
 
 # from_id / from_label / ids / all_labels
+
 
 def test_from_id_case_insensitive():
     assert Language.from_id("japanese") is Language.JAPANESE
@@ -149,13 +170,18 @@ def test_all_labels():
 
 # LanguageProfile: built with LanguageProfileBuilder, one per Language
 
+
 def test_builder_defaults():
     from miningcat.domain.languages import WordSegmentation
     from miningcat.domain.languages.profile_builder import LanguageProfileBuilder
     from miningcat.domain.text import scripts
 
-    profile = (LanguageProfileBuilder("Test").codes(key="xx", whisper="xx", iso639_2="xxx")
-               .ocr(apple="xx-XX", easyocr="xx").build())
+    profile = (
+        LanguageProfileBuilder("Test")
+        .codes(key="xx", whisper="xx", iso639_2="xxx")
+        .ocr(apple="xx-XX", easyocr="xx")
+        .build()
+    )
     assert profile.tag == "xx-XX"  # the Apple OCR code, when no tag is given
     assert profile.youtube_caption_codes == ("xx",)
     assert profile.ocr_script is scripts.LATIN_LETTER
@@ -189,18 +215,21 @@ def test_variants_of_a_study_language():
     assert Language.for_tag("nan-Hant") is Language.TAIGI
 
 
-@pytest.mark.parametrize("tag,expected", [
-    ("zh-Hant", Language.MANDARIN_TW),
-    ("zh-Hans", Language.MANDARIN_CN),
-    ("zh-CN-x-hans", Language.MANDARIN_CN),
-    ("yue-Hant", Language.CANTONESE_HK),
-    ("ja", Language.JAPANESE),
-    ("en-GB", Language.ENGLISH_UK),
-    ("en", Language.ENGLISH_US),
-    ("ru", Language.RUSSIAN),
-    ("ar", None),
-    ("", None),
-])
+@pytest.mark.parametrize(
+    "tag,expected",
+    [
+        ("zh-Hant", Language.MANDARIN_TW),
+        ("zh-Hans", Language.MANDARIN_CN),
+        ("zh-CN-x-hans", Language.MANDARIN_CN),
+        ("yue-Hant", Language.CANTONESE_HK),
+        ("ja", Language.JAPANESE),
+        ("en-GB", Language.ENGLISH_UK),
+        ("en", Language.ENGLISH_US),
+        ("ru", Language.RUSSIAN),
+        ("ar", None),
+        ("", None),
+    ],
+)
 def test_language_for_tag(tag, expected):
     assert Language.for_tag(tag) is expected
 

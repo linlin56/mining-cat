@@ -1,6 +1,7 @@
 """The e-reader's door: the same Flask app, also served on 0.0.0.0:<port> while Settings › E-reader allows it. Its
 requests are marked in their WSGI environ (no HTTP header can set that key), and security.guard only lets the
 e-reader's routes through them, with the token. The app itself stays on 127.0.0.1."""
+
 import socket
 import threading
 

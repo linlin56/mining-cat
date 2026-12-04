@@ -1,4 +1,5 @@
 """Errors shown to the user in a dialog: {"title", "error"} with an HTTP status."""
+
 from flask import Flask, jsonify
 
 from miningcat.application.converter.errors import ConverterError

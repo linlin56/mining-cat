@@ -1,7 +1,7 @@
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 from PIL import Image
 
@@ -23,7 +23,9 @@ CHINESE = ("zh", "yue")
 
 # Opens the backend saved in `settings` (the window backend of the current OS, or the webcams) on the window / camera saved
 # there, without asking the user again. The backend state is saved back right away: Wayland portal restore tokens are single-use.
-def open_saved_window(settings: GameOcrSettings, save: Callable[[GameOcrSettings], None] = GameOcrSettings.save) -> CaptureBackend:
+def open_saved_window(
+    settings: GameOcrSettings, save: Callable[[GameOcrSettings], None] = GameOcrSettings.save
+) -> CaptureBackend:
     if not settings.has_window or capture.source_info(settings.backend) is None:
         raise CaptureError("No window selected yet: select the game window first.")
     backend = capture.create_source(settings.backend)
@@ -45,7 +47,9 @@ def crop_region(image: Image.Image, region: Region | None) -> Image.Image:
 
 
 # Returns (screenshot, text crop): the screenshot area of the frame, and the text area inside it.
-def crop_areas(frame: Image.Image, screenshot_region: Region | None, text_region: Region | None) -> tuple[Image.Image, Image.Image]:
+def crop_areas(
+    frame: Image.Image, screenshot_region: Region | None, text_region: Region | None
+) -> tuple[Image.Image, Image.Image]:
     screenshot = crop_region(frame, screenshot_region)
     return screenshot, crop_region(screenshot, text_region)
 
@@ -61,8 +65,11 @@ def join_lines(text: str, language: Language) -> str:
 # `changed_at`: when the area read last began to change (`clock` time), i.e. when its text appeared: its voice starts then.
 # It's the poll before the one that saw the change: the text can have appeared right after it, a whole interval earlier.
 class ChangeDetector:
-    def __init__(self, similar: Callable[[Image.Image, Image.Image], bool] = frames_are_similar,
-                 clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        similar: Callable[[Image.Image, Image.Image], bool] = frames_are_similar,
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self._similar = similar
         self._clock = clock
         self._last_seen: Image.Image | None = None
@@ -117,6 +124,7 @@ class GameOcrSession:
         if engine is None:
             from miningcat.application import user_preferences
             from miningcat.infrastructure.ocr.engine import OcrEngine
+
             engine = OcrEngine(language, preferred=user_preferences.ocr_engine())
         self._engine = engine
         self._detector = ChangeDetector()
@@ -174,15 +182,21 @@ class GameOcrSession:
     # The blocks of text of a screenshot's text area (or of `region` of it), as read, where they were read (layout.to_json(), fractions of the
     # screenshot). The lines of a Chinese text have their colours too ("bg", "fg").
     def read_blocks(self, screenshot: Image.Image, region: Region | None = None) -> list[dict]:
-        x, y, w, h = region_to_pixels(region or self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
-        lines = [layout.Line(text, x + lx, y + ly, lw, lh)
-                 for text, lx, ly, lw, lh in self._engine.read_lines(screenshot.crop((x, y, x + w, y + h)))]
+        x, y, w, h = region_to_pixels(
+            region or self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height
+        )
+        lines = [
+            layout.Line(text, x + lx, y + ly, lw, lh)
+            for text, lx, ly, lw, lh in self._engine.read_lines(screenshot.crop((x, y, x + w, y + h)))
+        ]
         blocks = [b for b in layout.group_lines(lines) if is_plausible_text(layout.block_text(b, True), self._language)]
         data = layout.to_json(blocks, screenshot.width, screenshot.height, is_no_space(self._language.profile.key))
         if self.is_chinese:
             for block, described in zip(blocks, data):
                 for line, described_line in zip(block.lines, described["lines"]):
-                    described_line["bg"], described_line["fg"] = line_colours(screenshot, (line.x, line.y, line.w, line.h))
+                    described_line["bg"], described_line["fg"] = line_colours(
+                        screenshot, (line.x, line.y, line.w, line.h)
+                    )
         return data
 
     # Where the blocks' texts are in the text crop (pixels), with a margin for the characters that may follow.
@@ -195,8 +209,12 @@ class GameOcrSession:
                 left, top = bx * screenshot.width - x, by * screenshot.height - y
                 width, height = bw * screenshot.width, bh * screenshot.height
                 margin = 2 * min(width, height)
-                box = (max(0, round(left - margin)), max(0, round(top - margin / 4)),
-                       min(w, round(left + width + margin)), min(h, round(top + height + margin / 4)))
+                box = (
+                    max(0, round(left - margin)),
+                    max(0, round(top - margin / 4)),
+                    min(w, round(left + width + margin)),
+                    min(h, round(top + height + margin / 4)),
+                )
                 if box[2] > box[0] and box[3] > box[1]:
                     boxes.append(box)
         return boxes
@@ -213,6 +231,7 @@ class GameOcrSession:
                     return convert_text(text, self._convert_source, self._convert_target)
                 return convert_chinese(text, self._language.profile.key, target)
         elif self._convert_source is not None:
+
             def convert(text: str) -> str:
                 return convert_text(text, self._convert_source, self._convert_target)
         else:
@@ -226,7 +245,7 @@ class GameOcrSession:
         same_length = len(whole) == sum(map(len, texts)) and is_no_space(self._language.profile.key)
         lines, start = [], 0
         for line, text in zip(block["lines"], texts):
-            converted = whole[start:start + len(text)] if same_length else convert(text)
+            converted = whole[start : start + len(text)] if same_length else convert(text)
             start += len(text)
             lines.append({**line, "text": converted, "converted": self.is_chinese and converted != text})
         separator = "" if is_no_space(self._language.profile.key) else " "
@@ -283,5 +302,8 @@ class GameOcrSession:
         if reading == last:
             return True
         return near_duplicates and segment_builder.lines_are_near_duplicate(
-            last, reading, segment_builder.NEAR_DUPLICATE_MAX_EDITS, is_contiguous=False,
+            last,
+            reading,
+            segment_builder.NEAR_DUPLICATE_MAX_EDITS,
+            is_contiguous=False,
         )

@@ -1,13 +1,14 @@
 """Tools of the card creator: readings of a sentence's words, word recordings, sentence audio and translation; and
 the scripts of Chinese and Taigi, for the Clipboard page."""
+
 import base64
 
 from flask import Blueprint, jsonify, request
 
 from miningcat.application import elevenlabs
 from miningcat.application.mining import sentence_readings, sentence_tts, translation, word_audio
-from miningcat.domain.text import taigi
 from miningcat.domain.languages import TWO_SCRIPT_LANGUAGES
+from miningcat.domain.text import taigi
 from miningcat.domain.text.chinese_script import chinese_main_script
 from miningcat.domain.text.script_conversion import ConversionError, convert_chinese, sample
 from miningcat.interfaces.web.errors import UserError
@@ -20,7 +21,9 @@ bp = Blueprint("sentence_tools", __name__)
 def api_sentence_readings():
     body = json_body()
     sentence = str(body.get("sentence") or "")[:5000]
-    return jsonify(sentence_readings.annotate(study_language(body.get("language")), sentence, str(body.get("reading") or "")))
+    return jsonify(
+        sentence_readings.annotate(study_language(body.get("language")), sentence, str(body.get("reading") or ""))
+    )
 
 
 # A Taigi text written in Hanji, Tâi-lô or POJ (from any of them, or a mix): the Clipboard page's "Write in".
@@ -55,8 +58,9 @@ def api_chinese_convert():
         except ConversionError as exc:
             raise UserError("Error", str(exc))
     source = chinese_main_script(sample(text))
-    return jsonify(text=converted, script=source if converted == text else chinese_main_script(sample(converted)),
-                   source=source)
+    return jsonify(
+        text=converted, script=source if converted == text else chinese_main_script(sample(converted)), source=source
+    )
 
 
 @bp.get("/api/dict/audio")
@@ -122,16 +126,23 @@ def api_tts_elevenlabs_account():
 def api_tts():
     body = json_body()
     try:
-        speech = sentence_tts.synthesize(study_language(body.get("language")), str(body.get("text") or ""), str(body.get("voice") or ""))
+        speech = sentence_tts.synthesize(
+            study_language(body.get("language")), str(body.get("text") or ""), str(body.get("voice") or "")
+        )
     except sentence_tts.TtsError as exc:
         raise UserError("Text-to-speech", str(exc))
-    return jsonify(data="data:audio/mpeg;base64," + base64.b64encode(speech.audio).decode("ascii"), name="sentence.mp3",
-                   notice=speech.notice)
+    return jsonify(
+        data="data:audio/mpeg;base64," + base64.b64encode(speech.audio).decode("ascii"),
+        name="sentence.mp3",
+        notice=speech.notice,
+    )
 
 
 @bp.get("/api/translate/languages")
 def api_translate_languages():
-    return jsonify(languages=translation.targets(), chosen=translation.target_language(), model=translation.model_label())
+    return jsonify(
+        languages=translation.targets(), chosen=translation.target_language(), model=translation.model_label()
+    )
 
 
 @bp.post("/api/translate")

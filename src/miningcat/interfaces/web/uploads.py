@@ -1,5 +1,6 @@
 """Files picked in the browser: a browser can't give a file's path, so they're uploaded to sources/.staging/, then the
 pipeline copies them where it needs them. The page refers to files by their path under the project's root."""
+
 import shutil
 from pathlib import Path
 

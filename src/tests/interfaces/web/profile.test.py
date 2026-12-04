@@ -37,7 +37,7 @@ def test_pages_ask_for_a_language_first(client):
 
     assert choose(client, "zh").get_json()["current"]["name"] == "Mandarin"
     page = client.get("/converter/")
-    assert page.status_code == 200 and "Mandarin".encode() in page.data
+    assert page.status_code == 200 and b"Mandarin" in page.data
 
 
 def test_unknown_language_is_refused(client):
@@ -100,6 +100,7 @@ def test_cards_are_listed_per_language(client):
 def add_dictionary(language, *, terms=0, meta=0):
     from miningcat.infrastructure.persistence.database import database
     from miningcat.infrastructure.persistence.dictionary_repository import DictionaryRepository
+
     with database.session() as conn:
         repository = DictionaryRepository(conn)
         dict_id = repository.add(title=f"{language} {terms} {meta}", revision="1", language=language, meta_count=meta)
@@ -145,11 +146,19 @@ def test_guided_setup_closed_doesnt_open_again_for_that_language(client):
 
 def test_what_the_popup_and_the_cards_show_of_a_dictionary(client):
     from miningcat.application.mining import dictionaries
+
     add_dictionary("yue", terms=10)
     [d] = [d for d in client.get("/api/dict").get_json()["dictionaries"] if d["language"] == "yue"]
-    assert d["display"] == {"popup": ["translations", "monolingual", "examples", "forms", "notes", "source"], "card": None}
+    assert d["display"] == {
+        "popup": ["translations", "monolingual", "examples", "forms", "notes", "source"],
+        "card": None,
+    }
 
-    res = client.post(f"/api/dict/{d['id']}/display", json={"popup": ["source", "translations"], "card": ["examples"]}, headers=HEADERS)
+    res = client.post(
+        f"/api/dict/{d['id']}/display",
+        json={"popup": ["source", "translations"], "card": ["examples"]},
+        headers=HEADERS,
+    )
     assert res.get_json()["display"] == {"popup": ["translations", "source"], "card": ["examples"]}
     client.post(f"/api/dict/{d['id']}/display", json={"card": []}, headers=HEADERS)
     assert dictionaries.display(d["id"]) == {"popup": ["translations", "source"], "card": []}

@@ -1,6 +1,6 @@
 import json
 from dataclasses import dataclass, field
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 from miningcat.domain.text.hangul import assemble, disassemble
@@ -13,9 +13,9 @@ MAX_RESULTS = 2000
 
 @dataclass(frozen=True)
 class Rule:
-    kind: str          # suffix, prefix or whole
-    source: str        # inflected part
-    target: str        # deinflected part
+    kind: str  # suffix, prefix or whole
+    source: str  # inflected part
+    target: str  # deinflected part
     conditions_in: int
     conditions_out: int
 
@@ -42,14 +42,17 @@ class LanguageTransformer:
         self._postprocess = postprocess
         self._condition_flags = self._build_condition_flags(descriptor["conditions"])
         self._pos_flags = {
-            name: flags for name, flags in self._condition_flags.items()
+            name: flags
+            for name, flags in self._condition_flags.items()
             if descriptor["conditions"][name].get("isDictionaryForm")
         }
         self.transforms: list[Transform] = []
         for transform_id, transform in descriptor["transforms"].items():
             rules = [
                 Rule(
-                    kind=r["kind"], source=r["from"], target=r["to"],
+                    kind=r["kind"],
+                    source=r["from"],
+                    target=r["to"],
                     conditions_in=self._flags(r["conditionsIn"]),
                     conditions_out=self._flags(r["conditionsOut"]),
                 )
@@ -136,7 +139,7 @@ class LanguageTransformer:
                 elif rule.kind == "prefix":
                     if not current.text.startswith(rule.source):
                         continue
-                    new_text = rule.target + current.text[len(rule.source):]
+                    new_text = rule.target + current.text[len(rule.source) :]
                 else:
                     if current.text != rule.source:
                         continue
@@ -151,12 +154,11 @@ class LanguageTransformer:
     def describe(self, trace: tuple[str, ...]) -> list[dict]:
         by_id = {t.id: t for t in self.transforms}
         return [
-            {"name": by_id[t].name, "description": by_id[t].description} if t in by_id else {"name": t}
-            for t in trace
+            {"name": by_id[t].name, "description": by_id[t].description} if t in by_id else {"name": t} for t in trace
         ]
 
 
-@lru_cache(maxsize=None)
+@cache
 def transformer_for(language: str) -> LanguageTransformer | None:
     path = TRANSFORMS_DIR / f"{language}.json"
     if not path.exists():

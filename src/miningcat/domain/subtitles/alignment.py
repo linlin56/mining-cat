@@ -3,6 +3,7 @@ moments (the same people speak), whatever they say. Only the start times are com
 
 The timing found maps the track's times to the video's: video = scale × track + offset. The scale corrects a
 track made for another frame rate (a 25 fps PAL release against a 23.976 fps Blu-ray)."""
+
 from bisect import bisect_left
 from collections import Counter
 from dataclasses import dataclass
@@ -11,17 +12,17 @@ from statistics import median
 # 1, then the usual frame-rate conversions, both ways
 SCALES = (1.0, 25 / (24000 / 1001), (24000 / 1001) / 25, 25 / 24, 24 / 25, 24 / (24000 / 1001), (24000 / 1001) / 24)
 MAX_OFFSET_S = 600
-TOLERANCE_S = 0.25   # a line starts "at the same time" as the reference's within this
+TOLERANCE_S = 0.25  # a line starts "at the same time" as the reference's within this
 _BIN_S = 0.1
-_CANDIDATES = 12     # most common start differences tried, for each scale
-MIN_MATCHED = 0.3    # share of the lines that must find their reference line, else no alignment
+_CANDIDATES = 12  # most common start differences tried, for each scale
+MIN_MATCHED = 0.3  # share of the lines that must find their reference line, else no alignment
 
 
 @dataclass(frozen=True)
 class Timing:
     offset: float
     scale: float
-    matched: int     # lines starting with a reference line, once aligned
+    matched: int  # lines starting with a reference line, once aligned
     lines: int
 
 
@@ -47,8 +48,9 @@ def align(reference: list[float], starts: list[float]) -> Timing | None:
     best: tuple[int, float, float] | None = None
     for scale in SCALES:
         # the offset that makes most lines start together is among the most common start differences
-        bins = Counter(round((r - scale * t) / _BIN_S) for t in starts for r in reference
-                       if abs(r - scale * t) <= MAX_OFFSET_S)
+        bins = Counter(
+            round((r - scale * t) / _BIN_S) for t in starts for r in reference if abs(r - scale * t) <= MAX_OFFSET_S
+        )
         for b, _ in bins.most_common(_CANDIDATES):
             offset = b * _BIN_S
             pairs = _matches(reference, starts, scale, offset)

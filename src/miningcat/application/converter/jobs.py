@@ -1,4 +1,5 @@
 """The converter's jobs as the GUIs run them: each step in its own process, its output in the job's log."""
+
 from abc import ABC, abstractmethod
 from pathlib import Path
 
@@ -65,8 +66,11 @@ class AudiobookJob(Job):
 
     def run(self, listener: ProgressListener) -> None:
         request = self.request
-        copy_sources(request.audio_files if request.mode.needs_audio else [],
-                     request.ebook_files if request.mode.needs_ebook else [], listener.log)
+        copy_sources(
+            request.audio_files if request.mode.needs_audio else [],
+            request.ebook_files if request.mode.needs_ebook else [],
+            listener.log,
+        )
         for step in request.mode.steps:
             listener.status(step.label + "…", step.pct)
             listener.log(f"\n{step.label}\n")
@@ -109,8 +113,9 @@ class InstallJob(Job):
 def _latest_file(directory: Path, pattern: str, exclude: str | None = None) -> Path | None:
     if not directory.exists():
         return None
-    files = sorted((p for p in directory.glob(pattern) if not (exclude and p.match(exclude))),
-                   key=lambda p: p.stat().st_mtime)
+    files = sorted(
+        (p for p in directory.glob(pattern) if not (exclude and p.match(exclude))), key=lambda p: p.stat().st_mtime
+    )
     return files[-1] if files else None
 
 
@@ -119,9 +124,11 @@ def find_video_srt(directory: Path) -> Path | None:
     (always made, most complete) rather than the ones the platform gave; never the translated ones (in another
     language)."""
     transcribed = [f for f in (_latest_file(directory, "*_whisper.srt"), _latest_file(directory, "*_qwen.srt")) if f]
-    return (max(transcribed, key=lambda f: f.stat().st_mtime, default=None)
-            or _latest_file(directory, "*_ocr.srt")
-            or _latest_file(directory, "*.srt", exclude="*_translated_*.srt"))
+    return (
+        max(transcribed, key=lambda f: f.stat().st_mtime, default=None)
+        or _latest_file(directory, "*_ocr.srt")
+        or _latest_file(directory, "*.srt", exclude="*_translated_*.srt")
+    )
 
 
 class VideoJob(Job):
@@ -134,9 +141,15 @@ class VideoJob(Job):
 
     def command(self) -> list[str]:
         request = self.request
-        command = (CliCommand("video").option("--model", request.model_name).option("--language", request.language.id)
-                   .option("--file", request.video_path).option("--url", request.url)
-                   .option("--convert-to", request.convert_target).option("--audio-track", request.audio_track))
+        command = (
+            CliCommand("video")
+            .option("--model", request.model_name)
+            .option("--language", request.language.id)
+            .option("--file", request.video_path)
+            .option("--url", request.url)
+            .option("--convert-to", request.convert_target)
+            .option("--audio-track", request.audio_track)
+        )
         if request.second_subtitles:
             command.option("--second-subs", "main" if request.second_from is None else request.second_from)
         if request.use_ocr:

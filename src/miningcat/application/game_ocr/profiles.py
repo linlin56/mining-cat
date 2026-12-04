@@ -1,5 +1,6 @@
 """The profiles of the video game capture, one per game: what it captures (source, window, areas), how, and in which
 language. The one in use (GameOcrSettings.profile) follows its changes: GameOcrSettings.save() keeps it up to date."""
+
 import uuid
 
 from miningcat.application.game_ocr.settings import GameOcrSettings
@@ -17,8 +18,13 @@ def _load() -> dict[str, dict]:
     data = read_json(paths.game_profiles, {})
     if not isinstance(data, dict):
         return {}
-    return {key: profile for key, profile in data.items()
-            if isinstance(profile, dict) and isinstance(profile.get("name"), str) and isinstance(profile.get("settings"), dict)}
+    return {
+        key: profile
+        for key, profile in data.items()
+        if isinstance(profile, dict)
+        and isinstance(profile.get("name"), str)
+        and isinstance(profile.get("settings"), dict)
+    }
 
 
 def _get(profiles: dict[str, dict], profile_id: str) -> dict:

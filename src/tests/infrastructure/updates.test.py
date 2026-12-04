@@ -1,11 +1,12 @@
 import json
 import shutil
-from types import SimpleNamespace
 import subprocess
 import urllib.error
+from types import SimpleNamespace
 
 import pytest
 
+from miningcat.config.runtime import PYTHON
 from miningcat.infrastructure.speech import engine_install
 from miningcat.infrastructure.system import updates
 
@@ -49,8 +50,13 @@ def github(monkeypatch):
 @pytest.fixture
 def repos(tmp_path, monkeypatch, github):
     """MiningCat's repository (origin) and the user's clone of it, the project's root."""
-    for key, value in {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
-                       "GIT_COMMITTER_EMAIL": "t@t", "GIT_CONFIG_GLOBAL": str(tmp_path / "gitconfig")}.items():
+    for key, value in {
+        "GIT_AUTHOR_NAME": "t",
+        "GIT_AUTHOR_EMAIL": "t@t",
+        "GIT_COMMITTER_NAME": "t",
+        "GIT_COMMITTER_EMAIL": "t@t",
+        "GIT_CONFIG_GLOBAL": str(tmp_path / "gitconfig"),
+    }.items():
         monkeypatch.setenv(key, value)
     origin, clone = tmp_path / "origin", tmp_path / "clone"
     origin.mkdir()
@@ -91,9 +97,16 @@ def test_newer_passing_commits_are_offered_newest_first(repos, github):
     check = updates.check()
     assert check.available and check.target == github.passing
     assert check.commits == 2 and check.changes == ["add b.txt", "add a.txt"]
-    assert check.to_dict() == {"available": True, "current": check.current[:7], "target": github.passing[:7],
-                               "commits": 2, "changes": ["add b.txt", "add a.txt"], "off": "", "error": "",
-                               "release": False}
+    assert check.to_dict() == {
+        "available": True,
+        "current": check.current[:7],
+        "target": github.passing[:7],
+        "commits": 2,
+        "changes": ["add b.txt", "add a.txt"],
+        "off": "",
+        "error": "",
+        "release": False,
+    }
 
 
 def test_a_commit_whose_tests_did_not_pass_waits(repos, github):
@@ -151,15 +164,18 @@ def test_off_with_another_origin(repos, monkeypatch):
     assert "origin isn't" in updates.why_off()
 
 
-@pytest.mark.parametrize("url, expected", [
-    ("https://github.com/linlin56/mining-cat.git", True),
-    ("https://github.com/linlin56/mining-cat", True),
-    ("git@github.com:linlin56/mining-cat.git", True),
-    ("https://github.com/someone/mining-cat.git", False),
-    ("https://github.com/linlin56/mining-cat-fork.git", False),
-    ("https://evilgithub.com/linlin56/mining-cat", False),
-    ("https://example.com/github.com/linlin56/mining-cat", False),
-])
+@pytest.mark.parametrize(
+    "url, expected",
+    [
+        ("https://github.com/linlin56/mining-cat.git", True),
+        ("https://github.com/linlin56/mining-cat", True),
+        ("git@github.com:linlin56/mining-cat.git", True),
+        ("https://github.com/someone/mining-cat.git", False),
+        ("https://github.com/linlin56/mining-cat-fork.git", False),
+        ("https://evilgithub.com/linlin56/mining-cat", False),
+        ("https://example.com/github.com/linlin56/mining-cat", False),
+    ],
+)
 def test_is_repository(url, expected):
     assert IS_REPOSITORY(url) is expected
 
@@ -172,7 +188,7 @@ def test_update_fast_forwards_then_installs_with_the_new_code(repos, github, pro
     assert git(clone, "rev-parse", "HEAD") == github.passing
     assert result == updates.UpdateResult(commits=1, returncode=0)
     # What to install: the new process decides, with the new code
-    assert processes[0] == [[updates.PYTHON, "-m", "miningcat.infrastructure.system.updates", old]]
+    assert processes[0] == [[PYTHON, "-m", "miningcat.infrastructure.system.updates", old]]
 
 
 def test_update_moved_the_code_even_when_the_install_cannot_start(repos, github, monkeypatch):
@@ -272,7 +288,7 @@ def install_commands(changed):
 
 
 def pip_r(requirements):
-    return [updates.PYTHON, "-m", "pip", "install", "-r", str(updates.PROJECT_ROOT / requirements)]
+    return [PYTHON, "-m", "pip", "install", "-r", str(updates.PROJECT_ROOT / requirements)]
 
 
 def test_install_commands_of_miningcat_have_no_pytorch(engines, monkeypatch):
@@ -284,7 +300,7 @@ def test_install_commands_of_miningcat(engines, monkeypatch):
     monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: False)
     assert install_commands(set()) == []
     assert install_commands({"README.md", "src/miningcat/x.py"}) == []
-    expected = [pip_r("requirements.txt"), [updates.PYTHON, "-m", "pip", "install", "--no-deps", "owocr>=1.26.8"]]
+    expected = [pip_r("requirements.txt"), [PYTHON, "-m", "pip", "install", "--no-deps", "owocr>=1.26.8"]]
     assert install_commands({"requirements.txt"}) == expected
     assert install_commands({"Makefile"}) == expected
 

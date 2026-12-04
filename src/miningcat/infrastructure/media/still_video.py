@@ -10,8 +10,15 @@ def audio_duration(audio_file: Path) -> float:
     return float(ffmpeg.probe(str(audio_file))["format"]["duration"])
 
 
-def export_still_video(image: Path, audio_file: Path, srt_file: Path, output_file: Path, scratch_dir: Path,
-                       preset: str = "ultrafast", subtitle_lang: str = "zho") -> bool:
+def export_still_video(
+    image: Path,
+    audio_file: Path,
+    srt_file: Path,
+    output_file: Path,
+    scratch_dir: Path,
+    preset: str = "ultrafast",
+    subtitle_lang: str = "zho",
+) -> bool:
     """An MP4 of a still image over the audio, with the subtitles as a text track. Returns whether ffmpeg
     succeeded."""
     output_file.parent.mkdir(parents=True, exist_ok=True)
@@ -22,8 +29,10 @@ def export_still_video(image: Path, audio_file: Path, srt_file: Path, output_fil
         .input(image, "-loop", "1", "-framerate", "1")
         .input(audio_file)
         .input(srt_link.absolute())
-        .codec("v", "libx264").option("-preset", preset, "-pix_fmt", "yuv420p")
-        .codec("a", "aac").option("-b:a", "128k")
+        .codec("v", "libx264")
+        .option("-preset", preset, "-pix_fmt", "yuv420p")
+        .codec("a", "aac")
+        .option("-b:a", "128k")
         .codec("s", "mov_text")
         .metadata("s:s:0", "language", subtitle_lang)
         .option("-t", str(duration))

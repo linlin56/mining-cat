@@ -44,8 +44,11 @@ class FakeEngine:
 
 def _settings(**overrides) -> GameOcrSettings:
     values = dict(
-        backend="macos", backend_state={"id": 1, "owner": "Game"}, window_label="Game",
-        screenshot_region=(0.0, 0.0, 1.0, 1.0), text_region=(0.0, 0.5, 1.0, 0.5),
+        backend="macos",
+        backend_state={"id": 1, "owner": "Game"},
+        window_label="Game",
+        screenshot_region=(0.0, 0.0, 1.0, 1.0),
+        text_region=(0.0, 0.5, 1.0, 0.5),
     )
     values.update(overrides)
     return GameOcrSettings(**values)
@@ -70,12 +73,15 @@ def test_crop_areas_text_area_is_relative_to_screenshot_area():
 
 
 # join_lines
-@pytest.mark.parametrize("language, expected", [
-    (Language.MANDARIN_TW, "今天天氣很好我們去散步"),
-    (Language.JAPANESE, "今天天氣很好我們去散步"),
-    (Language.FRENCH, "今天天氣很好 我們去散步"),
-    (Language.KOREAN, "今天天氣很好 我們去散步"),
-])
+@pytest.mark.parametrize(
+    "language, expected",
+    [
+        (Language.MANDARIN_TW, "今天天氣很好我們去散步"),
+        (Language.JAPANESE, "今天天氣很好我們去散步"),
+        (Language.FRENCH, "今天天氣很好 我們去散步"),
+        (Language.KOREAN, "今天天氣很好 我們去散步"),
+    ],
+)
 def test_join_lines_depends_on_language(language, expected):
     assert join_lines("今天天氣很好\n 我們去散步 \n\n", language) == expected
 
@@ -87,29 +93,29 @@ def _solid(color):
 
 def test_change_detector_waits_for_a_stable_area_then_reads_once():
     detector = ChangeDetector()
-    assert detector.should_read(_solid("white")) is False   # first poll
-    assert detector.should_read(_solid("white")) is True    # stable -> read
-    assert detector.should_read(_solid("white")) is False   # already read
+    assert detector.should_read(_solid("white")) is False  # first poll
+    assert detector.should_read(_solid("white")) is True  # stable -> read
+    assert detector.should_read(_solid("white")) is False  # already read
 
 
 def test_change_detector_skips_while_text_is_still_drawing():
     detector = ChangeDetector()
     detector.should_read(_solid("white"))
     detector.should_read(_solid("white"))
-    assert detector.should_read(_solid("black")) is False   # changed: wait
-    assert detector.should_read(_solid("gray")) is False    # still changing
-    assert detector.should_read(_solid("gray")) is True     # settled on new text
+    assert detector.should_read(_solid("black")) is False  # changed: wait
+    assert detector.should_read(_solid("gray")) is False  # still changing
+    assert detector.should_read(_solid("gray")) is True  # settled on new text
 
 
 def test_change_detector_tells_when_the_text_it_reads_appeared():
     times = iter([10.0, 11.0, 12.0, 13.0, 14.0])
     detector = ChangeDetector(clock=lambda: next(times))
-    detector.should_read(_solid("white"))                    # 10: first poll
-    assert detector.should_read(_solid("white")) is True     # 11
+    detector.should_read(_solid("white"))  # 10: first poll
+    assert detector.should_read(_solid("white")) is True  # 11
     assert detector.changed_at == 10.0
-    assert detector.should_read(_solid("black")) is False    # 12: the new text appeared since the poll at 11
-    assert detector.should_read(_solid("gray")) is False     # 13: still drawing
-    assert detector.should_read(_solid("gray")) is True      # 14
+    assert detector.should_read(_solid("black")) is False  # 12: the new text appeared since the poll at 11
+    assert detector.should_read(_solid("gray")) is False  # 13: still drawing
+    assert detector.should_read(_solid("gray")) is True  # 14
     assert detector.changed_at == 11.0
 
 
@@ -121,7 +127,9 @@ def test_read_keeps_every_line_and_joins_them():
 
 
 def test_read_can_keep_line_breaks():
-    assert _session(engine=FakeEngine("第一行\n第二行"), join=False).read(Image.new("RGB", (10, 10))) == "第一行\n第二行"
+    assert (
+        _session(engine=FakeEngine("第一行\n第二行"), join=False).read(Image.new("RGB", (10, 10))) == "第一行\n第二行"
+    )
 
 
 def test_read_rejects_text_not_in_the_language_script():
@@ -134,7 +142,9 @@ def test_read_converts_chinese_script():
 
 
 def test_convert_target_ignored_for_non_chinese_language():
-    text = _session(engine=FakeEngine("Bonjour"), language=Language.FRENCH, convert_target="s").read(Image.new("RGB", (10, 10)))
+    text = _session(engine=FakeEngine("Bonjour"), language=Language.FRENCH, convert_target="s").read(
+        Image.new("RGB", (10, 10))
+    )
     assert text == "Bonjour"
 
 
@@ -172,12 +182,15 @@ def _continuous_session(engine):
     return session
 
 
-@pytest.mark.parametrize("first, again", [
-    ("今天天氣很好我們一起去散步", "今天天氣很好我們一起去散歩"),   # one OCR jitter character
-    ("她說\n今天天氣很好我們一起去散步", "今天天氣很好我們一起去散步"),   # a line dropped out
-    ("今天天氣很好\n我們一起去散步", "今天天氣很好我們一起去散步"),     # lines read run together
-    ("今天天氣很好\n我們一起去散步", "我們一起去散步\n今天天氣很好"),   # lines swapped
-])
+@pytest.mark.parametrize(
+    "first, again",
+    [
+        ("今天天氣很好我們一起去散步", "今天天氣很好我們一起去散歩"),  # one OCR jitter character
+        ("她說\n今天天氣很好我們一起去散步", "今天天氣很好我們一起去散步"),  # a line dropped out
+        ("今天天氣很好\n我們一起去散步", "今天天氣很好我們一起去散步"),  # lines read run together
+        ("今天天氣很好\n我們一起去散步", "我們一起去散步\n今天天氣很好"),  # lines swapped
+    ],
+)
 def test_continuous_capture_skips_near_duplicate_readings(first, again):
     engine = FakeEngine(first)
     session = _continuous_session(engine)
@@ -199,7 +212,7 @@ def test_key_capture_only_skips_exact_repeats():
     session = _session(engine=engine)
     session.capture(force=True)
     assert session.capture(force=True)[1] == "same text as the previous capture"
-    engine.text = "好吧"   # close, but asked for with the key: a real new line
+    engine.text = "好吧"  # close, but asked for with the key: a real new line
     assert session.capture(force=True)[0].text == "好吧"
 
 
@@ -221,8 +234,10 @@ def test_open_saved_window_restores_and_saves_new_state():
     backend = FakeBackend(Image.new("RGB", (1, 1)))
     settings = _settings()
     save = MagicMock()
-    with patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")), \
-         patch.object(game_session.capture, "create_backend", return_value=backend):
+    with (
+        patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")),
+        patch.object(game_session.capture, "create_backend", return_value=backend),
+    ):
         assert game_session.open_saved_window(settings, save=save) is backend
     assert backend.restored_with == {"id": 1, "owner": "Game"}
     assert settings.backend_state == {"token": "new"}
@@ -236,8 +251,10 @@ def test_open_saved_window_updates_label_of_retitled_window():
 
     backend = RetitledBackend(Image.new("RGB", (1, 1)))
     settings = _settings()
-    with patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")), \
-         patch.object(game_session.capture, "create_backend", return_value=backend):
+    with (
+        patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")),
+        patch.object(game_session.capture, "create_backend", return_value=backend),
+    ):
         game_session.open_saved_window(settings, save=MagicMock())
     assert settings.window_label == "Game - New title"
 
@@ -257,8 +274,10 @@ def test_open_saved_window_closes_backend_when_restore_fails():
     backend = FakeBackend(Image.new("RGB", (1, 1)))
     backend.restore = MagicMock(side_effect=CaptureError("gone"))
     save = MagicMock()
-    with patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")), \
-         patch.object(game_session.capture, "create_backend", return_value=backend):
+    with (
+        patch.object(game_session.capture, "backend_info", return_value=MagicMock(id="macos")),
+        patch.object(game_session.capture, "create_backend", return_value=backend),
+    ):
         with pytest.raises(CaptureError, match="gone"):
             game_session.open_saved_window(_settings(), save=save)
     assert backend.closed
@@ -274,12 +293,16 @@ class LinesEngine:
 
 
 def test_read_blocks_places_the_text_in_the_screenshot():
-    session = _session(engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)]))  # text area: the bottom half of 200 x 100
+    session = _session(
+        engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)])
+    )  # text area: the bottom half of 200 x 100
     assert session.read_blocks(Image.new("RGB", (200, 100)))[0]["box"] == [0.1, 0.6, 0.2, 0.2]
 
 
 def test_read_blocks_drops_text_of_another_script():
-    assert _session(engine=LinesEngine([("HP 100", 0.0, 0.0, 40.0, 10.0)])).read_blocks(Image.new("RGB", (200, 100))) == []
+    assert (
+        _session(engine=LinesEngine([("HP 100", 0.0, 0.0, 40.0, 10.0)])).read_blocks(Image.new("RGB", (200, 100))) == []
+    )
 
 
 _CUT_WORD = [("我的头", 0.0, 0.0, 60.0, 20.0), ("发很长", 0.0, 22.0, 60.0, 20.0)]

@@ -1,4 +1,5 @@
 """Word statuses, script and reading settings, and texts split into words to colour them."""
+
 from flask import Blueprint, jsonify, request
 
 from miningcat.application.mining import dictionaries, preferences, segmentation, words
@@ -19,7 +20,10 @@ def api_languages():
     # a language is studied once it has a dictionary or saved words: only those get script settings
     studied = set(counts) | {d["language"] for d in dictionaries.list_dictionaries()}
     return jsonify(
-        languages=[{"id": k, "name": v, "chinese": k in CHINESE_LANGUAGES, "studied": k in studied} for k, v in LANGUAGES.items()],
+        languages=[
+            {"id": k, "name": v, "chinese": k in CHINESE_LANGUAGES, "studied": k in studied}
+            for k, v in LANGUAGES.items()
+        ],
         scripts={lang: preferences.chinese_script_preference(lang) for lang in CHINESE_LANGUAGES},
         readings={language: preferences.reading_system(language) for language in READING_SYSTEMS},
         taiwan_readings=preferences.taiwan_readings(),
@@ -52,17 +56,23 @@ def api_word_status():
     body = json_body()
     language = study_language(body.get("language"))
     status = body.get("status")
-    result = words.set_status(language, body.get("expression", ""), body.get("reading", ""),
-                              None if status in (None, "new") else status)
+    result = words.set_status(
+        language, body.get("expression", ""), body.get("reading", ""), None if status in (None, "new") else status
+    )
     return jsonify(result)
 
 
 @bp.get("/api/words")
 def api_words():
     language = request.args.get("language")
-    return jsonify(words=words.list_words(study_language(language) if language else None, request.args.get("status") or None,
-                                          limit=min(int(request.args.get("limit", 500)), 5000),
-                                          order=request.args.get("order") or "updated"))
+    return jsonify(
+        words=words.list_words(
+            study_language(language) if language else None,
+            request.args.get("status") or None,
+            limit=min(int(request.args.get("limit", 500)), 5000),
+            order=request.args.get("order") or "updated",
+        )
+    )
 
 
 @bp.post("/api/words/statuses")
@@ -71,7 +81,9 @@ def api_word_statuses():
     expressions = body.get("expressions") or []
     if not isinstance(expressions, list):
         raise UserError("Error", "Expected a list of words.")
-    return jsonify(statuses=words.statuses_for(study_language(body.get("language")), [str(e) for e in expressions[:20000]]))
+    return jsonify(
+        statuses=words.statuses_for(study_language(body.get("language")), [str(e) for e in expressions[:20000]])
+    )
 
 
 @bp.post("/api/words/segment")
@@ -83,5 +95,3 @@ def api_segment():
     if len(text) > SEGMENT_MAX_CHARS:
         raise UserError("Error", f"Texts are limited to {SEGMENT_MAX_CHARS} characters.")
     return jsonify(segmentation.colour(study_language(body.get("language")), text))
-
-

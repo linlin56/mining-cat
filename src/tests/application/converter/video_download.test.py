@@ -1,11 +1,9 @@
-from pathlib import Path
 from unittest.mock import MagicMock, patch
 
 import pytest
+from shared import redirect_path
 
 from miningcat.application.converter import video_download as video_downloader
-
-from shared import redirect_path
 
 
 def test_download_video_dispatches_to_handler(tmp_path):
@@ -26,9 +24,7 @@ def test_download_video_passes_options(tmp_path):
     with patch.object(video_downloader, "get_handler", return_value=mock_handler):
         video_downloader.download_video("https://www.instagram.com/reel/xxx/", tmp_path, app_id="ios")
 
-    mock_handler.download.assert_called_once_with(
-        "https://www.instagram.com/reel/xxx/", tmp_path, app_id="ios"
-    )
+    mock_handler.download.assert_called_once_with("https://www.instagram.com/reel/xxx/", tmp_path, app_id="ios")
 
 
 def test_download_video_defaults_to_dir_videos(tmp_path, monkeypatch):

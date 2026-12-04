@@ -29,8 +29,10 @@ def run(**kwargs):
 
 
 def test_update(fake):
-    assert run() == (app_updates.UpdateOutcome(Outcome.UPDATED, AVAILABLE),
-                     ["Updating MiningCat (1 new commit)…", "MiningCat is updated to bbbbbbb."])
+    assert run() == (
+        app_updates.UpdateOutcome(Outcome.UPDATED, AVAILABLE),
+        ["Updating MiningCat (1 new commit)…", "MiningCat is updated to bbbbbbb."],
+    )
     assert fake["updated"] == [AVAILABLE]
 
 
@@ -64,8 +66,9 @@ def test_install_failed(fake):
 def test_a_failed_check_is_a_failure(fake):
     fake["check"] = updates.UpdateCheck(error="GitHub can't be reached: offline")
     outcome, said = run(say_up_to_date=False)
-    assert outcome == app_updates.UpdateOutcome(Outcome.FAILED, fake["check"],
-                                                "Can't look for an update: GitHub can't be reached: offline")
+    assert outcome == app_updates.UpdateOutcome(
+        Outcome.FAILED, fake["check"], "Can't look for an update: GitHub can't be reached: offline"
+    )
     assert said == [outcome.error] and fake["updated"] == []
 
 
@@ -77,8 +80,11 @@ def test_the_check_given_is_used(fake, monkeypatch):
 def test_describe():
     assert app_updates.describe(AVAILABLE) == ["An update is available (1 new commit)."]
     two = updates.UpdateCheck("a" * 40, "b" * 40, ["fix: x", "feat: y"], 2)
-    assert app_updates.describe(two, changes=True) == ["An update is available (2 new commits):", "  - fix: x",
-                                                       "  - feat: y"]
+    assert app_updates.describe(two, changes=True) == [
+        "An update is available (2 new commits):",
+        "  - fix: x",
+        "  - feat: y",
+    ]
 
 
 def test_a_release_update_is_told_by_its_version():

@@ -1,4 +1,5 @@
 """Step 2 of an audiobook: the text of its book, one file per chapter in output/chapters_text."""
+
 import json
 
 from miningcat.application.converter.ebook_source import EbookSource, find_ebook
@@ -21,8 +22,9 @@ def save_chapters(selected: list[tuple[str, str]], preview: bool = False) -> Non
     for i, (title, text) in enumerate(selected, start=1):
         out_path = paths.chapters_text / f"chapter_{i:03d}.txt"
         out_path.write_text(text, encoding="utf-8")
-        manifest.append({"index": i, "title": title, "file": out_path.name,
-                         "chars": len(text), "words": len(text.split())})
+        manifest.append(
+            {"index": i, "title": title, "file": out_path.name, "chars": len(text), "words": len(text.split())}
+        )
         print(f"  Ch.{i:03d}  {len(text):>8,} chars  {title}")
         if preview:
             print(f"           {text[:120].replace(chr(10), ' ')!r}")
@@ -48,8 +50,9 @@ def _describe(source: EbookSource, chapters: list[tuple[str, str]]) -> None:
     print()
 
 
-def run(list_only: bool = False, range_str: str | None = None, chapters_str: str | None = None,
-        preview: bool = False) -> None:
+def run(
+    list_only: bool = False, range_str: str | None = None, chapters_str: str | None = None, preview: bool = False
+) -> None:
     """Extracts the chapters of the book of sources/ebook (all of them, or a range or list of them)."""
     try:
         source = find_ebook()

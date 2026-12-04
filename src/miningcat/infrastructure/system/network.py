@@ -1,4 +1,5 @@
 """This computer on the local network."""
+
 import ipaddress
 import socket
 

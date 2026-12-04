@@ -1,4 +1,5 @@
 """The colours of a line of text in a picture, to write another text in its place."""
+
 import numpy as np
 from PIL import Image
 
@@ -28,4 +29,4 @@ def line_colours(image: Image.Image, box: tuple[float, float, float, float]) -> 
 
 
 def _hex(colour) -> str:
-    return "#" + "".join(f"{int(round(float(c))):02x}" for c in colour)
+    return "#" + "".join(f"{round(float(c)):02x}" for c in colour)

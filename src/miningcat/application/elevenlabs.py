@@ -5,6 +5,7 @@ Each character read uses the account's credits: until the user makes it the main
 in the lists (last), never picked by default, so that no card nor book is read by it unless the user chose it.
 
 The API key is kept encrypted (infrastructure/persistence/secrets.py)."""
+
 from miningcat.application.anki.config import get_config, save_config
 from miningcat.domain.cards.errors import AnkiError
 from miningcat.domain.languages import LANGUAGES
@@ -23,9 +24,9 @@ def get_settings() -> dict:
     config = settings.get(_SETTING, {}) or {}
     config.setdefault("api_key", "")
     config.setdefault("model", LATEST)
-    config.setdefault("voices", {})       # study language -> the id of its voice at ElevenLabs
+    config.setdefault("voices", {})  # study language -> the id of its voice at ElevenLabs
     config.setdefault("voice_names", {})  # study language -> the voice's name, when the key may read it
-    config.setdefault("main", False)      # ElevenLabs reads everything (it's the default voice)
+    config.setdefault("main", False)  # ElevenLabs reads everything (it's the default voice)
     stored = config["api_key"]
     try:
         config["api_key"] = secrets.decrypt(stored)
@@ -84,9 +85,14 @@ def public_settings(language: str) -> dict:
     config = get_settings()
     key = config["api_key"]
     return {
-        "has_key": bool(key), "key_hint": f"…{key[-4:]}" if key else "", "model": config["model"],
-        "voice": config["voices"].get(language, ""), "voice_name": config["voice_names"].get(language, ""),
-        "main": config["main"], "permissions": list(elevenlabs_tts.PERMISSIONS), "key_error": config.get("key_error", ""),
+        "has_key": bool(key),
+        "key_hint": f"…{key[-4:]}" if key else "",
+        "model": config["model"],
+        "voice": config["voices"].get(language, ""),
+        "voice_name": config["voice_names"].get(language, ""),
+        "main": config["main"],
+        "permissions": list(elevenlabs_tts.PERMISSIONS),
+        "key_error": config.get("key_error", ""),
         "voice_library": elevenlabs_tts.VOICE_LIBRARY_URL,
     }
 
@@ -98,8 +104,10 @@ def save_settings(values: dict, language: str) -> dict:
     if "api_key" in values:
         key = str(values["api_key"] or "").strip()
         if key and not key.startswith(elevenlabs_tts.KEY_PREFIX):
-            raise ElevenLabsError(f"This isn't an ElevenLabs API key: they start with {elevenlabs_tts.KEY_PREFIX!r} and are "
-                                  "only shown once, when the key is created (the list of keys shows their ID).")
+            raise ElevenLabsError(
+                f"This isn't an ElevenLabs API key: they start with {elevenlabs_tts.KEY_PREFIX!r} and are "
+                "only shown once, when the key is created (the list of keys shows their ID)."
+            )
         config["api_key"] = key
     if "model" in values:
         config["model"] = str(values["model"] or LATEST).strip()

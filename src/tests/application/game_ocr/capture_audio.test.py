@@ -36,11 +36,11 @@ def _play(ring, clock, seconds, loudness=0.0):
 
 
 def test_line_found_after_its_text_appeared(ring, clock):
-    _play(ring, clock, 20)               # 1000 -> 1020
+    _play(ring, clock, 20)  # 1000 -> 1020
     audio = CaptureAudio(ring)
     assert audio.add("1", at=1020.0, appeared=True) == []
     _play(ring, clock, 0.5)
-    _play(ring, clock, 2.0, 0.3)          # the voice: 1020.5 -> 1022.5
+    _play(ring, clock, 2.0, 0.3)  # the voice: 1020.5 -> 1022.5
     _play(ring, clock, 2.0)
     info = audio.cut("1")
     assert info["id"] == "1"
@@ -67,11 +67,11 @@ def test_a_clip_cut_while_its_line_is_said_grows_until_it_is_over(ring, clock):
     audio = CaptureAudio(ring)
     _play(ring, clock, 1)
     audio.add("1", at=clock.now, appeared=True)
-    _play(ring, clock, 2, 0.3)            # a word is looked up 2 s into the line...
+    _play(ring, clock, 2, 0.3)  # a word is looked up 2 s into the line...
     early = audio.cut("1")
     assert early["end"] == pytest.approx(1 + 2, abs=0.05)
     assert audio.due() == []
-    _play(ring, clock, 2, 0.3)            # ...which goes on for 2 s more
+    _play(ring, clock, 2, 0.3)  # ...which goes on for 2 s more
     _play(ring, clock, capture_audio.AFTER_S)
     assert audio.due() == ["1"]
     info = audio.cut("1")
@@ -126,15 +126,15 @@ def test_a_silent_line_is_told_once_it_is_over(ring, clock):
     _play(ring, clock, 1)
     audio.add("1", at=clock.now, appeared=False)
     _play(ring, clock, 2)
-    assert "silent" not in audio.cut("1")      # still being said: it may come
+    assert "silent" not in audio.cut("1")  # still being said: it may come
     _play(ring, clock, capture_audio.AFTER_S)
     assert audio.cut("1")["silent"] is True
-    assert "silent" not in audio.cut("1")      # told once
+    assert "silent" not in audio.cut("1")  # told once
 
 
 def test_a_line_with_sound_is_not_silent(ring, clock):
     audio = CaptureAudio(ring)
-    _play(ring, clock, 1, 0.01)               # quiet, but there
+    _play(ring, clock, 1, 0.01)  # quiet, but there
     audio.add("1", at=clock.now, appeared=False)
     _play(ring, clock, capture_audio.AFTER_S + 1)
     assert "silent" not in audio.cut("1")

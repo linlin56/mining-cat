@@ -1,8 +1,10 @@
 """The inbox: words sent from an e-reader, waiting for a card. And the e-reader's access to it over the local network
 (Settings › E-reader, see lan.py)."""
+
 from flask import Blueprint, jsonify, request
 
-from miningcat.application import ereader_link, inbox, study_language as studied
+from miningcat.application import ereader_link, inbox
+from miningcat.application import study_language as studied
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import current_state
 from miningcat.interfaces.web.requests import json_body, study_language

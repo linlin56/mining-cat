@@ -1,4 +1,5 @@
 """Reading the requests of the page."""
+
 from flask import request
 
 from miningcat.domain.languages import LANGUAGES, Language, language_key

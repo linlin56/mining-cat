@@ -21,10 +21,17 @@ _BI_RGB = 0
 
 class _BITMAPINFOHEADER(ctypes.Structure):
     _fields_ = [
-        ("biSize", wintypes.DWORD), ("biWidth", wintypes.LONG), ("biHeight", wintypes.LONG),
-        ("biPlanes", wintypes.WORD), ("biBitCount", wintypes.WORD), ("biCompression", wintypes.DWORD),
-        ("biSizeImage", wintypes.DWORD), ("biXPelsPerMeter", wintypes.LONG), ("biYPelsPerMeter", wintypes.LONG),
-        ("biClrUsed", wintypes.DWORD), ("biClrImportant", wintypes.DWORD),
+        ("biSize", wintypes.DWORD),
+        ("biWidth", wintypes.LONG),
+        ("biHeight", wintypes.LONG),
+        ("biPlanes", wintypes.WORD),
+        ("biBitCount", wintypes.WORD),
+        ("biCompression", wintypes.DWORD),
+        ("biSizeImage", wintypes.DWORD),
+        ("biXPelsPerMeter", wintypes.LONG),
+        ("biYPelsPerMeter", wintypes.LONG),
+        ("biClrUsed", wintypes.DWORD),
+        ("biClrImportant", wintypes.DWORD),
     ]
 
 
@@ -63,14 +70,22 @@ def _configure_winapi(user32, gdi32, kernel32, dwmapi) -> None:
     gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
     gdi32.DeleteDC.argtypes = [wintypes.HDC]
     gdi32.GetDIBits.argtypes = [
-        wintypes.HDC, wintypes.HBITMAP, wintypes.UINT, wintypes.UINT,
-        ctypes.c_void_p, ctypes.POINTER(_BITMAPINFO), wintypes.UINT,
+        wintypes.HDC,
+        wintypes.HBITMAP,
+        wintypes.UINT,
+        wintypes.UINT,
+        ctypes.c_void_p,
+        ctypes.POINTER(_BITMAPINFO),
+        wintypes.UINT,
     ]
 
     kernel32.OpenProcess.restype = wintypes.HANDLE
     kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
     kernel32.QueryFullProcessImageNameW.argtypes = [
-        wintypes.HANDLE, wintypes.DWORD, wintypes.LPWSTR, ctypes.POINTER(wintypes.DWORD),
+        wintypes.HANDLE,
+        wintypes.DWORD,
+        wintypes.LPWSTR,
+        ctypes.POINTER(wintypes.DWORD),
     ]
     kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
 
@@ -123,7 +138,9 @@ class WindowsCapture(CaptureBackend):
             or next((w for w in windows if w.owner == saved.owner), None)
         )
         if match is None:
-            raise CaptureError(f"Window '{saved.label}' not found: is it open (and not minimized)? Otherwise select the window again.")
+            raise CaptureError(
+                f"Window '{saved.label}' not found: is it open (and not minimized)? Otherwise select the window again."
+            )
         self.select_window(match)
 
     @property

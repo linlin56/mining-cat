@@ -1,8 +1,8 @@
 from datetime import datetime, timedelta
 
+import fake_ankiconnect
 import pytest
 
-import fake_ankiconnect
 from miningcat.application import anki
 from miningcat.application.anki import reviews
 
@@ -24,8 +24,13 @@ def _empty_cache(monkeypatch):
 def fake_anki():
     server, fake, url = fake_ankiconnect.serve()
     fake.decks.update({"Maths": 4, "Mining::Chinese::Grammar": 5})
-    anki.save_config({"url": url, "notes": {"zh": {"deck": "Mining::Chinese"}},
-                      "sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    anki.save_config(
+        {
+            "url": url,
+            "notes": {"zh": {"deck": "Mining::Chinese"}},
+            "sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]},
+        }
+    )
     yield fake
     server.shutdown()
 
@@ -35,28 +40,39 @@ def test_no_deck_linked():
 
 
 def test_anki_closed():
-    anki.save_config({"url": "http://127.0.0.1:9", "notes": {"zh": {"deck": "Mining::Chinese"}}})  # nothing listens there
+    anki.save_config(
+        {"url": "http://127.0.0.1:9", "notes": {"zh": {"deck": "Mining::Chinese"}}}
+    )  # nothing listens there
     summary = reviews.summary("zh", NOW)
     assert summary["connected"] is False and "isn't reachable" in summary["error"]
 
 
 def test_language_decks():
-    anki.save_config({"notes": {"zh": {"deck": "Mining::Chinese"}},
-                      "sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}, {"deck": "HSK", "field": "Word"}]}})
+    anki.save_config(
+        {
+            "notes": {"zh": {"deck": "Mining::Chinese"}},
+            "sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}, {"deck": "HSK", "field": "Word"}]},
+        }
+    )
     assert reviews.language_decks("zh") == ["Mining::Chinese", "HSK"]
     assert reviews.language_decks("ja") == []
 
 
 def test_only_the_decks_of_the_language_count(fake_anki):
     fake_anki.revlog = [
-        (review_id(0), "Mining::Chinese", 1), (review_id(0, hour=9), "Mining::Chinese::Grammar", 1),  # today
-        (review_id(1), "Mining::Chinese", 1), (review_id(2), "Mining::Chinese", 0),
-        (review_id(0), "Maths", 1), (review_id(5), "Maths", 1),  # not linked to Mandarin
+        (review_id(0), "Mining::Chinese", 1),
+        (review_id(0, hour=9), "Mining::Chinese::Grammar", 1),  # today
+        (review_id(1), "Mining::Chinese", 1),
+        (review_id(2), "Mining::Chinese", 0),
+        (review_id(0), "Maths", 1),
+        (review_id(5), "Maths", 1),  # not linked to Mandarin
         (review_id(3), "Mining::Chinese", 4),  # a manual reschedule, not a review
         (review_id(400), "Mining::Chinese", 1),  # more than a year ago: in the longest streak and the heatmap of 2025
     ]
-    fake_anki.deck_stats = {"Mining::Chinese": {"review_count": 10, "learn_count": 2, "new_count": 5},
-                            "Maths": {"review_count": 24}}
+    fake_anki.deck_stats = {
+        "Mining::Chinese": {"review_count": 10, "learn_count": 2, "new_count": 5},
+        "Maths": {"review_count": 24},
+    }
     summary = reviews.summary("zh", NOW)
     assert summary["connected"] is True and summary["decks"] == ["Mining::Chinese"]
     assert (summary["today"], summary["reviewed"], summary["due"], summary["new"]) == ("2026-10-12", 2, 12, 5)

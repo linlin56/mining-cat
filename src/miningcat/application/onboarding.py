@@ -1,5 +1,6 @@
 """The guided setup of a language, shown on the home page while it has no dictionary or no Anki deck: a dictionary
 and a frequency list to import, Anki and AnkiConnect, the deck of the cards, then the components."""
+
 from miningcat.application.anki import get_config
 from miningcat.application.anki.deck import deck_name
 from miningcat.application.mining import dictionaries, frequency

@@ -105,6 +105,7 @@ def test_options_endpoint(client):
 
 # local-only guard
 
+
 def test_post_without_header_is_refused(client):
     assert client.post("/api/clear-output", json={}).status_code == 403
 
@@ -130,6 +131,7 @@ def test_clipboard_page(client):
 
 
 # files
+
 
 def test_upload_then_discard_audio(client, project):
     res = upload(client, "audio", ("ch01.mp3", b"abc"), ("notes.pdf", b"x"))
@@ -184,6 +186,7 @@ def test_chapters_from_several_txt_files(client):
 
 # audiobook conversions
 
+
 def test_audiobook_requires_audio(client):
     res = post(client, "/api/run/audiobook", {"mode": "Standard", "language": "mandarin_tw", "audio": [], "ebook": []})
     assert res.status_code == 400
@@ -198,10 +201,17 @@ def test_audiobook_requires_a_known_mode(client):
 def test_audiobook_requires_a_selected_chapter(client):
     upload(client, "audio", ("01.mp3", b"x"))
     upload(client, "ebook", ("a.txt", "內容".encode()))
-    res = post(client, "/api/run/audiobook", {
-        "mode": "Standard", "language": "mandarin_tw",
-        "audio": ["sources/.staging/audio/01.mp3"], "ebook": ["sources/.staging/ebook/a.txt"], "chapters": [],
-    })
+    res = post(
+        client,
+        "/api/run/audiobook",
+        {
+            "mode": "Standard",
+            "language": "mandarin_tw",
+            "audio": ["sources/.staging/audio/01.mp3"],
+            "ebook": ["sources/.staging/ebook/a.txt"],
+            "chapters": [],
+        },
+    )
     assert res.status_code == 400
     assert res.get_json()["title"] == "No chapters selected"
 
@@ -209,13 +219,19 @@ def test_audiobook_requires_a_selected_chapter(client):
 def test_audiobook_runs_a_job(client, state, sync_jobs, fake_jobs):
     upload(client, "audio", ("01.mp3", b"x"))
     upload(client, "ebook", ("a.txt", "一".encode()), ("b.txt", "二".encode()))
-    res = post(client, "/api/run/audiobook", {
-        "mode": "Standard", "language": "mandarin_tw",
-        "convert": "Simplified - China", "precision": "Small (oops, not a value)",
-        "audio": ["sources/.staging/audio/01.mp3"],
-        "ebook": ["sources/.staging/ebook/a.txt", "sources/.staging/ebook/b.txt"],
-        "chapters": [1, 7, "x"],
-    })
+    res = post(
+        client,
+        "/api/run/audiobook",
+        {
+            "mode": "Standard",
+            "language": "mandarin_tw",
+            "convert": "Simplified - China",
+            "precision": "Small (oops, not a value)",
+            "audio": ["sources/.staging/audio/01.mp3"],
+            "ebook": ["sources/.staging/ebook/a.txt", "sources/.staging/ebook/b.txt"],
+            "chapters": [1, 7, "x"],
+        },
+    )
     assert res.status_code == 200
     request = fake_jobs[0]
     assert request.mode.value == "Standard"
@@ -232,7 +248,12 @@ def test_audiobook_runs_a_job(client, state, sync_jobs, fake_jobs):
 
 def test_generate_audio_needs_a_voice_but_no_audio(client, sync_jobs, fake_jobs):
     upload(client, "ebook", ("a.txt", "一".encode()))
-    body = {"mode": "Generate audio", "language": "mandarin_tw", "ebook": ["sources/.staging/ebook/a.txt"], "chapters": [0]}
+    body = {
+        "mode": "Generate audio",
+        "language": "mandarin_tw",
+        "ebook": ["sources/.staging/ebook/a.txt"],
+        "chapters": [0],
+    }
     assert post(client, "/api/run/audiobook", {**body, "voice": "nope"}).status_code == 400
     save_config({"tts_use_edge": True})
     assert post(client, "/api/run/audiobook", {**body, "voice": "YunJhe - Mandarin (Taiwan), male"}).status_code == 200
@@ -259,8 +280,11 @@ def test_failed_job_is_reported(client, state, sync_jobs, monkeypatch):
             raise ConverterError("boom")
 
     monkeypatch.setattr(converter, "VideoJob", lambda request: Failing(request))
-    post(client, "/api/run/video", {"input_mode": "From web", "website": "YouTube", "url": "https://youtu.be/x",
-                                    "language": "japanese"})
+    post(
+        client,
+        "/api/run/video",
+        {"input_mode": "From web", "website": "YouTube", "url": "https://youtu.be/x", "language": "japanese"},
+    )
     logged = [e for e in events(state) if e["type"] == "log"]
     assert logged[-1]["text"] == "\n[ERROR] boom\n"
     assert not any(e["type"] == "done" for e in events(state))
@@ -268,14 +292,18 @@ def test_failed_job_is_reported(client, state, sync_jobs, monkeypatch):
 
 # video conversions
 
+
 def test_video_requires_url(client):
     res = post(client, "/api/run/video", {"input_mode": "From web", "url": "", "language": "japanese"})
     assert res.get_json()["title"] == "Missing URL"
 
 
 def test_video_rejects_mismatched_url(client):
-    res = post(client, "/api/run/video", {"input_mode": "From web", "website": "Bilibili", "url": "https://youtu.be/x",
-                                          "language": "japanese"})
+    res = post(
+        client,
+        "/api/run/video",
+        {"input_mode": "From web", "website": "Bilibili", "url": "https://youtu.be/x", "language": "japanese"},
+    )
     assert res.status_code == 400
     assert res.get_json()["title"] == "URL mismatch"
 
@@ -285,10 +313,19 @@ def test_local_video_with_ocr(client, state, sync_jobs, monkeypatch, project):
     received = []
     monkeypatch.setattr(converter, "VideoJob", lambda request: received.append(request) or FakeJob(request, srt))
     upload(client, "video", ("movie.mkv", b"x"))
-    res = post(client, "/api/run/video", {
-        "input_mode": "Local file", "path": "sources/.staging/video/movie.mkv", "language": "mandarin_cn",
-        "audio_track": 2, "ocr": True, "ocr_region": [0, 0.5, 1, 0.5], "ocr_fps": 99,
-    })
+    res = post(
+        client,
+        "/api/run/video",
+        {
+            "input_mode": "Local file",
+            "path": "sources/.staging/video/movie.mkv",
+            "language": "mandarin_cn",
+            "audio_track": 2,
+            "ocr": True,
+            "ocr_region": [0, 0.5, 1, 0.5],
+            "ocr_fps": 99,
+        },
+    )
     assert res.status_code == 200
     request = received[0]
     assert request.video_path.name == "movie.mkv" and request.url is None
@@ -301,22 +338,37 @@ def test_local_video_with_ocr(client, state, sync_jobs, monkeypatch, project):
 
 def test_invalid_ocr_region_is_refused(client):
     upload(client, "video", ("movie.mp4", b"x"))
-    res = post(client, "/api/run/video", {
-        "input_mode": "Local file", "path": "sources/.staging/video/movie.mp4", "language": "japanese",
-        "ocr": True, "ocr_region": [0, 0, 2, 1],
-    })
+    res = post(
+        client,
+        "/api/run/video",
+        {
+            "input_mode": "Local file",
+            "path": "sources/.staging/video/movie.mp4",
+            "language": "japanese",
+            "ocr": True,
+            "ocr_region": [0, 0, 2, 1],
+        },
+    )
     assert res.status_code == 400
     assert res.get_json()["title"] == "Invalid region"
 
 
 # frequency lists & output
 
+
 def test_character_list_from_selected_chapters(client, project):
     upload(client, "ebook", ("a.txt", "天天".encode()), ("b.txt", "地".encode()))
-    res = post(client, "/api/frequency", {
-        "kind": "char", "source": "book", "language": "mandarin_tw",
-        "ebook": ["sources/.staging/ebook/a.txt", "sources/.staging/ebook/b.txt"], "chapters": [0],
-    })
+    res = post(
+        client,
+        "/api/frequency",
+        {
+            "kind": "char",
+            "source": "book",
+            "language": "mandarin_tw",
+            "ebook": ["sources/.staging/ebook/a.txt", "sources/.staging/ebook/b.txt"],
+            "chapters": [0],
+        },
+    )
     assert res.status_code == 200, res.get_json()
     assert "1 unique characters" in res.get_json()["message"]
     assert (project / "output/frequency/a_char_list.json").exists()
@@ -353,6 +405,7 @@ def test_clear_output(client, state, project):
 
 
 # event bus and jobs
+
 
 def test_event_bus_reset_keeps_ids_increasing():
     bus = EventBus()
@@ -395,11 +448,16 @@ def test_start_job_refuses_a_second_job():
 
 # video helpers & folders
 
+
 def test_audio_tracks_are_labelled(client, monkeypatch):
-    monkeypatch.setattr(converter_files, "list_audio_tracks", lambda path: [
-        {"index": 0, "language": "jpn", "title": "", "channels": 2},
-        {"index": 1, "language": "chi", "title": "Mandarin (Taiwan)", "channels": 1},
-    ])
+    monkeypatch.setattr(
+        converter_files,
+        "list_audio_tracks",
+        lambda path: [
+            {"index": 0, "language": "jpn", "title": "", "channels": 2},
+            {"index": 1, "language": "chi", "title": "Mandarin (Taiwan)", "channels": 1},
+        ],
+    )
     upload(client, "video", ("movie.mkv", b"x"))
     data = post(client, "/api/video/tracks", {"path": "sources/.staging/video/movie.mkv"}).get_json()
     assert data["tracks"] == [

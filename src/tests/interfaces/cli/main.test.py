@@ -12,14 +12,22 @@ def command(name: str):
     return next(c for c in COMMANDS if c.name == name)
 
 
-@pytest.mark.parametrize("argv", [
-    ["audio"], ["epub"], ["align"], ["transcribe"], ["export"], ["run"],
-    ["convert", "--source", "tw", "--target", "s"],
-    ["tts", "--voice", "TestVoice"],
-    ["video", "--url", "https://www.instagram.com/reel/xxx/"],
-    ["video", "--file", "/tmp/movie.mp4"],
-    ["game", "serve"],
-])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["audio"],
+        ["epub"],
+        ["align"],
+        ["transcribe"],
+        ["export"],
+        ["run"],
+        ["convert", "--source", "tw", "--target", "s"],
+        ["tts", "--voice", "TestVoice"],
+        ["video", "--url", "https://www.instagram.com/reel/xxx/"],
+        ["video", "--file", "/tmp/movie.mp4"],
+        ["game", "serve"],
+    ],
+)
 def test_main_dispatches_to_the_command(argv):
     with patch.object(type(command(argv[0])), "run") as run:
         main(argv)
@@ -27,16 +35,19 @@ def test_main_dispatches_to_the_command(argv):
     assert run.call_args[0][0].command == argv[0]
 
 
-@pytest.mark.parametrize("argv", [
-    [],
-    ["game"],
-    ["game", "serve", "--hotkey", "F13"],
-    ["video"],
-    ["video", "--url", "https://www.instagram.com/reel/xxx/", "--file", "/tmp/movie.mp4"],
-    ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-region", "not,a,region"],
-    ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-region", "0,0,1,1.5"],
-    ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-fps", "13"],
-])
+@pytest.mark.parametrize(
+    "argv",
+    [
+        [],
+        ["game"],
+        ["game", "serve", "--hotkey", "F13"],
+        ["video"],
+        ["video", "--url", "https://www.instagram.com/reel/xxx/", "--file", "/tmp/movie.mp4"],
+        ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-region", "not,a,region"],
+        ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-region", "0,0,1,1.5"],
+        ["video", "--file", "/tmp/movie.mp4", "--ocr", "--ocr-fps", "13"],
+    ],
+)
 def test_invalid_command_lines_exit(argv):
     with pytest.raises(SystemExit):
         build_parser().parse_args(argv)
@@ -65,12 +76,20 @@ def test_converter_errors_exit_with_code_1(capsys):
     assert "Error: No audio file" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("argv,module,function,expected", [
-    (["audio", "--dry-run"], "audio_preparation", "run", {"dry_run": True}),
-    (["epub", "--range", "4-9"], "ebook_extraction", "run", {"range_str": "4-9"}),
-    (["export", "--all", "--language", "french"], "mp4_export", "run", {"all_chapters": True, "subtitle_lang": "fra"}),
-    (["tts", "--voice", "V", "--language", "japanese"], "speech_synthesis", "run", {"voice": "V"}),
-])
+@pytest.mark.parametrize(
+    "argv,module,function,expected",
+    [
+        (["audio", "--dry-run"], "audio_preparation", "run", {"dry_run": True}),
+        (["epub", "--range", "4-9"], "ebook_extraction", "run", {"range_str": "4-9"}),
+        (
+            ["export", "--all", "--language", "french"],
+            "mp4_export",
+            "run",
+            {"all_chapters": True, "subtitle_lang": "fra"},
+        ),
+        (["tts", "--voice", "V", "--language", "japanese"], "speech_synthesis", "run", {"voice": "V"}),
+    ],
+)
 def test_converter_steps_get_their_options(argv, module, function, expected):
     with patch.object(getattr(commands, module), function) as step:
         main(argv)
@@ -94,10 +113,12 @@ def test_subtitle_steps(name, cls):
 
 
 def test_run_runs_every_step():
-    with patch.object(commands.audio_preparation, "run") as audio, \
-         patch.object(commands.ebook_extraction, "run") as ebook, \
-         patch.object(commands, "Alignment") as alignment, \
-         patch.object(commands.mp4_export, "run") as export:
+    with (
+        patch.object(commands.audio_preparation, "run") as audio,
+        patch.object(commands.ebook_extraction, "run") as ebook,
+        patch.object(commands, "Alignment") as alignment,
+        patch.object(commands.mp4_export, "run") as export,
+    ):
         main(["run", "--range", "1-2"])
     audio.assert_called_once()
     ebook.assert_called_once_with(range_str="1-2")

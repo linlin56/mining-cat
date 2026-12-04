@@ -11,8 +11,11 @@ from miningcat.infrastructure.media.audio_files import AUDIO_BITRATE, AUDIO_FORM
 # Probe chapters from the .m4b file using ffprobe, returning a list of Chapter objects.
 def probe_chapters(m4b_path: Path) -> list[Chapter]:
     cmd = [
-        "ffprobe", "-v", "quiet",
-        "-print_format", "json",
+        "ffprobe",
+        "-v",
+        "quiet",
+        "-print_format",
+        "json",
         "-show_chapters",
         str(m4b_path),
     ]
@@ -31,7 +34,7 @@ def probe_chapters(m4b_path: Path) -> list[Chapter]:
     for i, ch in enumerate(raw_chapters):
         title = ch.get("tags", {}).get("title", f"Chapter {i + 1}")
         start = float(ch["start_time"])
-        end   = float(ch["end_time"])
+        end = float(ch["end_time"])
         chapters.append(Chapter(index=i + 1, title=title, start_time=start, end_time=end))
     return chapters
 
@@ -42,8 +45,7 @@ def extract_chapter(m4b_path: Path, chapter: Chapter, output_dir: Path) -> Path:
     if out_path.exists():
         return out_path
     (
-        ffmpeg
-        .input(str(m4b_path), ss=chapter.start_time, to=chapter.end_time)
+        ffmpeg.input(str(m4b_path), ss=chapter.start_time, to=chapter.end_time)
         .output(str(out_path), acodec="libmp3lame", audio_bitrate=AUDIO_BITRATE, vn=None)
         .overwrite_output()
         .run(quiet=True)

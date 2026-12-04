@@ -1,5 +1,6 @@
 """The server's process, started by __main__.py (which updates MiningCat at launch, and installs the packages of an
 update made from the home page between two servers). Its exit code tells why it stopped (jobs.ServerEnd)."""
+
 import argparse
 import os
 import sys
@@ -17,8 +18,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(WATCH_PARENT, action="store_true")
     args = parser.parse_args(argv)
     check = UpdateCheck() if os.environ.get(UP_TO_DATE_ENV) else None
-    return run_server(port=args.port, open_browser=not args.no_browser, page=args.page, update_check=check,
-                      with_parent=args.watch_parent).value
+    return run_server(
+        port=args.port,
+        open_browser=not args.no_browser,
+        page=args.page,
+        update_check=check,
+        with_parent=args.watch_parent,
+    ).value
 
 
 if __name__ == "__main__":

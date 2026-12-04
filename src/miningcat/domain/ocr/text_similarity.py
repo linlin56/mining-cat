@@ -1,4 +1,5 @@
 """How close two OCR readings are: the same subtitle line read with a mistake or two is the same line."""
+
 import difflib
 
 TEXT_SIMILARITY_THRESHOLD = 0.85
@@ -24,8 +25,8 @@ def levenshtein_distance(a: str, b: str) -> int:
         for j, cb in enumerate(b, 1):
             cost = 0 if ca == cb else 1
             curr_row[j] = min(
-                prev_row[j] + 1,       # deletion
-                curr_row[j - 1] + 1,   # insertion
+                prev_row[j] + 1,  # deletion
+                curr_row[j - 1] + 1,  # insertion
                 prev_row[j - 1] + cost,  # substitution
             )
         prev_row = curr_row
@@ -34,5 +35,3 @@ def levenshtein_distance(a: str, b: str) -> int:
 
 def is_near_duplicate(a: str, b: str, max_edits: int = 1) -> bool:
     return levenshtein_distance(a, b) <= max_edits
-
-

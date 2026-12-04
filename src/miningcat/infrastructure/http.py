@@ -5,7 +5,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.config.app_info import GITHUB_URL
 
@@ -17,6 +17,7 @@ def ssl_context() -> ssl.SSLContext:
     used when it's there."""
     try:
         import certifi
+
         return ssl.create_default_context(cafile=certifi.where())
     except ImportError:
         return ssl.create_default_context()
@@ -44,9 +45,9 @@ def _wait_turn() -> None:
 def _retry_delay(exc: urllib.error.HTTPError, attempt: int) -> float:
     try:
         asked = float(exc.headers.get("Retry-After") or 0)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         asked = 0
-    return min(RETRY_MAX_WAIT_S, max(asked, 2 ** attempt))
+    return min(RETRY_MAX_WAIT_S, max(asked, 2**attempt))
 
 
 def get(url: str, params: dict | None = None, timeout: float = 8) -> bytes:

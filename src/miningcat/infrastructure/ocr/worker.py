@@ -1,6 +1,7 @@
 """The OCR of comics and manga, in its own process: `python -m miningcat.infrastructure.ocr.worker <language id>
 [<engine>]`
 reads image paths on stdin and answers each one with a line of JSON (see application/library/comics/ocr.py)."""
+
 import json
 import sys
 

@@ -8,7 +8,8 @@ _MASK = 0xFFFFFFFF
 class CInt:
     """A C int (`unsigned` False) or unsigned int (`unsigned` True). Python ints never mix in: literals are wrapped
     with lit()."""
-    __slots__ = ("v", "unsigned")
+
+    __slots__ = ("unsigned", "v")
 
     def __init__(self, value: int, unsigned: bool):
         value &= _MASK
@@ -93,6 +94,7 @@ def unsigned(value: CInt) -> CInt:
 
 class Bytes:
     """An unsigned char array: read as promoted ints, written narrowed to unsigned char."""
+
     __slots__ = ("data",)
 
     def __init__(self, data):
@@ -107,6 +109,7 @@ class Bytes:
 
 # The rotations of UxPlay's sap_hash.c and hand_garble.c: their uint8_t parameter narrows the input to a byte, and
 # their return type sets the result's (unsigned char promoted to int, or uint32_t).
+
 
 def rol8(value: CInt, count: CInt) -> CInt:
     x, n = value.v & 0xFF, count.v

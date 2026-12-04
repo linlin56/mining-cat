@@ -74,7 +74,9 @@ def create_backend(platform: str | None = None) -> CaptureBackend:
     info = backend_info(platform)
     if info is None:
         supported = ", ".join(b.label for b in BACKENDS)
-        raise CaptureError(f"Video game / screen share capture isn't supported on '{platform}' yet (supported: {supported}).")
+        raise CaptureError(
+            f"Video game / screen share capture isn't supported on '{platform}' yet (supported: {supported})."
+        )
     return _instantiate(info)
 
 
@@ -104,6 +106,16 @@ def _instantiate(info: BackendInfo) -> CaptureBackend:
 
 
 __all__ = [
-    "AIRPLAY", "BACKENDS", "WEBCAM", "BackendInfo", "CaptureBackend", "CaptureError", "WindowInfo",
-    "backend_info", "create_backend", "create_source", "source_info", "sources",
+    "AIRPLAY",
+    "BACKENDS",
+    "WEBCAM",
+    "BackendInfo",
+    "CaptureBackend",
+    "CaptureError",
+    "WindowInfo",
+    "backend_info",
+    "create_backend",
+    "create_source",
+    "source_info",
+    "sources",
 ]

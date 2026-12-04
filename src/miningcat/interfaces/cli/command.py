@@ -16,7 +16,7 @@ class Command(ABC):
     name: str
     help: str
 
-    def configure(self, parser: argparse.ArgumentParser) -> None:
+    def configure(self, parser: argparse.ArgumentParser) -> None:  # noqa: B027 (optional: most commands have no arguments)
         """Adds the command's arguments."""
 
     @abstractmethod

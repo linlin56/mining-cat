@@ -36,7 +36,7 @@ class OcrWorker:
                     proc.stdin.write(f"{image}\n")
                     proc.stdin.flush()
                     answer = self._answer(proc, RESULT_PREFIX)
-                except (OSError, OcrWorkerError):
+                except OSError, OcrWorkerError:
                     self._stop()
                     if attempt:
                         raise OcrWorkerError("The text recognition stopped unexpectedly.")
@@ -47,29 +47,39 @@ class OcrWorker:
         raise OcrWorkerError("The text recognition stopped unexpectedly.")
 
     def _ensure(self, language: Language, engine: str = AUTO) -> subprocess.Popen:
-        if (self._proc is not None and self._proc.poll() is None and self._language == language
-                and self._engine == engine):
+        if (
+            self._proc is not None
+            and self._proc.poll() is None
+            and self._language == language
+            and self._engine == engine
+        ):
             return self._proc
         self._stop()
         self._proc = subprocess.Popen(
-            module_command("miningcat.infrastructure.ocr.worker", language.id, engine), cwd=str(SRC_DIR),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8", bufsize=1,
+            module_command("miningcat.infrastructure.ocr.worker", language.id, engine),
+            cwd=str(SRC_DIR),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
         )
         self._language, self._engine = language, engine
         try:
             self._answer(self._proc, RESULT_PREFIX)  # {"ready": true}, once the engine is loaded
         except OcrWorkerError:
             self._stop()
-            raise OcrWorkerError("The text recognition couldn't start: no OCR engine works on this computer (see Settings › "
-                                 "Components).")
+            raise OcrWorkerError(
+                "The text recognition couldn't start: no OCR engine works on this computer (see Settings › Components)."
+            )
         return self._proc
 
     @staticmethod
     def _answer(proc: subprocess.Popen, prefix: str) -> dict:
         for line in proc.stdout:
             if line.startswith(prefix):
-                return json.loads(line[len(prefix):])
+                return json.loads(line[len(prefix) :])
         raise OcrWorkerError("The text recognition stopped unexpectedly.")
 
     def _stop(self) -> None:
@@ -77,7 +87,7 @@ class OcrWorker:
             try:
                 self._proc.kill()
                 self._proc.wait(timeout=5)
-            except (OSError, subprocess.TimeoutExpired):
+            except OSError, subprocess.TimeoutExpired:
                 pass
         self._proc = None
         self._language = None

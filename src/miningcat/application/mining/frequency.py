@@ -1,7 +1,7 @@
 import threading
 
-from miningcat.domain.dictionary.frequency_ranks import combine, rank_in, ranks_from_rows
 from miningcat.application.mining import preferences
+from miningcat.domain.dictionary.frequency_ranks import combine, rank_in, ranks_from_rows
 from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.words.forms import preferred_form
 from miningcat.infrastructure.persistence.database import database
@@ -20,10 +20,10 @@ class _FrequencyCache:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.ranks: dict[int, tuple[tuple, dict[str, int]]] = {}    # dict id -> (key, {expression: rank})
+        self.ranks: dict[int, tuple[tuple, dict[str, int]]] = {}  # dict id -> (key, {expression: rank})
         self.combined: dict[str, tuple[tuple, dict[str, int]]] = {}  # language -> (key, ranks of its lists combined)
-        self.known: dict[str, tuple[tuple, int]] = {}               # language -> (key, words of the lists known)
-        self.ordered: dict[str, tuple[dict, list[str]]] = {}        # language -> (table, its words by rank)
+        self.known: dict[str, tuple[tuple, int]] = {}  # language -> (key, words of the lists known)
+        self.ordered: dict[str, tuple[dict, list[str]]] = {}  # language -> (table, its words by rank)
 
     def clear(self) -> None:
         with self.lock:
@@ -143,9 +143,13 @@ def known_in_list(language: str, refs: list[dict], table: dict[str, int]) -> int
 
 def _frontier(language: str, refs: list[dict], table: dict[str, int]) -> dict:
     known = known_in_list(language, refs, table)
-    return {"dictionaries": [{"id": ref["id"], "title": ref["title"]} for ref in refs],
-            "title": " + ".join(ref["title"] for ref in refs), "known": known, "words": len(table),
-            "limit": LIMIT_BASE + LIMIT_PER_KNOWN_WORD * known}
+    return {
+        "dictionaries": [{"id": ref["id"], "title": ref["title"]} for ref in refs],
+        "title": " + ".join(ref["title"] for ref in refs),
+        "known": known,
+        "words": len(table),
+        "limit": LIMIT_BASE + LIMIT_PER_KNOWN_WORD * known,
+    }
 
 
 def frontier(language: str) -> dict | None:

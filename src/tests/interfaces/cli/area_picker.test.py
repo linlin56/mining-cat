@@ -19,8 +19,9 @@ def get(url: str) -> tuple[int, bytes]:
 
 
 def answer(url: str, body: dict) -> int:
-    request = urllib.request.Request(url + "answer", data=json.dumps(body).encode(), method="POST",
-                                     headers={"Content-Type": "application/json"})
+    request = urllib.request.Request(
+        url + "answer", data=json.dumps(body).encode(), method="POST", headers={"Content-Type": "application/json"}
+    )
     try:
         with urllib.request.urlopen(request, timeout=5) as response:
             return response.status
@@ -36,8 +37,12 @@ def run(picker: area_picker.AreaPicker, user) -> object:
 
 @pytest.fixture
 def picker():
-    return area_picker.AreaPicker(Image.new("RGB", (160, 90), "white"), "Pick <the area>",
-                                  default_region=(0, 0.5, 1, 0.5), initial_region=(0.1, 0.1, 0.2, 0.2))
+    return area_picker.AreaPicker(
+        Image.new("RGB", (160, 90), "white"),
+        "Pick <the area>",
+        default_region=(0, 0.5, 1, 0.5),
+        initial_region=(0.1, 0.1, 0.2, 0.2),
+    )
 
 
 def test_the_page_shows_the_capture_and_the_regions(picker):
@@ -81,7 +86,10 @@ def test_only_the_page_with_the_token_answers(picker):
 
 
 def test_pick_region_opens_the_page_in_the_browser():
-    with patch.object(area_picker.webbrowser, "open",
-                      side_effect=lambda url: threading.Thread(target=answer, args=(url, {"cancel": True})).start()) as opened:
+    with patch.object(
+        area_picker.webbrowser,
+        "open",
+        side_effect=lambda url: threading.Thread(target=answer, args=(url, {"cancel": True})).start(),
+    ) as opened:
         assert area_picker.pick_region(Image.new("RGB", (80, 45)), "Pick") is None
     assert opened.call_args[0][0].startswith("http://127.0.0.1:")

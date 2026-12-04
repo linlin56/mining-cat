@@ -11,9 +11,15 @@ def days_before(*offsets: int, count: int = 10) -> dict[date, int]:
     return {TODAY - timedelta(days=offset): count for offset in offsets}
 
 
-@pytest.mark.parametrize("reviewed, due, state", [
-    (0, 30, reviews.NOT_STARTED), (12, 18, reviews.IN_PROGRESS), (30, 0, reviews.DONE), (0, 0, reviews.NOTHING_DUE),
-])
+@pytest.mark.parametrize(
+    "reviewed, due, state",
+    [
+        (0, 30, reviews.NOT_STARTED),
+        (12, 18, reviews.IN_PROGRESS),
+        (30, 0, reviews.DONE),
+        (0, 0, reviews.NOTHING_DUE),
+    ],
+)
 def test_today_state(reviewed, due, state):
     assert reviews.today_state(reviewed, due) == state
 

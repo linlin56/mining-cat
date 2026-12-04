@@ -31,8 +31,14 @@ def client(app):
 def lan(client, method, path, token=None, **kwargs):
     """A request of the e-reader, through its door, from another device of the network."""
     headers = {"Authorization": f"Bearer {token}"} if token else {}
-    return client.open(path, method=method, headers=headers, base_url="http://192.168.1.20:5051",
-                       environ_overrides={LAN_REQUEST: True}, **kwargs)
+    return client.open(
+        path,
+        method=method,
+        headers=headers,
+        base_url="http://192.168.1.20:5051",
+        environ_overrides={LAN_REQUEST: True},
+        **kwargs,
+    )
 
 
 def free_port() -> int:
@@ -50,7 +56,11 @@ def test_the_access_is_off_by_default_and_its_token_is_kept():
 
 
 def test_the_port_is_checked():
-    assert ereader_link.save_config({"enabled": True, "port": "6000"}) | {"token": ""} == {"enabled": True, "port": 6000, "token": ""}
+    assert ereader_link.save_config({"enabled": True, "port": "6000"}) | {"token": ""} == {
+        "enabled": True,
+        "port": 6000,
+        "token": "",
+    }
     for port in (80, 70_000, "abc", True):
         with pytest.raises(ereader_link.EreaderLinkError):
             ereader_link.save_config({"port": port})
@@ -75,15 +85,25 @@ def test_without_the_token_the_e_reader_is_refused(client):
 
 def test_the_door_only_opens_the_e_reader_routes(client):
     token = ereader_link.get_config()["token"]
-    for method, path in [("GET", "/api/inbox"), ("GET", "/api/ereader/config"), ("POST", "/api/ereader/token"),
-                         ("POST", "/api/inbox/1/delete"), ("GET", "/"), ("GET", "/settings/")]:
+    for method, path in [
+        ("GET", "/api/inbox"),
+        ("GET", "/api/ereader/config"),
+        ("POST", "/api/ereader/token"),
+        ("POST", "/api/inbox/1/delete"),
+        ("GET", "/"),
+        ("GET", "/settings/"),
+    ]:
         assert lan(client, method, path, token).status_code == 403, path
 
 
 def test_the_app_still_only_answers_on_localhost(client):
     token = ereader_link.get_config()["token"]
-    res = client.post("/api/inbox", json={"word": "猫", "language": "ja"}, base_url="http://192.168.1.20:5050",
-                      headers={**HEADERS, "Authorization": f"Bearer {token}"})
+    res = client.post(
+        "/api/inbox",
+        json={"word": "猫", "language": "ja"},
+        base_url="http://192.168.1.20:5050",
+        headers={**HEADERS, "Authorization": f"Bearer {token}"},
+    )
     assert res.status_code == 403
 
 
@@ -95,9 +115,12 @@ def test_settings_open_and_close_the_door(app, client):
     token = config["token"]
 
     def send(path, data=None):
-        request = urllib.request.Request(f"http://127.0.0.1:{port}{path}", method="POST" if data else "GET",
-                                         data=json.dumps(data).encode() if data else None,
-                                         headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+        request = urllib.request.Request(
+            f"http://127.0.0.1:{port}{path}",
+            method="POST" if data else "GET",
+            data=json.dumps(data).encode() if data else None,
+            headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        )
         with urllib.request.urlopen(request, timeout=5) as res:
             return json.loads(res.read())
 
@@ -123,23 +146,31 @@ def test_a_port_taken_is_told(client):
 
 
 def test_the_door_cant_take_the_app_s_own_port(client):
-    res = client.post("/api/ereader/config", json={"enabled": True, "port": 5050}, headers=HEADERS,
-                      base_url="http://127.0.0.1:5050")
+    res = client.post(
+        "/api/ereader/config", json={"enabled": True, "port": 5050}, headers=HEADERS, base_url="http://127.0.0.1:5050"
+    )
     assert res.status_code == 400 and "MiningCat's own" in res.get_json()["error"]
 
 
 def test_the_e_reader_looks_words_up_in_miningcat_s_dictionaries(client, tmp_path):
     import zipfile
+
     from miningcat.application.mining import dictionaries, words
+
     path = tmp_path / "ja.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": "Test JMdict", "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps([["食べる", "たべる", "v1", "v1", 100, ["to eat"], 1, ""]], ensure_ascii=False))
+        z.writestr(
+            "term_bank_1.json",
+            json.dumps([["食べる", "たべる", "v1", "v1", 100, ["to eat"], 1, ""]], ensure_ascii=False),
+        )
     dictionaries.import_dictionary(path)
     token = ereader_link.get_config()["token"]
 
     def look_up():
-        res = lan(client, "POST", "/api/inbox/lookup", token, json={"word": "食べ", "after": "た。次の文。", "language": "ja"})
+        res = lan(
+            client, "POST", "/api/inbox/lookup", token, json={"word": "食べ", "after": "た。次の文。", "language": "ja"}
+        )
         assert res.status_code == 200
         return res.get_json()["entries"][0]
 

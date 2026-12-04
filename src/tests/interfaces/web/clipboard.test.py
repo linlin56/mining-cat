@@ -17,7 +17,9 @@ def client():
 
 
 def convert(client, text, target, language="zh"):
-    return client.post("/api/chinese/convert", json={"text": text, "target": target, "language": language}, headers=HEADERS)
+    return client.post(
+        "/api/chinese/convert", json={"text": text, "target": target, "language": language}, headers=HEADERS
+    )
 
 
 def test_converts_to_traditional_with_taiwan_forms_and_quotes(client):
@@ -28,7 +30,10 @@ def test_converts_to_traditional_with_taiwan_forms_and_quotes(client):
 
 def test_converts_to_simplified(client):
     assert convert(client, "「我們說話。」", "simplified").get_json() == {
-        "text": "“我们说话。”", "script": "simplified", "source": "traditional"}
+        "text": "“我们说话。”",
+        "script": "simplified",
+        "source": "traditional",
+    }
 
 
 def test_leaves_a_text_already_in_the_script_as_it_is(client):
@@ -56,7 +61,11 @@ def test_cantonese_simplifies_hong_kong_forms(client):
 
 
 def test_tells_the_script_of_most_characters_without_conversion(client):
-    assert convert(client, "我們說话", "none").get_json() == {"text": "我們說话", "script": "traditional", "source": "traditional"}
+    assert convert(client, "我們說话", "none").get_json() == {
+        "text": "我們說话",
+        "script": "traditional",
+        "source": "traditional",
+    }
     assert convert(client, "你好", "none").get_json()["script"] == "both"
     # a tie: the study's default tag
     assert convert(client, "我們说", "none").get_json()["script"] == "both"

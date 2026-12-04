@@ -2,6 +2,7 @@
 user chose it, then runs the server in a child (serve.py). After an update made from the home page, it installs the
 packages that changed between two servers. It loads none of them, so pip can replace them, even on Windows. Once the
 code moved, it starts again (the new launcher, with the new code) instead of running the new server itself."""
+
 import argparse
 import os
 import signal
@@ -50,8 +51,10 @@ def update_at_launch() -> tuple[bool, bool]:
     outcome = updates.update_now(say_up_to_date=False)
     if outcome.outcome is updates.Outcome.INSTALL_FAILED:
         sys.exit(updates.START_AGAIN)
-    return (outcome.outcome is updates.Outcome.UPDATED,
-            outcome.outcome in (updates.Outcome.UPDATED, updates.Outcome.UP_TO_DATE))
+    return (
+        outcome.outcome is updates.Outcome.UPDATED,
+        outcome.outcome in (updates.Outcome.UPDATED, updates.Outcome.UP_TO_DATE),
+    )
 
 
 def install_pending() -> None:
@@ -98,8 +101,9 @@ def _on_sigterm(signum, frame) -> None:
 def run_server(args: list[str], up_to_date: bool) -> int:
     """Runs the server's process until it stops. Returns its exit code."""
     env = _env(**({UP_TO_DATE_ENV: "1"} if up_to_date else {}))
-    return _wait(subprocess.Popen([sys.executable, "-m", SERVER_MODULE, *args, WATCH_PARENT], env=env,
-                                  stdin=subprocess.PIPE))
+    return _wait(
+        subprocess.Popen([sys.executable, "-m", SERVER_MODULE, *args, WATCH_PARENT], env=env, stdin=subprocess.PIPE)
+    )
 
 
 def relaunch(args: list[str]) -> None:
@@ -128,8 +132,12 @@ def main(argv: list[str] | None = None) -> None:
         watch_parent(lambda: os.kill(os.getpid(), signal.SIGTERM) if _child is None else _child.terminate())
     if not port_free(args.port):
         sys.exit(port_taken(args.port))
-    launch_args = ["--port", str(args.port), *(["--reader"] if args.reader else []),
-                   *(["--player"] if args.player else [])]
+    launch_args = [
+        "--port",
+        str(args.port),
+        *(["--reader"] if args.reader else []),
+        *(["--player"] if args.player else []),
+    ]
     install_pending()
     moved, up_to_date = update_at_launch()
     if moved:

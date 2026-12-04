@@ -17,7 +17,7 @@ from pathlib import Path
 
 from miningcat.config.app_info import GITHUB_URL
 from miningcat.config.paths import PROJECT_ROOT, paths
-from miningcat.config.runtime import PYTHON, SRC_DIR, module_command
+from miningcat.config.runtime import SRC_DIR, module_command
 from miningcat.infrastructure import http
 from miningcat.infrastructure.system import components, pip
 
@@ -96,9 +96,16 @@ class UpdateCheck:
         return ref if self.release else ref[:7]
 
     def to_dict(self) -> dict:
-        return {"available": self.available, "current": self.short(self.current), "target": self.short(self.target),
-                "commits": self.commits, "changes": self.changes, "off": self.off, "error": self.error,
-                "release": self.release}
+        return {
+            "available": self.available,
+            "current": self.short(self.current),
+            "target": self.short(self.target),
+            "commits": self.commits,
+            "changes": self.changes,
+            "off": self.off,
+            "error": self.error,
+            "release": self.release,
+        }
 
 
 @dataclass(frozen=True)
@@ -113,8 +120,15 @@ def _git(*args: str, timeout: float | None = 10) -> subprocess.CompletedProcess:
     """Raises UpdateError when git can't run or takes too long."""
     try:
         # GIT_TERMINAL_PROMPT=0: a remote asking for a password fails instead of waiting for it.
-        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=timeout,
-                              check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        return subprocess.run(
+            ["git", *args],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
     except subprocess.TimeoutExpired:
         raise UpdateError(f"git {args[0]} took more than {timeout:g} s.")
     except OSError as exc:
@@ -130,8 +144,10 @@ def _git_out(*args: str, timeout: float | None = 10) -> str:
 
 def _is_repository(url: str) -> bool:
     """Whether a remote's URL is MiningCat's GitHub repository (https or ssh, with or without .git)."""
-    return re.search(rf"^(https://|ssh://git@|git@)github\.com[:/]{re.escape(REPOSITORY)}(\.git)?/?$", url.strip(),
-                     re.I) is not None
+    return (
+        re.search(rf"^(https://|ssh://git@|git@)github\.com[:/]{re.escape(REPOSITORY)}(\.git)?/?$", url.strip(), re.I)
+        is not None
+    )
 
 
 def _local_changes() -> bool:
@@ -221,9 +237,8 @@ def engine_commands(changed: set[str]) -> list[list[str]]:
     if engine_install.installed(engine_install.TAIGI):
         if engines or changed & {"requirements-qwen.txt", "requirements-taigi.txt"}:
             commands += engine_install.commands(engine_install.TAIGI)
-    elif engine_install.installed(engine_install.QWEN):
-        if engines or "requirements-qwen.txt" in changed:
-            commands += engine_install.commands(engine_install.QWEN)
+    elif engine_install.installed(engine_install.QWEN) and (engines or "requirements-qwen.txt" in changed):
+        commands += engine_install.commands(engine_install.QWEN)
     if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements-omnivoice.txt" in changed):
         commands += engine_install.commands(engine_install.OMNIVOICE)
     # The translation models' engines (Qwen3 shares Qwen3-ASR's packages: not twice)
@@ -265,8 +280,9 @@ def install_since(old: str) -> int:
 def install_packages(old: str) -> int:
     """install_since(old) in a new process, with the code there is now. Returns its exit code."""
     try:
-        return subprocess.run(module_command("miningcat.infrastructure.system.updates", old), cwd=SRC_DIR,
-                              check=False).returncode
+        return subprocess.run(
+            module_command("miningcat.infrastructure.system.updates", old), cwd=SRC_DIR, check=False
+        ).returncode
     except OSError as exc:
         print(f"The install of the packages can't start: {exc}")
         return 1
@@ -304,6 +320,7 @@ def update(check_: UpdateCheck, install: bool = True) -> UpdateResult:
 
 # ---------------------------------------------------------------- the portable release
 
+
 def is_release() -> bool:
     """The portable release: a VERSION file, no git clone."""
     return (PROJECT_ROOT / VERSION_FILE).exists() and not (PROJECT_ROOT / ".git").exists()
@@ -314,7 +331,7 @@ def current_version() -> str:
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
-    """"v1.2.3" or "1.2.3" -> (1, 2, 3). Raises ValueError for anything else."""
+    """ "v1.2.3" or "1.2.3" -> (1, 2, 3). Raises ValueError for anything else."""
     parts = version.strip().removeprefix("v").split(".")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
         raise ValueError(f"Not a MAJOR.MINOR.PATCH version: {version!r}")
@@ -371,8 +388,14 @@ def check_release() -> UpdateCheck:
         archive, checksums = assets.get(UPDATE_ASSET.format(version=target)), assets.get(CHECKSUMS_ASSET)
         if not archive or not checksums:
             raise UpdateError(f"MiningCat {target} has no update archive: download it from {GITHUB_URL}/releases.")
-        return UpdateCheck(current, target, release_changes(release.get("body") or ""), release=True,
-                           asset_url=archive, checksums_url=checksums)
+        return UpdateCheck(
+            current,
+            target,
+            release_changes(release.get("body") or ""),
+            release=True,
+            asset_url=archive,
+            checksums_url=checksums,
+        )
     except (UpdateError, OSError) as exc:
         return UpdateCheck(error=str(exc), release=True)
 
@@ -431,6 +454,7 @@ def read_manifest(path: Path) -> set[str]:
 
 def _launchers_dir() -> str:
     import platform
+
     return f"{LAUNCHERS}/" + {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux") + "/"
 
 
@@ -457,12 +481,18 @@ def apply_release(new_root: Path, before_writing=lambda changed: None) -> set[st
         old_files = set()
     launchers = _launchers_dir()
     sources = {name: name for name in new_files}
-    sources.update({name.removeprefix(launchers): name for name in new_files
-                    if name.startswith(launchers) and "/" not in name.removeprefix(launchers)})
+    sources.update(
+        {
+            name.removeprefix(launchers): name
+            for name in new_files
+            if name.startswith(launchers) and "/" not in name.removeprefix(launchers)
+        }
+    )
     changed = {dest for dest, source in sources.items() if not _same(PROJECT_ROOT / dest, new_root / source)}
     removed = {name for name in old_files - new_files - set(sources) if (PROJECT_ROOT / name).is_file()}
-    install_relevant = {name for name in changed - INSTALL_FILES} | {
-        name for name in changed & INSTALL_FILES if _install_lines_changed(PROJECT_ROOT / name, new_root / name)}
+    install_relevant = (changed - INSTALL_FILES) | {
+        name for name in changed & INSTALL_FILES if _install_lines_changed(PROJECT_ROOT / name, new_root / name)
+    }
 
     before_writing(install_relevant)
     backup = PROJECT_ROOT / UPDATE_DIR / "backup"
@@ -552,7 +582,7 @@ def read_pending() -> dict | None:
     """The last update of the release whose packages aren't installed yet: {"from", "to", "changed"}."""
     try:
         pending = json.loads(_pending_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return pending if isinstance(pending, dict) and pending.get("from") else None
 
@@ -584,8 +614,9 @@ def update_release(check_: UpdateCheck, install: bool = True) -> UpdateResult:
 
         def write_pending(changed: set[str]) -> None:
             """Before the first file is written: if MiningCat stops halfway, the next launch installs the packages."""
-            _pending_path().write_text(json.dumps({"from": check_.current, "to": check_.target,
-                                                   "changed": sorted(changed)}), encoding="utf-8")
+            _pending_path().write_text(
+                json.dumps({"from": check_.current, "to": check_.target, "changed": sorted(changed)}), encoding="utf-8"
+            )
 
         try:
             apply_release(new_root, write_pending)

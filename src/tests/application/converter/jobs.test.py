@@ -1,5 +1,4 @@
 from pathlib import Path
-from unittest.mock import MagicMock, patch
 
 import pytest
 
@@ -34,6 +33,7 @@ def test_find_video_srt_prefers_whisper_over_ocr_and_source(tmp_path):
 
 def test_find_video_srt_takes_the_latest_transcription(tmp_path):
     import os
+
     for i, name in enumerate(("abc_ocr.srt", "abc_whisper.srt", "abc_qwen.srt")):
         (tmp_path / name).write_text("1\n", encoding="utf-8")
         os.utime(tmp_path / name, (i, i))
@@ -147,8 +147,14 @@ def test_audiobook_job_runs_the_steps_of_its_mode(monkeypatch):
     monkeypatch.setattr(jobs.processes, "run", lambda args, on_line: commands.append(args[3:]) or 0)
     converted = []
     monkeypatch.setattr(jobs, "convert_srt_dir", lambda source, target: converted.append((source, target)))
-    request = AudiobookRequest(ConversionMode.GENERATE_AUDIO, Language.MANDARIN_TW, voice_id="zh-TW-YunJheNeural",
-                               convert_target="s", selected_chapters=[0, 2], total_chapters=3)
+    request = AudiobookRequest(
+        ConversionMode.GENERATE_AUDIO,
+        Language.MANDARIN_TW,
+        voice_id="zh-TW-YunJheNeural",
+        convert_target="s",
+        selected_chapters=[0, 2],
+        total_chapters=3,
+    )
     assert run_job(AudiobookJob(request), Listener())[0]
     assert commands == [
         ["epub", "--chapters", "1,3"],
@@ -180,8 +186,15 @@ def test_audiobook_request_checks_what_the_mode_needs(tmp_path):
         AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH).ebook([book], [])
     save_config({"tts_use_edge": False})
     with pytest.raises(ConverterError, match="voice"):  # Edge's voices only when the settings use edge-tts
-        AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH).voice("Denise - French (France), female")
+        AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH).voice(
+            "Denise - French (France), female"
+        )
     save_config({"tts_use_edge": True})
-    request = (AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH)
-               .audio([]).ebook([book], [0]).voice("Denise - French (France), female").build())
+    request = (
+        AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH)
+        .audio([])
+        .ebook([book], [0])
+        .voice("Denise - French (France), female")
+        .build()
+    )
     assert request.voice_id == "fr-FR-DeniseNeural" and request.chapter_numbers is None

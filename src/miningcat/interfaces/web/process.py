@@ -1,5 +1,6 @@
 """What the web GUI's two processes share (see __main__.py and serve.py), light: __main__.py loads no package that
 an update may install again."""
+
 import os
 import threading
 from enum import Enum
@@ -16,9 +17,9 @@ UP_TO_DATE_ENV = "MININGCAT_UP_TO_DATE"
 class ServerEnd(Enum):
     """Why the server stopped: the exit code of its process."""
 
-    STOPPED = 0     # Ctrl+C
+    STOPPED = 0  # Ctrl+C
     PORT_TAKEN = 1  # it never started
-    RESTART = 3     # updated from the home page: to install the packages that changed, then start again
+    RESTART = 3  # updated from the home page: to install the packages that changed, then start again
 
 
 def port_taken(port: int) -> str:

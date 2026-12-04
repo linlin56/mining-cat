@@ -1,6 +1,7 @@
 """Plays the mirrored sound on the computer: while it mirrors, the phone sends its sound to the receiver instead of
 playing it. With sounddevice (PortAudio, in the AirPlay component), else with ffplay (when FFmpeg comes with it: not
 in MiningCat's download), fed raw samples."""
+
 import shutil
 import subprocess
 import threading
@@ -35,9 +36,26 @@ class _SoundDevice:
 class _Ffplay:
     def __init__(self, rate: int):
         self._process = subprocess.Popen(
-            ["ffplay", "-nodisp", "-loglevel", "error", "-fflags", "nobuffer", "-f", "f32le", "-ar", str(rate),
-             "-ch_layout", "stereo", "-i", "pipe:0"],
-            stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            [
+                "ffplay",
+                "-nodisp",
+                "-loglevel",
+                "error",
+                "-fflags",
+                "nobuffer",
+                "-f",
+                "f32le",
+                "-ar",
+                str(rate),
+                "-ch_layout",
+                "stereo",
+                "-i",
+                "pipe:0",
+            ],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
 
     def write(self, data: bytes) -> bool:
         if self._process.poll() is not None:
@@ -54,8 +72,9 @@ def _output_class():
     """sounddevice when PortAudio loads (bundled on Windows and macOS, libportaudio2 on Linux), else ffplay, else None."""
     try:
         import sounddevice  # noqa: F401  (raises OSError without PortAudio)
+
         return _SoundDevice
-    except (ImportError, OSError):
+    except ImportError, OSError:
         return _Ffplay if shutil.which("ffplay") else None
 
 
@@ -73,8 +92,10 @@ class Player:
         self._failed = False  # the output failed once: said in the log once
         self.gain = 1.0
         if self._output_class is None:
-            log("Neither sounddevice (the AirPlay component) nor ffplay can play sound here: the phone's sound won't be "
-                "played on this computer (it's still recorded for the cards)")
+            log(
+                "Neither sounddevice (the AirPlay component) nor ffplay can play sound here: the phone's sound won't be "
+                "played on this computer (it's still recorded for the cards)"
+            )
 
     def play(self, samples: np.ndarray) -> None:
         """float32 samples of shape (2, n)."""

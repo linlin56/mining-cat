@@ -20,8 +20,8 @@ def get_config() -> dict:
     config = settings.get(_SETTING, {}) or {}
     config.setdefault("url", DEFAULT_URL)
     config.setdefault("known_interval", DEFAULT_KNOWN_INTERVAL)
-    config.setdefault("notes", {})   # language -> {deck, model, fields: {note field: template}, tags}
-    config.setdefault("sync", {})    # language -> [{deck, field, reading_field}]
+    config.setdefault("notes", {})  # language -> {deck, model, fields: {note field: template}, tags}
+    config.setdefault("sync", {})  # language -> [{deck, field, reading_field}]
     config.setdefault("tts_voices", {})  # language -> the voice reading the sentences, "" = none
     # Sentences are read by OmniVoice (local), or by Edge's voices when this is on (faster, online), OmniVoice taking
     # over when Edge fails.
@@ -48,7 +48,7 @@ def save_config(values: dict) -> dict:
     if "known_interval" in values:
         try:
             config["known_interval"] = max(1, min(3650, int(values["known_interval"])))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             raise AnkiError("Invalid interval.")
     for language, setup in (values.get("notes") or {}).items():
         if language not in LANGUAGES:
@@ -86,7 +86,7 @@ def save_config(values: dict) -> dict:
     if "tts_steps" in values:
         try:
             steps = int(values["tts_steps"])
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             steps = None
         if steps not in omnivoice_tts.STEPS:
             raise AnkiError(f"The voice quality must be one of {', '.join(map(str, omnivoice_tts.STEPS))} steps.")
@@ -95,8 +95,13 @@ def save_config(values: dict) -> dict:
         if language not in LANGUAGES:
             continue
         config["sync"][language] = [
-            {"deck": str(s.get("deck") or ""), "field": str(s.get("field") or ""), "reading_field": str(s.get("reading_field") or "")}
-            for s in (sources or []) if s.get("deck") and s.get("field")
+            {
+                "deck": str(s.get("deck") or ""),
+                "field": str(s.get("field") or ""),
+                "reading_field": str(s.get("reading_field") or ""),
+            }
+            for s in (sources or [])
+            if s.get("deck") and s.get("field")
         ]
     settings.set(_SETTING, config)
     return config
@@ -106,9 +111,10 @@ def note_setup(language: str) -> dict:
     """The deck, note type and field templates of the cards of a language."""
     setup = get_config()["notes"].get(language)
     if not setup or not setup.get("deck") or not setup.get("model") or not setup.get("fields"):
-        raise AnkiError(f"Choose the Anki deck and note type for {LANGUAGES.get(language, language)} in Settings › Anki first.")
+        raise AnkiError(
+            f"Choose the Anki deck and note type for {LANGUAGES.get(language, language)} in Settings › Anki first."
+        )
     return setup
-
 
 
 def anki() -> AnkiConnect:

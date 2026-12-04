@@ -1,10 +1,13 @@
 """A dictionary row's glossary as simple HTML, for the dictionary popup of an e-reader (KOReader shows it with MuPDF):
 the page's renderGlossary (mining.js) without what an e-reader can't use, images, colours and links."""
+
 from html import escape
 
 # Yomitan's structured content tags, as they are; the others become a <span>. <a> links to other entries, which the
 # e-reader can't follow, and <details> folds what the e-reader shows anyway.
+# fmt: off
 _TAGS = {"br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "span", "div", "ol", "ul", "li"}
+# fmt: on
 _BLOCK_TAGS = {"details": "div", "summary": "div"}
 
 
@@ -37,8 +40,12 @@ def structured_html(node) -> str:
 def _examples_html(examples: list[dict]) -> str:
     if not examples:
         return ""
-    items = "".join(f"<li><i>{escape(x.get('text') or '')}</i>"
-                    + (f"<br>{escape(x['translation'])}" if x.get("translation") else "") + "</li>" for x in examples)
+    items = "".join(
+        f"<li><i>{escape(x.get('text') or '')}</i>"
+        + (f"<br>{escape(x['translation'])}" if x.get("translation") else "")
+        + "</li>"
+        for x in examples
+    )
     return f"<ul>{items}</ul>"
 
 
@@ -46,8 +53,12 @@ def _sense_html(sense: dict) -> str:
     """A sense's tags, text, examples and sub-senses (the content of its <li>)."""
     tags = "".join(f"<b>{escape(t)}</b> " for t in sense.get("tags") or [])
     subs = sense.get("subs") or []
-    return (tags + escape(sense.get("text") or "") + _examples_html(sense.get("examples") or [])
-            + (f"<ol>{''.join(f'<li>{_sense_html(s)}</li>' for s in subs)}</ol>" if subs else ""))
+    return (
+        tags
+        + escape(sense.get("text") or "")
+        + _examples_html(sense.get("examples") or [])
+        + (f"<ol>{''.join(f'<li>{_sense_html(s)}</li>' for s in subs)}</ol>" if subs else "")
+    )
 
 
 def _numbered(senses: list[str]) -> str:

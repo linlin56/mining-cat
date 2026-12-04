@@ -7,9 +7,14 @@ from miningcat.infrastructure.capture import CaptureBackend, CaptureError, Windo
 
 
 # per-OS switch
-@pytest.mark.parametrize("platform, expected_id", [
-    ("linux", "linux_wayland"), ("darwin", "macos"), ("win32", "windows"),
-])
+@pytest.mark.parametrize(
+    "platform, expected_id",
+    [
+        ("linux", "linux_wayland"),
+        ("darwin", "macos"),
+        ("win32", "windows"),
+    ],
+)
 def test_backend_info_picks_the_platform_backend(platform, expected_id):
     assert capture.backend_info(platform).id == expected_id
 
@@ -48,6 +53,7 @@ def test_create_backend_instantiates_the_registered_class(platform):
 def test_registered_modules_and_classes_exist():
     # Imports stay lazy at runtime, but the registry must point at real classes.
     import importlib
+
     for info in capture.BACKENDS:
         module = importlib.import_module(info.module)
         assert issubclass(getattr(module, info.class_name), CaptureBackend)
@@ -69,9 +75,9 @@ def test_base_backend_is_abstract():
         with pytest.raises(NotImplementedError):
             call()
     with pytest.raises(NotImplementedError):
-        backend.state
+        _ = backend.state
     with pytest.raises(NotImplementedError):
-        backend.window_label
+        _ = backend.window_label
 
 
 def test_base_backend_context_manager_closes():
@@ -83,10 +89,15 @@ def test_base_backend_context_manager_closes():
 
 
 # capture sources: the window backend, then the webcams, then a phone mirroring with AirPlay
-@pytest.mark.parametrize("platform, expected_ids", [
-    ("linux", ["linux_wayland", "webcam", "airplay"]), ("darwin", ["macos", "webcam", "airplay"]),
-    ("win32", ["windows", "webcam", "airplay"]), ("freebsd", []),
-])
+@pytest.mark.parametrize(
+    "platform, expected_ids",
+    [
+        ("linux", ["linux_wayland", "webcam", "airplay"]),
+        ("darwin", ["macos", "webcam", "airplay"]),
+        ("win32", ["windows", "webcam", "airplay"]),
+        ("freebsd", []),
+    ],
+)
 def test_sources_are_the_window_backend_then_webcams_then_airplay(platform, expected_ids):
     assert [s.id for s in capture.sources(platform)] == expected_ids
 
@@ -100,7 +111,9 @@ def test_source_info_only_knows_the_platform_sources():
 
 def test_create_source_webcam():
     fake_cls = MagicMock()
-    with patch.object(capture.importlib, "import_module", return_value=MagicMock(WebcamCapture=fake_cls)) as import_module:
+    with patch.object(
+        capture.importlib, "import_module", return_value=MagicMock(WebcamCapture=fake_cls)
+    ) as import_module:
         backend = capture.create_source("webcam", "linux")
     import_module.assert_called_once_with("miningcat.infrastructure.capture.webcam")
     assert backend is fake_cls.return_value
@@ -119,5 +132,6 @@ def test_create_source_of_another_platform_raises():
 
 def test_webcam_module_and_class_exist():
     import importlib
+
     module = importlib.import_module(capture.WEBCAM.module)
     assert issubclass(getattr(module, capture.WEBCAM.class_name), CaptureBackend)

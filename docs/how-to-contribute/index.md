@@ -47,10 +47,12 @@ PR with a failed CI will not be merged.
 ## Linters
 
 The CI lints the Python with [Ruff](https://docs.astral.sh/ruff/) (rules in `ruff.toml`) and the JavaScript with [Biome](https://biomejs.dev/) (rules in `biome.jsonc`).
+Both also format the code, like Prettier: the CI fails when a file isn't formatted, `make lint-fix` formats it.
+The formatters put one element per line in any collection too long for one line: a table of data written densely on purpose (readings, codes, tags) is kept as written between `# fmt: off` and `# fmt: on` in Python, after `// biome-ignore format: <reason>` in JavaScript.
 
 ```bash
-make lint                              # both linters, as the CI runs them
-make lint-fix                          # fix what they can fix by themselves
+make lint                              # both linters and the format check, as the CI runs them
+make lint-fix                          # fix what they can fix by themselves, and format the code
 ```
 
 Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).

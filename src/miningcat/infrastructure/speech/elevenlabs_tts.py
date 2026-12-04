@@ -46,8 +46,8 @@ def is_voice(voice: str) -> bool:
 
 
 def voice_language(voice: str) -> str:
-    """"zh-ElevenLabs" -> "zh"."""
-    return voice[:-len(VOICE_SUFFIX)]
+    """ "zh-ElevenLabs" -> "zh"."""
+    return voice[: -len(VOICE_SUFFIX)]
 
 
 def speakable(text: str) -> str:
@@ -61,7 +61,7 @@ def _message(code: int, body: bytes) -> str:
     """What the user is told when ElevenLabs refuses a request."""
     try:
         detail = json.loads(body).get("detail")
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         detail = None
     if not isinstance(detail, dict):
         detail = {"message": str(detail or body.decode(errors="replace")[:300])}
@@ -87,8 +87,10 @@ class ElevenLabs:
 
     def _request(self, path: str, body: dict | None = None) -> bytes:
         request = urllib.request.Request(
-            API + path, data=json.dumps(body).encode() if body is not None else None,
-            headers={"xi-api-key": self._key, "Content-Type": "application/json", "User-Agent": USER_AGENT})
+            API + path,
+            data=json.dumps(body).encode() if body is not None else None,
+            headers={"xi-api-key": self._key, "Content-Type": "application/json", "User-Agent": USER_AGENT},
+        )
         for attempt in range(RETRIES + 1):
             try:
                 return _send(request)
@@ -98,7 +100,7 @@ class ElevenLabs:
             except (TimeoutError, urllib.error.URLError, ConnectionError) as exc:
                 if attempt == RETRIES:
                     raise ElevenLabsError(f"ElevenLabs didn't answer: {getattr(exc, 'reason', exc)}") from exc
-            time.sleep(2 ** attempt)
+            time.sleep(2**attempt)
         raise AssertionError("unreachable")
 
     def _json(self, path: str):
@@ -109,15 +111,24 @@ class ElevenLabs:
 
     def models(self) -> list[dict]:
         """The models that read text: [{id, name, languages: [key]}], the latest first (as ElevenLabs lists them)."""
-        return [{"id": m["model_id"], "name": m.get("name") or m["model_id"],
-                 "languages": [lang["language_id"] for lang in m.get("languages") or []]}
-                for m in self._json("/v1/models") if m.get("can_do_text_to_speech")]
+        return [
+            {
+                "id": m["model_id"],
+                "name": m.get("name") or m["model_id"],
+                "languages": [lang["language_id"] for lang in m.get("languages") or []],
+            }
+            for m in self._json("/v1/models")
+            if m.get("can_do_text_to_speech")
+        ]
 
     def credits(self) -> dict:
         """{used, limit, reset (Unix time)} of the account's credits."""
         sub = self._json("/v1/user/subscription")
-        return {"used": sub.get("character_count"), "limit": sub.get("character_limit"),
-                "reset": sub.get("next_character_count_reset_unix")}
+        return {
+            "used": sub.get("character_count"),
+            "limit": sub.get("character_limit"),
+            "reset": sub.get("next_character_count_reset_unix"),
+        }
 
     def voice_name(self, voice: str) -> str:
         """The name of a voice (needs the Voices: read permission)."""
@@ -127,8 +138,9 @@ class ElevenLabs:
         text = speakable(text)
         if not text:
             raise ElevenLabsError("There's nothing ElevenLabs can read in this text.")
-        audio = self._request(f"/v1/text-to-speech/{voice}?output_format={output_format}",
-                              {"text": text, "model_id": model})
+        audio = self._request(
+            f"/v1/text-to-speech/{voice}?output_format={output_format}", {"text": text, "model_id": model}
+        )
         if not audio:
             raise ElevenLabsError("ElevenLabs returned no audio.")
         return audio
@@ -140,10 +152,11 @@ class ElevenLabs:
     def synthesize_samples(self, text: str, voice: str, model: str) -> np.ndarray:
         """The text read by the voice, as mono float32 samples at PCM_RATE."""
         pcm = self._speech(text, voice, model, f"pcm_{PCM_RATE}")
-        return np.frombuffer(pcm[:len(pcm) // 2 * 2], dtype="<i2").astype(np.float32) / 32768
+        return np.frombuffer(pcm[: len(pcm) // 2 * 2], dtype="<i2").astype(np.float32) / 32768
 
-    def synthesize_chapter(self, sentences: list[str], voice: str, model: str,
-                           audio_path) -> list[tuple[float, float, str]]:
+    def synthesize_chapter(
+        self, sentences: list[str], voice: str, model: str, audio_path
+    ) -> list[tuple[float, float, str]]:
         """Reads the sentences one after the other into an MP3 file. Returns the (start, end, sentence) of each."""
         pieces, timed, position = [], [], 0.0
         for sentence in sentences:

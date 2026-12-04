@@ -1,7 +1,9 @@
 """Taigi in the converter: its local speech engines, voice and writing systems."""
+
 from pathlib import Path
 
 import pytest
+from shared import redirect_path
 
 from miningcat.application.converter import options, speech_engines, transcription
 from miningcat.application.converter.steps import script_conversion, speech_synthesis
@@ -15,20 +17,30 @@ from miningcat.domain.text.sentences import split_sentences
 from miningcat.infrastructure.speech import mms_aligner, mms_tts, qwen3_asr
 from miningcat.infrastructure.speech.local_models import SpeechError
 
-from shared import redirect_path
-
 
 def test_taigi_language():
     assert Language.from_id("taigi") is Language.TAIGI
     profile = Language.TAIGI.profile
     assert profile.transcriber is SpeechEngine.QWEN3_ASR and profile.aligner is SpeechEngine.MMS
     assert Language.MANDARIN_TW.profile.transcriber is SpeechEngine.WHISPER
-    assert profile.tag == "nan-Hant" and Language.CANTONESE_HK.profile.tag == "yue-Hant" and Language.FRENCH.profile.tag == "fr-FR"
+    assert (
+        profile.tag == "nan-Hant"
+        and Language.CANTONESE_HK.profile.tag == "yue-Hant"
+        and Language.FRENCH.profile.tag == "fr-FR"
+    )
 
 
 def test_split_sentences():
     text = "我欲去臺北食飯。「你好！」伊講。Lí hó! I kóng: hó. Pi 3.5 khoo.\n\n第二逝"
-    assert split_sentences(text) == ["我欲去臺北食飯。", "「你好！」", "伊講。", "Lí hó!", "I kóng: hó.", "Pi 3.5 khoo.", "第二逝"]
+    assert split_sentences(text) == [
+        "我欲去臺北食飯。",
+        "「你好！」",
+        "伊講。",
+        "Lí hó!",
+        "I kóng: hó.",
+        "Pi 3.5 khoo.",
+        "第二逝",
+    ]
     long = "一二三四五，六七八九十，一二三四五。"
     assert split_sentences(long, max_chars=8) == ["一二三四五，", "六七八九十，", "一二三四五。"]
 
@@ -45,12 +57,14 @@ def test_chapters_of_taigi(tmp_path):
     class Transcriber:
         def transcribe(self, audio, lang):
             return [Segment(0, 0, 1, "我欲"), Segment(0, 1, 2, "。食飯")]
+
     segs = transcription.transcribe(Transcriber(), tmp_path / "a.mp3", Language.TAIGI)
     assert [s.text for s in segs] == ["我欲。", "食飯"]
 
     class Aligner:
         def align(self, audio, text, lang):
             return [Segment(0, i, i + 1, s) for i, s in enumerate(split_sentences(text))]
+
     text = tmp_path / "chapter_001.txt"
     text.write_text("我欲食飯[1]。\n你好！", encoding="utf-8")
     segs, length = transcription.align_chapter(Aligner(), tmp_path / "a.mp3", text, Language.TAIGI)
@@ -68,6 +82,7 @@ def test_tts_run_with_a_local_voice(monkeypatch, tmp_path):
     def chapter(sentences, voice, path):
         Path(path).write_bytes(b"mp3")
         return [(0.0, 1.0, sentences[0]), (1.3, 2.0, sentences[1])]
+
     monkeypatch.setattr(mms_tts, "synthesize_chapter", chapter)
     speech_synthesis.run(voice="nan-TW-MmsTaigi", lang=Language.TAIGI)
     srt = (srt_dir / "chapter_001.srt").read_text(encoding="utf-8")
@@ -75,19 +90,23 @@ def test_tts_run_with_a_local_voice(monkeypatch, tmp_path):
 
 
 def test_sentence_tts_with_a_local_voice(monkeypatch):
-    assert {"id": "nan-TW-MmsTaigi", "label": "MMS - Taigi (local, Meta MMS-TTS)"} in sentence_tts.voices("nan")["voices"]
+    assert {"id": "nan-TW-MmsTaigi", "label": "MMS - Taigi (local, Meta MMS-TTS)"} in sentence_tts.voices("nan")[
+        "voices"
+    ]
     assert sentence_tts.voices("nan")["default"] == "nan-TW-MmsTaigi"
     monkeypatch.setattr(mms_tts, "synthesize_mp3", lambda text, voice: b"mp3:" + text.encode())
     assert sentence_tts.synthesize("nan", "我欲食飯", "nan-TW-MmsTaigi") == sentence_tts.Speech("mp3:我欲食飯".encode())
 
     def fails(text, voice):
         raise SpeechError("There's nothing the voice can read in this text.")
+
     monkeypatch.setattr(mms_tts, "synthesize_mp3", fails)
     with pytest.raises(sentence_tts.TtsError, match="nothing"):
         sentence_tts.synthesize("nan", "123", "nan-TW-MmsTaigi")
 
     def offline(text, voice):
         raise OSError("no network")
+
     monkeypatch.setattr(mms_tts, "synthesize_mp3", offline)
     with pytest.raises(sentence_tts.TtsError, match="no network"):
         sentence_tts.synthesize("nan", "我", "nan-TW-MmsTaigi")
@@ -115,7 +134,9 @@ def test_subtitles_conversion(tmp_path, monkeypatch):
 
 def test_qwen_output_is_written_in_traditional_characters(tmp_path, monkeypatch):
     calls = []
-    monkeypatch.setattr(script_conversion, "convert_srt_file", lambda path, source, target: calls.append((source, target)))
+    monkeypatch.setattr(
+        script_conversion, "convert_srt_file", lambda path, source, target: calls.append((source, target))
+    )
     script_conversion.normalize_whisper_script(tmp_path / "a.srt", Language.TAIGI)
     assert calls == [("s", "tw")]
 

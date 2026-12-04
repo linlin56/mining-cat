@@ -33,7 +33,10 @@ _GUESSES = [
     (re.compile(r"sentence.*(audio|sound)|(audio|sound).*sentence", re.I), "{sentence_audio}"),
     (re.compile(r"(audio|sound|pronunciation)", re.I), "{audio}"),
     (re.compile(r"(image|picture|screenshot|photo)", re.I), "{image}"),
-    (re.compile(r"(translation|english|meaning).*sentence|sentence.*(translation|meaning|english)", re.I), "{sentence_translation}"),
+    (
+        re.compile(r"(translation|english|meaning).*sentence|sentence.*(translation|meaning|english)", re.I),
+        "{sentence_translation}",
+    ),
     (re.compile(r"(sentence|example|context|phrase)", re.I), "{sentence}"),
     (re.compile(r"(zhuyin|bopomofo)", re.I), "{zhuyin}"),
     (re.compile(r"(t[aâ]i-?l[oô]|tailo)", re.I), "{tailo}"),
@@ -59,12 +62,14 @@ def guess_field_templates(field_names: list[str], language: str = "") -> dict[st
     if note_type.is_note_type(field_names):
         known = note_type.field_templates(language)
         return {name: known.get(name, "") for name in field_names}
-    templates = {name: "" for name in field_names}
+    templates = dict.fromkeys(field_names, "")
     used = set()
     for pattern, template in _GUESSES:
         if template in used:
             continue
-        name = next((n for n in field_names if not templates[n] and not _FLAG_FIELD.match(n) and pattern.search(n)), None)
+        name = next(
+            (n for n in field_names if not templates[n] and not _FLAG_FIELD.match(n) and pattern.search(n)), None
+        )
         if name is not None:
             templates[name] = template
             used.add(template)
@@ -92,4 +97,5 @@ def render_template(template: str, fields: dict, media: dict) -> str:
         if key in MEDIA_FIELDS:
             return media_markup("image" if key == "image" else "audio", media.get(key))
         return str(fields.get(key, "") or "")
+
     return _MARKER.sub(replace, template or "")

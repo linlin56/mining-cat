@@ -7,7 +7,7 @@ from typing import Self
 class FfmpegCommand:
     """Builds an ffmpeg command line, in ffmpeg's order: the inputs, then what goes to the output.
 
-        FfmpegCommand().input(video).input(subtitles).map("0:v").codec("v", "copy").overwrite().build(output)
+    FfmpegCommand().input(video).input(subtitles).map("0:v").codec("v", "copy").overwrite().build(output)
     """
 
     def __init__(self):
@@ -51,6 +51,6 @@ def link_or_copy(source: Path, link: Path) -> Path:
     link.parent.mkdir(parents=True, exist_ok=True)
     try:
         os.symlink(source.absolute(), link.absolute())
-    except (OSError, NotImplementedError):
+    except OSError, NotImplementedError:
         shutil.copy(source, link)
     return link

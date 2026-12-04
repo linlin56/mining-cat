@@ -1,5 +1,6 @@
 """The captured window as a video, with ScreenCaptureKit's stream: about 30 ms behind the window at 30 images/s, when
 screenshots one by one (MacOSCapture.grab_frame) give 10 images/s."""
+
 import queue
 import threading
 
@@ -9,7 +10,7 @@ from miningcat.infrastructure.capture.base import CaptureError
 from miningcat.infrastructure.capture.video import VideoStream
 
 _BGRA = 0x42475241  # kCVPixelFormatType_32BGRA
-_READ_ONLY = 1      # kCVPixelBufferLock_ReadOnly
+_READ_ONLY = 1  # kCVPixelBufferLock_ReadOnly
 _TIMEOUT_S = 5
 _USER_STOPPED = -3817  # SCStreamErrorUserStopped: from the menu bar
 
@@ -26,8 +27,9 @@ def _video_sink_class():
         import ScreenCaptureKit
         from Foundation import NSObject
 
-        class MiningCatVideoSink(NSObject, protocols=[objc.protocolNamed("SCStreamOutput"),
-                                                      objc.protocolNamed("SCStreamDelegate")]):
+        class MiningCatVideoSink(
+            NSObject, protocols=[objc.protocolNamed("SCStreamOutput"), objc.protocolNamed("SCStreamDelegate")]
+        ):
             def initWithImage_stopped_(self, on_image, on_stopped):
                 self = objc.super(MiningCatVideoSink, self).init()
                 if self is not None:
@@ -53,8 +55,9 @@ def _video_sink_class():
                 self.on_image(pixels)
 
             def stream_didStopWithError_(self, _stream, error):
-                self.on_stopped(str(error.localizedDescription()) if error else "The capture stopped.",
-                                error.code() if error else 0)
+                self.on_stopped(
+                    str(error.localizedDescription()) if error else "The capture stopped.", error.code() if error else 0
+                )
 
         _sink_class = MiningCatVideoSink
     return _sink_class
@@ -79,12 +82,16 @@ class MacOSVideoStream(VideoStream):
         self._size = self._window_size()
         self._sink = _video_sink_class().alloc().initWithImage_stopped_(self._put, self._on_stopped)
         self._stream = SCK.SCStream.alloc().initWithFilter_configuration_delegate_(
-            content_filter, self._config(self._size), self._sink)
+            content_filter, self._config(self._size), self._sink
+        )
         self._queue = dispatch.dispatch_queue_create(b"miningcat.capture.video", None)
         added, error = self._stream.addStreamOutput_type_sampleHandlerQueue_error_(
-            self._sink, SCK.SCStreamOutputTypeScreen, self._queue, None)
+            self._sink, SCK.SCStreamOutputTypeScreen, self._queue, None
+        )
         if not added:
-            raise CaptureError(f"Couldn't show the window live: {error.localizedDescription() if error else 'unknown error'}")
+            raise CaptureError(
+                f"Couldn't show the window live: {error.localizedDescription() if error else 'unknown error'}"
+            )
 
     # macOS stopped the stream (the display slept...): check() starts it again, unless the user stopped it.
     def _on_stopped(self, message: str, code: int) -> None:
@@ -117,8 +124,10 @@ class MacOSVideoStream(VideoStream):
                     return
                 size = self._window_size()
                 if size != self._size:
-                    self._call(lambda done: self._stream.updateConfiguration_completionHandler_(self._config(size), done),
-                               "follow the window's size")
+                    self._call(
+                        lambda done: self._stream.updateConfiguration_completionHandler_(self._config(size), done),
+                        "follow the window's size",
+                    )
                     self._size = size  # once it worked: else it's tried again
             except CaptureError as exc:
                 self._fail(str(exc))

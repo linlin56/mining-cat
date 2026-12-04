@@ -1,5 +1,6 @@
 """Pages of a PDF (a scanned book or manga) rendered as pictures, with PyMuPDF; and the text of a PDF that has some
 (selectable text, not a scan), where it is on the pictures: no need to read it by OCR."""
+
 import json
 from pathlib import Path
 
@@ -28,8 +29,10 @@ JPEG_QUALITY = 90
 # The images' boxes are those of the unrotated page, as the text's (page.rect is the page as it's shown).
 def _is_scan(page: pymupdf.Page) -> bool:
     area = page.rect.width * page.rect.height
-    return any((pymupdf.Rect(info["bbox"]) * page.rotation_matrix).intersect(page.rect).get_area() > area / 2
-               for info in page.get_image_info())
+    return any(
+        (pymupdf.Rect(info["bbox"]) * page.rotation_matrix).intersect(page.rect).get_area() > area / 2
+        for info in page.get_image_info()
+    )
 
 
 def _zoom(page: pymupdf.Page) -> float:
@@ -64,15 +67,24 @@ def page_lines(page: pymupdf.Page, zoom: float) -> list[list]:
                 rows.append({"horizontal": horizontal, "box": box, "pieces": [(box[0], box[2], text)]})
             else:
                 row["pieces"].append((box[0], box[2], text))
-                row["box"] = [min(row["box"][0], box[0]), min(row["box"][1], box[1]),
-                              max(row["box"][2], box[2]), max(row["box"][3], box[3])]
+                row["box"] = [
+                    min(row["box"][0], box[0]),
+                    min(row["box"][1], box[1]),
+                    max(row["box"][2], box[2]),
+                    max(row["box"][3], box[3]),
+                ]
     lines = []
     shown = page.rotation_matrix * pymupdf.Matrix(zoom, zoom)  # the text's coordinates are those of the unrotated page
     for row in rows:
         x0, y0, x1, y1 = row["box"]
         text, end = "", None
         for a, b, piece in sorted(row["pieces"]) if row["horizontal"] else row["pieces"]:
-            if end is not None and a - end > SPACE_GAP * (y1 - y0) and not text.endswith(" ") and not piece.startswith(" "):
+            if (
+                end is not None
+                and a - end > SPACE_GAP * (y1 - y0)
+                and not text.endswith(" ")
+                and not piece.startswith(" ")
+            ):
                 text += " "
             text += piece
             end = b if end is None else max(end, b)
@@ -95,7 +107,7 @@ def render_pages(pdf: Path, target: Path, text_target: Path | None = None) -> li
     lettering, or text turned into outlines, is)."""
     try:
         doc = pymupdf.open(pdf, filetype="pdf")
-    except (pymupdf.FileDataError, RuntimeError, ValueError):
+    except pymupdf.FileDataError, RuntimeError, ValueError:
         raise ArchiveError("This PDF is damaged, or isn't a PDF.")
     with doc:
         if doc.needs_pass:
@@ -117,6 +129,8 @@ def render_pages(pdf: Path, target: Path, text_target: Path | None = None) -> li
             pages.append({"file": name, "width": pixmap.width, "height": pixmap.height})
             if lines or blank:
                 text_target.mkdir(parents=True, exist_ok=True)
-                (text_target / f"{number:04d}.json").write_text(json.dumps(
-                    {"width": pixmap.width, "height": pixmap.height, "lines": lines}, ensure_ascii=False), encoding="utf-8")
+                (text_target / f"{number:04d}.json").write_text(
+                    json.dumps({"width": pixmap.width, "height": pixmap.height, "lines": lines}, ensure_ascii=False),
+                    encoding="utf-8",
+                )
         return pages

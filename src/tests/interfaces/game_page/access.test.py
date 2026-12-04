@@ -20,12 +20,20 @@ def test_other_websites_are_refused_everywhere():
             assert (await client.get("/")).status == 200
             ws = await client.ws_connect("/ws", origin="http://127.0.0.1:5050")
             await ws.close()
+
     asyncio.run(main())
 
 
-@pytest.mark.parametrize("origin, allowed", [
-    (None, True), ("http://127.0.0.1:5050", True), ("http://localhost:5050", True),
-    ("https://example.com", False), ("null", False), ("http://[", False),
-])
+@pytest.mark.parametrize(
+    "origin, allowed",
+    [
+        (None, True),
+        ("http://127.0.0.1:5050", True),
+        ("http://localhost:5050", True),
+        ("https://example.com", False),
+        ("null", False),
+        ("http://[", False),
+    ],
+)
 def test_allowed_origin(origin, allowed):
     assert access.allowed_origin(origin) is allowed

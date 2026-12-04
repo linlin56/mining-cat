@@ -1,8 +1,9 @@
 """The events of the jobs (log lines, progress, start and end), followed by the page through Server-Sent Events:
 reloading the page doesn't lose them."""
+
 import itertools
 import threading
-from typing import Iterator
+from collections.abc import Iterator
 
 # Seconds between keep-alive comments on an idle event stream.
 KEEPALIVE_SECONDS = 15
@@ -62,5 +63,3 @@ class EventBus:
         with self._cond:
             self._closed = True
             self._cond.notify_all()
-
-

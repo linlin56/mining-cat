@@ -10,8 +10,9 @@ class InboxRepository:
     def __init__(self, conn: sqlite3.Connection):
         self._conn = conn
 
-    def add(self, language: str, word: str, sentence: str, book: str, location: str, sent: float,
-            uid: str | None = None) -> int:
+    def add(
+        self, language: str, word: str, sentence: str, book: str, location: str, sent: float, uid: str | None = None
+    ) -> int:
         """Adds a word, or returns the id of the one already received with this uid."""
         if uid:
             row = self._conn.execute("SELECT id FROM inbox WHERE uid = ?", (uid,)).fetchone()

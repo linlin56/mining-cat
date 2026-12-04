@@ -16,13 +16,24 @@ _OWN_PID = os.getpid()
 
 # hwnd -> window data. Order matters: it's the GetTopWindow / GetWindow(NEXT) z-order the fake API walks.
 WINDOWS = {
-    10: dict(title="Sample Quest", class_name="SampleAppWnd", pid=100, proc_name="SampleApp.exe", rect=(0, 0, 800, 600)),
+    10: dict(
+        title="Sample Quest", class_name="SampleAppWnd", pid=100, proc_name="SampleApp.exe", rect=(0, 0, 800, 600)
+    ),
     11: dict(title="Main Menu", class_name="MenuWndClass", pid=101, proc_name=None, rect=(0, 0, 800, 600)),
-    12: dict(title="Tooltip", class_name="Tip", pid=102, proc_name="explorer.exe", rect=(0, 0, 800, 600), ex_style=_WS_EX_TOOLWINDOW),
+    12: dict(
+        title="Tooltip",
+        class_name="Tip",
+        pid=102,
+        proc_name="explorer.exe",
+        rect=(0, 0, 800, 600),
+        ex_style=_WS_EX_TOOLWINDOW,
+    ),
     13: dict(title="Tiny", class_name="Tiny", pid=103, proc_name="tiny.exe", rect=(0, 0, 20, 20)),
     14: dict(title="Console", class_name="Console", pid=_OWN_PID, proc_name="python.exe", rect=(0, 0, 800, 600)),
     15: dict(title="Cloaked", class_name="Cloaked", pid=105, proc_name="cloaked.exe", rect=(0, 0, 800, 600), cloaked=1),
-    16: dict(title="Minimized Game", class_name="Game", pid=106, proc_name="mini.exe", rect=(0, 0, 800, 600), iconic=True),
+    16: dict(
+        title="Minimized Game", class_name="Game", pid=106, proc_name="mini.exe", rect=(0, 0, 800, 600), iconic=True
+    ),
     17: dict(title="", class_name="NoTitle", pid=107, proc_name="notitle.exe", rect=(0, 0, 800, 600)),
 }
 ORDER = list(WINDOWS)
@@ -31,7 +42,9 @@ ORDER = list(WINDOWS)
 def _fake_user32():
     user32 = MagicMock()
     user32.GetTopWindow.side_effect = lambda _hwnd: ORDER[0]
-    user32.GetWindow.side_effect = lambda hwnd, _flag: ORDER[ORDER.index(hwnd) + 1] if ORDER.index(hwnd) + 1 < len(ORDER) else 0
+    user32.GetWindow.side_effect = lambda hwnd, _flag: (
+        ORDER[ORDER.index(hwnd) + 1] if ORDER.index(hwnd) + 1 < len(ORDER) else 0
+    )
     user32.IsWindowVisible.return_value = True
     user32.IsWindow.return_value = True
     user32.IsIconic.side_effect = lambda hwnd: bool(WINDOWS[hwnd].get("iconic"))
@@ -40,11 +53,13 @@ def _fake_user32():
     def get_window_text(hwnd, buf, _n):
         buf.value = WINDOWS[hwnd]["title"]
         return len(buf.value)
+
     user32.GetWindowTextW.side_effect = get_window_text
 
     def get_class_name(hwnd, buf, _n):
         buf.value = WINDOWS[hwnd]["class_name"]
         return len(buf.value)
+
     user32.GetClassNameW.side_effect = get_class_name
 
     user32.GetWindowLongW.side_effect = lambda hwnd, _index: WINDOWS[hwnd].get("ex_style", 0)
@@ -52,6 +67,7 @@ def _fake_user32():
     def get_thread_pid(hwnd, pid_ptr):
         pid_ptr.contents.value = WINDOWS[hwnd]["pid"]
         return 1
+
     user32.GetWindowThreadProcessId.side_effect = get_thread_pid
 
     def get_window_rect(hwnd, rect_ptr):
@@ -59,6 +75,7 @@ def _fake_user32():
         rect_ptr.contents.left, rect_ptr.contents.top = left, top
         rect_ptr.contents.right, rect_ptr.contents.bottom = right, bottom
         return True
+
     user32.GetWindowRect.side_effect = get_window_rect
     return user32
 
@@ -69,12 +86,14 @@ def _fake_kernel32():
     def open_process(_flags, _inherit, pid):
         entry = next((w for w in WINDOWS.values() if w["pid"] == pid), None)
         return pid if entry and entry["proc_name"] else 0
+
     kernel32.OpenProcess.side_effect = open_process
 
     def query_image_name(handle, _flags, buf, _size_ptr):
         entry = next(w for w in WINDOWS.values() if w["pid"] == handle)
         buf.value = f"C:\\Games\\{entry['proc_name']}"
         return True
+
     kernel32.QueryFullProcessImageNameW.side_effect = query_image_name
     kernel32.CloseHandle.return_value = True
     return kernel32
@@ -86,6 +105,7 @@ def _fake_dwmapi():
     def get_attribute(hwnd, _attr, value_ptr, _size):
         value_ptr.contents.value = WINDOWS[hwnd].get("cloaked", 0)
         return 0
+
     dwmapi.DwmGetWindowAttribute.side_effect = get_attribute
     return dwmapi
 
@@ -93,8 +113,10 @@ def _fake_dwmapi():
 @contextlib.contextmanager
 def _windows_modules(user32=None, gdi32=None, kernel32=None, dwmapi=None):
     dlls = {
-        "user32": user32 or _fake_user32(), "gdi32": gdi32 or MagicMock(),
-        "kernel32": kernel32 or _fake_kernel32(), "dwmapi": dwmapi or _fake_dwmapi(),
+        "user32": user32 or _fake_user32(),
+        "gdi32": gdi32 or MagicMock(),
+        "kernel32": kernel32 or _fake_kernel32(),
+        "dwmapi": dwmapi or _fake_dwmapi(),
     }
     with patch.object(windows.ctypes, "WinDLL", lambda name, **_kwargs: dlls[name], create=True):
         yield dlls
@@ -137,11 +159,14 @@ def test_state_and_label_follow_selected_window():
         assert backend.window_label == "SampleApp - Sample Quest"
 
 
-@pytest.mark.parametrize("state, expected_id", [
-    ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),                  # same window id
-    ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),                 # app restarted: same owner + title
-    ({"id": 999, "owner": "MenuWndClass", "title": "Old title"}, 11),       # title changed: same owner
-])
+@pytest.mark.parametrize(
+    "state, expected_id",
+    [
+        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # same window id
+        ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # app restarted: same owner + title
+        ({"id": 999, "owner": "MenuWndClass", "title": "Old title"}, 11),  # title changed: same owner
+    ],
+)
 def test_restore_finds_the_saved_window(state, expected_id):
     with _windows_modules():
         backend = windows.WindowsCapture()
@@ -196,6 +221,7 @@ def test_grab_frame_empty_rect_raises():
         rect_ptr.contents.left, rect_ptr.contents.top = 0, 0
         rect_ptr.contents.right, rect_ptr.contents.bottom = 0, 0
         return True
+
     user32.GetWindowRect.side_effect = get_window_rect
     with _windows_modules(user32=user32):
         backend = windows.WindowsCapture()
@@ -252,6 +278,7 @@ def test_grab_frame_reads_the_captured_bitmap():
         rect_ptr.contents.left, rect_ptr.contents.top = 0, 0
         rect_ptr.contents.right, rect_ptr.contents.bottom = W, H
         return True
+
     user32.GetWindowRect.side_effect = get_window_rect
 
     gdi32 = MagicMock()
@@ -259,6 +286,7 @@ def test_grab_frame_reads_the_captured_bitmap():
     def get_dibits(_mem_dc, _bitmap, _start, _lines, buffer, _info_ptr, _usage):
         ctypes.memmove(buffer, _BGRA_BLUE, len(_BGRA_BLUE))
         return H
+
     gdi32.GetDIBits.side_effect = get_dibits
 
     with _windows_modules(user32=user32, gdi32=gdi32):

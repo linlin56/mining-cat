@@ -10,14 +10,21 @@ _TONE_MARK = re.compile(r"[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ]")
 _READING_LINE = re.compile(r"^[a-zA-Züāáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜɡ' ]{1,30}$")
 # A part of speech or register written before a sense: "連詞。", "〈書〉", and the 兩岸詞典 marks of Taiwan (▲) and
 # China (★) usage.
-_PART_OF_SPEECH = re.compile(r"^(名詞|動詞|形容詞|副詞|連詞|介詞|量詞|助詞|嘆詞|歎詞|代詞|數詞|助動詞|擬聲詞)[。：:]\s*")
+_PART_OF_SPEECH = re.compile(
+    r"^(名詞|動詞|形容詞|副詞|連詞|介詞|量詞|助詞|嘆詞|歎詞|代詞|數詞|助動詞|擬聲詞)[。：:]\s*"
+)
 _REGISTER = re.compile(r"^〈([^〉]{1,4})〉\s*")
 _REGION_MARKS = {"▲": "Taiwan", "★": "China"}
 
 
 def looks_structured(text: str) -> bool:
-    return bool("\n" in text.strip() or _HEADER.match(text) or _NUMBER.match(text.strip()) or "[例]" in text
-                or _EXAMPLE_LINE.search(text))
+    return bool(
+        "\n" in text.strip()
+        or _HEADER.match(text)
+        or _NUMBER.match(text.strip())
+        or "[例]" in text
+        or _EXAMPLE_LINE.search(text)
+    )
 
 
 def _is_reading(line: str) -> bool:
@@ -26,8 +33,9 @@ def _is_reading(line: str) -> bool:
 
 def _examples(text: str, expression: str) -> list[dict]:
     """[例]美～│完～│花～月圓。 -> 美好, 完好, 花好月圓: the ～ stands for the word."""
-    return [{"text": e.replace("～", expression)} for e in _EXAMPLE_SEPARATOR.split(text.strip().rstrip("。"))
-            if e.strip()]
+    return [
+        {"text": e.replace("～", expression)} for e in _EXAMPLE_SEPARATOR.split(text.strip().rstrip("。")) if e.strip()
+    ]
 
 
 def _sense(text: str, expression: str) -> dict:
@@ -39,12 +47,16 @@ def _sense(text: str, expression: str) -> dict:
             text = text[1:]
         elif m := _PART_OF_SPEECH.match(text) or _REGISTER.match(text):
             tags.append(m.group(1))
-            text = text[m.end():]
+            text = text[m.end() :]
         else:
             break
     text, *parts = _INLINE_EXAMPLES.split(text)
-    return {"text": text.strip(), "tags": tags, "examples": [e for p in parts for e in _examples(p, expression)],
-            "subs": []}
+    return {
+        "text": text.strip(),
+        "tags": tags,
+        "examples": [e for p in parts for e in _examples(p, expression)],
+        "subs": [],
+    }
 
 
 def split_senses(text: str, expression: str) -> dict | None:
@@ -60,17 +72,17 @@ def split_senses(text: str, expression: str) -> dict | None:
         if not line:
             continue
         if m := _EXAMPLE_LINE.match(line):
-            last = {"text": line[m.end():].strip()}
+            last = {"text": line[m.end() :].strip()}
             examples.append(last)
         elif _is_reading(line):
             senses.append({"reading": line.replace("ɡ", "g")})
             last = None
         elif m := _SUB_NUMBER.match(line):
-            last = _sense(line[m.end():], expression)
+            last = _sense(line[m.end() :], expression)
             parent = next((s for s in reversed(senses) if "text" in s), None)
             (parent["subs"] if parent else senses).append(last)
         elif m := _NUMBER.match(line):
-            last = _sense(line[m.end():], expression)
+            last = _sense(line[m.end() :], expression)
             senses.append(last)
         elif last is not None and "translation" not in last and "tags" not in last:
             last["translation"] = line  # the line under an example translates it
@@ -138,20 +150,31 @@ def _marker(node) -> dict:
 # dictionaries {"content": "example-sentence"} (the sentence in "example-sentence-a", its translation in
 # "example-sentence-b"). A dictionary marking its parts with other values is shown as it is.
 ROLES = {
-    "example": "example", "example-sentence": "example",
+    "example": "example",
+    "example-sentence": "example",
     # a box of examples, its examples taken and the rest dropped: words.hk's (with its "例句" header), kaikki's
     # <details> (with its "2 examples" summary), JMdict's and KRDICT's (a line each, see _box_examples)
-    "examples": "examples", "details-entry-examples": "examples",
+    "examples": "examples",
+    "details-entry-examples": "examples",
     # dropped: the headword, which the popup already shows (CC-CEDICT's 【學習・学习】, caocaochan's 學習学习, KRDICT's
     # 가1), and caocaochan's sense numbers (❶ ❷), its senses being lines of their own
-    "headword": "drop", "terms-parent": "drop", "class=head": "drop", "sense-number": "drop",
-    "attribution": "source", "backlink": "source",  # the link to the entry on the dictionary's site
+    "headword": "drop",
+    "terms-parent": "drop",
+    "class=head": "drop",
+    "sense-number": "drop",
+    "attribution": "source",
+    "backlink": "source",  # the link to the entry on the dictionary's site
     # what isn't a definition: kaikki's grammar, etymology and morphemes, Jitendex's table of spellings and readings
-    "details-entry-Grammar": "notes", "details-entry-Etymology": "notes", "details-entry-Morphemes": "notes",
+    "details-entry-Grammar": "notes",
+    "details-entry-Etymology": "notes",
+    "details-entry-Morphemes": "notes",
     "forms": "notes",
     # related words (KRDICT's and STDICT's antonyms, synonyms and derived words, words.hk's 近義 and 反義) and
     # caocaochan's labels (NAER's field, 电子计算机; Genshin's kind of thing, 道具)
-    "class=rel": "notes", "sim-list": "notes", "ant-list": "notes", "source-label": "notes",
+    "class=rel": "notes",
+    "sim-list": "notes",
+    "ant-list": "notes",
+    "source-label": "notes",
 }
 
 
@@ -298,7 +321,9 @@ def _box_examples(box: dict) -> list[dict]:
             lang = _primary(node.get("lang")) or lang
             content = node.get("content")
             children = content if isinstance(content, list) else [content]
-            if node.get("tag") == "li" or not any(isinstance(c, dict) and c.get("tag") in _BLOCK_TAGS for c in children):
+            if node.get("tag") == "li" or not any(
+                isinstance(c, dict) and c.get("tag") in _BLOCK_TAGS for c in children
+            ):
                 add(_line(content), lang)
             else:
                 walk(content, lang)
@@ -330,9 +355,11 @@ def _in_sentence(nodes) -> bool:
     languages are then the sentence's."""
     if not isinstance(nodes, list):
         return False
-    return any((isinstance(n, (str, int, float)) and str(n).strip())
-               or (isinstance(n, dict) and n.get("tag") in _INLINE_TAGS and not n.get("lang") and plain_text(n).strip())
-               for n in nodes)
+    return any(
+        (isinstance(n, (str, int, float)) and str(n).strip())
+        or (isinstance(n, dict) and n.get("tag") in _INLINE_TAGS and not n.get("lang") and plain_text(n).strip())
+        for n in nodes
+    )
 
 
 def _lang_of(node: dict, lang: str, in_sentence: bool) -> str:
@@ -405,8 +432,11 @@ def _without_headword(node, expression: str):
     """Structured content without its "【除非】" line (its reading aside: words.hk's 【你好 nei5 hou2】): the popup
     already shows the word. A different headword (the simplified form 这 of 這) is kept."""
     if isinstance(node, list):
-        return [_without_headword(n, expression) for n in node
-                if not (isinstance(n, dict) and plain_text(n).strip() == f"【{expression}】")]
+        return [
+            _without_headword(n, expression)
+            for n in node
+            if not (isinstance(n, dict) and plain_text(n).strip() == f"【{expression}】")
+        ]
     if isinstance(node, dict) and "content" in node:
         return {**node, "content": _without_headword(node["content"], expression)}
     return node

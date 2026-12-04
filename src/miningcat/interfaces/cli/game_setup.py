@@ -1,5 +1,5 @@
 import sys
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
@@ -15,7 +15,9 @@ def choose_window(windows: list[WindowInfo], query: str | None, ask: Callable[[s
         needle = query.lower()
         matches = [w for w in windows if needle in w.label.lower()]
         if not matches:
-            raise CaptureError(f"No window matches '{query}'. Open windows:\n" + "\n".join(f"  {w.label}" for w in windows))
+            raise CaptureError(
+                f"No window matches '{query}'. Open windows:\n" + "\n".join(f"  {w.label}" for w in windows)
+            )
         return matches[0]
     for i, window in enumerate(windows, 1):
         print(f"  {i:2d}. {window.label}")
@@ -28,7 +30,9 @@ def choose_window(windows: list[WindowInfo], query: str | None, ask: Callable[[s
 
 # Asks the user for the game window: through the OS dialog (Wayland portal), or from a list MiningCat prints (macOS, Windows,
 # webcams). `source_id` is the backend's id in capture.sources(), the OS's window backend by default.
-def select_window(backend: CaptureBackend, settings: GameOcrSettings, query: str | None = None, source_id: str | None = None) -> None:
+def select_window(
+    backend: CaptureBackend, settings: GameOcrSettings, query: str | None = None, source_id: str | None = None
+) -> None:
     source_id = source_id or capture.backend_info().id
     if backend.has_system_picker:
         print("A system dialog will ask which window to share: pick the game window.", flush=True)
@@ -54,7 +58,9 @@ def select_areas(backend: CaptureBackend, settings: GameOcrSettings) -> bool:
         return False
     settings.set_screenshot_region(screenshot_region)
     text_region = pick_region(
-        crop_region(frame, screenshot_region), TEXT_AREA_TITLE, initial_region=settings.text_region,
+        crop_region(frame, screenshot_region),
+        TEXT_AREA_TITLE,
+        initial_region=settings.text_region,
     )
     if text_region is None:
         settings.save()
@@ -149,9 +155,20 @@ def serve(
         audio = CaptureAudio(recorder.ring) if recorder is not None else None
         # the lines looked up in the Live view don't push the captures' clips out
         live_audio = CaptureAudio(recorder.ring) if recorder is not None else None
-        app = server.create_app(session, language, auto=auto, interval=interval, hotkey=key, port=port, audio=audio,
-                                live_audio=live_audio, freeze_hotkey=freeze_key)
-        print(f"Mode:      {'continuous, every ' + str(interval) + ' s' if auto else 'capture key ' + (hotkey or 'off')}")
+        app = server.create_app(
+            session,
+            language,
+            auto=auto,
+            interval=interval,
+            hotkey=key,
+            port=port,
+            audio=audio,
+            live_audio=live_audio,
+            freeze_hotkey=freeze_key,
+        )
+        print(
+            f"Mode:      {'continuous, every ' + str(interval) + ' s' if auto else 'capture key ' + (hotkey or 'off')}"
+        )
         print(f"Page:      {server.page_url(port)}")
         print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)
         server.run(app, port=port, open_browser=open_browser)

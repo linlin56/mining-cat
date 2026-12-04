@@ -1,6 +1,6 @@
 import threading
 import time
-from typing import Callable
+from collections.abc import Callable
 
 import numpy as np
 
@@ -21,7 +21,7 @@ class AudioRing:
         self.rate = rate
         self._clock = clock
         self._data = np.zeros(round(rate * seconds), dtype=np.float32)
-        self._written = 0          # samples written since the start
+        self._written = 0  # samples written since the start
         self._last_time: float | None = None  # clock time of the last sample written
         self._lock = threading.Lock()
 
@@ -45,8 +45,8 @@ class AudioRing:
         samples = samples[-size:]
         at = self._written % size
         first = min(len(samples), size - at)
-        self._data[at:at + first] = samples[:first]
-        self._data[:len(samples) - first] = samples[first:]
+        self._data[at : at + first] = samples[:first]
+        self._data[: len(samples) - first] = samples[first:]
         self._written += len(samples)
 
     def read(self, start: float, end: float) -> tuple[float, np.ndarray]:

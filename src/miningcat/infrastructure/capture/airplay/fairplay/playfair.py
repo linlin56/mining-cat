@@ -2,6 +2,7 @@
 (https://github.com/FDH2/UxPlay, GPL-3, itself from the playfair reverse engineering): the AES key of the mirroring
 session, from the 164-byte key message of fp-setup and the 72-byte `ekey` of SETUP. garble() is in garble.py and the
 constant tables in tables.bin, both written by tools/airplay_fairplay.py."""
+
 import math
 import struct
 from functools import cache
@@ -13,8 +14,8 @@ from miningcat.infrastructure.capture.airplay.fairplay.cint import Bytes
 @cache
 def _t() -> dict:
     t = dict(tables.load())
-    t["message_key"] = [t["message_key"][i * 144:(i + 1) * 144] for i in range(4)]
-    t["message_iv"] = [t["message_iv"][i * 16:(i + 1) * 16] for i in range(4)]
+    t["message_key"] = [t["message_key"][i * 144 : (i + 1) * 144] for i in range(4)]
+    t["message_iv"] = [t["message_iv"][i * 16 : (i + 1) * 16] for i in range(4)]
     return t
 
 
@@ -80,8 +81,10 @@ def _permute(block: bytearray, table: bytes, offset) -> None:
 
 
 # permute_block_1: table_s3 at a fixed offset per byte
+# fmt: off
 _P1 = {0: 0x000, 4: 0x400, 8: 0x800, 12: 0xc00, 13: 0x100, 9: 0xd00, 5: 0x900, 1: 0x500,
        2: 0xa00, 10: 0x200, 6: 0xe00, 14: 0x600, 3: 0xf00, 7: 0x300, 11: 0x700, 15: 0xb00}
+# fmt: on
 
 
 def cycle(block: bytearray, schedule) -> None:
@@ -91,9 +94,14 @@ def cycle(block: bytearray, schedule) -> None:
         keys = [k.to_bytes(4, "little") for k in schedule[9 - round_]]
         w = _words(block)
         for n in range(4):
-            b, k = block[4 * n:4 * n + 4], keys[n]
-            w[n] = _t()["table_s5"][b[3] ^ k[3]] ^ _t()["table_s6"][b[2] ^ k[2]] ^ _t()["table_s7"][b[1] ^ k[1]] ^ _t()["table_s8"][b[0] ^ k[0]]
-            block[4 * n:4 * n + 4] = w[n].to_bytes(4, "little")
+            b, k = block[4 * n : 4 * n + 4], keys[n]
+            w[n] = (
+                _t()["table_s5"][b[3] ^ k[3]]
+                ^ _t()["table_s6"][b[2] ^ k[2]]
+                ^ _t()["table_s7"][b[1] ^ k[1]]
+                ^ _t()["table_s8"][b[0] ^ k[0]]
+            )
+            block[4 * n : 4 * n + 4] = w[n].to_bytes(4, "little")
         r = 8 - round_
         _permute(block, _t()["table_s4"], lambda n, r=r: ((71 * (r * 16 + n)) % 144) << 8)
     _set_words(block, [w ^ k for w, k in zip(_words(block), schedule[0])])
@@ -104,7 +112,7 @@ def decrypt_message(message: bytes) -> bytes:
     out = bytearray(128)
     for i in range(8):
         start = 0x80 - 0x10 * i if mode == 3 else 0x10 * (i + 1)
-        buffer = bytearray(message[start:start + 16])
+        buffer = bytearray(message[start : start + 16])
         for j in range(9):
             base = 0x80 - 0x10 * j
             key = _t()["message_key"][mode]
@@ -116,17 +124,22 @@ def decrypt_message(message: bytes) -> bytes:
             _permute(buffer, _t()["table_s2"], offset)
             for n in range(16):
                 buffer[n] ^= key[base + n]
-            words = [_t()["table_s9"][buffer[4 * n]] ^ _t()["table_s9"][0x100 + buffer[4 * n + 1]] ^ _t()["table_s9"][0x200 + buffer[4 * n + 2]] ^
-                     _t()["table_s9"][0x300 + buffer[4 * n + 3]] for n in range(4)]
+            words = [
+                _t()["table_s9"][buffer[4 * n]]
+                ^ _t()["table_s9"][0x100 + buffer[4 * n + 1]]
+                ^ _t()["table_s9"][0x200 + buffer[4 * n + 2]]
+                ^ _t()["table_s9"][0x300 + buffer[4 * n + 3]]
+                for n in range(4)
+            ]
             _set_words(buffer, words)
         _permute(buffer, _t()["table_s10"], lambda n: n << 8)
         if mode in (0, 1, 2):
-            previous = message[0x10 * i:0x10 * i + 16] if i > 0 else _t()["message_iv"][mode]
-            out[0x10 * i:0x10 * i + 16] = _xor(buffer, previous)
+            previous = message[0x10 * i : 0x10 * i + 16] if i > 0 else _t()["message_iv"][mode]
+            out[0x10 * i : 0x10 * i + 16] = _xor(buffer, previous)
         else:
             at = 0x70 - 0x10 * i
-            previous = message[at:at + 16] if i < 7 else _t()["message_iv"][mode]
-            out[at:at + 16] = _xor(buffer, previous)
+            previous = message[at : at + 16] if i < 7 else _t()["message_iv"][mode]
+            out[at : at + 16] = _xor(buffer, previous)
     return bytes(out)
 
 
@@ -159,8 +172,13 @@ def modified_md5(block: bytes, key: bytes) -> bytes:
         z = (_rol((a + input_word(j) + _MD5_K[i] + (f & _MASK)) & _MASK, _MD5_SHIFT[i]) + b) & _MASK
         a, b, c, d = d, z, b, c
         if i == 31:
-            for x, y in ((a & 15, b & 15), (c & 15, d & 15), ((a >> 4) & 15, (b >> 4) & 15),
-                         ((a >> 8) & 15, (b >> 8) & 15), ((a >> 12) & 15, (b >> 12) & 15)):
+            for x, y in (
+                (a & 15, b & 15),
+                (c & 15, d & 15),
+                ((a >> 4) & 15, (b >> 4) & 15),
+                ((a >> 8) & 15, (b >> 8) & 15),
+                ((a >> 12) & 15, (b >> 12) & 15),
+            ):
                 words[x], words[y] = words[y], words[x]
     return struct.pack("<4I", *((k + v) & _MASK for k, v in zip(key_words, (a, b, c, d))))
 
@@ -209,12 +227,13 @@ def generate_session_key(old_sap: bytes, message: bytes) -> bytes:
     new_sap = _t()["static_source_1"] + decrypt_message(message) + old_sap[0x80:0x100] + _t()["static_source_2"]
     key = _t()["initial_session_key"]
     for round_ in range(5):
-        base = new_sap[round_ * 64:round_ * 64 + 64]
+        base = new_sap[round_ * 64 : round_ * 64 + 64]
         md5 = modified_md5(base, key)
         key = sap_hash(base)
-        key = struct.pack("<4I", *((k + m) & _MASK for k, m in zip(struct.unpack("<4I", key),
-                                                                  struct.unpack("<4I", md5))))
-    key = b"".join(key[i:i + 4][::-1] for i in range(0, 16, 4))
+        key = struct.pack(
+            "<4I", *((k + m) & _MASK for k, m in zip(struct.unpack("<4I", key), struct.unpack("<4I", md5)))
+        )
+    key = b"".join(key[i : i + 4][::-1] for i in range(0, 16, 4))
     return bytes(v ^ 121 for v in key)
 
 

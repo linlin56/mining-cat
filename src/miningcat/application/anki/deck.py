@@ -2,6 +2,7 @@ from miningcat.application.anki.config import anki
 from miningcat.application.mining import preferences
 from miningcat.domain.languages import LANGUAGES
 
+
 def deck_name(language: str) -> str:
     """The name of MiningCat's deck of a language: "Mandarin (traditional) - MiningCat", "Japanese - MiningCat"."""
     name = LANGUAGES[language]

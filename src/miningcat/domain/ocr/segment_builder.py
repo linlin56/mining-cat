@@ -1,4 +1,5 @@
 """Subtitle segments from the readings of sampled frames: a line lasts while the frames read the same text."""
+
 from collections import Counter
 
 from miningcat.domain.ocr.text_similarity import TEXT_SIMILARITY_THRESHOLD, is_near_duplicate, text_similarity
@@ -87,7 +88,8 @@ def lines_are_near_duplicate(anchor_text: str, candidate_text: str, max_edits: i
     anchor_lines = anchor_text.split("\n")
     candidate_lines = candidate_text.split("\n")
     shorter, longer = (
-        (anchor_lines, candidate_lines) if len(anchor_lines) <= len(candidate_lines)
+        (anchor_lines, candidate_lines)
+        if len(anchor_lines) <= len(candidate_lines)
         else (candidate_lines, anchor_lines)
     )
     if all(
@@ -117,10 +119,7 @@ def _consensus_line(texts: list[str]) -> str:
         return texts[0]
     common_length, _ = Counter(len(t) for t in texts).most_common(1)[0]
     candidates = [t for t in texts if len(t) == common_length]
-    return "".join(
-        Counter(t[i] for t in candidates).most_common(1)[0][0]
-        for i in range(common_length)
-    )
+    return "".join(Counter(t[i] for t in candidates).most_common(1)[0][0] for i in range(common_length))
 
 
 # Same idea as _consensus_line, but for a cluster of (possibly multi-line) readings
@@ -130,15 +129,14 @@ def _consensus_text(texts: list[str]) -> str:
     lines_per_text = [t.split("\n") for t in texts]
     common_line_count, _ = Counter(len(lines) for lines in lines_per_text).most_common(1)[0]
     candidates = [lines for lines in lines_per_text if len(lines) == common_line_count]
-    return "\n".join(
-        _consensus_line([lines[i] for lines in candidates])
-        for i in range(common_line_count)
-    )
+    return "\n".join(_consensus_line([lines[i] for lines in candidates]) for i in range(common_line_count))
 
 
 # Post-processing pass over already-built segments to merge any that are likely the same sub split due to OCR issues.
 def merge_near_duplicates(
-    segments: list[Segment], max_edits: int = NEAR_DUPLICATE_MAX_EDITS, max_gap: float = DEFAULT_MAX_MERGE_GAP,
+    segments: list[Segment],
+    max_edits: int = NEAR_DUPLICATE_MAX_EDITS,
+    max_gap: float = DEFAULT_MAX_MERGE_GAP,
 ) -> list[Segment]:
     if not segments:
         return []

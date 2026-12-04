@@ -6,10 +6,10 @@ from enum import Enum
 class WordSegmentation(Enum):
     """How a text is split into words for a word frequency list."""
 
-    SPACES = "spaces"        # words are separated by spaces and punctuation
-    CHINESE = "chinese"      # jieba
-    JAPANESE = "japanese"    # janome
-    TAIGI = "taigi"          # taibun's Hanji words, and romanized words
+    SPACES = "spaces"  # words are separated by spaces and punctuation
+    CHINESE = "chinese"  # jieba
+    JAPANESE = "japanese"  # janome
+    TAIGI = "taigi"  # taibun's Hanji words, and romanized words
 
 
 class SpeechEngine(Enum):
@@ -17,8 +17,8 @@ class SpeechEngine(Enum):
     languages it doesn't know."""
 
     WHISPER = "whisper"
-    QWEN3_ASR = "qwen3"    # Qwen3-ASR transcribes Taigi (in Hanji)
-    MMS = "mms"            # Meta's MMS aligner: CTC forced alignment of the romanized text
+    QWEN3_ASR = "qwen3"  # Qwen3-ASR transcribes Taigi (in Hanji)
+    MMS = "mms"  # Meta's MMS aligner: CTC forced alignment of the romanized text
 
 
 @dataclass(frozen=True)

@@ -21,8 +21,10 @@ class AnkiConnect:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 data = json.loads(response.read().decode("utf-8"))
         except (urllib.error.URLError, ConnectionError, TimeoutError, OSError) as exc:
-            raise AnkiUnavailable(f"Anki isn't reachable at {self.url} ({getattr(exc, 'reason', exc)}). "
-                                  "Is Anki open with AnkiConnect installed?")
+            raise AnkiUnavailable(
+                f"Anki isn't reachable at {self.url} ({getattr(exc, 'reason', exc)}). "
+                "Is Anki open with AnkiConnect installed?"
+            )
         except ValueError:
             raise AnkiUnavailable(f"{self.url} didn't answer like AnkiConnect.")
         if not isinstance(data, dict) or "error" not in data:
@@ -35,5 +37,5 @@ class AnkiConnect:
         """Runs an action taking a list of ids (notesInfo, cardsInfo...) on `size` ids at a time."""
         results = []
         for start in range(0, len(ids), size):
-            results += self.invoke(action, **params, **{key: ids[start:start + size]})
+            results += self.invoke(action, **params, **{key: ids[start : start + size]})
         return results

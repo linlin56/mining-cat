@@ -1,4 +1,5 @@
 """Areas of a frame, as (x, y, width, height) fractions: they survive resizes and Retina scaling."""
+
 Region = tuple[float, float, float, float]
 
 # The whole frame.
@@ -7,7 +8,9 @@ FULL_REGION: Region = (0.0, 0.0, 1.0, 1.0)
 
 # Converts a normalized (x, y, w, h) region (fractions in [0, 1]) to pixel coordinates for the given frame size, clamping so the crop never runs past the frame edges.
 def region_to_pixels(
-    region: tuple[float, float, float, float], width: int, height: int,
+    region: tuple[float, float, float, float],
+    width: int,
+    height: int,
 ) -> tuple[int, int, int, int]:
     x_frac, y_frac, w_frac, h_frac = region
     x = max(0, min(round(x_frac * width), width))

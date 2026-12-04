@@ -4,7 +4,7 @@ import time
 
 
 def _card(row: sqlite3.Row) -> dict:
-    card = {key: row[key] for key in row.keys()}
+    card = dict(row)
     card["fields"] = json.loads(card["fields"])
     card["media"] = json.loads(card["media"])
     return card
@@ -22,8 +22,16 @@ class CardRepository:
         return self._conn.execute(
             "INSERT INTO cards(language, expression, reading, fields, media, tags, status, created, updated)"
             " VALUES (?, ?, ?, ?, ?, ?, 'pending', ?, ?)",
-            (language, expression, reading, json.dumps(fields, ensure_ascii=False),
-             json.dumps(media, ensure_ascii=False), tags, now, now),
+            (
+                language,
+                expression,
+                reading,
+                json.dumps(fields, ensure_ascii=False),
+                json.dumps(media, ensure_ascii=False),
+                tags,
+                now,
+                now,
+            ),
         ).lastrowid
 
     def get(self, card_id: int) -> dict | None:
@@ -46,7 +54,8 @@ class CardRepository:
 
     def count(self, status: str, language: str) -> int:
         return self._conn.execute(
-            "SELECT COUNT(*) FROM cards WHERE status = ? AND language = ?", (status, language)).fetchone()[0]
+            "SELECT COUNT(*) FROM cards WHERE status = ? AND language = ?", (status, language)
+        ).fetchone()[0]
 
     def update(self, card_id: int, **values) -> None:
         values["updated"] = time.time()

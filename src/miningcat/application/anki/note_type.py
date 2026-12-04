@@ -14,17 +14,27 @@ def install_note_type(language: str) -> dict:
     client = anki()
     templates = note_type_templates()
     if note_type.NAME not in client.invoke("modelNames"):
-        client.invoke("createModel", modelName=note_type.NAME, inOrderFields=note_type.FIELDS, css=templates["css"],
-                      isCloze=False, cardTemplates=[{"Name": note_type.TEMPLATE_NAME, "Front": templates["front"],
-                                                     "Back": templates["back"]}])
+        client.invoke(
+            "createModel",
+            modelName=note_type.NAME,
+            inOrderFields=note_type.FIELDS,
+            css=templates["css"],
+            isCloze=False,
+            cardTemplates=[{"Name": note_type.TEMPLATE_NAME, "Front": templates["front"], "Back": templates["back"]}],
+        )
     else:
         fields = client.invoke("modelFieldNames", modelName=note_type.NAME)
         for name in note_type.FIELDS:
             if name not in fields:
                 client.invoke("modelFieldAdd", modelName=note_type.NAME, fieldName=name, index=len(fields))
                 fields.append(name)
-        client.invoke("updateModelTemplates", model={"name": note_type.NAME, "templates": {
-            note_type.TEMPLATE_NAME: {"Front": templates["front"], "Back": templates["back"]}}})
+        client.invoke(
+            "updateModelTemplates",
+            model={
+                "name": note_type.NAME,
+                "templates": {note_type.TEMPLATE_NAME: {"Front": templates["front"], "Back": templates["back"]}},
+            },
+        )
         client.invoke("updateModelStyling", model={"name": note_type.NAME, "css": templates["css"]})
     fields = client.invoke("modelFieldNames", modelName=note_type.NAME)
     known = note_type.field_templates(language)

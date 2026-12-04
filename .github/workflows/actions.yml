@@ -39,11 +39,14 @@ jobs:
         with:
           version: "0.17.6"  # as in requirements-dev.txt
 
+      - name: Ruff format (Python)
+        run: ruff format --check --diff .
+
       - uses: biomejs/setup-biome@v2
         with:
           version: "2.6.10"  # as in the Makefile
 
-      - name: Biome (JavaScript)
+      - name: Biome, lint and format (JavaScript)
         run: biome ci --reporter=github .
 
   coverage:

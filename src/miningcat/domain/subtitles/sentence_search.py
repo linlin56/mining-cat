@@ -1,5 +1,6 @@
 """Finding a sentence of a book in the subtitles of its audio: exactly, else roughly (subtitles transcribed by
 Whisper don't always match the book's text word for word)."""
+
 import re
 import unicodedata
 from bisect import bisect_right
@@ -23,8 +24,8 @@ class SubtitleTrack:
     """The cues of a subtitle file, and their text normalized for searching."""
 
     cues: list[Cue]
-    text: str               # normalized text of all cues
-    starts: list[int]       # where each cue begins in `text`
+    text: str  # normalized text of all cues
+    starts: list[int]  # where each cue begins in `text`
 
 
 # Punctuation, spaces and case don't count; Chinese is compared in simplified characters
@@ -57,7 +58,7 @@ def _fuzzy(track: SubtitleTrack, needle: str) -> tuple[float, tuple[float, float
             if last >= len(track.cues):
                 break
             end = track.starts[last + 1] if last + 1 < len(track.starts) else len(track.text)
-            window = track.text[track.starts[first]:end]
+            window = track.text[track.starts[first] : end]
             matcher = SequenceMatcher(None, needle, window, autojunk=False)
             if matcher.real_quick_ratio() < FUZZY_MIN_RATIO or matcher.quick_ratio() < FUZZY_MIN_RATIO:
                 continue
@@ -65,7 +66,6 @@ def _fuzzy(track: SubtitleTrack, needle: str) -> tuple[float, tuple[float, float
             if ratio >= FUZZY_MIN_RATIO and (best is None or ratio > best[0]):
                 best = (ratio, _span(track, first, last))
     return best
-
 
 
 def track_of(cues: list[Cue], language: str = "") -> SubtitleTrack:

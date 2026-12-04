@@ -1,4 +1,5 @@
 """The converter's jobs: options, starting a conversion, and following it."""
+
 import json
 
 from flask import Blueprint, Response, jsonify, request
@@ -65,8 +66,9 @@ def api_events():
             event_id, event = item
             yield f"id: {event_id}\ndata: {json.dumps(event, ensure_ascii=False)}\n\n"
 
-    return Response(stream(), mimetype="text/event-stream",
-                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+    return Response(
+        stream(), mimetype="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"}
+    )
 
 
 @bp.post("/api/install-engines")
@@ -121,7 +123,9 @@ def api_run_video():
         if url_error:
             raise UserError("URL mismatch", url_error)
         builder.url(url)
-    builder.whisper(options.model_for(body.get("precision"), lang)).convert_to(options.convert_target(body.get("convert"), lang))
+    builder.whisper(options.model_for(body.get("precision"), lang)).convert_to(
+        options.convert_target(body.get("convert"), lang)
+    )
     if body.get("ocr"):
         builder.ocr(body.get("ocr_region"), body.get("ocr_fps"))
     if body.get("second_subtitles"):

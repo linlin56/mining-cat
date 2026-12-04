@@ -57,7 +57,9 @@ class WebcamCapture(CaptureBackend):
             raise CaptureError(f"{exc}\nWebcam capture needs OpenCV: run `make install`.") from exc
         self._cv2 = cv2
         # Same OpenCV backend as the one the device names are listed with, so that indices match.
-        self._api = {"darwin": cv2.CAP_AVFOUNDATION, "linux": cv2.CAP_V4L2, "win32": cv2.CAP_DSHOW}.get(sys.platform, cv2.CAP_ANY)
+        self._api = {"darwin": cv2.CAP_AVFOUNDATION, "linux": cv2.CAP_V4L2, "win32": cv2.CAP_DSHOW}.get(
+            sys.platform, cv2.CAP_ANY
+        )
         self._device: WindowInfo | None = None
         self._audio: AudioInput | None = None
         self._reader: _FrameReader | None = None
@@ -91,7 +93,9 @@ class WebcamCapture(CaptureBackend):
         same_name = [d for d in devices if d.owner == state["name"]]
         match = next((d for d in same_name if d.id == state.get("index")), None) or next(iter(same_name), None)
         if match is None:
-            raise CaptureError(f"Camera '{state['name']}' not found: is it plugged in? Otherwise select the camera again.")
+            raise CaptureError(
+                f"Camera '{state['name']}' not found: is it plugged in? Otherwise select the camera again."
+            )
         self.close()
         self._device = match
         if "audio" in state:
@@ -147,7 +151,7 @@ class WebcamCapture(CaptureBackend):
 
     # helpers
 
-    def _start(self) -> "_FrameReader":
+    def _start(self) -> _FrameReader:
         if self._reader is None:
             self._reader = _FrameReader(self._cv2, self._api, self._device)
         return self._reader
@@ -194,7 +198,9 @@ class _FrameReader:
     # BGR array of the last frame the device sent.
     def latest(self):
         if not self._ready.wait(_WARMUP_S + _TIMEOUT_S):
-            raise CaptureError(f"'{self._device.label}' didn't send any image in time: is it used by another app (OBS...)?")
+            raise CaptureError(
+                f"'{self._device.label}' didn't send any image in time: is it used by another app (OBS...)?"
+            )
         if self._error:
             raise CaptureError(self._error)
         reply: queue.Queue = queue.Queue()
@@ -214,7 +220,9 @@ class _FrameReader:
     def _run(self) -> None:
         capture = self._open()
         if capture is None:
-            self._fail(f"Could not open '{self._device.label}': is it plugged in, and not used by another app (OBS...)?")
+            self._fail(
+                f"Could not open '{self._device.label}': is it plugged in, and not used by another app (OBS...)?"
+            )
             return
         try:
             self._pump(capture)
@@ -275,7 +283,9 @@ def _macos_devices() -> list[tuple[int, str]]:
         raise CaptureError(MACOS_PERMISSION_HINT)
     external = getattr(AV, "AVCaptureDeviceTypeExternal", None) or AV.AVCaptureDeviceTypeExternalUnknown
     session = AV.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
-        [AV.AVCaptureDeviceTypeBuiltInWideAngleCamera, external], AV.AVMediaTypeVideo, AV.AVCaptureDevicePositionUnspecified,
+        [AV.AVCaptureDeviceTypeBuiltInWideAngleCamera, external],
+        AV.AVMediaTypeVideo,
+        AV.AVCaptureDevicePositionUnspecified,
     )
     return [(index, str(device.localizedName())) for index, device in enumerate(session.devices())]
 
@@ -290,7 +300,7 @@ def _linux_devices(root: Path = _SYS_V4L) -> list[tuple[int, str]]:
             if (node / "index").exists() and (node / "index").read_text().strip() != "0":
                 continue
             devices.append((_video_index(node.name), (node / "name").read_text().strip() or node.name))
-        except (OSError, ValueError):
+        except OSError, ValueError:
             continue
     return devices
 
@@ -306,10 +316,14 @@ def _directshow_devices() -> list[tuple[int, str]]:
     try:
         result = subprocess.run(
             [ffmpeg, "-hide_banner", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=10,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=10,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0,
         )
-    except (OSError, subprocess.TimeoutExpired):
+    except OSError, subprocess.TimeoutExpired:
         return []
     return parse_directshow_devices(result.stderr)
 

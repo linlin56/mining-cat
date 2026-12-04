@@ -7,17 +7,17 @@
 const $ = (id) => document.getElementById(id);
 
 const G = {
-  pageUrl: null,     // the capture server, e.g. http://127.0.0.1:6677/
-  language: null,    // BCP-47 tag of the game's language
-  sourceName: "",    // the card creator's Source field, set in the converter ("Video game" when empty)
+  pageUrl: null, // the capture server, e.g. http://127.0.0.1:6677/
+  language: null, // BCP-47 tag of the game's language
+  sourceName: "", // the card creator's Source field, set in the converter ("Video game" when empty)
   socket: null,
   count: 0,
-  images: new WeakMap(),  // capture element -> screenshot data URL
-  audio: new Map(),       // capture id -> its clip {duration, start, end} (s), true while it's being recorded
-  profile: "",            // the profile (game) in use
-  recording: false,       // the game's sound is recorded
-  lookedUp: null,         // id of the capture of the last lookup: the card creator's audio is cut from its clip
-  player: null,           // the <audio> playing a line again
+  images: new WeakMap(), // capture element -> screenshot data URL
+  audio: new Map(), // capture id -> its clip {duration, start, end} (s), true while it's being recorded
+  profile: "", // the profile (game) in use
+  recording: false, // the game's sound is recorded
+  lookedUp: null, // id of the capture of the last lookup: the card creator's audio is cut from its clip
+  player: null, // the <audio> playing a line again
   colourTimer: null,
   noticeTimer: null,
 };
@@ -43,8 +43,9 @@ function resetFeed() {
   G.audio.clear();
   $("count").textContent = "";
   $("empty").hidden = false;
-  $("empty").innerHTML = "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture</b> above.<br>"
-    + "Click a word to look it up, then <b>+ Card</b>: the screenshot goes on the card.";
+  $("empty").innerHTML =
+    "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture</b> above.<br>" +
+    "Click a word to look it up, then <b>+ Card</b>: the screenshot goes on the card.";
 }
 
 // Colours every line again once captures stop arriving (cheap: segmentations are cached by the server).
@@ -55,7 +56,10 @@ function scheduleColours() {
 
 // Captures whose every word is known but one new word (i+1) are marked: the best ones to make a card with.
 function markRecommended(key) {
-  if (key === "live") { MiningCatLive.markRecommended(); return; }
+  if (key === "live") {
+    MiningCatLive.markRecommended();
+    return;
+  }
   if (key !== "main") return;
   const a = MiningCatMining.analyse("main", (node) => node.parentElement && node.parentElement.closest(".mc-capture"));
   for (const article of $("feed").querySelectorAll(".mc-capture")) {
@@ -104,7 +108,7 @@ function addCapture(data) {
   img.alt = "";
   thumb.append(img);
   thumb.addEventListener("click", (e) => {
-    e.stopPropagation();  // not a lookup
+    e.stopPropagation(); // not a lookup
     const open = article.classList.toggle("open");
     thumb.title = open ? "Show the screenshot smaller" : "Show the screenshot larger";
     thumb.setAttribute("aria-label", thumb.title);
@@ -187,7 +191,7 @@ async function cutClip(event) {
   try {
     await clipOf(id);
   } catch {
-    G.audio.delete(id);  // too old, or the capture stopped
+    G.audio.delete(id); // too old, or the capture stopped
   }
 }
 
@@ -206,8 +210,13 @@ async function replay(id, button) {
   button.disabled = true;
   try {
     const clip = await clipOf(id);
-    const start = Math.max(0, clip.start - AUDIO_MARGIN_S), end = Math.min(clip.duration, clip.end + AUDIO_MARGIN_S);
-    const { data } = await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(id)}`, { start, end, format: "wav" });
+    const start = Math.max(0, clip.start - AUDIO_MARGIN_S),
+      end = Math.min(clip.duration, clip.end + AUDIO_MARGIN_S);
+    const { data } = await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(id)}`, {
+      start,
+      end,
+      format: "wav",
+    });
     G.player = new Audio(data);
     await G.player.play();
     button.disabled = false;
@@ -225,7 +234,7 @@ function replayButton(id) {
   button.setAttribute("aria-label", "Play the line again");
   button.innerHTML = '<i class="bi bi-play-circle" aria-hidden="true"></i>';
   button.addEventListener("click", (e) => {
-    e.stopPropagation();  // not a lookup
+    e.stopPropagation(); // not a lookup
     replay(id, button);
   });
   return button;
@@ -239,7 +248,13 @@ function sentenceRange(_text, node) {
   if (!clip || clip === true) return null;
   G.lookedUp = article.dataset.capture;
   // The times are in this capture's own clip; it's longer once cut again, when its line was still being said.
-  return { start: clip.start, end: clip.end, before: AUDIO_MARGIN_S, after: AUDIO_MARGIN_S, key: `${G.lookedUp}:${clip.duration}` };
+  return {
+    start: clip.start,
+    end: clip.end,
+    before: AUDIO_MARGIN_S,
+    after: AUDIO_MARGIN_S,
+    key: `${G.lookedUp}:${clip.duration}`,
+  };
 }
 
 // …and any span of the clip: WAV for the waveform, MP3 for the card.
@@ -252,7 +267,9 @@ async function audioSpan(start, end, format = "mp3") {
 async function refreshSourceName() {
   try {
     G.sourceName = (await MiningCatMining.api("/api/game/state")).settings.source_name;
-  } catch { /* kept */ }
+  } catch {
+    /* kept */
+  }
 }
 
 // The capture server has no CORS headers: these requests are fire-and-forget ("no-cors").

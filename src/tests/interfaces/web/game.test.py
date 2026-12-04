@@ -77,7 +77,9 @@ def post(client, url, json=None):
 
 def ready_settings() -> GameOcrSettings:
     settings = GameOcrSettings(
-        backend="fake", backend_state={"id": 1, "owner": "SampleApp"}, window_label="SampleApp - Sample Quest",
+        backend="fake",
+        backend_state={"id": 1, "owner": "SampleApp"},
+        window_label="SampleApp - Sample Quest",
         text_region=(0, 0.5, 1, 0.5),
     )
     settings.save()
@@ -120,20 +122,41 @@ def test_state_lists_windows_then_webcams_then_airplay(client, backend):
     data = client.get("/api/game/state").get_json()
     airplay_installed = components.installed(components.AIRPLAY)
     assert data["sources"] == [
-        {"id": "fake", "label": "Window - Fake OS", "webcam": False, "airplay": False, "records_audio": False,
-         "installed": True},
-        {"id": "webcam", "label": "Webcam / capture card", "webcam": True, "airplay": False, "records_audio": True,
-         "installed": True},
+        {
+            "id": "fake",
+            "label": "Window - Fake OS",
+            "webcam": False,
+            "airplay": False,
+            "records_audio": False,
+            "installed": True,
+        },
+        {
+            "id": "webcam",
+            "label": "Webcam / capture card",
+            "webcam": True,
+            "airplay": False,
+            "records_audio": True,
+            "installed": True,
+        },
         # a component: offered by the panel when it's missing
-        {"id": "airplay", "label": "iPhone / iPad (AirPlay)", "webcam": False, "airplay": True, "records_audio": True,
-         "installed": airplay_installed},
+        {
+            "id": "airplay",
+            "label": "iPhone / iPad (AirPlay)",
+            "webcam": False,
+            "airplay": True,
+            "records_audio": True,
+            "installed": airplay_installed,
+        },
     ]
 
 
 def test_select_a_webcam(client, backend, monkeypatch):
     class FakeWebcam(FakeBackend):
         windows = [WindowInfo(0, "Capture box"), WindowInfo(1, "FaceTime")]
-        inputs = [AudioInput("MacBook Pro Microphone", "MacBook Pro Microphone"), AudioInput("Capture box Audio", "Capture box Audio")]
+        inputs = [
+            AudioInput("MacBook Pro Microphone", "MacBook Pro Microphone"),
+            AudioInput("Capture box Audio", "Capture box Audio"),
+        ]
         audio = None
 
         def audio_inputs(self):
@@ -143,11 +166,15 @@ def test_select_a_webcam(client, backend, monkeypatch):
             FakeWebcam.audio = input_id
 
     created = []
-    monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: created.append(backend_id) or FakeWebcam())
+    monkeypatch.setattr(
+        capture, "create_source", lambda backend_id, platform=None: created.append(backend_id) or FakeWebcam()
+    )
     data = client.get("/api/game/windows?source=webcam").get_json()
     # each camera with the audio input that's probably its own: the capture card's, none for a webcam
-    assert data["windows"] == [{"id": 0, "label": "Capture box", "audio": "Capture box Audio"},
-                               {"id": 1, "label": "FaceTime", "audio": None}]
+    assert data["windows"] == [
+        {"id": 0, "label": "Capture box", "audio": "Capture box Audio"},
+        {"id": 1, "label": "FaceTime", "audio": None},
+    ]
     assert [i["id"] for i in data["audio_inputs"]] == ["MacBook Pro Microphone", "Capture box Audio"]
     data = post(client, "/api/game/window", {"source": "webcam", "id": 0, "audio": "Capture box Audio"}).get_json()
     assert FakeWebcam.audio == "Capture box Audio"
@@ -173,7 +200,10 @@ def test_settings_of_another_os_are_ignored(client, backend):
 
 def test_list_then_select_a_window(client, backend):
     data = client.get("/api/game/windows").get_json()
-    assert data == {"system_picker": False, "windows": [{"id": 1, "label": "SampleApp - Sample Quest"}, {"id": 2, "label": "Browser"}]}
+    assert data == {
+        "system_picker": False,
+        "windows": [{"id": 1, "label": "SampleApp - Sample Quest"}, {"id": 2, "label": "Browser"}],
+    }
     data = post(client, "/api/game/window", {"id": 2}).get_json()
     assert data["settings"]["window_label"] == "Browser"
     assert GameOcrSettings.load().backend_state == {"id": 2, "owner": "Browser"}
@@ -234,12 +264,15 @@ def test_new_screenshot_area_resets_the_text_area(client, backend):
     assert data["settings"]["is_ready"] is True
 
 
-@pytest.mark.parametrize("body", [
-    {"area": "nope", "region": [0, 0, 1, 1]},
-    {"area": "text", "region": [0, 0, 2, 1]},
-    {"area": "text", "region": "all"},
-    {"area": "text", "region": [0, 0, 0, 1]},
-])
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"area": "nope", "region": [0, 0, 1, 1]},
+        {"area": "text", "region": [0, 0, 2, 1]},
+        {"area": "text", "region": "all"},
+        {"area": "text", "region": [0, 0, 0, 1]},
+    ],
+)
 def test_invalid_areas_are_refused(client, backend, body):
     ready_settings()
     assert post(client, "/api/game/area", body).status_code == 400
@@ -270,23 +303,37 @@ def test_recording_the_sound_is_remembered(client, backend):
 
 
 def test_sources_tell_whether_they_record_the_sound(client, monkeypatch):
-    monkeypatch.setattr(capture, "sources", lambda platform=None: [
-        BackendInfo(id="mac", label="macOS", platforms=("fake",), module="", class_name="", records_audio=True),
-        capture.WEBCAM])
+    monkeypatch.setattr(
+        capture,
+        "sources",
+        lambda platform=None: [
+            BackendInfo(id="mac", label="macOS", platforms=("fake",), module="", class_name="", records_audio=True),
+            capture.WEBCAM,
+        ],
+    )
     sources = client.get("/api/game/state").get_json()["sources"]
     assert [s["records_audio"] for s in sources] == [True, True]  # a webcam's: its capture card's sound
 
 
 def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
     calls = []
-    monkeypatch.setattr(game.line_audio, "info", lambda url, capture_id: calls.append((url, capture_id)) or {"id": capture_id})
-    monkeypatch.setattr(game.line_audio, "clip", lambda url, capture_id, start, end, fmt: calls.append((capture_id, start, end, fmt)) or b"MP3")
+    monkeypatch.setattr(
+        game.line_audio, "info", lambda url, capture_id: calls.append((url, capture_id)) or {"id": capture_id}
+    )
+    monkeypatch.setattr(
+        game.line_audio,
+        "clip",
+        lambda url, capture_id, start, end, fmt: calls.append((capture_id, start, end, fmt)) or b"MP3",
+    )
     assert post(client, "/api/game/audio/1-2/info").status_code == 409  # the capture isn't running
     state.game_capture = object()
     assert post(client, "/api/game/audio/1-2/info").get_json() == {"id": "1-2"}
     data = post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5}).get_json()
     assert data == {"data": "data:audio/mpeg;base64,TVAz", "name": "sentence.mp3"}
-    assert post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"}).get_json()["name"] == "sentence.wav"
+    assert (
+        post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"}).get_json()["name"]
+        == "sentence.wav"
+    )
     assert calls == [("http://127.0.0.1:6677/", "1-2"), ("1-2", 1, 2.5, "mp3"), ("1-2", 1, 2.5, "wav")]
     state.game_capture = None
 
@@ -312,9 +359,16 @@ class FakeCapture:
 
     created = []
 
-    def __init__(self, language, convert_target, continuous, hotkey, open_browser=True, record_audio=True, freeze_hotkey=""):
-        self.args = dict(language=language, convert_target=convert_target, continuous=continuous, hotkey=hotkey,
-                         open_browser=open_browser)
+    def __init__(
+        self, language, convert_target, continuous, hotkey, open_browser=True, record_audio=True, freeze_hotkey=""
+    ):
+        self.args = dict(
+            language=language,
+            convert_target=convert_target,
+            continuous=continuous,
+            hotkey=hotkey,
+            open_browser=open_browser,
+        )
         self.stopped = False
         FakeCapture.created.append(self)
 
@@ -340,7 +394,9 @@ def test_start_runs_the_capture_until_it_exits(client, state, backend, monkeypat
     FakeCapture.created = []
     monkeypatch.setattr(game, "GameCaptureProcess", FakeCapture)
     monkeypatch.setattr(web_jobs.threading, "Thread", SyncThread)
-    assert post(client, "/api/game/start", {"language": "mandarin_tw", "convert": "Simplified - China"}).status_code == 200
+    assert (
+        post(client, "/api/game/start", {"language": "mandarin_tw", "convert": "Simplified - China"}).status_code == 200
+    )
 
     args = FakeCapture.created[0].args
     assert args["language"] is Language.MANDARIN_TW
@@ -402,7 +458,9 @@ def test_game_page(client):
 
 def test_profiles(client, backend, state):
     ready_settings()
-    data = post(client, "/api/game/profiles", {"name": "Quest", "language": "mandarin_tw", "convert": "Simplified - China"}).get_json()
+    data = post(
+        client, "/api/game/profiles", {"name": "Quest", "language": "mandarin_tw", "convert": "Simplified - China"}
+    ).get_json()
     quest = data["profiles"][0]["id"]
     assert data["settings"]["profile"] == quest
     assert (data["settings"]["language"], data["settings"]["convert"]) == ("mandarin_tw", "Simplified - China")
@@ -411,7 +469,10 @@ def test_profiles(client, backend, state):
     assert client.get("/api/game/state").get_json()["settings"]["text_region"] is None
     settings = post(client, "/api/game/profiles/select", {"id": quest}).get_json()["settings"]
     assert (settings["window_label"], settings["text_region"]) == ("SampleApp - Sample Quest", [0, 0.5, 1, 0.5])
-    assert post(client, "/api/game/profiles/rename", {"id": quest, "name": "Quest 2"}).get_json()["profiles"][0]["name"] == "Quest 2"
+    assert (
+        post(client, "/api/game/profiles/rename", {"id": quest, "name": "Quest 2"}).get_json()["profiles"][0]["name"]
+        == "Quest 2"
+    )
     assert post(client, "/api/game/profiles", {"name": "quest 2"}).status_code == 400
     assert post(client, "/api/game/profiles/select", {"id": "unknown"}).status_code == 404
     state.game_capture = object()
@@ -427,6 +488,7 @@ def test_a_profile_of_another_system_is_not_selected(client, backend):
     post(client, "/api/game/profiles/select", {"id": ""})
     settings = GameOcrSettings.load()
     from miningcat.application.game_ocr import profiles
+
     other = profiles.settings_of(quest, settings)
     other.backend = "elsewhere"
     other.save()
@@ -444,15 +506,22 @@ def test_start_remembers_the_language(client, backend, monkeypatch):
     assert (settings.language, settings.convert) == ("mandarin_tw", "Simplified - China")
 
 
-@pytest.mark.parametrize("status, ready", [
-    ({"device": None, "frames": 0, "idle": False}, False),
-    ({"device": "iPhone", "frames": 0, "idle": False}, False),  # no image yet
-    ({"device": "iPhone", "frames": 9, "idle": True}, False),
-    ({"device": "iPhone", "frames": 9, "idle": False}, True),
-])
+@pytest.mark.parametrize(
+    "status, ready",
+    [
+        ({"device": None, "frames": 0, "idle": False}, False),
+        ({"device": "iPhone", "frames": 0, "idle": False}, False),  # no image yet
+        ({"device": "iPhone", "frames": 9, "idle": True}, False),
+        ({"device": "iPhone", "frames": 9, "idle": False}, True),
+    ],
+)
 def test_the_phone_is_ready_once_it_sends_its_screen(client, monkeypatch, status, ready):
     monkeypatch.setattr(airplay, "ensure_service", lambda: status)
-    assert post(client, "/api/game/phone").get_json() == {"ready": ready, "device": status["device"], "receiver": "MiningCat"}
+    assert post(client, "/api/game/phone").get_json() == {
+        "ready": ready,
+        "device": status["device"],
+        "receiver": "MiningCat",
+    }
 
 
 def test_the_profile_is_left_with_the_window_picked_for_another_game(client, backend):

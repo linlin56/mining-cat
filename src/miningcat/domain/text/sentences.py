@@ -21,7 +21,7 @@ def sentence_around(before: str, word: str, after: str) -> str:
     spans = [(a, b) for a, b in sentence_spans(text) if a < end and b > start]
     if not spans:
         return word.strip()
-    return text[spans[0][0]:spans[-1][1]]
+    return text[spans[0][0] : spans[-1][1]]
 
 
 def _add_span(spans: list, text: str, start: int, end: int) -> None:

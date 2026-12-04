@@ -27,11 +27,13 @@ DEFAULT_MODEL = "qwen3-0.6b"
 _FROM_WHISPER_SIZE = {"medium": "qwen3-1.7b", "large": "qwen3-1.7b", "turbo": "qwen3-1.7b"}
 # Qwen3-ASR's language for ours (Minnan is one of its Chinese dialects). No context: it's written out as is on
 # music and silences ("臺語（閩南語）。").
+# fmt: off
 QWEN_LANGUAGES = {
     "zh": "Chinese", "yue": "Cantonese", "nan": "Chinese", "ja": "Japanese", "ko": "Korean", "vi": "Vietnamese",
     "en": "English", "fr": "French", "de": "German", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
     "pl": "Polish", "ru": "Russian",
 }
+# fmt: on
 
 MAX_UTTERANCE_SECONDS = 20
 # Speech probability above which the voice activity detector hears speech. Its default (0.5) misses the lines shouted
@@ -65,7 +67,11 @@ def load_model(name: str | None = None):
     repo = MODELS[model_name(name)]
     print(f"Loading Qwen3-ASR ({repo}) on {device}...")
     return qwen_asr.Qwen3ASRModel.from_pretrained(
-        local_model(repo), dtype=dtype, device_map=device, max_inference_batch_size=BATCH_SIZE, max_new_tokens=256,
+        local_model(repo),
+        dtype=dtype,
+        device_map=device,
+        max_inference_batch_size=BATCH_SIZE,
+        max_new_tokens=256,
     )
 
 
@@ -73,9 +79,12 @@ def utterances(samples, max_seconds: float = MAX_UTTERANCE_SECONDS) -> list[tupl
     """(start, end) sample positions of the speech of the audio, no longer than max_seconds each."""
     from faster_whisper.vad import VadOptions, get_speech_timestamps
 
-    options = VadOptions(threshold=VAD_THRESHOLD, min_silence_duration_ms=300, max_speech_duration_s=max_seconds,
-                         speech_pad_ms=200)
-    return [(chunk["start"], chunk["end"]) for chunk in get_speech_timestamps(samples, options, sampling_rate=SAMPLE_RATE)]
+    options = VadOptions(
+        threshold=VAD_THRESHOLD, min_silence_duration_ms=300, max_speech_duration_s=max_seconds, speech_pad_ms=200
+    )
+    return [
+        (chunk["start"], chunk["end"]) for chunk in get_speech_timestamps(samples, options, sampling_rate=SAMPLE_RATE)
+    ]
 
 
 def is_model(name: str | None) -> bool:
@@ -119,7 +128,7 @@ def transcribe(model, audio_file, language: str = "nan", progress: bool = True, 
     segments = []
     batches = range(0, len(spans), BATCH_SIZE)
     for first in tqdm(batches, desc="Transcription", unit="batch", disable=not progress):
-        batch = spans[first:first + BATCH_SIZE]
+        batch = spans[first : first + BATCH_SIZE]
         try:
             results = model.transcribe(
                 audio=[(samples[s:e], SAMPLE_RATE) for s, e in batch],
@@ -143,7 +152,7 @@ class Qwen3Asr:
         self._model = model
 
     @classmethod
-    def load(cls, model_name: str | None = None) -> "Qwen3Asr":
+    def load(cls, model_name: str | None = None) -> Qwen3Asr:
         return cls(load_model(model_name))
 
     def transcribe(self, audio_file, lang: Language) -> list[Segment]:

@@ -5,6 +5,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Choose what each dictionary shows.** You can now fine-tune dictionaries (in settings, dictionaries, click the options icon next to it) to only display what you need. There are 2 settings, one for the pop-up dictionary (what you see when you click on a word) and one for the card editor (what goes in your anki card) so that you can get rid of clutter. This should work with most yomitan dictionaries.
 - **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
 
 ### Changed
@@ -13,6 +14,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **A non-Japanese dictionary may contain kana.** The system was binary: if the dictionary contains kana as headword, it Japanese.
 This is not always true, some dictionaries had kana for other languages (e.g. の sometimes has entries in Mandarin/Cantonese dictionaries!)
 Now the baseline is 10% kana to be flagged as Japanese.
+- **Examples of words.hk, Jitendex and kaikki's dictionaries.** Their examples go to the popup's Examples block, with their translation, like the other dictionaries'. Words.hk's 【headword】 line (with its jyutping) is no longer repeated in the definition.
 
 ## 0.3.0 (2026-12-03)
 

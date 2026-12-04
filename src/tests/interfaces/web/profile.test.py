@@ -141,3 +141,19 @@ def test_guided_setup_closed_doesnt_open_again_for_that_language(client):
     assert onboarding(client, "fr")["show"] is False
     assert onboarding(client, "de")["show"] is True
     assert client.post("/api/onboarding/done", json={"language": "klingon"}, headers=HEADERS).status_code == 400
+
+
+def test_what_the_popup_and_the_cards_show_of_a_dictionary(client):
+    from miningcat.application.mining import dictionaries
+    add_dictionary("yue", terms=10)
+    [d] = [d for d in client.get("/api/dict").get_json()["dictionaries"] if d["language"] == "yue"]
+    assert d["display"] == {"popup": ["translations", "monolingual", "examples", "notes", "source"], "card": None}
+
+    res = client.post(f"/api/dict/{d['id']}/display", json={"popup": ["source", "translations"], "card": ["examples"]}, headers=HEADERS)
+    assert res.get_json()["display"] == {"popup": ["translations", "source"], "card": ["examples"]}
+    client.post(f"/api/dict/{d['id']}/display", json={"card": []}, headers=HEADERS)
+    assert dictionaries.display(d["id"]) == {"popup": ["translations", "source"], "card": []}
+    assert client.post(f"/api/dict/{d['id']}/display", json={"popup": ["pictures"]}, headers=HEADERS).status_code == 400
+
+    dictionaries.delete_dictionary(d["id"])
+    assert dictionaries.display(d["id"])["card"] is None

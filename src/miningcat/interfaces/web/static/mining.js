@@ -480,13 +480,23 @@
     return list;
   }
 
-  // The definitions of an entry in three blocks, whatever their dictionary: translations (definitions in another
-  // language), definitions in the word's language (monolingual dictionaries) and examples. A block is a list of senses
-  // {tags, text | sc | items, dictId, subs} and of {reading} (the senses after it are of that pronunciation).
-  const BLOCKS = [["translations", "Translations"], ["monolingual", "Definitions"], ["examples", "Examples"]];
+  // The definitions of an entry in five blocks, whatever their dictionary: translations (definitions in another
+  // language), definitions in the word's language (monolingual dictionaries), examples, notes (grammar, etymology,
+  // spellings) and sources (the links to the entries on the dictionaries' sites). A block is a list of senses {tags, text | sc | items, dictId, subs} and of
+  // {reading} (the senses after it are of that pronunciation). Each dictionary says which blocks the popup shows and
+  // which ones its cards take (definition.display, Settings › Dictionaries).
+  const BLOCKS = [["translations", "Translations"], ["monolingual", "Definitions"], ["examples", "Examples"], ["notes", "Notes"], ["source", "Source"]];
+  const ALL_BLOCKS = BLOCKS.map(([key]) => key);
   const MONOLINGUAL = { zh: "Chinese definitions", yue: "Cantonese definitions", ja: "Japanese definitions", ko: "Korean definitions" };
   const SCRIPTS = { zh: /[\u3400-\u9fff\uf900-\ufaff]/gu, yue: /[\u3400-\u9fff\uf900-\ufaff]/gu,
     ja: /[\u3040-\u30ff\u3400-\u9fff]/gu, ko: /[\uac00-\ud7af]/gu };
+
+  // Whether a part of a definition marked with its language (glossary.py) is in the word's language: Cantonese and
+  // Mandarin explain each other's words.
+  const CHINESE = new Set(["zh", "yue", "cmn"]);
+  function sameLanguage(lang, language) {
+    return lang === language || (CHINESE.has(lang) && CHINESE.has(language));
+  }
 
   // Whether a definition is written in the word's language: more of its script than Latin letters.
   function isMonolingual(text, language) {
@@ -528,13 +538,17 @@
   }
 
   function definitionBlocks(entry, language) {
-    const blocks = { translations: [], monolingual: [], examples: [] };
-    const add = (piece, text) => blocks[isMonolingual(text, language) ? "monolingual" : "translations"].push(piece);
-    const stripExamples = (sense) => {
-      blocks.examples.push(...sense.examples);
-      return { ...sense, examples: [], subs: sense.subs.map(stripExamples) };
-    };
+    const blocks = { translations: [], monolingual: [], examples: [], notes: [], source: [] };
+    blocks.display = {};  // dictionary id -> {popup, card}
+    const add = (piece, text, lang) => blocks[(lang ? sameLanguage(lang, language) : isMonolingual(text, language))
+      ? "monolingual" : "translations"].push(piece);
     for (const d of entry.definitions) {
+      blocks.display[d.dict_id] = d.display || { popup: ALL_BLOCKS, card: null };
+      const example = (x) => ({ ...x, dictId: d.dict_id });
+      const stripExamples = (sense) => {
+        blocks.examples.push(...sense.examples.map(example));
+        return { ...sense, examples: [], subs: sense.subs.map(stripExamples) };
+      };
       const tags = [...new Set([...d.tags, ...d.term_tags])].filter((t) => !/^\d+$/.test(t))
         .map((t) => ({ name: t, title: (d.tag_info[t] && d.tag_info[t].notes) || undefined }));
       const rest = [];
@@ -548,9 +562,13 @@
             if (reading) { add({ reading }, text); reading = null; }
             add(piece, text);
           }
-          blocks.examples.push(...item.examples);
+          blocks.examples.push(...item.examples.map(example));
+        } else if (item && item.type === "structured-content" && (item.role === "source" || item.role === "notes")) {
+          blocks[item.role].push({ items: [item], dictId: d.dict_id, tags: [], subs: [] });
         } else if (item && item.type === "structured-content" && scListItems(item.content)) {
-          for (const node of scListItems(item.content)) add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node));
+          for (const node of scListItems(item.content)) add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node), item.lang);
+        } else if (item && item.type === "structured-content" && item.lang) {
+          add({ items: [item], dictId: d.dict_id, tags, subs: [] }, scText(item.content), item.lang);
         } else {
           rest.push(item);
         }
@@ -558,6 +576,28 @@
       if (rest.length) add({ items: rest, dictId: d.dict_id, tags, subs: [] }, rest.map(glossText).join(" "));
     }
     return blocks;
+  }
+
+  // The blocks with only the pieces `keep(key, piece)` takes, and the readings still followed by a sense.
+  function keepPieces(blocks, keep) {
+    const out = { display: blocks.display };
+    for (const [key] of BLOCKS) {
+      const kept = blocks[key].filter((piece) => piece.reading || keep(key, piece));
+      out[key] = kept.filter((piece, i) => !piece.reading || (kept[i + 1] && !kept[i + 1].reading));
+    }
+    return out;
+  }
+
+  const shownInPopup = (blocks) => keepPieces(blocks, (key, piece) => (blocks.display[piece.dictId] || { popup: ALL_BLOCKS }).popup.includes(key));
+
+  // What the card creator takes of each block at first: the parts each dictionary's cards take (the translations when
+  // not chosen). When they take nothing of this entry (a word only in a monolingual dictionary), its first block: a
+  // card never starts without a definition.
+  function cardDefaults(blocks) {
+    const takes = (key, piece) => ((blocks.display[piece.dictId] || {}).card || ["translations"]).includes(key);
+    if (BLOCKS.some(([key]) => blocks[key].some((piece) => !piece.reading && takes(key, piece)))) return takes;
+    const first = BLOCKS.find(([key]) => blocks[key].some((piece) => !piece.reading));
+    return (key) => Boolean(first) && key === first[0];
   }
 
   function senseNode(sense) {
@@ -898,7 +938,7 @@
       }
 
       const defs = el("div", { class: "vstack gap-2 mt-1" });
-      const blocks = definitionBlocks(entry, language);
+      const blocks = shownInPopup(definitionBlocks(entry, language));
       for (const [key] of BLOCKS) if (blocks[key].length) defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
 
       const chars = characterSection(entry, language);
@@ -1012,9 +1052,11 @@
 
   let creator = null;
 
-  function definitionHtml(blocks, selected) {
+  // `take(key, piece)`: whether the card takes a piece of a block.
+  function definitionHtml(blocks, take) {
     const box = document.createElement("div");
-    for (const [key] of BLOCKS) if (selected.has(key) && blocks[key].length) box.append(blockNode(key, blocks[key]));
+    const taken = keepPieces(blocks, take);
+    for (const [key] of BLOCKS) if (taken[key].some((piece) => !piece.reading)) box.append(blockNode(key, taken[key]));
     for (const img of box.querySelectorAll("img")) img.remove();
     for (const node of box.querySelectorAll("[data-query]")) { node.removeAttribute("href"); node.removeAttribute("data-query"); }
     for (const node of box.querySelectorAll("[class]")) node.removeAttribute("class");
@@ -1539,13 +1581,17 @@
     if (creator) creator.modal.hide();
     const sentence = ctx ? ctx.sentence : { text: "", before: "", word: entry.source, after: "" };
     const blocks = definitionBlocks(entry, language);
-    const present = BLOCKS.filter(([key]) => blocks[key].length);
-    const selected = new Set(present.length ? [present[0][0]] : []);
+    const present = BLOCKS.filter(([key]) => blocks[key].some((piece) => !piece.reading));
+    // each block: its dictionaries' choice (Settings › Dictionaries) until its box is ticked or unticked
+    const defaults = cardDefaults(blocks);
+    const forced = {};
+    const take = (key, piece) => forced[key] ?? defaults(key, piece);
+    const taken = (key) => blocks[key].some((piece) => !piece.reading && take(key, piece));
 
     const word = el("input", { type: "text", class: "form-control", value: entry.form, lang: displayLang(language) });
     const reading = el("input", { type: "text", class: "form-control", value: entry.reading !== entry.expression ? entry.display_reading || entry.reading : "", lang: displayLang(language) });
     const definition = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", "aria-multiline": "true" });
-    definition.innerHTML = definitionHtml(blocks, selected);
+    definition.innerHTML = definitionHtml(blocks, take);
     const sentenceBox = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", lang: displayLang(language) });
     sentenceBox.innerHTML = sentence.text
       ? `${escapeHtml(sentence.before)}<b>${escapeHtml(sentence.word)}</b>${escapeHtml(sentence.after)}`.replace(/\n/g, "<br>") : "";
@@ -1575,10 +1621,10 @@
 
     const dictChoice = el("div", { class: "small" });
     for (const [key, label] of present) {
-      const box = el("input", { type: "checkbox", class: "form-check-input", checked: selected.has(key) });
+      const box = el("input", { type: "checkbox", class: "form-check-input", checked: taken(key) });
       box.addEventListener("change", () => {
-        if (box.checked) selected.add(key); else selected.delete(key);
-        definition.innerHTML = definitionHtml(blocks, selected);
+        forced[key] = box.checked;
+        definition.innerHTML = definitionHtml(blocks, take);
       });
       dictChoice.append(el("label", { class: "form-check form-check-inline" }, box,
         el("span", { class: "form-check-label", text: key === "monolingual" ? MONOLINGUAL[language] || label : label })));
@@ -1859,7 +1905,7 @@
   // language can have ([key, label]), the HTML of an entry's chosen blocks, the word's recordings, the sentence's translation.
   const cardParts = {
     definitionKinds: (language) => BLOCKS.map(([key, label]) => [key, key === "monolingual" ? MONOLINGUAL[language] || label : label]),
-    definitionHtml: (entry, language, keys) => definitionHtml(definitionBlocks(entry, language), new Set(keys)),
+    definitionHtml: (entry, language, keys) => definitionHtml(definitionBlocks(entry, language), (key) => keys.includes(key)),
     wordAudio, translateSentence,
   };
 

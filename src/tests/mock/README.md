@@ -173,3 +173,22 @@ EPUB, plain-text, and SRT mocks for Cantonese (Hong Kong, Traditional).
 我係測試檔案。
 我係用嚟測試軟件係咪正常運作嘅。
 「呢句係一個好有趣嘅句子，入面有標點符號。」
+
+## dictionaries/
+
+A few entries from Yomitan/Yomichan dictionaries that MiningCat reads.
+Most available dictionaries for Yomitan use the same generator, so we can reliabily estimate their format in most cases.
+`domain/dictionary/dictionary_formats.test.py` checks how MiningCat splits them into definitions, examples, notes and source.
+When a generator changes its format, a test breaks there.
+
+| File | Dictionary | Entries | License |
+| --- | --- | --- | --- |
+| `cc_cedict.json` | [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan) (zhuyin version) | 你好, 行 | CC BY-SA 4.0 |
+| `jitendex.json` | [Jitendex](https://jitendex.org/) | 猫 (ねこま), ＣＤプレーヤー | CC BY-SA 4.0 |
+| `kaikki_fr.json` | [kaikki-to-yomitan](https://github.com/yomidevs/kaikki-to-yomitan), French-English (Wiktionary) | chat, 3615 | CC BY-SA 4.0 |
+| `kaikki_ko.json` | [kaikki-to-yomitan](https://github.com/yomidevs/kaikki-to-yomitan), Korean-English (Wiktionary) | 여자 | CC BY-SA 4.0 |
+| `wordshk.json` | Made up, with the structure of [Words.hk's](https://github.com/MarvNC/wordshk-yomitan) | 你好 | AGPL-3.0 (MiningCat's own version with one word) |
+
+Note about wordshk: The original content of the dictionary is not open-source.
+To avoid any complication, I made a dictionary using the same format as MarvNC's version (the generator is MIT licensed), but with MiningCat's own content.
+I think this dictionary should be supported as most people learning Cantonese will use it.

@@ -96,6 +96,15 @@ async function loadDictionaries() {
       const counts = [d.term_count ? `${d.term_count.toLocaleString(UI_LOCALE)} terms` : null,
         d.kanji_count ? `${d.kanji_count.toLocaleString(UI_LOCALE)} characters` : null,
         d.meta_count ? `${d.meta_count.toLocaleString(UI_LOCALE)} frequency/pitch entries` : null].filter(Boolean).join(" · ");
+      const panel = displayPanel(d);
+      panel.hidden = !openDisplays.has(d.id);
+      const shown = el("button", { class: "btn btn-sm btn-outline-secondary", type: "button", title: "What the popup and the cards show",
+        "aria-label": `What the popup and the cards show of ${d.title}`, "aria-expanded": String(!panel.hidden),
+        onclick: (e) => {
+          panel.hidden = !panel.hidden;
+          e.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+          if (panel.hidden) openDisplays.delete(d.id); else openDisplays.add(d.id);
+        } }, icon("sliders"));
       return el("div", { class: "list-group-item d-flex flex-wrap align-items-center gap-2" },
         enabled,
         el("div", { class: `flex-grow-1 fw-semibold${d.enabled ? "" : " text-body-secondary text-decoration-line-through"}` },
@@ -103,14 +112,41 @@ async function loadDictionaries() {
         el("div", { class: "btn-group btn-group-sm" },
           el("button", { class: "btn btn-outline-secondary", type: "button", title: "Move up", "aria-label": "Move up", disabled: i === 0, onclick: () => move(-1) }, icon("arrow-up")),
           el("button", { class: "btn btn-outline-secondary", type: "button", title: "Move down", "aria-label": "Move down", disabled: i === list.length - 1, onclick: () => move(1) }, icon("arrow-down"))),
+        shown,
         el("button", {
           class: "btn btn-sm btn-outline-danger", type: "button", title: "Delete", "aria-label": `Delete ${d.title}`,
           onclick: async () => {
             if (!(await confirmBox("Delete dictionary", `Delete “${d.title}”? You can import it again later.`, "Delete"))) return;
             try { await api(`/api/dict/${d.id}/delete`, {}); loadDictionaries(); loadFrequency(); } catch (err) { showError(err); }
           },
-        }, icon("trash")));
+        }, icon("trash")),
+        panel);
     })));
+}
+
+// The parts of a dictionary's definitions (catalog.PARTS): what the popup shows, and what the card creator ticks at
+// first (it still offers the others).
+const DEFINITION_PARTS = [["translations", "Translations"], ["monolingual", "Definitions in the word's language"],
+  ["examples", "Examples"], ["notes", "Notes (grammar, etymology, spellings)"], ["source", "Source link"]];
+const openDisplays = new Set();  // the dictionaries whose panel is open, kept open when the list is drawn again
+
+function displayPanel(d) {
+  const row = (where, label, chosen) => {
+    const boxes = DEFINITION_PARTS.map(([key, text]) => {
+      const box = el("input", { type: "checkbox", class: "form-check-input", checked: chosen.includes(key) });
+      box.addEventListener("change", async () => {
+        const parts = DEFINITION_PARTS.filter((_, i) => boxes[i].querySelector("input").checked).map(([k]) => k);
+        try { d.display = (await api(`/api/dict/${d.id}/display`, { [where]: parts })).display; } catch (err) { box.checked = !box.checked; showError(err); }
+      });
+      return el("label", { class: "form-check form-check-inline me-3 mb-0" }, box, el("span", { class: "form-check-label", text }));
+    });
+    return el("div", {}, el("div", { class: "fw-semibold mb-1", text: label }), el("div", { class: "d-flex flex-wrap" }, ...boxes));
+  };
+  return el("div", { class: "w-100 vstack gap-2 small border-top pt-2 mt-1" },
+    row("popup", "Popup", d.display.popup),
+    row("card", "Cards: ticked at first", d.display.card || ["translations"]),
+    el("p", { class: "text-body-secondary m-0",
+      text: "The card creator ticks these parts at first; you can still tick or untick them for each card." }));
 }
 
 // ---------------------------------------------------------------- frequency lists

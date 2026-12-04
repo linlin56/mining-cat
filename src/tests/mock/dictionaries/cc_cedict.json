@@ -1,0 +1,287 @@
+{
+ "title": "CC-CEDICT Zhuyin [2026-10-04]",
+ "license": "CC BY-SA 4.0",
+ "source": "https://github.com/MarvNC/cc-cedict-yomitan",
+ "rows": [
+  [
+   "你好",
+   "ㄋㄧˇㄏㄠˇ",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "zh",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "你好",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": "hello; hi"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   7498,
+   ""
+  ],
+  [
+   "行",
+   "ㄏㄤˊ",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "zh",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "行",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": "(bound form) row; line"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) line of business; trade; profession"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) commercial firm"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) to rank (first, second etc) among one's siblings (by age)"
+          },
+          {
+           "tag": "li",
+           "content": "(in data tables) row; (Tw) column"
+          },
+          {
+           "tag": "li",
+           "content": "classifier for rows or lines"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   98004,
+   ""
+  ],
+  [
+   "行",
+   "ㄏㄥˊ",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "zh",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "行",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": "used in 道行[ㄉㄠˋㄏㄥˊ]"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   98005,
+   ""
+  ],
+  [
+   "行",
+   "ㄒㄧㄥˊ",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "zh",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "行",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": "(bound form) to walk; to go; to travel"
+          },
+          {
+           "tag": "li",
+           "content": "(literary) trip; journey; visit"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) temporary; makeshift"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) current; in circulation"
+          },
+          {
+           "tag": "li",
+           "content": "(bound form) to do; to perform"
+          },
+          {
+           "tag": "li",
+           "content": "capable; competent"
+          },
+          {
+           "tag": "li",
+           "content": "all right; OK!; will do"
+          },
+          {
+           "tag": "li",
+           "content": [
+            "behavior; conduct (",
+            {
+             "tag": "span",
+             "content": "Taiwan pr. [ㄒㄧㄥˋ]",
+             "data": {
+              "cccedict": "alt-pronunciation",
+              "type": "Taiwan",
+              "value": "ㄒㄧㄥˋ"
+             }
+            },
+            ")"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": "(literary) about to; soon"
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   98006,
+   ""
+  ]
+ ]
+}

@@ -34,6 +34,11 @@ def api_lookup():
         if wanted:
             entry["reading_match"] = reading_match(wanted, entry.get("reading") or "", language)
     result["frequency"] = ranker.frontier
+    # what the popup shows of each dictionary, and what the card creator takes (Settings › Dictionaries)
+    definitions = [d for entry in result["entries"] for d in entry.get("definitions") or ()]
+    shown = dictionaries.displays({d["dict_id"] for d in definitions})
+    for definition in definitions:
+        definition["display"] = shown[definition["dict_id"]]
     return jsonify(result)
 
 
@@ -70,7 +75,17 @@ def api_choose_frequency_list():
 
 @bp.get("/api/dict")
 def api_dictionaries():
-    return jsonify(dictionaries=dictionaries.list_dictionaries())
+    listed = dictionaries.list_dictionaries()
+    shown = dictionaries.displays([d["id"] for d in listed])
+    return jsonify(dictionaries=[{**d, "display": shown[d["id"]]} for d in listed],
+                   parts=dictionaries.PARTS)
+
+
+# What the popup shows of a dictionary's definitions, and what the card creator puts in the card by default.
+@bp.post("/api/dict/<int:dict_id>/display")
+def api_dictionary_display(dict_id: int):
+    body = json_body()
+    return jsonify(display=dictionaries.set_display(dict_id, popup=body.get("popup"), card=body.get("card")))
 
 
 @bp.post("/api/dict/import")

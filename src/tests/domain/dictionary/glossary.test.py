@@ -1,4 +1,4 @@
-from miningcat.domain.dictionary.glossary import plain_text, split_senses, structure
+from miningcat.domain.dictionary.glossary import has_content, plain_text, split_senses, structure
 from miningcat.domain.dictionary.meanings import meaning_keys, new_senses
 
 
@@ -117,3 +117,17 @@ def test_images_and_line_breaks_stay_with_their_language():
     cantonese, english = structure([{"type": "structured-content", "content": content}], "貓")
     assert cantonese["content"] == [{"tag": "div", "lang": "yue", "content": ["貓", image]}, {"tag": "br"}]
     assert english["content"] == [{"tag": "div", "lang": "en", "content": "cat"}]
+
+
+def test_a_sense_naming_another_spelling_goes_and_leaves_nothing_to_show():
+    # the Japanese Wiktionary's 食べる: "the kanji spelling of たべる", and its link
+    pointer = {"tag": "ol", "data": {"content": "glosses"}, "content": [{"tag": "li", "content": [{"tag": "div", "content": ["たべるの漢字表記。"]}]}]}
+    link = {"tag": "div", "data": {"content": "backlink"}, "content": [{"tag": "a", "href": "https://ja.wiktionary.org/", "content": "Wiktionary"}]}
+    glossary = structure([{"type": "structured-content", "content": [pointer, link]}], "食べる")
+    assert [item.get("role") for item in glossary] == ["source"]
+    assert not has_content(glossary)
+    # a real definition stays
+    eat = {"tag": "ol", "content": [{"tag": "li", "content": "食物を口に入れて噛み、飲み込む。"}]}
+    assert has_content(structure([{"type": "structured-content", "content": [eat, link]}], "たべる"))
+    assert has_content([["たべる", ["kanji"]]]) and has_content(["to eat"])
+    assert has_content(["", "to eat"])  # every item counts, not the first one only

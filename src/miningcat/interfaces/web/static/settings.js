@@ -127,7 +127,8 @@ async function loadDictionaries() {
 // The parts of a dictionary's definitions (catalog.PARTS): what the popup shows, and what the card creator ticks at
 // first (it still offers the others).
 const DEFINITION_PARTS = [["translations", "Translations"], ["monolingual", "Definitions in the word's language"],
-  ["examples", "Examples"], ["notes", "Notes (grammar, etymology, spellings)"], ["source", "Source link"]];
+  ["examples", "Examples"], ["forms", "Forms of other words (casa → casar)"], ["notes", "Notes (grammar, etymology, spellings)"],
+  ["source", "Source link"]];
 const openDisplays = new Set();  // the dictionaries whose panel is open, kept open when the list is drawn again
 
 function displayPanel(d) {
@@ -136,7 +137,10 @@ function displayPanel(d) {
       const box = el("input", { type: "checkbox", class: "form-check-input", checked: chosen.includes(key) });
       box.addEventListener("change", async () => {
         const parts = DEFINITION_PARTS.filter((_, i) => boxes[i].querySelector("input").checked).map(([k]) => k);
-        try { d.display = (await api(`/api/dict/${d.id}/display`, { [where]: parts })).display; } catch (err) { box.checked = !box.checked; showError(err); }
+        // after the dictionary's last change: quick clicks are saved in their order, the last one last
+        const saved = (d.saving || Promise.resolve()).then(() => api(`/api/dict/${d.id}/display`, { [where]: parts }));
+        d.saving = saved.catch(() => {});
+        try { d.display = (await saved).display; } catch (err) { box.checked = !box.checked; showError(err); }
       });
       return el("label", { class: "form-check form-check-inline me-3 mb-0" }, box, el("span", { class: "form-check-label", text }));
     });

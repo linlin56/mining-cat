@@ -183,12 +183,19 @@ When a generator changes its format, a test breaks there.
 
 | File | Dictionary | Entries | License |
 | --- | --- | --- | --- |
-| `cc_cedict.json` | [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan) (zhuyin version) | 你好, 行 | CC BY-SA 4.0 |
+| `cc_cedict.json` | [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan) | 你好, 行, 學習, L照, 堡寨 | CC BY-SA 4.0 |
 | `jitendex.json` | [Jitendex](https://jitendex.org/) | 猫 (ねこま), ＣＤプレーヤー | CC BY-SA 4.0 |
 | `kaikki_fr.json` | [kaikki-to-yomitan](https://github.com/yomidevs/kaikki-to-yomitan), French-English (Wiktionary) | chat, 3615 | CC BY-SA 4.0 |
 | `kaikki_ko.json` | [kaikki-to-yomitan](https://github.com/yomidevs/kaikki-to-yomitan), Korean-English (Wiktionary) | 여자 | CC BY-SA 4.0 |
 | `wordshk.json` | Made up, with the structure of [Words.hk's](https://github.com/MarvNC/wordshk-yomitan) | 你好 | AGPL-3.0 (MiningCat's own version with one word) |
+| `krdict.json` | [KRDICT](https://github.com/Lyroxide/yomitan-ko-dic), Korean-English | 가 | CC BY-SA 2.0 KR (National Institute of Korean Language) |
+| `stdict.json` | [STDICT](https://github.com/Lyroxide/yomitan-ko-dic), Korean | ㄱ자집 | CC BY-SA 2.0 KR (National Institute of Korean Language) |
+| `caocaochan.json` | Made up, with the structure of [caocaochan's](https://github.com/caocaochan) 现代汉语大词典 and Genshin dictionaries | 學習, 苹果 | AGPL-3.0 (MiningCat's own version with two words) |
+| `jmdict.json` | [JMdict](https://github.com/yomidevs/jmdict-yomitan) (English, with examples) | 食べる | CC BY-SA 4.0 (EDRDG) |
 
 Note about wordshk: The original content of the dictionary is not open-source.
 To avoid any complication, I made a dictionary using the same format as MarvNC's version (the generator is MIT licensed), but with MiningCat's own content.
 I think this dictionary should be supported as most people learning Cantonese will use it.
+
+Note about CaoCao's dictionaires: some are converted from works that aren't always open-source.
+Like for Words.hk, `caocaochan.json` keeps the structure of their entries with MiningCat's own content to avoid any infringement.

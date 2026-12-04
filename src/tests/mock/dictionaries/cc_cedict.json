@@ -1,11 +1,11 @@
 {
- "title": "CC-CEDICT Zhuyin [2026-10-04]",
+ "title": "CC-CEDICT [2026-12-02]",
  "license": "CC BY-SA 4.0",
  "source": "https://github.com/MarvNC/cc-cedict-yomitan",
  "rows": [
   [
    "你好",
-   "ㄋㄧˇㄏㄠˇ",
+   "nǐhǎo",
    "",
    "",
    0,
@@ -15,7 +15,7 @@
      "content": [
       {
        "tag": "div",
-       "lang": "zh",
+       "lang": "en",
        "content": [
         {
          "tag": "div",
@@ -45,7 +45,9 @@
          "content": [
           {
            "tag": "li",
-           "content": "hello; hi"
+           "content": [
+            "hello; hi"
+           ]
           }
          ]
         }
@@ -54,12 +56,12 @@
      ]
     }
    ],
-   7498,
+   7506,
    ""
   ],
   [
    "行",
-   "ㄏㄤˊ",
+   "xíng",
    "",
    "",
    0,
@@ -69,7 +71,7 @@
      "content": [
       {
        "tag": "div",
-       "lang": "zh",
+       "lang": "en",
        "content": [
         {
          "tag": "div",
@@ -99,179 +101,176 @@
          "content": [
           {
            "tag": "li",
-           "content": "(bound form) row; line"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) line of business; trade; profession"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) commercial firm"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) to rank (first, second etc) among one's siblings (by age)"
-          },
-          {
-           "tag": "li",
-           "content": "(in data tables) row; (Tw) column"
-          },
-          {
-           "tag": "li",
-           "content": "classifier for rows or lines"
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    }
-   ],
-   98004,
-   ""
-  ],
-  [
-   "行",
-   "ㄏㄥˊ",
-   "",
-   "",
-   0,
-   [
-    {
-     "type": "structured-content",
-     "content": [
-      {
-       "tag": "div",
-       "lang": "zh",
-       "content": [
-        {
-         "tag": "div",
-         "data": {
-          "cccedict": "headword"
-         },
-         "content": [
-          "【",
-          [
-           {
-            "tag": "span",
-            "content": "行",
-            "lang": "zh-Hans",
-            "data": {
-             "cccedict": "headword-simp"
-            }
-           }
-          ],
-          "】"
-         ]
-        },
-        {
-         "tag": "ul",
-         "data": {
-          "cccedict": "definition"
-         },
-         "content": [
-          {
-           "tag": "li",
-           "content": "used in 道行[ㄉㄠˋㄏㄥˊ]"
-          }
-         ]
-        }
-       ]
-      }
-     ]
-    }
-   ],
-   98005,
-   ""
-  ],
-  [
-   "行",
-   "ㄒㄧㄥˊ",
-   "",
-   "",
-   0,
-   [
-    {
-     "type": "structured-content",
-     "content": [
-      {
-       "tag": "div",
-       "lang": "zh",
-       "content": [
-        {
-         "tag": "div",
-         "data": {
-          "cccedict": "headword"
-         },
-         "content": [
-          "【",
-          [
-           {
-            "tag": "span",
-            "content": "行",
-            "lang": "zh-Hans",
-            "data": {
-             "cccedict": "headword-simp"
-            }
-           }
-          ],
-          "】"
-         ]
-        },
-        {
-         "tag": "ul",
-         "data": {
-          "cccedict": "definition"
-         },
-         "content": [
-          {
-           "tag": "li",
-           "content": "(bound form) to walk; to go; to travel"
-          },
-          {
-           "tag": "li",
-           "content": "(literary) trip; journey; visit"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) temporary; makeshift"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) current; in circulation"
-          },
-          {
-           "tag": "li",
-           "content": "(bound form) to do; to perform"
-          },
-          {
-           "tag": "li",
-           "content": "capable; competent"
-          },
-          {
-           "tag": "li",
-           "content": "all right; OK!; will do"
+           "content": [
+            {
+             "tag": "span",
+             "content": "(bound form)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " to walk; to go; to travel"
+           ]
           },
           {
            "tag": "li",
            "content": [
-            "behavior; conduct (",
             {
              "tag": "span",
-             "content": "Taiwan pr. [ㄒㄧㄥˋ]",
+             "content": "(literary)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " trip; journey; visit"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            {
+             "tag": "span",
+             "content": "(bound form)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " temporary; makeshift"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            {
+             "tag": "span",
+             "content": "(bound form)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " current; in circulation"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            {
+             "tag": "span",
+             "content": "(bound form)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " to do; to perform"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            "capable; competent"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            "all right; OK!; will do"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            "behavior; conduct ",
+            "(",
+            {
+             "tag": "span",
              "data": {
               "cccedict": "alt-pronunciation",
               "type": "Taiwan",
-              "value": "ㄒㄧㄥˋ"
-             }
+              "value": "xìng"
+             },
+             "content": [
+              {
+               "tag": "span",
+               "content": "Taiwan pr.",
+               "data": {
+                "cccedict": "pronunciation-label"
+               },
+               "style": {
+                "fontSize": "0.85em",
+                "fontWeight": "bold",
+                "borderStyle": "solid",
+                "borderWidth": "1px",
+                "borderRadius": "0.25em",
+                "padding": "0.05em 0.3em"
+               }
+              },
+              " ",
+              "[xìng]"
+             ]
             },
             ")"
            ]
           },
           {
            "tag": "li",
-           "content": "(literary) about to; soon"
+           "content": [
+            {
+             "tag": "span",
+             "content": "(literary)",
+             "data": {
+              "cccedict": "usage-label"
+             },
+             "style": {
+              "fontSize": "0.85em",
+              "fontWeight": "bold",
+              "borderStyle": "solid",
+              "borderWidth": "1px",
+              "borderRadius": "0.25em",
+              "padding": "0.05em 0.3em"
+             }
+            },
+            " about to; soon"
+           ]
           }
          ]
         }
@@ -280,7 +279,289 @@
      ]
     }
    ],
-   98006,
+   98265,
+   ""
+  ],
+  [
+   "學習",
+   "xuéxí",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "en",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "學習",
+            "lang": "zh-Hant",
+            "data": {
+             "cccedict": "headword-trad"
+            }
+           },
+           "・",
+           {
+            "tag": "span",
+            "content": "学习",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": [
+            "to learn; to study"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   31821,
+   ""
+  ],
+  [
+   "L照",
+   "Lzhào",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "en",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "L照",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": [
+            "nude picture ",
+            "(",
+            "from ",
+            {
+             "tag": "span",
+             "data": {
+              "cccedict": "reference"
+             },
+             "content": [
+              {
+               "tag": "a",
+               "href": "?query=%E8%A3%B8%E7%85%A7",
+               "content": [
+                {
+                 "tag": "ruby",
+                 "content": [
+                  "裸",
+                  {
+                   "tag": "rt",
+                   "data": {
+                    "cccedict": "reference-reading"
+                   },
+                   "content": "luǒ"
+                  }
+                 ]
+                },
+                {
+                 "tag": "ruby",
+                 "content": [
+                  "照",
+                  {
+                   "tag": "rt",
+                   "data": {
+                    "cccedict": "reference-reading"
+                   },
+                   "content": "zhào"
+                  }
+                 ]
+                }
+               ],
+               "lang": "zh"
+              }
+             ]
+            },
+            ")"
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   58,
+   ""
+  ],
+  [
+   "堡寨",
+   "bǎozhài",
+   "",
+   "",
+   0,
+   [
+    {
+     "type": "structured-content",
+     "content": [
+      {
+       "tag": "div",
+       "lang": "en",
+       "content": [
+        {
+         "tag": "div",
+         "data": {
+          "cccedict": "headword"
+         },
+         "content": [
+          "【",
+          [
+           {
+            "tag": "span",
+            "content": "堡寨",
+            "lang": "zh-Hans",
+            "data": {
+             "cccedict": "headword-simp"
+            }
+           }
+          ],
+          "】"
+         ]
+        },
+        {
+         "tag": "ul",
+         "data": {
+          "cccedict": "definition"
+         },
+         "content": [
+          {
+           "tag": "li",
+           "content": [
+            "fort"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            "fortress"
+           ]
+          },
+          {
+           "tag": "li",
+           "content": [
+            {
+             "tag": "span",
+             "title": "Classifier / measure word",
+             "data": {
+              "cccedict": "classifier"
+             },
+             "content": {
+              "tag": "span",
+              "content": "CL:",
+              "data": {
+               "cccedict": "classifier-label"
+              },
+              "style": {
+               "fontSize": "0.85em",
+               "fontWeight": "bold",
+               "borderStyle": "solid",
+               "borderWidth": "1px",
+               "borderRadius": "0.25em",
+               "padding": "0.05em 0.3em"
+              }
+             }
+            },
+            {
+             "tag": "span",
+             "data": {
+              "cccedict": "reference"
+             },
+             "content": [
+              {
+               "tag": "a",
+               "href": "?query=%E5%BA%A7",
+               "content": [
+                {
+                 "tag": "ruby",
+                 "content": [
+                  "座",
+                  {
+                   "tag": "rt",
+                   "data": {
+                    "cccedict": "reference-reading"
+                   },
+                   "content": "zuò"
+                  }
+                 ]
+                }
+               ],
+               "lang": "zh"
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ],
+   26101,
    ""
   ]
  ]

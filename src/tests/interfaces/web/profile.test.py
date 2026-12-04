@@ -147,7 +147,7 @@ def test_what_the_popup_and_the_cards_show_of_a_dictionary(client):
     from miningcat.application.mining import dictionaries
     add_dictionary("yue", terms=10)
     [d] = [d for d in client.get("/api/dict").get_json()["dictionaries"] if d["language"] == "yue"]
-    assert d["display"] == {"popup": ["translations", "monolingual", "examples", "notes", "source"], "card": None}
+    assert d["display"] == {"popup": ["translations", "monolingual", "examples", "forms", "notes", "source"], "card": None}
 
     res = client.post(f"/api/dict/{d['id']}/display", json={"popup": ["source", "translations"], "card": ["examples"]}, headers=HEADERS)
     assert res.get_json()["display"] == {"popup": ["translations", "source"], "card": ["examples"]}

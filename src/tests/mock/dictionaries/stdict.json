@@ -1,0 +1,110 @@
+{
+ "title": "STDICT",
+ "license": "CC BY-SA 2.0 KR (National Institute of Korean Language)",
+ "source": "https://github.com/Lyroxide/yomitan-ko-dic",
+ "rows": [
+  [
+   "ㄱ자집",
+   "",
+   "명사",
+   "n",
+   99,
+   [
+    {
+     "type": "structured-content",
+     "content": {
+      "tag": "div",
+      "data": {
+       "class": "entry"
+      },
+      "lang": "ko",
+      "content": [
+       {
+        "tag": "div",
+        "data": {
+         "class": "head"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "hw"
+          },
+          "content": "ㄱ자-집"
+         },
+         " ",
+         {
+          "tag": "span",
+          "data": {
+           "class": "origin"
+          },
+          "content": "ㄱ字집"
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "data": {
+         "class": "sense"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "tag-field"
+          },
+          "content": "건설"
+         },
+         "‘ㄱ’ 자 모양으로 만든 집.",
+         {
+          "tag": "details",
+          "data": {
+           "class": "examples"
+          },
+          "lang": "ko",
+          "content": [
+           {
+            "tag": "summary",
+            "content": "예문 1"
+           },
+           {
+            "tag": "ul",
+            "data": {
+             "class": "ex-list"
+            },
+            "content": [
+             {
+              "tag": "li",
+              "content": "사랑채도 없이 겨우 안방, 머릿방, 마루, 부엌을 갖춘 ㄱ자집."
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "tag": "div",
+        "data": {
+         "class": "rel"
+        },
+        "content": [
+         {
+          "tag": "span",
+          "data": {
+           "class": "rel-type"
+          },
+          "content": "동의어"
+         },
+         " 곡자집, 기역자집"
+        ]
+       }
+      ]
+     }
+    }
+   ],
+   8,
+   ""
+  ]
+ ]
+}

@@ -10,9 +10,9 @@ from miningcat.infrastructure.persistence.dictionary_repository import Dictionar
 from miningcat.infrastructure.persistence.settings_store import settings
 
 # The parts of a dictionary's definitions (the blocks of the popup and the card creator): definitions in another
-# language, definitions in the word's language, examples, notes (grammar, etymology, spellings), and the link to the
-# entry on the dictionary's site.
-PARTS = ("translations", "monolingual", "examples", "notes", "source")
+# language, definitions in the word's language, examples, forms of other words (Wiktionary's "non-lemma": casa is also
+# a form of casar), notes (grammar, etymology, spellings), and the link to the entry on the dictionary's site.
+PARTS = ("translations", "monolingual", "examples", "forms", "notes", "source")
 _DISPLAY_SETTING = "dictionary_display"  # dict id -> {"popup": [parts], "card": [parts]}
 # The setting is read, changed and written back: two requests at once (two boxes ticked quickly) would lose one change.
 _display_lock = threading.Lock()

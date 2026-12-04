@@ -9,12 +9,16 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
 
 ### Changed
+- **Japanese words are also looked up by their kana reading.** 食べる also finds the dictionaries' entry for たべる after 食べる's own entries, with a 食べる badge, and its card is made for 食べる (たべる its reading).
+An entry that only links to other words ("→ たべる") is no longer shown.
+Furigana are only shown over the kanji (食[た]べる), in the popup and on the back of the cards of MiningCat's note type.
+The front of a card without a sentence shows the word alone, with no reading to give it away.
 
 ### Fixed
-- **A non-Japanese dictionary may contain kana.** The system was binary: if the dictionary contains kana as headword, it Japanese.
+- **A non-Japanese dictionary may contain kana.** The system was binary: if the dictionary contains kana as headword, it is Japanese.
 This is not always true, some dictionaries had kana for other languages (e.g. の sometimes has entries in Mandarin/Cantonese dictionaries!)
 Now the baseline is 10% kana to be flagged as Japanese.
-- **Examples of words.hk, Jitendex and kaikki's dictionaries.** Their examples go to the popup's Examples block, with their translation, like the other dictionaries'. Words.hk's 【headword】 line (with its jyutping) is no longer repeated in the definition.
+- **Cleaner definitions from the common Yomitan dictionaries.** Checked with 40 of them (CC-CEDICT, Words.hk, Jitendex, JMdict, KRDICT, STDICT, Wiktionary in every language, caocaochan's Chinese dictionaries): their examples go to the Examples block with their translation, their headword line (【學習・学习】, 學習学习, 가1) is no longer repeated in the definition, their own sense numbers (① ❶) are gone, Wiktionary's "non-lemma" links (casa → casar) get a box of their own, unticked in cards, the Japanese Wiktionary's senses that only name another spelling (たべるの漢字表記) are gone, their related words and labels go to the notes, and the cards spell tags out once ("Ichidan verb" rather than "v1" on every sense, without JMdict's ⭐ ichi news13k).
 
 ## 0.3.0 (2026-12-03)
 

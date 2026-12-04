@@ -380,6 +380,9 @@ def test_guess_field_templates_of_miningcat_note_type():
     assert zh["My field"] == ""
     fr = anki.guess_field_templates(fields, "fr")
     assert fr["Sentence"] == "{sentence}" and fr["Word with reading"] == ""
+    # Japanese: the word's furigana, the sentence as it is
+    ja = anki.guess_field_templates(fields, "ja")
+    assert ja["Word with reading"] == "{word_readings}" and ja["Sentence"] == "{sentence}"
     assert anki.guess_field_templates(["Expression", "Lang"])["Lang"] == "{language}"
 
 
@@ -388,6 +391,20 @@ def test_note_type_templates():
     assert '"zh": "zhuyin"' in templates["front"] and "__OPTIONS__" not in templates["back"]
     for name in note_type.FIELDS:
         assert "{{" + name + "}}" in templates["front"] + templates["back"]
+    # the front asks: without a sentence, the word alone, no reading to give it away
+    assert "Word with reading" not in templates["front"].split("<script>")[0]
+
+
+def test_japanese_cards_get_the_furigana_of_their_word():
+    from miningcat.application.anki.note_fields import derived_fields
+    from miningcat.domain.text.japanese_reading import furigana
+    assert derived_fields("ja", {"word": "食べる", "reading": "たべる"}) == {"word_readings": "食[た]べる"}
+    assert furigana("取り扱い", "とりあつかい") == "取[と]り扱[あつか]い"
+    assert furigana("お姉さん", "おねえさん") == "お姉[ねえ]さん"
+    assert furigana("日本", "にほん") == "日本[にほん]"
+    assert furigana("ＣＤプレーヤー", "シーディープレーヤー") == "ＣＤ[シーディー]プレーヤー"  # as the reading writes it
+    assert furigana("食べる", "くう") == "食べる[くう]"  # the kana don't line up: over the whole word
+    assert furigana("たべる", "たべる") == furigana("たべる", "") == "たべる"
 
 
 def test_deck_is_created(fake_anki):

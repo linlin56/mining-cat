@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.4.0 (2026-12-04)
+
+### Added
 - **Choose what each dictionary shows.** You can now fine-tune dictionaries (in settings, dictionaries, click the options icon next to it) to only display what you need. There are 2 settings, one for the pop-up dictionary (what you see when you click on a word) and one for the card editor (what goes in your anki card) so that you can get rid of clutter. This should work with most yomitan dictionaries.
 - **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
 

@@ -99,8 +99,12 @@ jobs:
           python-version: "3.x"
       - run: pip install zensical
       - run: zensical build --clean
+      # One artifact per attempt: a re-run job would otherwise find the previous attempts' too, and deploy-pages refuses several.
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
+          name: github-pages-${{ github.run_attempt }}
       - id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}

@@ -1,0 +1,26 @@
+// Biome, the JavaScript linter: `make lint` (and `make lint-fix`), checked by the CI.
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "files": {
+    // bootstrap.bundle.min.js isn't ours
+    "includes": ["src/**/*.js", "tools/**/*.js", "!**/vendor"]
+  },
+  "formatter": { "enabled": false },
+  "assist": { "enabled": false },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        // Off for good: the files of static/ are classic scripts (<script src>), not modules.
+        // "use strict" is what makes them strict; Biome reads every .js as a module, already strict, and calls it redundant.
+        "noRedundantUseStrict": "off"
+      },
+      "complexity": {
+        // To enable later, once each place is checked by hand: `a && a.b` gives `a` (null, 0, "") when `a` is falsy, `a?.b` gives undefined.
+        // Its fix is unsafe where the value is used, not only tested (83 places).
+        "useOptionalChain": "off"
+      }
+    }
+  }
+}

@@ -44,12 +44,26 @@ A few rules:
 The CI fails if coverage drops below **80%**. The rules are in `.coveragerc`.
 PR with a failed CI will not be merged.
 
+## Linters
+
+The CI lints the Python with [Ruff](https://docs.astral.sh/ruff/) (rules in `ruff.toml`) and the JavaScript with [Biome](https://biomejs.dev/) (rules in `biome.jsonc`).
+
+```bash
+make lint                              # both linters, as the CI runs them
+make lint-fix                          # fix what they can fix by themselves
+```
+
+Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).
+When a rule is wrong in one place, silence it there with a reason: `# noqa: B023 (only used in this iteration)` in Python, `// biome-ignore lint/<group>/<rule>: <reason>` in JavaScript.
+The files in `static/` are classic scripts that share globals, not modules: a global used by another script is marked with such a comment.
+
 ## Continuous integration
 
 On every push and pull request, GitHub Actions (`.github/workflows/actions.yml`):
 
 1. installs the project on Ubuntu with Python 3.14 (`make install`);
-2. runs `make coverage`.
+2. runs `make coverage`;
+3. runs the linters, Ruff and Biome, in a job of its own.
 
 On `main`, it then builds these docs and deploys them to GitHub Pages.
 
@@ -92,7 +106,7 @@ A portable MiningCat is a folder with a `VERSION` file and no `.git`: its update
 
 1. Fork the repository and create a branch from `main`, e.g. `feat/korean-support` or `fix/epub-toc`.
 2. Make your changes, with tests.
-3. Run `make test` locally.
+3. Run `make test` and `make lint` locally.
 4. Update the docs if the change is visible to users (new option, new language, new platform...).
 5. Open a pull request against `main` and describe what you changed and how you tested it.
 

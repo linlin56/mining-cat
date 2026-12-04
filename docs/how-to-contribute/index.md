@@ -56,6 +56,9 @@ make lint-fix                          # fix what they can fix by themselves, an
 ```
 
 Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).
+`make install` also sets up a [pre-commit](https://pre-commit.com/) hook (`.pre-commit-config.yaml`): before each commit, it lints and formats the staged files.
+When it fixes or formats a file, the commit stops: look at the change, `git add` it and commit again.
+`pre-commit run --all-files` runs it on the whole code, `git commit --no-verify` skips it once.
 When a rule is wrong in one place, silence it there with a reason: `# noqa: B023 (only used in this iteration)` in Python, `// biome-ignore lint/<group>/<rule>: <reason>` in JavaScript.
 The files in `static/` are classic scripts that share globals, not modules: a global used by another script is marked with such a comment.
 

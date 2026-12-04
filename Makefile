@@ -108,6 +108,8 @@ endif
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-speech.txt -r requirements-easyocr.txt -r requirements-airplay.txt -r requirements-dev.txt
 # Install separately with --no-deps to avoid the PyGObject build error on Linux.
 	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
+# The linters before each commit (.pre-commit-config.yaml).
+	$(PYTHON) -m pre_commit install
 
 # The base alone, as in the portable release: the components are then installed from Settings › Components.
 install-base:

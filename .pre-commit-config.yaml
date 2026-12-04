@@ -1,0 +1,17 @@
+# Before each commit, the linters and formatters of the CI, on the staged files only (installed by make install).
+# A hook that fixes or formats a file stops the commit: look at the change, git add it and commit again.
+# Same versions as the CI (.github/workflows/actions.yml): change them together.
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: [--fix]
+      - id: ruff-format
+
+  - repo: https://github.com/biomejs/pre-commit
+    rev: v2.6.9  # the hook's definition; the Biome it runs is the one below
+    hooks:
+      - id: biome-check
+        additional_dependencies: ["@biomejs/biome@2.6.10"]
+        files: \.js$

@@ -105,7 +105,9 @@ raise (or an exact version), and *draft* to check it before publishing. The work
    the base, FFmpeg on Windows and Linux, the launcher of `packaging/`), unpacks it and starts it (`smoke-test.sh`);
 3. builds the update archive (`build-update.sh`: the code alone, that a portable MiningCat downloads to update in place);
 4. moves the *Unreleased* entries under the new version in `CHANGELOG.md` (a commit by `github-actions[bot]`), then
-   publishes the release, its notes from those entries and `.github/release-footer.md`, with `SHA256SUMS.txt`.
+   publishes the release, its notes from those entries and `.github/release-footer.md`, with `SHA256SUMS.txt`;
+5. announces it on Discord with those entries (`.github/scripts/discord.py`), unless it's a draft.
+   It posts through the webhook of a channel, kept in the repository's secret `DISCORD_WEBHOOK_URL`: without it, nothing is sent.
 
 A portable MiningCat is a folder with a `VERSION` file and no `.git`: its updates come from the releases
 (`infrastructure/system/updates.py`), a clone's from `main`.

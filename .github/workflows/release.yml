@@ -135,6 +135,8 @@ jobs:
     env:
       VERSION: ${{ needs.prepare.outputs.version }}
       GH_TOKEN: ${{ github.token }}
+      # The webhook of the Discord channel that announces the releases (Settings › Secrets and variables › Actions).
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
     steps:
       - uses: actions/checkout@v4
 
@@ -148,7 +150,8 @@ jobs:
 
       - name: Release notes
         run: |
-          python3 .github/scripts/changelog.py extract > notes.md
+          python3 .github/scripts/changelog.py extract > release-changelog.md
+          cp release-changelog.md notes.md
           printf '\n' >> notes.md
           cat .github/release-footer.md >> notes.md
 
@@ -168,3 +171,9 @@ jobs:
             --title "MiningCat $VERSION" \
             --notes-file notes.md \
             ${{ inputs.draft && '--draft' || '' }}
+
+      - name: Announce on Discord
+        # Not for a draft, nor without the webhook: nothing is sent.
+        if: ${{ !inputs.draft && env.DISCORD_WEBHOOK_URL != '' }}
+        continue-on-error: true  # the release is out: Discord failing only warns
+        run: python3 .github/scripts/discord.py "$VERSION" "https://github.com/${{ github.repository }}/releases/tag/v$VERSION" release-changelog.md

@@ -95,3 +95,49 @@ def test_cards_are_listed_per_language(client):
     cards = client.get("/api/cards?language=ja").get_json()["cards"]
     assert [c["expression"] for c in cards] == ["猫"]
     assert len(client.get("/api/cards").get_json()["cards"]) == 2
+
+
+def add_dictionary(language, *, terms=0, meta=0):
+    from miningcat.infrastructure.persistence.database import database
+    from miningcat.infrastructure.persistence.dictionary_repository import DictionaryRepository
+    with database.session() as conn:
+        repository = DictionaryRepository(conn)
+        dict_id = repository.add(title=f"{language} {terms} {meta}", revision="1", language=language, meta_count=meta)
+        repository.set_counts(dict_id, terms, meta, 0)
+        if meta:
+            repository.add_term_meta([(dict_id, "猫", "freq", "1")])
+
+
+def onboarding(client, language):
+    return client.get(f"/api/onboarding?language={language}").get_json()
+
+
+def test_guided_setup_opens_until_the_language_has_a_dictionary_and_a_deck(client):
+    choose(client, "ja")
+    state = onboarding(client, "ja")
+    assert state["show"] is True and state["dictionaries"] == 0 and state["deck"] == ""
+    assert state["new_deck"] == "Japanese - MiningCat"
+
+    add_dictionary("ja", meta=500)  # a frequency list isn't a dictionary
+    state = onboarding(client, "ja")
+    assert state["frequency_lists"] == 1 and state["dictionaries"] == 0 and state["show"] is True
+
+    add_dictionary("ja", terms=1000)
+    add_dictionary("zh", terms=1000)  # another language's
+    assert onboarding(client, "ja")["dictionaries"] == 1 and onboarding(client, "ja")["show"] is True
+
+    anki.save_config({"notes": {"ja": {"deck": "Japanese", "model": "MiningCat", "fields": {"Word": "{word}"}}}})
+    state = onboarding(client, "ja")
+    assert state["deck"] == "Japanese" and state["model"] == "MiningCat" and state["show"] is False
+    assert state["complete"] is True  # a dictionary, a frequency list and a deck
+    assert onboarding(client, "zh")["complete"] is False  # no frequency list, no deck
+    assert onboarding(client, "ko")["show"] is True
+
+
+def test_guided_setup_closed_doesnt_open_again_for_that_language(client):
+    res = client.post("/api/onboarding/done", json={"language": "fr"}, headers=HEADERS).get_json()
+    assert res["done"] is True and res["show"] is False
+    client.post("/api/onboarding/done", json={"language": "fr"}, headers=HEADERS)
+    assert onboarding(client, "fr")["show"] is False
+    assert onboarding(client, "de")["show"] is True
+    assert client.post("/api/onboarding/done", json={"language": "klingon"}, headers=HEADERS).status_code == 400

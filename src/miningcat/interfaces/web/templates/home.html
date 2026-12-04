@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='onboarding.js') }}" defer></script>
   <script src="{{ url_for('static', filename='home.js') }}" defer></script>
 {% endblock %}
 {% block body %}
@@ -38,9 +39,14 @@
           <p class="text-body-secondary small m-0">You're studying</p>
           <h2 class="display-6 fw-semibold m-0"><span id="hub-native" class="text-primary-emphasis"></span> <span id="hub-name"></span></h2>
         </div>
-        <button type="button" class="btn btn-outline-secondary" id="change-language">
-          <i class="bi bi-translate" aria-hidden="true"></i> Change language
-        </button>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-outline-secondary" id="open-onboarding" hidden>
+            <i class="bi bi-signpost-split" aria-hidden="true"></i> Guided setup
+          </button>
+          <button type="button" class="btn btn-outline-secondary" id="change-language">
+            <i class="bi bi-translate" aria-hidden="true"></i> Change language
+          </button>
+        </div>
       </div>
       <nav class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
         <div class="col">
@@ -209,6 +215,134 @@
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Ask me later</button>
           <button type="button" class="btn btn-primary" id="deleted-save">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- The guided setup of a language (static/onboarding.js): opens on its own while the language has no dictionary or
+       no Anki deck, until finished or closed; the "Guided setup" button opens it again -->
+  <div class="modal" id="onboarding" tabindex="-1" aria-labelledby="onboarding-title" data-bs-backdrop="static" data-bs-keyboard="false">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header flex-wrap gap-2">
+          <h2 class="modal-title fs-5" id="onboarding-title">Set up <span class="onboarding-language"></span></h2>
+          <button type="button" class="btn-close" id="onboarding-close" aria-label="Close"></button>
+          <ol class="mc-steps w-100 m-0 p-0" id="onboarding-steps" aria-label="Steps"></ol>
+        </div>
+        <div class="modal-body">
+
+          <section class="vstack gap-3" data-step="dictionary" aria-labelledby="onboarding-dictionary-title">
+            <h3 class="h5 m-0" id="onboarding-dictionary-title"><i class="bi bi-journal-text text-primary-emphasis me-1" aria-hidden="true"></i> A dictionary</h3>
+            <p class="m-0">MiningCat looks words up in dictionaries in <strong>Yomitan's format</strong> (a .zip). You don't need
+              Yomitan itself: download a <span class="onboarding-language"></span> dictionary made for it, then import the .zip here.</p>
+            <p class="small m-0" id="onboarding-dictionary-links"></p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn btn-primary" data-pick="dict"><i class="bi bi-upload" aria-hidden="true"></i> Choose a .zip…</button>
+              <input type="file" accept=".zip" data-file="dict" hidden>
+              <span class="small" data-state="dict"></span>
+            </div>
+            <div data-progress="dict" hidden>
+              <div class="progress" role="progressbar" aria-label="Import" style="height: .5rem"><div class="progress-bar" style="width: 0%"></div></div>
+              <p class="small text-body-secondary mt-1 mb-0"></p>
+            </div>
+          </section>
+
+          <section class="vstack gap-3" data-step="frequency" aria-labelledby="onboarding-frequency-title" hidden>
+            <h3 class="h5 m-0" id="onboarding-frequency-title"><i class="bi bi-bar-chart text-primary-emphasis me-1" aria-hidden="true"></i> A frequency list</h3>
+            <p class="m-0">A frequency list ranks words from the most common. The dictionary popup shows each word's rank,
+              the most frequent results come first, and recommended sentences teach you the frequent words first.</p>
+            <p class="small text-body-secondary m-0">A Yomitan frequency dictionary (.zip), or a list with a word per line
+              (.json, .txt), the most frequent first.</p>
+            <p class="small m-0"><a href="https://yomitan.wiki/dictionaries/" target="_blank" rel="noopener">Yomitan's dictionaries <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a> (their frequency lists)</p>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <button type="button" class="btn btn-primary" data-pick="freq"><i class="bi bi-upload" aria-hidden="true"></i> Import a frequency list…</button>
+              <input type="file" accept=".zip,.json,.txt,.csv,.tsv" data-file="freq" hidden>
+              <span class="small" data-state="freq"></span>
+            </div>
+            <div data-progress="freq" hidden>
+              <div class="progress" role="progressbar" aria-label="Import" style="height: .5rem"><div class="progress-bar" style="width: 0%"></div></div>
+              <p class="small text-body-secondary mt-1 mb-0"></p>
+            </div>
+          </section>
+
+          <section class="vstack gap-3" data-step="anki" aria-labelledby="onboarding-anki-title" hidden>
+            <h3 class="h5 m-0" id="onboarding-anki-title"><i class="bi bi-stack text-primary-emphasis me-1" aria-hidden="true"></i> Anki and AnkiConnect</h3>
+            <p class="m-0">Your cards go to <strong>Anki</strong>, through its <strong>AnkiConnect</strong> add-on. Anki must be
+              open while MiningCat sends them; when it's closed, your cards wait here.</p>
+            <ol class="vstack gap-2 m-0">
+              <li>Install <a href="https://apps.ankiweb.net/" target="_blank" rel="noopener">Anki <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a>, then open it.</li>
+              <li>In Anki, open <strong>Tools › Add-ons › Get Add-ons…</strong> and enter the code
+                <code class="user-select-all">2055492159</code>
+                <button type="button" class="btn btn-sm btn-link p-0 align-baseline" id="onboarding-code-copy"><i class="bi bi-copy" aria-hidden="true"></i> Copy</button>
+                (<a href="https://ankiweb.net/shared/info/2055492159" target="_blank" rel="noopener">AnkiConnect</a>).</li>
+              <li>Restart Anki, then test the connection.</li>
+            </ol>
+            <div class="row g-2 align-items-end">
+              <div class="col-md">
+                <label class="form-label small" for="onboarding-anki-url">AnkiConnect address</label>
+                <input type="url" class="form-control" id="onboarding-anki-url">
+              </div>
+              <div class="col-md-auto">
+                <button type="button" class="btn btn-outline-primary" id="onboarding-anki-test">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                  <i class="bi bi-plug" aria-hidden="true"></i> Test the connection
+                </button>
+              </div>
+            </div>
+            <p class="small m-0" id="onboarding-anki-state" role="status"></p>
+          </section>
+
+          <section class="vstack gap-3" data-step="deck" aria-labelledby="onboarding-deck-title" hidden>
+            <h3 class="h5 m-0" id="onboarding-deck-title"><i class="bi bi-collection text-primary-emphasis me-1" aria-hidden="true"></i> Your deck</h3>
+            <div class="alert alert-warning small m-0" id="onboarding-deck-offline" hidden>Anki doesn't answer: go back
+              to test the connection, or skip this step. You can choose the deck later in Settings › Anki.</div>
+            <div class="vstack gap-3" id="onboarding-deck-form">
+              <p class="m-0">Where do your <span class="onboarding-language"></span> cards go?</p>
+              <div class="vstack gap-2">
+                <label class="form-check m-0">
+                  <input class="form-check-input" type="radio" name="onboarding-deck" value="new" checked>
+                  <span class="form-check-label">Create a new deck: <strong id="onboarding-new-deck"></strong></span>
+                </label>
+                <div class="form-check m-0 d-flex flex-wrap align-items-center gap-2">
+                  <input class="form-check-input" type="radio" name="onboarding-deck" value="existing" id="onboarding-deck-existing">
+                  <label class="form-check-label" for="onboarding-deck-existing">Use one of my decks:</label>
+                  <select class="form-select form-select-sm w-auto" id="onboarding-deck-select" aria-label="Your decks"></select>
+                </div>
+              </div>
+              <div>
+                <label class="form-label small" for="onboarding-model">Note type</label>
+                <select class="form-select w-auto" id="onboarding-model"></select>
+                <p class="small text-body-secondary mt-1 mb-0">MiningCat's note type works for every language: the sentence on
+                  the front, the word, its definition and audio on the back. With your own, check its fields in Settings › Anki.</p>
+              </div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <button type="button" class="btn btn-primary" id="onboarding-deck-save">
+                  <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
+                  <i class="bi bi-check2" aria-hidden="true"></i> Use this deck
+                </button>
+                <span class="small" id="onboarding-deck-state" role="status"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="vstack gap-3" data-step="components" aria-labelledby="onboarding-components-title" hidden>
+            <h3 class="h5 m-0" id="onboarding-components-title"><i class="bi bi-box-seam text-primary-emphasis me-1" aria-hidden="true"></i> Components</h3>
+            <p class="m-0">MiningCat's large parts are installed only when you need them: speech recognition for audiobooks
+              and videos, text recognition (OCR) for comics and games, the voices, the screen capture… They stay installed
+              through the updates.</p>
+            <div class="vstack gap-2" id="onboarding-components"></div>
+            <p class="small text-body-secondary m-0">You're all set: install what you need now, or later from Settings › Components.</p>
+          </section>
+
+          <div class="alert alert-danger small mt-3 mb-0" id="onboarding-error" role="alert" hidden></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary me-auto" id="onboarding-back"><i class="bi bi-arrow-left" aria-hidden="true"></i> Back</button>
+          <button type="button" class="btn btn-link link-secondary" id="onboarding-skip">Skip</button>
+          <button type="button" class="btn btn-primary" id="onboarding-next">Next <i class="bi bi-arrow-right" aria-hidden="true"></i></button>
+          <a class="btn btn-outline-primary" id="onboarding-components-open" href="/settings/#components" hidden><i class="bi bi-box-seam" aria-hidden="true"></i> Open Components</a>
+          <button type="button" class="btn btn-primary" id="onboarding-finish" hidden><i class="bi bi-check2" aria-hidden="true"></i> Finish</button>
         </div>
       </div>
     </div>

@@ -35,6 +35,14 @@ function renderHub(current) {
   study = current;
   loadInbox();
   syncThenLoadGoal(loadReviews());
+  // a language not set up yet (no dictionary or no deck): its guided setup (static/onboarding.js)
+  MiningCatOnboarding.open(current, { closed: afterOnboarding });
+}
+
+// The guided setup may have linked a deck or opened Anki: the reviews and the goal follow.
+function afterOnboarding() {
+  loadReviews();
+  loadGoal();
 }
 
 // The word statuses come from Anki: synced first, so that the known words are today's (Anki closed: the last ones).
@@ -54,6 +62,7 @@ async function syncThenLoadGoal(reviewsLoaded) {
 
 // The words whose Anki note was deleted (they lost their status): which ones does the user know?
 async function askDeletedWords() {
+  if (MiningCatUI.isModalOpen()) return;  // the guided setup: asked next time
   let words;
   try { ({ words } = await api(`/api/anki/deleted-words?language=${encodeURIComponent(study.id)}`)); } catch { return; }
   if (!words.length) return;
@@ -801,6 +810,7 @@ async function init() {
     if (current) renderHub(current);
     else renderPicker(languages, null);
     $("change-language").addEventListener("click", () => renderPicker(languages, study));
+    $("open-onboarding").addEventListener("click", () => MiningCatOnboarding.open(study, { force: true, closed: afterOnboarding }));
   } catch (err) { showError(err); }
 }
 

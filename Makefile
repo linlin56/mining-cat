@@ -1,4 +1,4 @@
-.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay update install-translation install-qwen install-taigi install-omnivoice test coverage screenshots audio epub align export chapter1 chapter run clean video game-setup game
+.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay update install-translation install-qwen install-taigi install-omnivoice test coverage lint lint-fix screenshots audio epub align export chapter1 chapter run clean video game-setup game
 
 # Defaults
 CHAPTER  ?= 1
@@ -74,6 +74,8 @@ help:
 	@echo "  make reader                     Open the ebook reader in your browser"
 	@echo "  make player                     Open the video player in your browser"
 	@echo "  make test                       Run tests"
+	@echo "  make lint                       Lint and check the format of the Python (Ruff) and the JavaScript (Biome, through npx)"
+	@echo "  make lint-fix                   Fix what the linters can fix by themselves, and format the code"
 	@echo "  make screenshots [ONLY=reader] [FREQ=TOCFL]  Retake the docs' screenshots (needs Playwright)"
 	@echo "  make audio                      Step 1: prepare audio chapters"
 	@echo "  make epub [RANGE=4-9]           Step 2: extract epub text"
@@ -106,6 +108,8 @@ endif
 	$(PYTHON) -m pip install -r requirements.txt -r requirements-speech.txt -r requirements-easyocr.txt -r requirements-airplay.txt -r requirements-dev.txt
 # Install separately with --no-deps to avoid the PyGObject build error on Linux.
 	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
+# The linters before each commit (.pre-commit-config.yaml).
+	$(PYTHON) -m pre_commit install
 
 # The base alone, as in the portable release: the components are then installed from Settings › Components.
 install-base:
@@ -154,6 +158,20 @@ test:
 
 coverage:
 	$(PYTHON) -m pytest --cov=src/miningcat --cov-report=xml --cov-report=term-missing
+
+# The linters and formatters, as the CI runs them: Ruff (ruff.toml) for the Python, Biome (biome.jsonc) for the JavaScript.
+# Biome comes from npm, with Node.js: same version as the CI's.
+BIOME    := npx --yes @biomejs/biome@2.6.10
+
+lint:
+	$(PYTHON) -m ruff check .
+	$(PYTHON) -m ruff format --check .
+	$(BIOME) ci .
+
+lint-fix:
+	$(PYTHON) -m ruff check --fix .
+	$(PYTHON) -m ruff format .
+	$(BIOME) check --write .
 
 # The docs' screenshots, on demo data. ONLY: one screen (home, reader, card, player, settings, converter, taigi, goal).
 # FREQ: a frequency list for the popup and the card creator, a file or the title of a list of library/.

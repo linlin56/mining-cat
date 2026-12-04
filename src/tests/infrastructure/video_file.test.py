@@ -1,9 +1,6 @@
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-import pytest
-
-from miningcat.domain.languages import Language
 from miningcat.infrastructure.media import video_file as video
 
 
@@ -16,8 +13,10 @@ def test_extract_audio_builds_expected_path(tmp_path):
     mock_stream.output.return_value = mock_stream
     mock_stream.overwrite_output.return_value = mock_stream
 
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value={}), \
-         patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream) as mock_input:
+    with (
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value={}),
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream) as mock_input,
+    ):
         result = video.extract_audio(video_file, output_dir)
 
     mock_input.assert_called_once_with(str(video_file))
@@ -34,8 +33,10 @@ def test_extract_audio_maps_requested_audio_track(tmp_path):
     mock_stream.output.return_value = mock_stream
     mock_stream.overwrite_output.return_value = mock_stream
 
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value={}), \
-         patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream):
+    with (
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value={}),
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream),
+    ):
         video.extract_audio(video_file, output_dir, audio_track=2)
 
     kwargs = mock_stream.output.call_args.kwargs
@@ -46,8 +47,10 @@ def _extract_with_probe(tmp_path, probe_result, audio_track=None) -> dict:
     mock_stream = MagicMock()
     mock_stream.output.return_value = mock_stream
     mock_stream.overwrite_output.return_value = mock_stream
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result), \
-         patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream):
+    with (
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result),
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.input", return_value=mock_stream),
+    ):
         video.extract_audio(tmp_path / "movie.mkv", tmp_path / "audio_out", audio_track=audio_track)
     return mock_stream.output.call_args.kwargs
 
@@ -113,7 +116,9 @@ def test_list_audio_tracks_returns_audio_streams_only(tmp_path):
             {"codec_type": "audio", "codec_name": "aac", "channels": 2, "tags": {"language": "eng"}},
             {"codec_type": "subtitle", "codec_name": "mov_text"},
             {
-                "codec_type": "audio", "codec_name": "ac3", "channels": 6,
+                "codec_type": "audio",
+                "codec_name": "ac3",
+                "channels": 6,
                 "tags": {"language": "chi", "title": "Mandarin (Taiwan)"},
             },
         ]
@@ -129,7 +134,9 @@ def test_list_audio_tracks_returns_audio_streams_only(tmp_path):
 
 def test_list_audio_tracks_empty_on_probe_error(tmp_path):
     video_file = tmp_path / "movie.mkv"
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", side_effect=video.ffmpeg.Error("ffprobe", "", "")):
+    with patch(
+        "miningcat.infrastructure.media.video_file.ffmpeg.probe", side_effect=video.ffmpeg.Error("ffprobe", "", "")
+    ):
         assert video.list_audio_tracks(video_file) == []
 
 
@@ -143,7 +150,9 @@ def test_extract_embedded_subtitles_empty_when_no_subtitle_stream(tmp_path):
 
 def test_extract_embedded_subtitles_empty_on_probe_error(tmp_path):
     video_file = tmp_path / "movie.mkv"
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", side_effect=video.ffmpeg.Error("ffprobe", "", "")):
+    with patch(
+        "miningcat.infrastructure.media.video_file.ffmpeg.probe", side_effect=video.ffmpeg.Error("ffprobe", "", "")
+    ):
         assert video.extract_embedded_subtitles(video_file, tmp_path) == []
 
 
@@ -160,8 +169,10 @@ def test_extract_embedded_subtitles_extracts_all_present(tmp_path):
         Path(cmd[-1]).write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
         return MagicMock(returncode=0)
 
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result), \
-         patch("miningcat.infrastructure.media.video_file.subprocess.run", side_effect=fake_run):
+    with (
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result),
+        patch("miningcat.infrastructure.media.video_file.subprocess.run", side_effect=fake_run),
+    ):
         result = video.extract_embedded_subtitles(video_file, tmp_path)
 
     assert result == [
@@ -187,8 +198,10 @@ def test_extract_embedded_subtitles_skips_failed_streams(tmp_path):
             return MagicMock(returncode=0)
         return MagicMock(returncode=1)
 
-    with patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result), \
-         patch("miningcat.infrastructure.media.video_file.subprocess.run", side_effect=fake_run):
+    with (
+        patch("miningcat.infrastructure.media.video_file.ffmpeg.probe", return_value=probe_result),
+        patch("miningcat.infrastructure.media.video_file.subprocess.run", side_effect=fake_run),
+    ):
         result = video.extract_embedded_subtitles(video_file, tmp_path)
 
     assert result == [(tmp_path / "movie_embedded_1.srt", "eng")]
@@ -252,7 +265,10 @@ def test_mux_subtitles_multiple_tracks(tmp_path, monkeypatch):
     mock_result = MagicMock(returncode=0)
     with patch("subprocess.run", return_value=mock_result) as mock_run:
         ok = video.mux_subtitles(
-            video_file, [(source_srt, "Source"), (whisper_srt, "Whisper")], output_file, tmp_path,
+            video_file,
+            [(source_srt, "Source"), (whisper_srt, "Whisper")],
+            output_file,
+            tmp_path,
         )
 
     assert ok is True

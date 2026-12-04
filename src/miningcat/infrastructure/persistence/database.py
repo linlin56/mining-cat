@@ -1,8 +1,8 @@
 import sqlite3
 import threading
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterator
 
 from miningcat.config.paths import paths
 from miningcat.infrastructure.persistence.schema import ADDED_COLUMNS, SCHEMA, SCHEMA_VERSION
@@ -69,7 +69,7 @@ class Database:
 
 
 def as_dict(row: sqlite3.Row) -> dict:
-    return {key: row[key] for key in row.keys()}
+    return dict(row)
 
 
 database = Database(lambda: paths.database)

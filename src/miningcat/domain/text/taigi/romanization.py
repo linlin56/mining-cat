@@ -1,6 +1,7 @@
 """Taigi's romanizations, Tâi-lô (the Ministry of Education's) and Pe̍h-ōe-jī (POJ, the church romanization):
 romanized text is read syllable by syllable into a common form (Tâi-lô letters + a tone number), whichever system
 it's written in, then written in the wanted one."""
+
 import re
 import unicodedata
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ _POJ_MARKS = {**_TAILO_MARKS, 6: "\u0306"}
 
 POJ_DOT = "\u0358"  # the dot of POJ's o͘
 
-NASAL = "\u207f"    # POJ's ⁿ
+NASAL = "\u207f"  # POJ's ⁿ
 
 # A syllable, in Tâi-lô letters without tone: an initial and a final (or a syllabic m / ng).
 _SYLLABLE = re.compile(
@@ -38,11 +39,11 @@ LATIN = re.compile(r"[A-Za-z]")
 
 @dataclass(frozen=True)
 class Syllable:
-    letters: str      # Tâi-lô letters, lower case: "tsiah"
-    tone: int         # 1 to 9, 0 for a neutral tone given as such ("ah0")
+    letters: str  # Tâi-lô letters, lower case: "tsiah"
+    tone: int  # 1 to 9, 0 for a neutral tone given as such ("ah0")
     capital: bool = False
     neutral: bool = False  # written after "--"
-    upper: bool = False    # all in capitals (OK, TÂI-OÂN)
+    upper: bool = False  # all in capitals (OK, TÂI-OÂN)
 
     @property
     def key(self) -> str:
@@ -141,7 +142,7 @@ def write_syllable(syllable: Syllable, system: str = "tailo", numbers: bool = Fa
             # found without POJ's dot (o͘), which never carries the mark: the mark goes between the o and its dot
             plain = _mark_position(letters.replace(POJ_DOT, ""), system)
             i = [j for j, c in enumerate(letters) if c != POJ_DOT][plain]
-            letters = letters[:i + 1] + mark + letters[i + 1:]
+            letters = letters[: i + 1] + mark + letters[i + 1 :]
         text = unicodedata.normalize("NFC", letters)
     if syllable.upper:
         return text.upper()
@@ -171,9 +172,11 @@ def reading_key(reading: str) -> str:
 
 def respell(text: str, system: str, numbers: bool = False) -> str:
     """Romanized words of the text written in `system`; the rest (Hanji, other languages) untouched."""
+
     def replace(m: re.Match) -> str:
         syllables = parse_word(m.group())
         return m.group() if syllables is None else write_word(syllables, system, numbers)
+
     return unicodedata.normalize("NFC", ROMAN_WORD.sub(replace, unicodedata.normalize("NFD", text)))
 
 

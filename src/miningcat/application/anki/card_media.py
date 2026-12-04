@@ -64,8 +64,10 @@ def media_file(media: dict) -> Path:
         try:
             data = http.get(media["url"], timeout=30)
         except (urllib.error.URLError, OSError, ValueError) as exc:
-            raise MediaUnavailable(f"Couldn't download {media['url']} ({getattr(exc, 'reason', exc)}): "
-                                   "the card will be sent at the next sync.")
+            raise MediaUnavailable(
+                f"Couldn't download {media['url']} ({getattr(exc, 'reason', exc)}): "
+                "the card will be sent at the next sync."
+            )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
     return path

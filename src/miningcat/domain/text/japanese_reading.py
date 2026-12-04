@@ -1,5 +1,6 @@
 """The kana reading of a Japanese word, from janome's dictionary (IPADIC): 食べる is たべる, whatever dictionaries the
 user has."""
+
 import re
 import threading
 from functools import lru_cache
@@ -15,6 +16,7 @@ def _janome():
     with _lock:
         if _tokenizer is None:
             from janome.tokenizer import Tokenizer
+
             _tokenizer = Tokenizer()  # loads its dictionary once (about a second)
         return _tokenizer
 
@@ -53,7 +55,7 @@ def furigana(word: str, reading: str) -> str:
                 if _KANA.match(run):
                     parts.append(run)
                 else:
-                    parts.append(f"{run}[{reading[match.start(group):match.end(group)]}]")
+                    parts.append(f"{run}[{reading[match.start(group) : match.end(group)]}]")
                     group += 1
             return "".join(parts)
     return f"{word}[{reading}]"

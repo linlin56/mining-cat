@@ -4,8 +4,8 @@ import zipfile
 
 import pytest
 
-from miningcat.application.mining import comprehension, dictionaries, preferences, segmentation, words
-from miningcat.infrastructure.files.json_files import read_json, write_json
+from miningcat.application.mining import comprehension, dictionaries, segmentation, words
+from miningcat.infrastructure.files.json_files import write_json
 
 HEADERS = {"X-MiningCat": "1"}
 
@@ -29,7 +29,13 @@ def known(*expressions, status="known"):
 
 def test_sentence_spans():
     text = "Hello there. World!\n「你好。」再見…  Last one"
-    assert [text[a:b] for a, b in comprehension.sentence_spans(text)] == ["Hello there.", "World!", "「你好。」", "再見…", "Last one"]
+    assert [text[a:b] for a, b in comprehension.sentence_spans(text)] == [
+        "Hello there.",
+        "World!",
+        "「你好。」",
+        "再見…",
+        "Last one",
+    ]
     assert comprehension.sentence_spans("3.5 cats") == [(0, 8)]  # no sentence end inside a number
 
 
@@ -82,7 +88,6 @@ def test_cached_profile_follows_the_statuses(tmp_path):
 
 def test_book_comprehension_endpoint(tmp_path, monkeypatch):
     pytest.importorskip("flask")
-    from miningcat.application.library import books
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
 
@@ -90,7 +95,9 @@ def test_book_comprehension_endpoint(tmp_path, monkeypatch):
     client.post("/api/profile", json={"language": "en"}, headers=HEADERS)
     text = ("The cat eats the fish and the dog eats the cat. " * 20).encode()
     data = {"files": [(io.BytesIO(text), "cats.txt")]}
-    book_id = client.post("/reader/api/books", data=data, headers=HEADERS, content_type="multipart/form-data").get_json()["added"][0]["id"]
+    book_id = client.post(
+        "/reader/api/books", data=data, headers=HEADERS, content_type="multipart/form-data"
+    ).get_json()["added"][0]["id"]
 
     first = client.get(f"/reader/api/books/{book_id}/comprehension").get_json()["comprehension"]
     assert first["percent"] == 0 and first["recommended"] == 0
@@ -101,18 +108,27 @@ def test_book_comprehension_endpoint(tmp_path, monkeypatch):
 
 def test_video_comprehension_endpoint(tmp_path, monkeypatch):
     pytest.importorskip("flask")
-    from miningcat.application.library import books
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
 
     folder = tmp_path / "library" / "videos" / "0123456789abcdef"
     (folder / "subs").mkdir(parents=True)
     (folder / "source.mp4").write_bytes(b"x")
-    write_json(folder / "meta.json", {"id": "0123456789abcdef", "title": "t", "status": "ready", "language": "en",
-                                             "tracks": [{"id": "1", "label": "en", "sha": "a"}]})
+    write_json(
+        folder / "meta.json",
+        {
+            "id": "0123456789abcdef",
+            "title": "t",
+            "status": "ready",
+            "language": "en",
+            "tracks": [{"id": "1", "label": "en", "sha": "a"}],
+        },
+    )
     # a line is a sentence, even when its text has two
-    (folder / "subs" / "001.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\nThe cat. A fish.\n\n"
-                                             "2\n00:00:03,000 --> 00:00:04,000\nThe dog eats fish.\n", encoding="utf-8")
+    (folder / "subs" / "001.srt").write_text(
+        "1\n00:00:01,000 --> 00:00:02,000\nThe cat. A fish.\n\n2\n00:00:03,000 --> 00:00:04,000\nThe dog eats fish.\n",
+        encoding="utf-8",
+    )
     known("the", "cat", "a")
     client = web_app.create_app(AppState()).test_client()
     client.post("/api/profile", json={"language": "en"}, headers=HEADERS)

@@ -6,8 +6,14 @@ from miningcat.config.paths import paths
 
 
 def _settings(**overrides) -> GameOcrSettings:
-    values = dict(backend="macos", backend_state={"id": 7, "owner": "Game"}, window_label="Game",
-                  screenshot_region=(0.0, 0.1, 1.0, 0.9), text_region=(0.0, 0.7, 1.0, 0.3), language="mandarin_tw")
+    values = dict(
+        backend="macos",
+        backend_state={"id": 7, "owner": "Game"},
+        window_label="Game",
+        screenshot_region=(0.0, 0.1, 1.0, 0.9),
+        text_region=(0.0, 0.7, 1.0, 0.3),
+        language="mandarin_tw",
+    )
     return GameOcrSettings(**{**values, **overrides})
 
 
@@ -75,7 +81,7 @@ def test_a_damaged_file_has_no_profiles(content):
 
 def test_a_renewed_window_is_renewed_in_the_profiles_that_share_it():
     first = profiles.create("Quest", _settings(backend_state={"token": "a"}))
-    other = profiles.create("Elsewhere", _settings(backend_state={"token": "z"}))
+    profiles.create("Elsewhere", _settings(backend_state={"token": "z"}))
     settings = profiles.create("Copy", profiles.settings_of(profiles.listing()[-1]["id"], first))
     settings.renew_window({"token": "b"})
     settings.save()

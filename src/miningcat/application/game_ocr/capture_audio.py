@@ -1,5 +1,6 @@
 """The sound of each capture's line, for the card creator: the recording around the capture (seconds before and after
 it), cut out of the ring once the line is over, with where its voice probably is."""
+
 import io
 import wave
 from dataclasses import dataclass
@@ -22,10 +23,10 @@ SILENT_PEAK = 1e-4
 class _Clip:
     at: float
     appeared: bool
-    end: float                       # clock time the clip ends at: AFTER_S after `at`, or earlier (see add())
-    start: float = 0.0               # clock time of its first sample, once cut
+    end: float  # clock time the clip ends at: AFTER_S after `at`, or earlier (see add())
+    start: float = 0.0  # clock time of its first sample, once cut
     samples: np.ndarray | None = None  # cut out of the ring: up to `read_to`
-    read_to: float | None = None     # clock time the samples go up to: `end` once the line is over
+    read_to: float | None = None  # clock time the samples go up to: `end` once the line is over
     span: tuple[float, float] = (0.0, 0.0)  # the line in the clip (s)
 
     @property
@@ -85,12 +86,18 @@ class CaptureAudio:
             clip.read_to = min(clip.end, self._ring.now())
             clip.start, clip.samples = self._ring.read(clip.at - BEFORE_S, clip.read_to)
             duration = len(clip.samples) / self._ring.rate
-            clip.span = line_span(voiced_spans(clip.samples, self._ring.rate), clip.at - clip.start, clip.appeared, duration)
+            clip.span = line_span(
+                voiced_spans(clip.samples, self._ring.rate), clip.at - clip.start, clip.appeared, duration
+            )
             silent = clip.over and not np.any(np.abs(clip.samples) > SILENT_PEAK)
         if not len(clip.samples):
             return None
-        info = {"id": capture_id, "duration": round(len(clip.samples) / self._ring.rate, 3),
-                "start": round(clip.span[0], 3), "end": round(clip.span[1], 3)}
+        info = {
+            "id": capture_id,
+            "duration": round(len(clip.samples) / self._ring.rate, 3),
+            "start": round(clip.span[0], 3),
+            "end": round(clip.span[1], 3),
+        }
         return {**info, "silent": True} if silent else info
 
     def wav(self, capture_id: str, start: float, end: float) -> bytes | None:

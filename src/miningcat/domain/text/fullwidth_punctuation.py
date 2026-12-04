@@ -2,6 +2,7 @@
 
 Only the punctuation that follows a character of the script is replaced (with the spaces around it): numbers (3.5),
 English words and romanized Taigi keep theirs."""
+
 import re
 
 from miningcat.domain.languages.tags import language_key
@@ -56,13 +57,19 @@ def _marks(text: str, marks: dict, ellipsis: str) -> str:
 
 def _quotes(text: str, quotes: tuple[str, str]) -> str:
     """Straight double quotes in pairs, around Chinese or Japanese text."""
-    return re.sub(r'"([^"]*)"', lambda m: f"{quotes[0]}{m.group(1).strip()}{quotes[1]}"
-                  if _HAN_OR_KANA.search(m.group(1)) else m.group(0), text)
+    return re.sub(
+        r'"([^"]*)"',
+        lambda m: f"{quotes[0]}{m.group(1).strip()}{quotes[1]}" if _HAN_OR_KANA.search(m.group(1)) else m.group(0),
+        text,
+    )
 
 
 def _brackets(text: str) -> str:
-    return re.sub(r"\s*\(([^()]*)\)\s*", lambda m: f"（{m.group(1).strip()}）"
-                  if _HAN_OR_KANA.search(m.group(1)) else m.group(0), text)
+    return re.sub(
+        r"\s*\(([^()]*)\)\s*",
+        lambda m: f"（{m.group(1).strip()}）" if _HAN_OR_KANA.search(m.group(1)) else m.group(0),
+        text,
+    )
 
 
 def fullwidth_punctuation(text: str, tag: str) -> str:

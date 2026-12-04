@@ -1,5 +1,6 @@
 """The "iPhone / iPad (AirPlay)" capture source: the screen and sound a phone mirrors to MiningCat, asked for to the
 AirPlay service (service.py), which this starts if it isn't running yet."""
+
 import http.client
 import json
 import os
@@ -22,10 +23,14 @@ from miningcat.infrastructure.capture.video import VideoStream
 
 _URL = f"http://{HOST}:{PORT}/"
 _START_TIMEOUT_S = 10
-NOT_MIRRORING = (f"Nothing is mirrored to MiningCat: on the phone or tablet, open Control Center > Screen Mirroring, "
-                 f"and choose {NAME} (on the same Wi-Fi as this computer).")
-QUIET = ("The phone stopped sending its screen (locked, out of the Wi-Fi...). Unlock it; if the image doesn't come back, "
-         f"stop Screen Mirroring on it and choose {NAME} again.")
+NOT_MIRRORING = (
+    f"Nothing is mirrored to MiningCat: on the phone or tablet, open Control Center > Screen Mirroring, "
+    f"and choose {NAME} (on the same Wi-Fi as this computer)."
+)
+QUIET = (
+    "The phone stopped sending its screen (locked, out of the Wi-Fi...). Unlock it; if the image doesn't come back, "
+    f"stop Screen Mirroring on it and choose {NAME} again."
+)
 STOPPED = "The AirPlay receiver stopped: select the source again."
 _RETRY_S = 0.5
 
@@ -43,7 +48,7 @@ def status() -> dict | None:
     """The service's status, None when it isn't running."""
     try:
         return json.loads(_get("status", timeout=1)[0])
-    except (urllib.error.URLError, OSError, ValueError):
+    except urllib.error.URLError, OSError, ValueError:
         return None
 
 
@@ -62,19 +67,28 @@ def _ensure_service() -> dict:
     from miningcat.infrastructure.system import components
 
     if not components.installed(components.AIRPLAY):
-        raise CaptureError("The AirPlay receiver isn't installed: install it from Settings › Components "
-                           "(or with `make install-airplay`).")
+        raise CaptureError(
+            "The AirPlay receiver isn't installed: install it from Settings › Components "
+            "(or with `make install-airplay`)."
+        )
     if _service is None or _service.poll() is not None:
         log = paths.output / "airplay.log"
         log.parent.mkdir(parents=True, exist_ok=True)
         with log.open("ab") as out:
-            _service = subprocess.Popen(module_command("miningcat", "airplay"), stdin=subprocess.PIPE, stdout=out,
-                                        stderr=subprocess.STDOUT, cwd=str(SRC_DIR),
-                                        env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"})
+            _service = subprocess.Popen(
+                module_command("miningcat", "airplay"),
+                stdin=subprocess.PIPE,
+                stdout=out,
+                stderr=subprocess.STDOUT,
+                cwd=str(SRC_DIR),
+                env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"},
+            )
     deadline = time.monotonic() + _START_TIMEOUT_S
     while time.monotonic() < deadline:
         if _service.poll() is not None:
-            raise CaptureError(f"The AirPlay receiver couldn't start: see {paths.to_ref(paths.output / 'airplay.log')}.")
+            raise CaptureError(
+                f"The AirPlay receiver couldn't start: see {paths.to_ref(paths.output / 'airplay.log')}."
+            )
         current = status()
         if current is not None:
             return current
@@ -84,6 +98,7 @@ def _ensure_service() -> dict:
 
 class AirPlayCapture(CaptureBackend):
     """The phone mirroring now is the only "window": its id is 1 and its owner the phone's name."""
+
     has_system_picker = False
 
     def __init__(self):
@@ -166,7 +181,7 @@ class AirPlayVideoStream(VideoStream):
                 number = response.headers["X-Frame"]
                 shape = int(response.headers["X-Height"]), int(response.headers["X-Width"]), 3
                 self._put(cv2.cvtColor(np.frombuffer(data, np.uint8).reshape(shape), cv2.COLOR_RGB2BGR))
-            except (OSError, http.client.HTTPException):
+            except OSError, http.client.HTTPException:
                 connection, number = None, "0"
                 self._fail(STOPPED)
                 self._stopping.wait(_RETRY_S)
@@ -190,7 +205,7 @@ class RemoteRing:
     def read(self, start: float, end: float) -> tuple[float, np.ndarray]:
         try:
             data, headers = _get(f"audio?start={start!r}&end={end!r}")
-        except (urllib.error.URLError, OSError):
+        except urllib.error.URLError, OSError:
             return start, np.zeros(0, dtype=np.float32)
         self.rate = int(headers["X-Rate"])
         return float(headers["X-Start"]), np.frombuffer(data, dtype="<f4").astype(np.float32)

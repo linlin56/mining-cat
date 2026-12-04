@@ -47,7 +47,10 @@ def test_model_from_precision():
 def test_audio_track_label_prefers_title():
     track = {"index": 1, "language": "chi", "title": "Mandarin (Taiwan)", "channels": 2}
     assert options.audio_track_label(track) == "Track 1 - Mandarin (Taiwan) - stereo"
-    assert options.audio_track_label({"index": 0, "language": "", "title": "", "channels": 6}) == "Track 0 - unknown language"
+    assert (
+        options.audio_track_label({"index": 0, "language": "", "title": "", "channels": 6})
+        == "Track 0 - unknown language"
+    )
 
 
 def test_convert_target_of_a_label():

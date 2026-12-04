@@ -69,7 +69,9 @@ def test_select_window_from_list_saves_settings():
     with patch.object(cli.capture, "backend_info", return_value=MACOS):
         cli.select_window(backend, settings, "quest")
     assert backend.selected == WINDOWS[1]
-    assert GameOcrSettings.load() == GameOcrSettings(backend="macos", backend_state={"id": 2}, window_label="SampleApp - Sample Quest")
+    assert GameOcrSettings.load() == GameOcrSettings(
+        backend="macos", backend_state={"id": 2}, window_label="SampleApp - Sample Quest"
+    )
 
 
 def test_select_window_with_system_picker_does_not_list(capsys):
@@ -84,7 +86,9 @@ def test_select_window_with_system_picker_does_not_list(capsys):
 def test_select_areas_saves_both_regions():
     settings = GameOcrSettings(backend="macos", backend_state={"id": 2})
     regions = iter([(0.0, 0.0, 0.5, 1.0), (0.0, 0.5, 1.0, 0.5)])
-    with patch("miningcat.interfaces.cli.area_picker.pick_region", side_effect=lambda image, *_a, **_k: next(regions)) as pick:
+    with patch(
+        "miningcat.interfaces.cli.area_picker.pick_region", side_effect=lambda image, *_a, **_k: next(regions)
+    ) as pick:
         assert cli.select_areas(FakeBackend(), settings) is True
     assert pick.call_args_list[1][0][0].size == (100, 100)  # text area picked on the screenshot area
     saved = GameOcrSettings.load()
@@ -107,9 +111,11 @@ def test_select_areas_cancelled_on_text_area_keeps_screenshot_area():
 # setup
 def test_setup_selects_window_then_areas_and_closes_backend():
     backend = FakeBackend()
-    with patch.object(cli.capture, "backend_info", return_value=MACOS), \
-         patch.object(cli.capture, "create_backend", return_value=backend), \
-         patch.object(cli, "select_areas", return_value=True) as select_areas:
+    with (
+        patch.object(cli.capture, "backend_info", return_value=MACOS),
+        patch.object(cli.capture, "create_backend", return_value=backend),
+        patch.object(cli, "select_areas", return_value=True) as select_areas,
+    ):
         cli.setup(window_query="quest")
     assert backend.selected == WINDOWS[1]
     select_areas.assert_called_once()
@@ -118,9 +124,11 @@ def test_setup_selects_window_then_areas_and_closes_backend():
 
 def test_setup_webcam_saves_the_webcam_source(capsys):
     backend = FakeBackend()
-    with patch.object(cli.capture, "create_source", return_value=backend) as create_source, \
-         patch.object(cli.capture, "create_backend") as create_backend, \
-         patch.object(cli, "select_areas", return_value=True):
+    with (
+        patch.object(cli.capture, "create_source", return_value=backend) as create_source,
+        patch.object(cli.capture, "create_backend") as create_backend,
+        patch.object(cli, "select_areas", return_value=True),
+    ):
         cli.setup(window_query="quest", webcam=True)
     create_source.assert_called_once_with("webcam")
     create_backend.assert_not_called()
@@ -133,18 +141,22 @@ def test_setup_webcam_saves_the_webcam_source(capsys):
 
 def test_setup_areas_only_reopens_saved_window():
     backend = FakeBackend()
-    with patch.object(cli.capture, "backend_info", return_value=MACOS), \
-         patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend) as open_saved, \
-         patch.object(cli, "select_areas", return_value=True):
+    with (
+        patch.object(cli.capture, "backend_info", return_value=MACOS),
+        patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend) as open_saved,
+        patch.object(cli, "select_areas", return_value=True),
+    ):
         cli.setup(areas_only=True)
     open_saved.assert_called_once()
     assert backend.selected == "none"
 
 
 def test_setup_cancelled_exits():
-    with patch.object(cli.capture, "backend_info", return_value=MACOS), \
-         patch.object(cli.capture, "create_backend", return_value=FakeBackend()), \
-         patch.object(cli, "select_areas", return_value=False):
+    with (
+        patch.object(cli.capture, "backend_info", return_value=MACOS),
+        patch.object(cli.capture, "create_backend", return_value=FakeBackend()),
+        patch.object(cli, "select_areas", return_value=False),
+    ):
         with pytest.raises(SystemExit, match="cancelled"):
             cli.setup(window_query="quest")
 
@@ -156,18 +168,31 @@ def test_serve_without_selection_exits():
 
 
 def test_serve_wires_session_and_server_then_closes_backend():
-    GameOcrSettings(backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)).save()
+    GameOcrSettings(
+        backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)
+    ).save()
     backend = FakeBackend()
-    with patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend), \
-         patch("miningcat.application.game_ocr.session.GameOcrSession") as session_cls, \
-         patch("miningcat.interfaces.game_page.server.create_app") as create_app, \
-         patch("miningcat.interfaces.game_page.server.run") as run:
-        cli.serve(Language.MANDARIN_TW, convert_target="s", port=7002, auto=True, interval=1.5, join=False, open_browser=False)
+    with (
+        patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend),
+        patch("miningcat.application.game_ocr.session.GameOcrSession") as session_cls,
+        patch("miningcat.interfaces.game_page.server.create_app") as create_app,
+        patch("miningcat.interfaces.game_page.server.run") as run,
+    ):
+        cli.serve(
+            Language.MANDARIN_TW, convert_target="s", port=7002, auto=True, interval=1.5, join=False, open_browser=False
+        )
     _backend, _settings, language = session_cls.call_args[0]
     assert language is Language.MANDARIN_TW
     assert session_cls.call_args[1] == {"convert_target": "s", "join": False}
     create_app.assert_called_once_with(
-        session_cls.return_value, Language.MANDARIN_TW, auto=True, interval=1.5, hotkey=None, port=7002, audio=None, live_audio=None,
+        session_cls.return_value,
+        Language.MANDARIN_TW,
+        auto=True,
+        interval=1.5,
+        hotkey=None,
+        port=7002,
+        audio=None,
+        live_audio=None,
         freeze_hotkey=None,
     )
     run.assert_called_once_with(create_app.return_value, port=7002, open_browser=False)
@@ -189,13 +214,17 @@ class FakeRecorder:
 
 
 def _serve_with_recorder(recorder, record_audio=True):
-    GameOcrSettings(backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)).save()
+    GameOcrSettings(
+        backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)
+    ).save()
     backend = FakeBackend()
     backend.audio_recorder = lambda: recorder
-    with patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend), \
-         patch("miningcat.application.game_ocr.session.GameOcrSession"), \
-         patch("miningcat.interfaces.game_page.server.create_app") as create_app, \
-         patch("miningcat.interfaces.game_page.server.run"):
+    with (
+        patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend),
+        patch("miningcat.application.game_ocr.session.GameOcrSession"),
+        patch("miningcat.interfaces.game_page.server.create_app") as create_app,
+        patch("miningcat.interfaces.game_page.server.run"),
+    ):
         cli.serve(Language.JAPANESE, open_browser=False, record_audio=record_audio)
     return create_app.call_args[1]["audio"]
 
@@ -220,19 +249,49 @@ def test_serve_without_recording_the_sound():
 
 # main
 def _args(**overrides):
-    values = dict(game_command="serve", language="japanese", convert_to=None, port=None, interval=None,
-                  continuous=False, hotkey="F9", keep_line_breaks=False, no_browser=False, window=None, areas_only=False, webcam=False,
-                  no_audio=False)
+    values = dict(
+        game_command="serve",
+        language="japanese",
+        convert_to=None,
+        port=None,
+        interval=None,
+        continuous=False,
+        hotkey="F9",
+        keep_line_breaks=False,
+        no_browser=False,
+        window=None,
+        areas_only=False,
+        webcam=False,
+        no_audio=False,
+    )
     values.update(overrides)
     return argparse.Namespace(**values)
 
 
 def test_main_dispatches_serve_options():
     with patch.object(cli, "serve") as serve:
-        cli.main(_args(continuous=True, hotkey="F2", keep_line_breaks=True, no_browser=True, port=7003, no_audio=True, freeze_hotkey="F8"))
+        cli.main(
+            _args(
+                continuous=True,
+                hotkey="F2",
+                keep_line_breaks=True,
+                no_browser=True,
+                port=7003,
+                no_audio=True,
+                freeze_hotkey="F8",
+            )
+        )
     serve.assert_called_once_with(
-        language=Language.JAPANESE, convert_target=None, port=7003, auto=True, hotkey="F2", interval=None,
-        join=False, open_browser=False, record_audio=False, freeze_hotkey="F8",
+        language=Language.JAPANESE,
+        convert_target=None,
+        port=7003,
+        auto=True,
+        hotkey="F2",
+        interval=None,
+        join=False,
+        open_browser=False,
+        record_audio=False,
+        freeze_hotkey="F8",
     )
 
 
@@ -255,11 +314,15 @@ def test_main_turns_capture_errors_into_exit_message():
 
 
 def _serve_with_patches(**kwargs):
-    GameOcrSettings(backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)).save()
-    with patch("miningcat.application.game_ocr.session.open_saved_window", return_value=FakeBackend()), \
-         patch("miningcat.application.game_ocr.session.GameOcrSession"), \
-         patch("miningcat.interfaces.game_page.server.create_app") as create_app, \
-         patch("miningcat.interfaces.game_page.server.run"):
+    GameOcrSettings(
+        backend="macos", backend_state={"id": 2}, window_label="Sample Quest", text_region=(0, 0.5, 1, 0.5)
+    ).save()
+    with (
+        patch("miningcat.application.game_ocr.session.open_saved_window", return_value=FakeBackend()),
+        patch("miningcat.application.game_ocr.session.GameOcrSession"),
+        patch("miningcat.interfaces.game_page.server.create_app") as create_app,
+        patch("miningcat.interfaces.game_page.server.run"),
+    ):
         cli.serve(Language.JAPANESE, open_browser=False, **kwargs)
     return create_app.call_args[1]
 
@@ -274,6 +337,7 @@ def test_serve_uses_the_capture_key_by_default():
 
 def test_serve_without_usable_key_still_serves(capsys):
     from miningcat.infrastructure.hotkeys import HotkeyError
+
     with patch("miningcat.infrastructure.hotkeys.create_hotkey", side_effect=HotkeyError("not on this OS")):
         kwargs = _serve_with_patches(hotkey="F9")
     assert kwargs["hotkey"] is None

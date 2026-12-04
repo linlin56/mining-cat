@@ -1,5 +1,6 @@
 """The sound of a capture's line, asked for by the video game page (through MiningCat's server) to the capture server,
 which records it (see capture_audio.py): `base_url` is the capture server's address."""
+
 import json
 import math
 import urllib.error
@@ -14,7 +15,9 @@ _TIMEOUT_S = 10
 
 def _request(base_url: str, path: str, method: str = "GET") -> bytes:
     try:
-        with urllib.request.urlopen(urllib.request.Request(base_url + path, method=method), timeout=_TIMEOUT_S) as response:
+        with urllib.request.urlopen(
+            urllib.request.Request(base_url + path, method=method), timeout=_TIMEOUT_S
+        ) as response:
             return response.read()
     except urllib.error.HTTPError as exc:
         try:
@@ -22,7 +25,7 @@ def _request(base_url: str, path: str, method: str = "GET") -> bytes:
         except ValueError:
             message = None
         raise AudioError(message or f"The capture answered {exc.code}.")
-    except (urllib.error.URLError, OSError):
+    except urllib.error.URLError, OSError:
         raise AudioError("The capture isn't running any more: its sound is gone.")
 
 
@@ -35,7 +38,7 @@ def clip(base_url: str, capture_id: str, start, end, fmt: str = "mp3") -> bytes:
     """A span of the capture's clip (s, from its start), as MP3 for the card, or WAV for the waveform."""
     try:
         start, end = float(start), float(end)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise AudioError("Invalid time span.")
     if not (math.isfinite(start) and math.isfinite(end)) or end <= start:
         raise AudioError("Invalid time span.")

@@ -10,6 +10,7 @@ from miningcat.domain.languages import Language
 
 # --- character_frequency ---
 
+
 class TestSupportsLanguage:
     def test_mandarin_tw(self):
         assert character_frequency.supports_language(Language.MANDARIN_TW)
@@ -113,6 +114,7 @@ class TestSaveJson:
 
 
 # --- word_frequency ---
+
 
 class TestWordFrequencyCompute:
     def test_generic_french(self):

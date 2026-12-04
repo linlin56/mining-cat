@@ -37,8 +37,8 @@ class AudiobookRequest:
 class AudiobookRequestBuilder:
     """Builds an AudiobookRequest from the user's choices, checking that the mode gets what it needs:
 
-        AudiobookRequestBuilder(ConversionMode.STANDARD, Language.FRENCH)
-            .audio(files).ebook(files, chapters=[0, 2]).whisper("small").build()
+    AudiobookRequestBuilder(ConversionMode.STANDARD, Language.FRENCH)
+        .audio(files).ebook(files, chapters=[0, 2]).whisper("small").build()
     """
 
     def __init__(self, mode: ConversionMode, language: Language):

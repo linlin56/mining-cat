@@ -15,12 +15,12 @@ from miningcat.domain.text import scripts
 class LanguageProfileBuilder:
     """Builds a LanguageProfile step by step, each language only stating what differs from the defaults:
 
-        LanguageProfileBuilder("Japanese")
-            .codes(key="ja", whisper="ja", iso639_2="jpn")
-            .punctuation(closing="。？！」』）", opening="「『（")
-            .ocr(apple="ja-JP", easyocr="ja", script=scripts.CJK)
-            .voices(("Nanami - Japanese, female", "ja-JP-NanamiNeural"))
-            .build()
+    LanguageProfileBuilder("Japanese")
+        .codes(key="ja", whisper="ja", iso639_2="jpn")
+        .punctuation(closing="。？！」』）", opening="「『（")
+        .ocr(apple="ja-JP", easyocr="ja", script=scripts.CJK)
+        .voices(("Nanami - Japanese, female", "ja-JP-NanamiNeural"))
+        .build()
     """
 
     def __init__(self, label: str):
@@ -82,8 +82,9 @@ class LanguageProfileBuilder:
         self._script = script
         return self
 
-    def speech(self, *, transcriber: SpeechEngine = SpeechEngine.WHISPER,
-               aligner: SpeechEngine = SpeechEngine.WHISPER) -> Self:
+    def speech(
+        self, *, transcriber: SpeechEngine = SpeechEngine.WHISPER, aligner: SpeechEngine = SpeechEngine.WHISPER
+    ) -> Self:
         """The engines of a language Whisper doesn't know."""
         self._transcriber, self._aligner = transcriber, aligner
         return self

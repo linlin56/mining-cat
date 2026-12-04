@@ -11,14 +11,30 @@ pytestmark = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg n
 
 def quiet_audio(path, layout):
     """4 s of a quiet tone, on every channel of `layout`."""
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=4",
-                    "-af", f"volume=0.02,aformat=channel_layouts={layout}", "-c:a", "aac", str(path)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=300:duration=4",
+            "-af",
+            f"volume=0.02,aformat=channel_layouts={layout}",
+            "-c:a",
+            "aac",
+            str(path),
+        ],
+        check=True,
+    )
     return path
 
 
 def loudness(path):
-    result = subprocess.run(["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"],
-                            capture_output=True, check=True)
+    result = subprocess.run(
+        ["ffmpeg", "-nostats", "-i", str(path), "-af", "ebur128", "-f", "null", "-"], capture_output=True, check=True
+    )
     return float(re.findall(r"I:\s+(-?[\d.]+) LUFS", result.stderr.decode())[-1])
 
 
@@ -35,8 +51,27 @@ def test_clips_have_the_loudness_of_speech(tmp_path, layout):
 def test_recordings_have_the_loudness_of_speech_too(tmp_path, fmt):
     # The capture server's WAV: 16-bit mono PCM at 48 kHz.
     source = tmp_path / "game.wav"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=300:duration=4",
-                    "-af", "volume=0.02", "-ac", "1", "-ar", "48000", "-c:a", "pcm_s16le", str(source)], check=True)
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=300:duration=4",
+            "-af",
+            "volume=0.02",
+            "-ac",
+            "1",
+            "-ar",
+            "48000",
+            "-c:a",
+            "pcm_s16le",
+            str(source),
+        ],
+        check=True,
+    )
     assert loudness(source) < -30
     clip = tmp_path / f"clip.{fmt}"
     clip.write_bytes(audio_clip.encode(source.read_bytes(), fmt))

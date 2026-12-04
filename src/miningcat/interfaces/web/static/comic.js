@@ -20,28 +20,36 @@ const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD_PX = 4;
 
 const C = {
-  comic: null, prefs: {}, settings: null,
-  views: [],          // the pages shown together: [[1], [2, 3], ...]
+  comic: null,
+  prefs: {},
+  settings: null,
+  views: [], // the pages shown together: [[1], [2, 3], ...]
   view: 0,
-  texts: new Map(),   // page number -> Promise of its text blocks
-  queue: Promise.resolve(),  // one OCR request at a time: the pages shown come before the ones prefetched
-  saveTimer: null, osdTimer: null, wheelUntil: 0,
-  zoom: 1,            // 1: the pages fit the stage
-  selection: [],      // the bubbles selected for the next card: [{page, index, text}], in reading order
+  texts: new Map(), // page number -> Promise of its text blocks
+  queue: Promise.resolve(), // one OCR request at a time: the pages shown come before the ones prefetched
+  saveTimer: null,
+  osdTimer: null,
+  wheelUntil: 0,
+  zoom: 1, // 1: the pages fit the stage
+  selection: [], // the bubbles selected for the next card: [{page, index, text}], in reading order
   token: 0,
 };
 
 // ---------------------------------------------------------------- helpers
 
 async function api(path, body) {
-  const init = body === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
-    body: JSON.stringify(body),
-  };
+  const init =
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+          body: JSON.stringify(body),
+        };
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+  if (!res.ok)
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
   return data;
 }
 
@@ -85,7 +93,7 @@ function buildViews() {
   const views = [];
   const double = twoPages();
   const wide = (n) => pageInfo(n).width > pageInfo(n).height;
-  for (let n = 1; n <= pageCount();) {
+  for (let n = 1; n <= pageCount(); ) {
     const alone = !double || wide(n) || (n === 1 && C.settings.first_single) || n === pageCount() || wide(n + 1);
     views.push(alone ? [n] : [n, n + 1]);
     n += alone ? 1 : 2;
@@ -93,10 +101,14 @@ function buildViews() {
   return views;
 }
 
-const viewOf = (page) => Math.max(0, C.views.findIndex((v) => v.includes(page)));
+const viewOf = (page) =>
+  Math.max(
+    0,
+    C.views.findIndex((v) => v.includes(page)),
+  );
 
 function relayout() {
-  const page = C.views.length ? C.views[C.view][0] : (C.progressPage || 1);
+  const page = C.views.length ? C.views[C.view][0] : C.progressPage || 1;
   C.views = buildViews();
   C.view = viewOf(page);
   render();
@@ -109,25 +121,30 @@ function render() {
   const pages = C.views[C.view];
   const spread = $("spread");
   spread.classList.toggle("rtl", rightToLeft());
-  spread.replaceChildren(...pages.map((n) => {
-    const box = document.createElement("div");
-    box.className = "comic-page";
-    box.dataset.page = String(n);
-    const img = document.createElement("img");
-    img.src = pageUrl(n);
-    img.alt = `Page ${n}`;
-    img.draggable = false;
-    const layer = document.createElement("div");
-    layer.className = "ocr-layer";
-    box.append(img, layer);
-    return box;
-  }));
+  spread.replaceChildren(
+    ...pages.map((n) => {
+      const box = document.createElement("div");
+      box.className = "comic-page";
+      box.dataset.page = String(n);
+      const img = document.createElement("img");
+      img.src = pageUrl(n);
+      img.alt = `Page ${n}`;
+      img.draggable = false;
+      const layer = document.createElement("div");
+      layer.className = "ocr-layer";
+      box.append(img, layer);
+      return box;
+    }),
+  );
   sizePages();
   scrollToStart();
   syncTextMode();
   updateBar();
   scheduleSave();
-  if (window.MiningCatMining) { MiningCatMining.hide(); MiningCatMining.clearColours("comic"); }
+  if (window.MiningCatMining) {
+    MiningCatMining.hide();
+    MiningCatMining.clearColours("comic");
+  }
   Promise.all(pages.map((n) => showText(n, token))).then(() => {
     if (token === C.token) colourText();
   });
@@ -139,8 +156,14 @@ function sizePages() {
   const boxes = [...$("spread").children];
   if (!boxes.length) return;
   const stage = $("stage");
-  const ratios = boxes.map((b) => { const p = pageInfo(Number(b.dataset.page)); return p.width / p.height; });
-  const fit = Math.max(50, Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((a, b) => a + b, 0)));
+  const ratios = boxes.map((b) => {
+    const p = pageInfo(Number(b.dataset.page));
+    return p.width / p.height;
+  });
+  const fit = Math.max(
+    50,
+    Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((a, b) => a + b, 0)),
+  );
   const height = fit * C.zoom;
   boxes.forEach((box, i) => {
     box.style.height = `${Math.floor(height)}px`;
@@ -185,7 +208,8 @@ function saveProgress() {
   if (!C.views.length) return;
   const pages = C.views[C.view];
   fetch(`/reader/api/comics/${COMIC_ID}/progress`, {
-    method: "POST", keepalive: true,
+    method: "POST",
+    keepalive: true,
     headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
     body: JSON.stringify({ page: C.view === C.views.length - 1 ? pages[pages.length - 1] : pages[0] }),
   }).catch(() => {});
@@ -199,14 +223,16 @@ const zoomed = () => C.zoom > 1;
 function setZoom(level, clientX, clientY) {
   const zoom = Math.max(1, Math.min(ZOOM_MAX, level));
   if (Math.abs(zoom - C.zoom) < 0.001) return;
-  const scroller = $("scroller"), spread = $("spread");
+  const scroller = $("scroller"),
+    spread = $("spread");
   if (clientX === undefined) {
     const r = scroller.getBoundingClientRect();
     clientX = r.left + r.width / 2;
     clientY = r.top + r.height / 2;
   }
   const before = spread.getBoundingClientRect();
-  const fx = (clientX - before.left) / before.width, fy = (clientY - before.top) / before.height;
+  const fx = (clientX - before.left) / before.width,
+    fy = (clientY - before.top) / before.height;
   C.zoom = zoom;
   scroller.classList.toggle("zoomed", zoomed());
   $("zoom-out-btn").disabled = !zoomed();
@@ -235,33 +261,53 @@ function wireZoom() {
   const scroller = $("scroller");
   $("zoom-in-btn").addEventListener("click", () => zoomBy(ZOOM_STEP));
   $("zoom-out-btn").addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
-  $("stage").addEventListener("wheel", (e) => {
-    if (e.ctrlKey || e.metaKey) {
-      e.preventDefault();  // not the browser's zoom
-      setZoom(C.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY);
-      return;
-    }
-    if (zoomed() || Math.abs(e.deltaY) < 20 || Date.now() < C.wheelUntil) return;  // zoomed in, the wheel scrolls
-    C.wheelUntil = Date.now() + 350;
-    if (e.deltaY > 0) next(); else previous();
-  }, { passive: false });
+  $("stage").addEventListener(
+    "wheel",
+    (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault(); // not the browser's zoom
+        setZoom(C.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY);
+        return;
+      }
+      if (zoomed() || Math.abs(e.deltaY) < 20 || Date.now() < C.wheelUntil) return; // zoomed in, the wheel scrolls
+      C.wheelUntil = Date.now() + 350;
+      if (e.deltaY > 0) next();
+      else previous();
+    },
+    { passive: false },
+  );
 
   let pinch = null;
   const spanOf = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
   const middleOf = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
-  scroller.addEventListener("touchstart", (e) => {
-    if (e.touches.length === 2) pinch = { span: spanOf(e.touches), zoom: C.zoom };
-  }, { passive: true });
-  scroller.addEventListener("touchmove", (e) => {
-    if (!pinch || e.touches.length !== 2) return;
-    e.preventDefault();
-    setZoom(pinch.zoom * spanOf(e.touches) / pinch.span, ...middleOf(e.touches));
-  }, { passive: false });
-  scroller.addEventListener("touchend", (e) => { if (e.touches.length < 2) pinch = null; });
-  scroller.addEventListener("touchcancel", () => { pinch = null; });
+  scroller.addEventListener(
+    "touchstart",
+    (e) => {
+      if (e.touches.length === 2) pinch = { span: spanOf(e.touches), zoom: C.zoom };
+    },
+    { passive: true },
+  );
+  scroller.addEventListener(
+    "touchmove",
+    (e) => {
+      if (!pinch || e.touches.length !== 2) return;
+      e.preventDefault();
+      setZoom((pinch.zoom * spanOf(e.touches)) / pinch.span, ...middleOf(e.touches));
+    },
+    { passive: false },
+  );
+  scroller.addEventListener("touchend", (e) => {
+    if (e.touches.length < 2) pinch = null;
+  });
+  scroller.addEventListener("touchcancel", () => {
+    pinch = null;
+  });
   // Safari (macOS trackpad): its own gesture events; on a touch screen the touches above are used
   let gestureZoom = 1;
-  document.addEventListener("gesturestart", (e) => { e.preventDefault(); gestureZoom = C.zoom; });
+  document.addEventListener("gesturestart", (e) => {
+    e.preventDefault();
+    gestureZoom = C.zoom;
+  });
   document.addEventListener("gesturechange", (e) => {
     e.preventDefault();
     if (!pinch) setZoom(gestureZoom * e.scale, e.clientX, e.clientY);
@@ -274,7 +320,8 @@ function wireZoom() {
   });
   window.addEventListener("pointermove", (e) => {
     if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const dx = e.clientX - drag.x,
+      dy = e.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
     scroller.classList.add("panning");
@@ -282,7 +329,7 @@ function wireZoom() {
     scroller.scrollTop = drag.top - dy;
   });
   window.addEventListener("pointerup", () => {
-    if (drag && drag.moved) C.dragged = true;  // the click that ends a drag doesn't turn the page
+    if (drag && drag.moved) C.dragged = true; // the click that ends a drag doesn't turn the page
     drag = null;
     scroller.classList.remove("panning");
   });
@@ -296,7 +343,7 @@ function fetchText(n, again = false) {
   const promise = C.queue.then(run, run);
   C.queue = promise.catch(() => {});
   C.texts.set(n, promise);
-  promise.catch(() => C.texts.delete(n));  // tried again next time the page is shown
+  promise.catch(() => C.texts.delete(n)); // tried again next time the page is shown
   return promise;
 }
 
@@ -316,14 +363,18 @@ function pageBox(n) {
 
 function setStatus(box, text, isError = false, retry = null) {
   let status = box.querySelector(".page-status");
-  if (!text) { status?.remove(); return; }
+  if (!text) {
+    status?.remove();
+    return;
+  }
   if (!status) {
     status = document.createElement("div");
     status.dataset.mcIgnore = "";
     box.append(status);
   }
-  status.className = "page-status position-absolute bottom-0 start-50 translate-middle-x mb-2 z-1 badge fw-normal "
-    + (isError ? "text-bg-danger text-wrap mw-100" : "text-bg-dark pe-none");
+  status.className =
+    "page-status position-absolute bottom-0 start-50 translate-middle-x mb-2 z-1 badge fw-normal " +
+    (isError ? "text-bg-danger text-wrap mw-100" : "text-bg-dark pe-none");
   status.textContent = text;
   if (retry) {
     const btn = document.createElement("button");
@@ -348,7 +399,10 @@ async function showText(n, token, again = false) {
     renderBlocks(box, data.blocks);
   } catch (err) {
     if (token !== C.token) return;
-    setStatus(box, err.message, true, () => { setStatus(box, ""); showText(n, C.token).then(colourText); });
+    setStatus(box, err.message, true, () => {
+      setStatus(box, "");
+      showText(n, C.token).then(colourText);
+    });
   } finally {
     clearTimeout(timer);
   }
@@ -360,44 +414,51 @@ function renderBlocks(box, blocks) {
   const layer = box.querySelector(".ocr-layer");
   const spaced = !NO_SPACE.test(effectiveLanguage());
   const pct = (v) => `${(v * 100).toFixed(3)}%`;
-  layer.replaceChildren(...blocks.map((block, index) => {
-    const [bx, by, bw, bh] = block.box;
-    const div = document.createElement("div");
-    div.className = `cb${block.vertical ? " vertical" : ""}`;
-    const sep = spaced ? " " : "";
-    const text = block.lines.map((l) => l.text).join(sep);
-    const sentences = sentenceOfChars(text);
-    div.dataset.index = String(index);
-    div.dataset.text = text;
-    let offset = 0;
-    div.lang = effectiveLanguage();
-    Object.assign(div.style, { left: pct(bx), top: pct(by), width: pct(bw), height: pct(bh) });
-    block.lines.forEach((line, i) => {
-      const [lx, ly, lw, lh] = line.box;
-      const span = document.createElement("span");
-      span.className = "cl";
-      appendSentencePieces(span, line.text, sentences, offset);
-      offset += line.text.length + sep.length;
-      span.dataset.box = JSON.stringify([(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh]);
-      Object.assign(span.style, {
-        left: pct((lx - bx) / bw), top: pct((ly - by) / bh), width: pct(lw / bw), height: pct(lh / bh),
+  layer.replaceChildren(
+    ...blocks.map((block, index) => {
+      const [bx, by, bw, bh] = block.box;
+      const div = document.createElement("div");
+      div.className = `cb${block.vertical ? " vertical" : ""}`;
+      const sep = spaced ? " " : "";
+      const text = block.lines.map((l) => l.text).join(sep);
+      const sentences = sentenceOfChars(text);
+      div.dataset.index = String(index);
+      div.dataset.text = text;
+      let offset = 0;
+      div.lang = effectiveLanguage();
+      Object.assign(div.style, { left: pct(bx), top: pct(by), width: pct(bw), height: pct(bh) });
+      block.lines.forEach((line, i) => {
+        const [lx, ly, lw, lh] = line.box;
+        const span = document.createElement("span");
+        span.className = "cl";
+        appendSentencePieces(span, line.text, sentences, offset);
+        offset += line.text.length + sep.length;
+        span.dataset.box = JSON.stringify([(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh]);
+        Object.assign(span.style, {
+          left: pct((lx - bx) / bw),
+          top: pct((ly - by) / bh),
+          width: pct(lw / bw),
+          height: pct(lh / bh),
+        });
+        if (spaced && i) {
+          const sep = document.createElement("span");
+          sep.className = "sep";
+          sep.textContent = " ";
+          div.append(sep);
+        }
+        div.append(span);
       });
-      if (spaced && i) {
-        const sep = document.createElement("span");
-        sep.className = "sep";
-        sep.textContent = " ";
-        div.append(sep);
-      }
-      div.append(span);
-    });
-    div.append(selectButton());
-    return div;
-  }));
+      div.append(selectButton());
+      return div;
+    }),
+  );
   fitLines(box);
   renderSelection();
 }
 
-function fitLines(box) { MiningCatOcrLayer.fitLines(box, NO_SPACE.test(effectiveLanguage())); }
+function fitLines(box) {
+  MiningCatOcrLayer.fitLines(box, NO_SPACE.test(effectiveLanguage()));
+}
 
 function syncTextMode() {
   const mode = C.settings.text;
@@ -422,38 +483,43 @@ function showComprehension(key) {
   const a = MiningCatMining.analyse("comic");
   const recommended = a ? a.units.filter((u) => u.recommended) : [];
   C.recommended = recommended;
-  $("comp-info").textContent = a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
+  $("comp-info").textContent =
+    a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
   paintRecommended();
   const rarer = a ? a.units.filter((u) => u.i1 && !u.recommended).length : 0;
-  $("i1-summary").textContent = !a || !a.total
-    ? "No dictionary words on these pages (import a dictionary in Settings)."
-    : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.`
-      + (a.frequency ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)`
-        + `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
-        : " Import a frequency list in Settings to only get the frequent words.");
-  $("i1-list").replaceChildren(...recommended.map((u) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "list-group-item list-group-item-action px-2";
-    button.lang = effectiveLanguage();
-    const before = document.createRange();
-    before.setStart(u.range.startContainer, u.range.startOffset);
-    before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
-    const after = document.createRange();
-    after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
-    after.setEnd(u.range.endContainer, u.range.endOffset);
-    const word = document.createElement("strong");
-    word.className = "text-primary-emphasis";
-    word.textContent = u.targetRange.toString();
-    button.append(before.toString().trimStart(), word, after.toString().trimEnd());
-    button.addEventListener("click", () => {
-      togglePanel(false, "i1-panel");
-      const piece = (u.range.startContainer.parentElement || u.range.startContainer).closest(".cs");
-      if (piece) lightSentence(piece);
-      flashRange(u.range);
-    });
-    return button;
-  }));
+  $("i1-summary").textContent =
+    !a || !a.total
+      ? "No dictionary words on these pages (import a dictionary in Settings)."
+      : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
+        (a.frequency
+          ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
+            `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
+          : " Import a frequency list in Settings to only get the frequent words.");
+  $("i1-list").replaceChildren(
+    ...recommended.map((u) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "list-group-item list-group-item-action px-2";
+      button.lang = effectiveLanguage();
+      const before = document.createRange();
+      before.setStart(u.range.startContainer, u.range.startOffset);
+      before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
+      const after = document.createRange();
+      after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
+      after.setEnd(u.range.endContainer, u.range.endOffset);
+      const word = document.createElement("strong");
+      word.className = "text-primary-emphasis";
+      word.textContent = u.targetRange.toString();
+      button.append(before.toString().trimStart(), word, after.toString().trimEnd());
+      button.addEventListener("click", () => {
+        togglePanel(false, "i1-panel");
+        const piece = (u.range.startContainer.parentElement || u.range.startContainer).closest(".cs");
+        if (piece) lightSentence(piece);
+        flashRange(u.range);
+      });
+      return button;
+    }),
+  );
 }
 
 function paintRecommended() {
@@ -527,7 +593,7 @@ function lightSentence(piece) {
   for (const part of block.querySelectorAll(".cs")) part.classList.toggle("lit", part.dataset.s === piece.dataset.s);
 }
 
-let lookedUp = null;  // the bubble looked up: it stays shown while its popup is open
+let lookedUp = null; // the bubble looked up: it stays shown while its popup is open
 
 function markLookedUp(block) {
   if (lookedUp && lookedUp !== block) {
@@ -572,7 +638,9 @@ function getSource(node) {
 // shown or on the next ones), then look up a word in one of them. Their text is read as one: the card's sentence goes
 // on from a bubble to the next.
 const bubbleOf = (block) => ({
-  page: Number(block.closest(".comic-page").dataset.page), index: Number(block.dataset.index), text: block.dataset.text,
+  page: Number(block.closest(".comic-page").dataset.page),
+  index: Number(block.dataset.index),
+  text: block.dataset.text,
 });
 const selectedAt = (block) => {
   const b = bubbleOf(block);
@@ -591,7 +659,10 @@ function selectButton() {
   button.append(icon);
   // not a lookup, nor a page turned
   button.addEventListener("pointerdown", (e) => e.stopPropagation());
-  button.addEventListener("click", (e) => { e.stopPropagation(); toggleSelect(button.closest(".cb")); });
+  button.addEventListener("click", (e) => {
+    e.stopPropagation();
+    toggleSelect(button.closest(".cb"));
+  });
   return button;
 }
 
@@ -615,14 +686,17 @@ function renderSelection() {
     block.classList.toggle("selected", on);
     const button = block.querySelector(".cb-select");
     button.querySelector("i").className = `bi ${on ? "bi-check-circle-fill" : "bi-plus-circle-fill"}`;
-    button.title = on ? "Take this bubble out of the selection" : "Select this bubble for the card (with others, for a sentence split across bubbles)";
+    button.title = on
+      ? "Take this bubble out of the selection"
+      : "Select this bubble for the card (with others, for a sentence split across bubbles)";
     button.setAttribute("aria-label", button.title);
   }
   const count = C.selection.length;
   $("bubble-selection").hidden = !count;
   const pages = [...new Set(C.selection.map((b) => b.page))];
-  $("bubble-selection-text").textContent = `${count} bubble${count > 1 ? "s" : ""} for the next card`
-    + (pages.length ? ` · p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}` : "");
+  $("bubble-selection-text").textContent =
+    `${count} bubble${count > 1 ? "s" : ""} for the next card` +
+    (pages.length ? ` · p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}` : "");
 }
 
 // A lookup in a bubble selected: the card's sentence is the text of all the bubbles selected, one after the other
@@ -637,10 +711,20 @@ function expandSentence(node, sentence) {
   const span = window.MiningCatMining && MiningCatMining.sentenceSpans(own)[Number(node.parentElement.dataset.s)];
   let from = own.indexOf(piece, span ? span[0] : 0);
   if (from < 0) from = own.indexOf(piece);
-  const start = from + sentence.before.length, end = start + sentence.word.length;
+  const start = from + sentence.before.length,
+    end = start + sentence.word.length;
   const sep = NO_SPACE.test(effectiveLanguage()) ? "" : " ";
-  const before = C.selection.slice(0, at).map((b) => b.text + sep).join("") + (from < 0 ? sentence.before : own.slice(0, start));
-  const after = (from < 0 ? sentence.after : own.slice(end)) + C.selection.slice(at + 1).map((b) => sep + b.text).join("");
+  const before =
+    C.selection
+      .slice(0, at)
+      .map((b) => b.text + sep)
+      .join("") + (from < 0 ? sentence.before : own.slice(0, start));
+  const after =
+    (from < 0 ? sentence.after : own.slice(end)) +
+    C.selection
+      .slice(at + 1)
+      .map((b) => sep + b.text)
+      .join("");
   return { text: `${before}${sentence.word}${after}`, before, word: sentence.word, after };
 }
 
@@ -648,7 +732,10 @@ function expandSentence(node, sentence) {
 
 function syncSettingsForm() {
   const s = C.settings;
-  for (const [id, value] of [["set-spread", s.spread], ["set-text", s.text]]) {
+  for (const [id, value] of [
+    ["set-spread", s.spread],
+    ["set-text", s.text],
+  ]) {
     for (const b of $(id).children) {
       b.setAttribute("aria-pressed", String(b.dataset.value === value));
       b.classList.toggle("active", b.dataset.value === value);
@@ -674,12 +761,20 @@ function syncComicSettings() {
 async function saveSettings(changes) {
   Object.assign(C.settings, changes);
   syncSettingsForm();
-  try { C.settings = await api("/reader/api/comic-settings", changes); } catch (err) { showError(err); }
+  try {
+    C.settings = await api("/reader/api/comic-settings", changes);
+  } catch (err) {
+    showError(err);
+  }
   syncSettingsForm();
 }
 
 async function savePrefs(changes) {
-  try { C.prefs = await api(`/reader/api/comics/${COMIC_ID}/prefs`, changes); } catch (err) { showError(err); }
+  try {
+    C.prefs = await api(`/reader/api/comics/${COMIC_ID}/prefs`, changes);
+  } catch (err) {
+    showError(err);
+  }
   syncComicSettings();
 }
 
@@ -697,11 +792,13 @@ function togglePanel(force, id = "settings-panel") {
     if (panel.id !== id) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
   }
   const panel = bootstrap.Offcanvas.getOrCreateInstance($(id));
-  if (open) panel.show(); else panel.hide();
+  if (open) panel.show();
+  else panel.hide();
 }
 
 const closePanels = () => {
-  for (const panel of document.querySelectorAll(".offcanvas.show")) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
+  for (const panel of document.querySelectorAll(".offcanvas.show"))
+    bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
 };
 
 function toggleFullscreen() {
@@ -715,17 +812,42 @@ function wireSettings() {
   $("text-btn").addEventListener("click", cycleText);
   $("fullscreen-btn").addEventListener("click", toggleFullscreen);
   for (const b of $("set-spread").children) {
-    b.addEventListener("click", async () => { await saveSettings({ spread: b.dataset.value }); relayout(); });
+    b.addEventListener("click", async () => {
+      await saveSettings({ spread: b.dataset.value });
+      relayout();
+    });
   }
   for (const b of $("set-text").children) {
-    b.addEventListener("click", () => { saveSettings({ text: b.dataset.value }); syncTextMode(); });
+    b.addEventListener("click", () => {
+      saveSettings({ text: b.dataset.value });
+      syncTextMode();
+    });
   }
-  $("set-first-single").addEventListener("change", async (e) => { await saveSettings({ first_single: e.target.checked }); relayout(); });
-  $("set-colors").addEventListener("change", async (e) => { await saveSettings({ colors: e.target.value }); colourText(); });
-  $("set-i1").addEventListener("change", async (e) => { await saveSettings({ i1: e.target.checked }); paintRecommended(); });
+  $("set-first-single").addEventListener("change", async (e) => {
+    await saveSettings({ first_single: e.target.checked });
+    relayout();
+  });
+  $("set-colors").addEventListener("change", async (e) => {
+    await saveSettings({ colors: e.target.value });
+    colourText();
+  });
+  $("set-i1").addEventListener("change", async (e) => {
+    await saveSettings({ i1: e.target.checked });
+    paintRecommended();
+  });
   // another script, or another reading order: the pages are read (or their blocks ordered) again
-  $("set-language").addEventListener("change", async (e) => { await savePrefs({ language: e.target.value }); C.texts.clear(); C.selection = []; render(); });
-  $("set-direction").addEventListener("change", async (e) => { await savePrefs({ direction: e.target.value }); C.texts.clear(); C.selection = []; render(); });
+  $("set-language").addEventListener("change", async (e) => {
+    await savePrefs({ language: e.target.value });
+    C.texts.clear();
+    C.selection = [];
+    render();
+  });
+  $("set-direction").addEventListener("change", async (e) => {
+    await savePrefs({ direction: e.target.value });
+    C.texts.clear();
+    C.selection = [];
+    render();
+  });
   $("read-again").addEventListener("click", readAgain);
   $("bubble-selection-clear").addEventListener("click", clearSelection);
 }
@@ -745,16 +867,25 @@ function onKey(e) {
     return;
   }
   if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (window.MiningCatMining && MiningCatMining.isOpen()) return;  // the popup's own keys (mining.js)
+  if (window.MiningCatMining && MiningCatMining.isOpen()) return; // the popup's own keys (mining.js)
   const actions = {
-    ArrowLeft: turnLeft, ArrowRight: turnRight,
+    ArrowLeft: turnLeft,
+    ArrowRight: turnRight,
     " ": () => (e.shiftKey ? previous() : next()),
-    PageDown: next, PageUp: previous,
-    Home: () => go(0), End: () => go(C.views.length - 1),
-    t: cycleText, T: cycleText,
-    f: toggleFullscreen, F: toggleFullscreen,
-    "+": () => zoomBy(ZOOM_STEP), "=": () => zoomBy(ZOOM_STEP), "-": () => zoomBy(1 / ZOOM_STEP), 0: () => zoomBy(0),
-    r: () => togglePanel(undefined, "i1-panel"), R: () => togglePanel(undefined, "i1-panel"),
+    PageDown: next,
+    PageUp: previous,
+    Home: () => go(0),
+    End: () => go(C.views.length - 1),
+    t: cycleText,
+    T: cycleText,
+    f: toggleFullscreen,
+    F: toggleFullscreen,
+    "+": () => zoomBy(ZOOM_STEP),
+    "=": () => zoomBy(ZOOM_STEP),
+    "-": () => zoomBy(1 / ZOOM_STEP),
+    0: () => zoomBy(0),
+    r: () => togglePanel(undefined, "i1-panel"),
+    R: () => togglePanel(undefined, "i1-panel"),
     Escape: () => (document.querySelector(".offcanvas.show") ? closePanels() : clearSelection()),
   };
   const action = actions[e.key];
@@ -766,7 +897,9 @@ function onKey(e) {
 function wire() {
   $("turn-left").addEventListener("click", turnLeft);
   $("turn-right").addEventListener("click", turnRight);
-  $("page-slider").addEventListener("input", (e) => { $("page-count").textContent = `${e.target.value} / ${pageCount()}`; });
+  $("page-slider").addEventListener("input", (e) => {
+    $("page-count").textContent = `${e.target.value} / ${pageCount()}`;
+  });
   $("page-slider").addEventListener("change", (e) => go(viewOf(Number(e.target.value))));
   // a click on the page outside the text turns it, on the side clicked (not when it closes a popup)
   let popupWasOpen = false;
@@ -779,7 +912,7 @@ function wire() {
     if (hovered && hovered !== block && !(hovered === lookedUp && popupOpen())) unlight(hovered);
     hovered = block;
     const piece = e.target.closest(".cb .cs");
-    if (!piece || block === lookedUp && popupOpen()) return;
+    if (!piece || (block === lookedUp && popupOpen())) return;
     lightSentence(piece);
   });
   $("spread").addEventListener("pointerleave", () => {
@@ -790,7 +923,7 @@ function wire() {
     popupWasOpen = Boolean(window.MiningCatMining && MiningCatMining.isOpen());
     const block = e.target.closest(".cb");
     const piece = e.target.closest(".cb .cs");
-    if (piece) lightSentence(piece);  // a touch screen has no hover
+    if (piece) lightSentence(piece); // a touch screen has no hover
     if (block) markLookedUp(block);
   });
   // zoomed in, a click doesn't turn the page (the sides of the stage and the keys do)
@@ -799,12 +932,14 @@ function wire() {
     C.dragged = false;
     if (e.target.closest(".cb, .page-status") || popupWasOpen || dragged || zoomed()) return;
     const rect = $("spread").getBoundingClientRect();
-    if (e.clientX < rect.left + rect.width / 2) turnLeft(); else turnRight();
+    if (e.clientX < rect.left + rect.width / 2) turnLeft();
+    else turnRight();
   });
   document.addEventListener("mousedown", (e) => {
-    if (!e.target.closest(".cb, .mc-popup, .modal")) setTimeout(() => {
-      if (!window.MiningCatMining || !MiningCatMining.isOpen()) markLookedUp(null);
-    }, 0);
+    if (!e.target.closest(".cb, .mc-popup, .modal"))
+      setTimeout(() => {
+        if (!window.MiningCatMining || !MiningCatMining.isOpen()) markLookedUp(null);
+      }, 0);
   });
   wireZoom();
   document.addEventListener("keydown", onKey);
@@ -825,16 +960,25 @@ function wire() {
 
 async function init() {
   // back to the folder of the library the comic is in
-  api("/reader/api/folders").then(({ items }) => {
-    const folder = items[`comic:${COMIC_ID}`];
-    if (folder) $("back").href = `/reader/?folder=${folder}`;
-  }).catch(() => {});
-  try { C.theme = (await api("/reader/api/settings")).theme; } catch { /* the system's theme */ }
+  api("/reader/api/folders")
+    .then(({ items }) => {
+      const folder = items[`comic:${COMIC_ID}`];
+      if (folder) $("back").href = `/reader/?folder=${folder}`;
+    })
+    .catch(() => {});
+  try {
+    C.theme = (await api("/reader/api/settings")).theme;
+  } catch {
+    /* the system's theme */
+  }
   applyTheme();
   wireSettings();
   wire();
   try {
-    const [data, settings] = await Promise.all([api(`/reader/api/comics/${COMIC_ID}`), api("/reader/api/comic-settings")]);
+    const [data, settings] = await Promise.all([
+      api(`/reader/api/comics/${COMIC_ID}`),
+      api("/reader/api/comic-settings"),
+    ]);
     C.comic = data.comic;
     C.prefs = data.prefs || {};
     C.settings = settings;

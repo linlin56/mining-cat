@@ -1,4 +1,5 @@
 """What the converter offers for a language: the dropdowns of the GUIs, and the checks of their values."""
+
 from miningcat.application.converter.modes import ConversionMode
 from miningcat.application.mining import translation
 from miningcat.application.voices import default_voice, language_voices
@@ -53,7 +54,7 @@ def precision_values_for(lang: Language, aligning: bool = False) -> list[str]:
 
 
 def model_from_precision(label: str) -> str:
-    """"Base (default)" -> "base", "Qwen3-ASR 1.7B (...)" -> "qwen3-1.7b": the model name of the CLI."""
+    """ "Base (default)" -> "base", "Qwen3-ASR 1.7B (...)" -> "qwen3-1.7b": the model name of the CLI."""
     words = label.split()
     if words[0] == "Qwen3-ASR":
         return f"qwen3-{words[1].lower()}"
@@ -98,7 +99,8 @@ def language_options(lang: Language) -> dict:
         "char_list": supports_character_list(lang),
         "needs_install": engines_to_install(lang),
         # its subtitles can be translated to the language of the settings (second subtitles)
-        "translatable": translation.translatable(lang.profile.key) and lang.profile.key != translation.target_language(),
+        "translatable": translation.translatable(lang.profile.key)
+        and lang.profile.key != translation.target_language(),
     }
 
 
@@ -152,7 +154,7 @@ def validate_video_url(url: str, website: str) -> str | None:
 
 
 def audio_track_label(track: dict) -> str:
-    """"Track 1 - Mandarin (Taiwan) - stereo". The title tag tells apart variants sharing a language code
+    """ "Track 1 - Mandarin (Taiwan) - stereo". The title tag tells apart variants sharing a language code
     (Mandarin and Cantonese are both "chi")."""
     name = track.get("title") or track.get("language") or "unknown language"
     parts = [f"Track {track['index']}", name]

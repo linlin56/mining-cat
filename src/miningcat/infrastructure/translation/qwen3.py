@@ -7,12 +7,13 @@ needs an NVIDIA GPU or an Apple Silicon Mac. It runs with transformers, the pack
 import importlib.util
 import re
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.infrastructure.translation import model_files
 from miningcat.infrastructure.translation.errors import TranslateError
 from miningcat.infrastructure.translation.model_files import PinnedModel
 
+# fmt: off
 MODELS = {
     model.name: model for model in (
         # the instruct version, without thinking
@@ -23,14 +24,17 @@ MODELS = {
                      "model-00002-of-00003.safetensors", "model-00001-of-00003.safetensors")),
     )
 }
+# fmt: on
 
 # The names of our languages in the prompt ("zt": traditional Chinese).
+# fmt: off
 NAMES = {
     "zh": "Chinese (simplified characters)", "zt": "Chinese (traditional characters)", "yue": "Cantonese",
     "nan": "Taiwanese Hokkien (Taigi)", "ja": "Japanese", "ko": "Korean", "vi": "Vietnamese", "en": "English",
     "fr": "French", "de": "German", "es": "Spanish", "it": "Italian", "pt": "Portuguese", "pl": "Polish",
     "ru": "Russian",
 }
+# fmt: on
 LANGUAGES = set(NAMES) - {"zt"}
 
 CHUNK = 16  # lines translated at once
@@ -57,8 +61,10 @@ def messages(lines: list[str], context: list[tuple[str, str]], source: str, targ
     if context:
         parts.append("Context (already translated):\n" + "\n".join(f"{s} => {t}" for s, t in context))
     parts.append("Translate:\n" + "\n".join(f"{i + 1}. {line}" for i, line in enumerate(lines)))
-    return [{"role": "system", "content": SYSTEM.format(source=NAMES[source], target=NAMES[target])},
-            {"role": "user", "content": "\n\n".join(parts)}]
+    return [
+        {"role": "system", "content": SYSTEM.format(source=NAMES[source], target=NAMES[target])},
+        {"role": "user", "content": "\n\n".join(parts)},
+    ]
 
 
 def parse(answer: str, count: int) -> list[str] | None:
@@ -114,9 +120,11 @@ class Qwen3:
             import torch
             from transformers import AutoModelForCausalLM, AutoTokenizer
         except ImportError as exc:
-            raise TranslateError(f"Qwen3 needs the transformers package ({exc}). Install it from Settings › "
-                                 "Translation.") from exc
+            raise TranslateError(
+                f"Qwen3 needs the transformers package ({exc}). Install it from Settings › Translation."
+            ) from exc
         from miningcat.infrastructure.speech.local_models import torch_device
+
         device = torch_device()
         # half precision on GPUs (the model takes 8 GB, twice as much in float32)
         dtype = torch.bfloat16 if device in ("cuda", "mps") else torch.float32
@@ -129,16 +137,19 @@ class Qwen3:
 
     def _generate(self, name: str, chat: list[dict], max_tokens: int) -> str:
         import torch
+
         model, tokenizer, device = self._load(name)
         text = tokenizer.apply_chat_template(chat, tokenize=False, add_generation_prompt=True)
         inputs = tokenizer(text, return_tensors="pt").to(device)
         with torch.no_grad():
-            output = model.generate(**inputs, max_new_tokens=max_tokens, do_sample=False,
-                                    temperature=None, top_p=None, top_k=None)
-        return tokenizer.decode(output[0, inputs["input_ids"].shape[1]:], skip_special_tokens=True)
+            output = model.generate(
+                **inputs, max_new_tokens=max_tokens, do_sample=False, temperature=None, top_p=None, top_k=None
+            )
+        return tokenizer.decode(output[0, inputs["input_ids"].shape[1] :], skip_special_tokens=True)
 
-    def _translate_chunk(self, name: str, lines: list[str], context: list[tuple[str, str]], source: str,
-                         target: str) -> list[str]:
+    def _translate_chunk(
+        self, name: str, lines: list[str], context: list[tuple[str, str]], source: str, target: str
+    ) -> list[str]:
         """A chunk translated; when the answer doesn't have one line per line, each half on its own."""
         answer = self._generate(name, messages(lines, context, source, target), TOKENS_PER_LINE * len(lines) + 20)
         translated = parse(answer, len(lines))
@@ -151,8 +162,9 @@ class Qwen3:
         context = (context + list(zip(lines[:half], first)))[-CONTEXT:]
         return first + self._translate_chunk(name, lines[half:], context, source, target)
 
-    def translate_lines(self, name: str, lines: list[str], source: str, target: str,
-                        progress: Callable[[int, int], None] | None = None) -> list[str]:
+    def translate_lines(
+        self, name: str, lines: list[str], source: str, target: str, progress: Callable[[int, int], None] | None = None
+    ) -> list[str]:
         """Lines translated from `source` to `target` (our codes, "zt" for traditional Chinese), in order, CHUNK at a
         time, each chunk after the CONTEXT lines before it. `progress(done, total)` after each chunk."""
         if source not in NAMES or target not in NAMES:
@@ -160,7 +172,7 @@ class Qwen3:
         translated, context = [], []
         with self._lock:
             for start in range(0, len(lines), CHUNK):
-                chunk = lines[start:start + CHUNK]
+                chunk = lines[start : start + CHUNK]
                 done = self._translate_chunk(name, chunk, context, source, target)
                 translated += done
                 context = (context + list(zip(chunk, done)))[-CONTEXT:]

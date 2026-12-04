@@ -39,7 +39,9 @@ def test_download_requests_subtitles_for_language(tmp_path):
 
     with patch("yt_dlp.YoutubeDL", return_value=mock_ydl) as mock_cls:
         youtube.download(
-            "https://www.youtube.com/watch?v=xxx", tmp_path, language=Language.MANDARIN_TW,
+            "https://www.youtube.com/watch?v=xxx",
+            tmp_path,
+            language=Language.MANDARIN_TW,
         )
 
     opts = mock_cls.call_args[0][0]

@@ -1,4 +1,5 @@
 """Merging the definitions of several dictionaries into the entries of a lookup."""
+
 import json
 import re
 
@@ -57,7 +58,7 @@ def merge_definitions(definitions: list[dict]) -> list[dict]:
 def move_other_readings(groups: dict[tuple, dict], language: str) -> None:
     """The senses a block text gives for another pronunciation (DrEye's 好 hǎo: "…8。easily\nhào\n9。to be fond of")
     go to the entry of that pronunciation when there is one."""
-    for (expression, key), group in list(groups.items()):
+    for (expression, _key), group in list(groups.items()):
         for definition in group["definitions"]:
             for i, item in enumerate(definition["glossary"]):
                 if not (isinstance(item, dict) and item.get("type") == "senses"):
@@ -75,4 +76,6 @@ def move_other_readings(groups: dict[tuple, dict], language: str) -> None:
                     continue
                 definition["glossary"][i] = {**item, "senses": kept}
                 for other, senses in moved:
-                    other["definitions"].append({**definition, "glossary": [{"type": "senses", "senses": senses, "examples": []}]})
+                    other["definitions"].append(
+                        {**definition, "glossary": [{"type": "senses", "senses": senses, "examples": []}]}
+                    )

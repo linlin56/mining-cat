@@ -1,12 +1,12 @@
 """Real entries of the dictionaries' generators (tests/mock/dictionaries/), as glossary.structure splits them: a
 generator changing its format breaks a test here instead of the popup quietly showing less."""
+
 import json
 
 import pytest
+from shared import MOCK_DIR
 
 from miningcat.domain.dictionary.glossary import plain_text, structure
-
-from shared import MOCK_DIR
 
 
 def entry(name: str, expression: str, reading: str | None = None) -> list:
@@ -35,7 +35,9 @@ def parts(glossary: list) -> dict:
     return out
 
 
-@pytest.mark.parametrize("name", ["caocaochan", "cc_cedict", "jitendex", "jmdict", "kaikki_fr", "kaikki_ko", "krdict", "stdict", "wordshk"])
+@pytest.mark.parametrize(
+    "name", ["caocaochan", "cc_cedict", "jitendex", "jmdict", "kaikki_fr", "kaikki_ko", "krdict", "stdict", "wordshk"]
+)
 def test_fixtures_are_small_and_say_their_license(name):
     path = MOCK_DIR / "dictionaries" / f"{name}.json"
     data = json.loads(path.read_text())
@@ -55,7 +57,9 @@ def test_cc_cedict_without_its_headword():
 
 def test_jitendex_examples_and_source():
     cd = parts(entry("jitendex", "ＣＤプレーヤー"))
-    assert cd["examples"] == [{"text": "私は、このＣＤプレイヤーをただで得ました。", "translation": "I got this CD player for free."}]
+    assert cd["examples"] == [
+        {"text": "私は、このＣＤプレイヤーをただで得ました。", "translation": "I got this CD player for free."}
+    ]
     assert cd["source"] == ["JMdict | Tatoeba"]
     [(lang, text)] = cd["definitions"]
     assert lang == "" and text == "nounCD player"
@@ -68,17 +72,23 @@ def test_jitendex_examples_and_source():
 
 def test_kaikki_examples_and_wiktionary_link():
     women = parts(entry("kaikki_ko", "여자"))
-    assert women["examples"] == [{"text": "여자친구", "translation": "girlfriend"},
-                                 {"text": "여자 세 명이 왔다 갔다.", "translation": "Three women came and went."}]
+    assert women["examples"] == [
+        {"text": "여자친구", "translation": "girlfriend"},
+        {"text": "여자 세 명이 왔다 갔다.", "translation": "Three women came and went."},
+    ]
     assert women["source"] == ["Wiktionary"]
     assert women["definitions"] == [("", "woman")]
     # its grammar and morphemes, one block of notes
-    assert women["notes"] == ["Grammar여자 • (yeoja) (hanja 女子)MorphemesSino-Korean word from 女子, from 女 (“female”) + 子 (“offspring”)"]
+    assert women["notes"] == [
+        "Grammar여자 • (yeoja) (hanja 女子)MorphemesSino-Korean word from 女子, from 女 (“female”) + 子 (“offspring”)"
+    ]
     minitel = parts(entry("kaikki_fr", "3615"))
     assert minitel["examples"] == [{"text": "3615 LOVE"}]
     assert "1 example" not in minitel["definitions"][0][1]
     cat = parts(entry("kaikki_fr", "chat"))
-    assert cat["examples"] == [] and cat["definitions"] == [("", "cat (feline)(male) cat, tom, tomcattag, tig (children’s game)")]
+    assert cat["examples"] == [] and cat["definitions"] == [
+        ("", "cat (feline)(male) cat, tom, tomcattag, tig (children’s game)")
+    ]
     [notes] = cat["notes"]
     assert notes.startswith("Grammarchat m (plural chats") and "EtymologyInherited from Middle French chat" in notes
 
@@ -94,7 +104,10 @@ def test_krdict_examples_related_words_and_headword():
     edge, suffix = (parts(entry("krdict", "가", None)), parts(json_row("krdict", 1)))
     assert edge["examples"][:2] == [{"text": "가를 꾸미다."}, {"text": "가를 장식하다."}]  # its phrases, on one line
     assert {"text": "가 차는 어디에 주차했어요? 나 저기 운동장 가에 세워 뒀어요."} in edge["examples"]  # a dialogue
-    assert edge["definitions"][0] == ("en", "edge; vergeThe perimeter or outer limits of a place or a thing.by; fringeThe surrounding area of a place.")
+    assert edge["definitions"][0] == (
+        "en",
+        "edge; vergeThe perimeter or outer limits of a place or a thing.by; fringeThe surrounding area of a place.",
+    )
     assert all("가1" not in text for _, text in edge["definitions"])  # its headword goes
     assert suffix["examples"] == [{"text": "김가"}, {"text": "박가"}, {"text": "이가"}]
 
@@ -119,8 +132,12 @@ def test_caocaochan_without_headword_and_with_examples():
 
 def test_words_hk_explanations_translations_examples_and_source():
     hello = parts(entry("wordshk", "你好"))
-    assert hello["definitions"] == [("yue", "見面嗰陣同人講嘅說話寫信開頭嘅客氣說話"),
-                                    ("en", "hello; a greetinga polite opening of a letter")]
-    assert hello["examples"] == [{"text": "講你好", "translation": "to say hello"},
-                                 {"text": "你好，我係阿明。", "translation": "Hello, I'm Ming."}]
+    assert hello["definitions"] == [
+        ("yue", "見面嗰陣同人講嘅說話寫信開頭嘅客氣說話"),
+        ("en", "hello; a greetinga polite opening of a letter"),
+    ]
+    assert hello["examples"] == [
+        {"text": "講你好", "translation": "to say hello"},
+        {"text": "你好，我係阿明。", "translation": "Hello, I'm Ming."},
+    ]
     assert hello["source"] == ["粵典 words.hk"]

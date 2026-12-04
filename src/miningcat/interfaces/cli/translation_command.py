@@ -17,6 +17,7 @@ class TranslationInstallCommand(Command):
     def run(self, args):
         label = install.MODELS[args.model].label
         with tqdm(unit="B", unit_scale=True, desc=label) as bar:
+
             def progress(done, total):
                 bar.total = total
                 bar.update(done - bar.n)

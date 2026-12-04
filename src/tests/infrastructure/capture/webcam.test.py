@@ -38,9 +38,17 @@ class FakeVideoCapture:
 
 def _fake_cv2(devices=(0,), grab_ok=True):
     cv2 = SimpleNamespace(
-        CAP_ANY=0, CAP_AVFOUNDATION=1200, CAP_V4L2=200, CAP_DSHOW=700,
-        CAP_PROP_FOURCC=6, CAP_PROP_FRAME_WIDTH=3, CAP_PROP_FRAME_HEIGHT=4, COLOR_BGR2RGB=4,
-        devices=set(devices), grab_ok=grab_ok, opened=[],
+        CAP_ANY=0,
+        CAP_AVFOUNDATION=1200,
+        CAP_V4L2=200,
+        CAP_DSHOW=700,
+        CAP_PROP_FOURCC=6,
+        CAP_PROP_FRAME_WIDTH=3,
+        CAP_PROP_FRAME_HEIGHT=4,
+        COLOR_BGR2RGB=4,
+        devices=set(devices),
+        grab_ok=grab_ok,
+        opened=[],
     )
     cv2.VideoCapture = lambda index, api: FakeVideoCapture(cv2, index, api)
     cv2.VideoWriter_fourcc = lambda *chars: "".join(chars)
@@ -141,7 +149,11 @@ def test_restore_finds_the_device_by_name_when_its_index_changed():
     backend = _backend(_fake_cv2(), devices=((0, "Webcam"), (1, "Capture box")))
     backend.restore({"index": 0, "name": "Capture box"})
     # saved before the sound was recorded: its sound is found as when it's selected
-    assert backend.state == {"index": 1, "name": "Capture box", "audio": {"id": "Capture box Audio", "label": "Capture box Audio"}}
+    assert backend.state == {
+        "index": 1,
+        "name": "Capture box",
+        "audio": {"id": "Capture box Audio", "label": "Capture box Audio"},
+    }
     backend.close()
 
 
@@ -161,7 +173,9 @@ def test_restore_prefers_the_saved_index_among_devices_of_the_same_name():
     backend.close()
 
 
-@pytest.mark.parametrize("state, message", [({}, "No camera saved"), ({"index": 0, "name": "Gone"}, "'Gone' not found")])
+@pytest.mark.parametrize(
+    "state, message", [({}, "No camera saved"), ({"index": 0, "name": "Gone"}, "'Gone' not found")]
+)
 def test_restore_failures(state, message):
     with pytest.raises(CaptureError, match=message):
         _backend(_fake_cv2()).restore(state)
@@ -230,7 +244,11 @@ def test_selecting_another_device_closes_the_previous_one(linux):
 
 # device names per OS
 def test_linux_devices_skip_metadata_nodes(tmp_path):
-    for node, name, index in [("video0", "Capture box", "0"), ("video1", "Capture box", "1"), ("video10", "Webcam", "0")]:
+    for node, name, index in [
+        ("video0", "Capture box", "0"),
+        ("video1", "Capture box", "1"),
+        ("video10", "Webcam", "0"),
+    ]:
         (tmp_path / node).mkdir()
         (tmp_path / node / "name").write_text(name + "\n")
         (tmp_path / node / "index").write_text(index + "\n")
@@ -256,8 +274,11 @@ def test_parse_directshow_devices():
 
 def test_windows_without_ffmpeg_probes_indices():
     cv2 = _fake_cv2(devices=(0, 1))
-    with patch.dict("sys.modules", {"cv2": cv2}), patch.object(webcam.sys, "platform", "win32"), \
-         patch.object(webcam.shutil, "which", return_value=None):
+    with (
+        patch.dict("sys.modules", {"cv2": cv2}),
+        patch.object(webcam.sys, "platform", "win32"),
+        patch.object(webcam.shutil, "which", return_value=None),
+    ):
         backend = webcam.WebcamCapture()
         assert backend.list_windows() == [WindowInfo(0, "Camera 1"), WindowInfo(1, "Camera 2")]
     assert all(c.released for c in cv2.opened)

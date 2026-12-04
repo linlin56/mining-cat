@@ -1,6 +1,7 @@
 """The user's Anki reviews in the decks of a language (Settings › Anki: the deck of its new cards, the decks synced
 with its words), for the home page and the Discord status: today's state, the streak, the days with reviews
 (the heatmap, a year at a time)."""
+
 import threading
 from collections import Counter
 from datetime import datetime
@@ -25,6 +26,7 @@ def language_decks(language: str) -> list[str]:
 class CardHistory:
     """A card's first review and the steps of its interval: (review id, interval in days) each time it got longer than
     ever, enough to tell when it reached any interval (a word is known from Settings › Anki's interval on)."""
+
     __slots__ = ("first", "steps")
 
     def __init__(self, first: int):
@@ -36,7 +38,7 @@ class CardHistory:
         if interval > (self.steps[-1][1] if self.steps else 0):
             self.steps.append((review_id, interval))
 
-    def copy(self) -> "CardHistory":
+    def copy(self) -> CardHistory:
         history = CardHistory(self.first)
         history.steps = list(self.steps)
         return history
@@ -145,8 +147,15 @@ def summary(language: str, now: datetime | None = None) -> dict:
     due = sum(deck["review_count"] + deck["learn_count"] for deck in stats)
     current, longest = reviews.streaks(by_day, today)
     return {
-        "linked": True, "connected": True, "decks": top, "today": today.isoformat(), "reviewed": reviewed, "due": due,
-        "new": sum(deck["new_count"] for deck in stats), "state": reviews.today_state(reviewed, due),
-        "streak": current, "longest": longest,
+        "linked": True,
+        "connected": True,
+        "decks": top,
+        "today": today.isoformat(),
+        "reviewed": reviewed,
+        "due": due,
+        "new": sum(deck["new_count"] for deck in stats),
+        "state": reviews.today_state(reviewed, due),
+        "streak": current,
+        "longest": longest,
         "days": {day.isoformat(): count for day, count in sorted(by_day.items()) if count},
     }

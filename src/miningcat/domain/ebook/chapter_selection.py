@@ -10,8 +10,8 @@ def select_chapters(chapters: Chapters, range_str: str | None = None, chapters_s
     if range_str:
         try:
             a, b = range_str.split("-")
-            return chapters[int(a) - 1: int(b)]
-        except (ValueError, IndexError):
+            return chapters[int(a) - 1 : int(b)]
+        except ValueError, IndexError:
             raise SelectionError(f"invalid --range: {range_str!r}  (expected format: A-B)")
     if chapters_str:
         try:

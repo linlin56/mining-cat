@@ -239,6 +239,7 @@ def test_merge_near_duplicates_default_max_gap_bridges_a_brief_ocr_dropout():
 
 def test_merge_near_duplicates_default_max_gap_is_one_second():
     from miningcat.domain.ocr.segment_builder import DEFAULT_MAX_MERGE_GAP
+
     assert DEFAULT_MAX_MERGE_GAP == 1.0
 
 
@@ -274,7 +275,7 @@ def test_lines_are_near_duplicate_tolerates_swapped_line_order():
 
 # merge_near_duplicates - multi-line clustering + reconstruction
 def test_merge_near_duplicates_recovers_multiline_subtitle_with_dropped_lines():
-    # a two-line subtitle where one line or the other drops out for some frames 
+    # a two-line subtitle where one line or the other drops out for some frames
     # previously stayed fragmented into 5 separate entries since the whole blob was compared as one string.
     segs = [
         Segment(74, 9 * 60 + 38.250, 9 * 60 + 39.000, "會對電膦綱絡造成\n非带大的报街"),

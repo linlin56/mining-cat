@@ -1,4 +1,5 @@
 """The package of an EPUB (zip): its OPF manifest, reading order, metadata and table of contents."""
+
 import posixpath
 import zipfile
 from pathlib import Path
@@ -33,12 +34,14 @@ def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: lis
         parts = urlsplit(href)
         path = posixpath.normpath(posixpath.join(base_dir, unquote(parts.path))) if parts.path else ""
         if path in spine_index and label.strip():
-            entries.append({
-                "title": WHITESPACE.sub(" ", label).strip(),
-                "chapter": spine_index[path],
-                "anchor": f"c-{parts.fragment}" if parts.fragment else "",
-                "depth": depth,
-            })
+            entries.append(
+                {
+                    "title": WHITESPACE.sub(" ", label).strip(),
+                    "chapter": spine_index[path],
+                    "anchor": f"c-{parts.fragment}" if parts.fragment else "",
+                    "depth": depth,
+                }
+            )
 
     nav = next((item for item in manifest.values() if "nav" in item["properties"]), None)
     if nav is not None:
@@ -66,13 +69,15 @@ def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: lis
                     if isinstance(ol.tag, str) and local_name(ol.tag) == "ol":
                         walk(ol, 0)
                 break
-        except (KeyError, etree.XMLSyntaxError):
+        except KeyError, etree.XMLSyntaxError:
             entries = []
     if entries:
         return entries
 
     ncx_id = spine_tag.get("toc") if spine_tag is not None else None
-    ncx = manifest.get(ncx_id) or next((m for m in manifest.values() if m["media_type"] == "application/x-dtbncx+xml"), None)
+    ncx = manifest.get(ncx_id) or next(
+        (m for m in manifest.values() if m["media_type"] == "application/x-dtbncx+xml"), None
+    )
     if ncx is not None:
         try:
             root = _xml(zf.read(ncx["path"]))
@@ -82,17 +87,27 @@ def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: lis
                 for point in parent:
                     if not isinstance(point.tag, str) or local_name(point.tag) != "navpoint":
                         continue
-                    label = next((el.text for el in point.iter()
-                                  if isinstance(el.tag, str) and local_name(el.tag) == "text" and el.text), "")
-                    content = next((el for el in point if isinstance(el.tag, str) and local_name(el.tag) == "content"), None)
+                    label = next(
+                        (
+                            el.text
+                            for el in point.iter()
+                            if isinstance(el.tag, str) and local_name(el.tag) == "text" and el.text
+                        ),
+                        "",
+                    )
+                    content = next(
+                        (el for el in point if isinstance(el.tag, str) and local_name(el.tag) == "content"), None
+                    )
                     if content is not None:
                         add(label, content.get("src", ""), base, depth)
                     walk_points(point, depth + 1)
 
-            navmap = next((el for el in root.iter() if isinstance(el.tag, str) and local_name(el.tag) == "navmap"), None)
+            navmap = next(
+                (el for el in root.iter() if isinstance(el.tag, str) and local_name(el.tag) == "navmap"), None
+            )
             if navmap is not None:
                 walk_points(navmap, 0)
-        except (KeyError, etree.XMLSyntaxError):
+        except KeyError, etree.XMLSyntaxError:
             pass
     return entries
 
@@ -127,7 +142,7 @@ class EpubPackage:
             raise BookError("This EPUB has no readable chapters.")
 
     @classmethod
-    def open(cls, path: Path) -> "EpubPackage":
+    def open(cls, path: Path) -> EpubPackage:
         try:
             zf = zipfile.ZipFile(path)
         except zipfile.BadZipFile:
@@ -153,7 +168,7 @@ class EpubPackage:
     def close(self) -> None:
         self._zf.close()
 
-    def __enter__(self) -> "EpubPackage":
+    def __enter__(self) -> EpubPackage:
         return self
 
     def __exit__(self, *_exc) -> None:
@@ -172,19 +187,34 @@ class EpubPackage:
 
     @property
     def writing_mode(self) -> str | None:
-        return next((el.get("content") for el in self.opf.iter()
-                     if local_name(el.tag) == "meta" and el.get("name") == "primary-writing-mode"), None)
+        return next(
+            (
+                el.get("content")
+                for el in self.opf.iter()
+                if local_name(el.tag) == "meta" and el.get("name") == "primary-writing-mode"
+            ),
+            None,
+        )
 
     def images(self) -> list[str]:
-        return [item["path"] for item in self.manifest.values()
-                if item["media_type"].startswith("image/") and item["path"] in self.names]
+        return [
+            item["path"]
+            for item in self.manifest.values()
+            if item["media_type"].startswith("image/") and item["path"] in self.names
+        ]
 
     def cover(self) -> str | None:
         """The path of the cover image: the item with the cover-image property, or the one of <meta name="cover">."""
         cover = next((m["path"] for m in self.manifest.values() if "cover-image" in m["properties"]), None)
         if cover is None:
-            cover_id = next((el.get("content") for el in self.opf.iter()
-                             if local_name(el.tag) == "meta" and el.get("name") == "cover"), None)
+            cover_id = next(
+                (
+                    el.get("content")
+                    for el in self.opf.iter()
+                    if local_name(el.tag) == "meta" and el.get("name") == "cover"
+                ),
+                None,
+            )
             if cover_id in self.manifest:
                 cover = self.manifest[cover_id]["path"]
         return cover

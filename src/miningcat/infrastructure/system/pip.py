@@ -1,5 +1,6 @@
 """pip's commands, as `make install` and the installs of the engines run them: one at a time, pip's output going to
 this process's."""
+
 import importlib.metadata
 import platform
 import shutil
@@ -35,20 +36,30 @@ def nvidia_gpu() -> bool:
 def cuda_index() -> str:
     """PyTorch's CUDA index for this computer's GPU and driver (nvidia-smi's), CUDA 12.6's when it can't tell."""
     try:
-        out = subprocess.run(["nvidia-smi", "--query-gpu=driver_version,compute_cap", "--format=csv,noheader"],
-                             capture_output=True, text=True, timeout=10, check=True).stdout
-    except (OSError, subprocess.SubprocessError):
+        out = subprocess.run(
+            ["nvidia-smi", "--query-gpu=driver_version,compute_cap", "--format=csv,noheader"],
+            capture_output=True,
+            text=True,
+            timeout=10,
+            check=True,
+        ).stdout
+    except OSError, subprocess.SubprocessError:
         return PYTORCH_OLD_CUDA_INDEX
-    return PYTORCH_CUDA_INDEX if out.strip() and all(_cuda_13(line) for line in out.strip().splitlines()) \
+    return (
+        PYTORCH_CUDA_INDEX
+        if out.strip() and all(_cuda_13(line) for line in out.strip().splitlines())
         else PYTORCH_OLD_CUDA_INDEX
+    )
 
 
 def _cuda_13(line: str) -> bool:
     """Whether a GPU of nvidia-smi's listing ("580.82.07, 8.6") runs CUDA 13."""
     try:
         driver, compute = (part.strip() for part in line.split(","))
-        return (int(driver.split(".")[0]) >= CUDA_13_MIN_DRIVER
-                and tuple(map(int, compute.split("."))) >= CUDA_13_MIN_COMPUTE)
+        return (
+            int(driver.split(".")[0]) >= CUDA_13_MIN_DRIVER
+            and tuple(map(int, compute.split("."))) >= CUDA_13_MIN_COMPUTE
+        )
     except ValueError:
         return False
 

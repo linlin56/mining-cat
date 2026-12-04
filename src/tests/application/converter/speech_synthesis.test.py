@@ -34,7 +34,6 @@ def test_run_skips_existing_files(tmp_path, monkeypatch):
     (audio_dir / "chapter_001.mp3").touch()
     (srt_dir / "chapter_001.srt").touch()
 
-
     with patch("edge_tts.Communicate") as mock_comm_cls:
         speech_synthesis.run(voice="TestVoice")
     mock_comm_cls.assert_not_called()
@@ -51,8 +50,10 @@ def test_synthesize_creates_files(tmp_path):
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
             n = await speech_synthesis._synthesize(
-                "Hello world.", "TestVoice",
-                tmp_path / "out.mp3", tmp_path / "out.srt",
+                "Hello world.",
+                "TestVoice",
+                tmp_path / "out.mp3",
+                tmp_path / "out.srt",
             )
         return n
 
@@ -74,8 +75,10 @@ def test_synthesize_clips_overlap(tmp_path):
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
             n = await speech_synthesis._synthesize(
-                "First. Second.", "TestVoice",
-                tmp_path / "a.mp3", tmp_path / "a.srt",
+                "First. Second.",
+                "TestVoice",
+                tmp_path / "a.mp3",
+                tmp_path / "a.srt",
             )
         return n
 
@@ -95,8 +98,10 @@ def test_synthesize_skips_empty_sentences(tmp_path):
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
             n = await speech_synthesis._synthesize(
-                "Real.", "TestVoice",
-                tmp_path / "b.mp3", tmp_path / "b.srt",
+                "Real.",
+                "TestVoice",
+                tmp_path / "b.mp3",
+                tmp_path / "b.srt",
             )
         return n
 
@@ -110,7 +115,6 @@ def test_run_synthesizes_chapter(tmp_path, monkeypatch):
     srt_dir = paths.srt
     text_dir.mkdir(parents=True)
     (text_dir / "chapter_001.txt").write_text("Hello world.", encoding="utf-8")
-
 
     async def fake_stream():
         yield {"type": "audio", "data": b"mp3data"}

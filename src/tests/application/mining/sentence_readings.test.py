@@ -11,10 +11,24 @@ from miningcat.domain.sentence_readings.card_sentence import word_field
 
 def cedict_entry(senses):
     """A glossary like the CC-CEDICT Yomitan dictionaries': a headword div, then the senses as list items."""
-    return [{"type": "structured-content", "content": [{"tag": "div", "content": [
-        {"tag": "div", "data": {"cccedict": "headword"}, "content": ["【x】"]},
-        {"tag": "ul", "data": {"cccedict": "definition"}, "content": [{"tag": "li", "content": s} for s in senses]},
-    ]}]}]
+    return [
+        {
+            "type": "structured-content",
+            "content": [
+                {
+                    "tag": "div",
+                    "content": [
+                        {"tag": "div", "data": {"cccedict": "headword"}, "content": ["【x】"]},
+                        {
+                            "tag": "ul",
+                            "data": {"cccedict": "definition"},
+                            "content": [{"tag": "li", "content": s} for s in senses],
+                        },
+                    ],
+                }
+            ],
+        }
+    ]
 
 
 # Readings in zhuyin, as in the CC-CEDICT Zhuyin dictionary; the senses decide when nothing else does.
@@ -72,8 +86,10 @@ def cedict(tmp_path):
     path = tmp_path / "cedict.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": "CC-CEDICT test", "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps(
-            [[e, r, "", "", 0, cedict_entry(s), 0, ""] for e, r, s in TERMS], ensure_ascii=False))
+        z.writestr(
+            "term_bank_1.json",
+            json.dumps([[e, r, "", "", 0, cedict_entry(s), 0, ""] for e, r, s in TERMS], ensure_ascii=False),
+        )
     dictionaries.import_dictionary(path, "zh")
     segmentation.clear_cache()
     yield
@@ -89,19 +105,22 @@ def test_sentence_with_one_bracketed_reading_per_word(cedict):
     assert [c["pinyin"] for c in tokens["得"]["choices"]] == ["de2", "de4", "de5", "dei3"]
 
 
-@pytest.mark.parametrize("sentence, field", [
-    ("我得走了。", "我[wo3]得[dei3]走[zou3]了[le5]。"),          # must
-    ("他跑得很快。", "他[ta1]跑[pao3]得[de5]很[hen3]快[kuai4]。"),  # complement
-    ("他得了。", "他[ta1]得[de2]了[le5]。"),                       # obtained
-    ("我受不了了", "我[wo3]受[shou4]不[bu4]了[liao3]了[le5]"),
-    ("他長得很高。", "他[ta1]長[zhang3]得[de5]很[hen3]高[gao1]。"),
-    ("很長", "很[hen3]長[chang2]"),
-    ("他還錢了。", "他[ta1]還[huan2]錢[qian2]了[le5]。"),
-    ("他還好嗎？", "他[ta1]還[hai2]好[hao3]嗎[ma5]？"),
-    ("他看著我。", "他[ta1]看[kan4]著[zhe5]我[wo3]。"),
-    ("找著了", "找[zhao3]著[zhao2]了[le5]"),
-    ("我數一數。", "我[wo3]數[shu3]一[yi1]數[shu3]。"),
-])
+@pytest.mark.parametrize(
+    "sentence, field",
+    [
+        ("我得走了。", "我[wo3]得[dei3]走[zou3]了[le5]。"),  # must
+        ("他跑得很快。", "他[ta1]跑[pao3]得[de5]很[hen3]快[kuai4]。"),  # complement
+        ("他得了。", "他[ta1]得[de2]了[le5]。"),  # obtained
+        ("我受不了了", "我[wo3]受[shou4]不[bu4]了[liao3]了[le5]"),
+        ("他長得很高。", "他[ta1]長[zhang3]得[de5]很[hen3]高[gao1]。"),
+        ("很長", "很[hen3]長[chang2]"),
+        ("他還錢了。", "他[ta1]還[huan2]錢[qian2]了[le5]。"),
+        ("他還好嗎？", "他[ta1]還[hai2]好[hao3]嗎[ma5]？"),
+        ("他看著我。", "他[ta1]看[kan4]著[zhe5]我[wo3]。"),
+        ("找著了", "找[zhao3]著[zhao2]了[le5]"),
+        ("我數一數。", "我[wo3]數[shu3]一[yi1]數[shu3]。"),
+    ],
+)
 def test_context_chooses_the_reading(cedict, sentence, field):
     assert annotate("zh", sentence)["field"] == field
 
@@ -128,7 +147,9 @@ def test_card_fields_are_derived_when_the_creator_gave_none(cedict):
     fields = anki.derived_fields("zh", {"word": "看", "reading": "kàn", "sentence": "你<b>看</b>"})
     assert fields["word_readings"] == "看[kan4]"
     assert fields["sentence_readings"] == "你[ni3]<b>看[kan4]</b>"
-    given = anki.derived_fields("zh", {"word": "看", "reading": "kàn", "sentence": "你<b>看</b>", "sentence_readings": "x"})
+    given = anki.derived_fields(
+        "zh", {"word": "看", "reading": "kàn", "sentence": "你<b>看</b>", "sentence_readings": "x"}
+    )
     assert "sentence_readings" not in given
 
 

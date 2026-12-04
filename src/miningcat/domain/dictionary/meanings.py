@@ -1,4 +1,5 @@
 """Comparing the meanings of glosses, to find the ones another dictionary already gave."""
+
 import re
 
 from miningcat.domain.dictionary.glossary import node_text
@@ -67,8 +68,7 @@ def new_senses(item: dict, seen: set[str]) -> dict | None:
         seen |= keys
         kept.append(sense)
     # a pronunciation none of whose senses is left
-    kept = [s for i, s in enumerate(kept)
-            if "reading" not in s or (i + 1 < len(kept) and "reading" not in kept[i + 1])]
+    kept = [s for i, s in enumerate(kept) if "reading" not in s or (i + 1 < len(kept) and "reading" not in kept[i + 1])]
     if not any("text" in s for s in kept) and not item["examples"]:
         return None
     return {**item, "senses": kept}

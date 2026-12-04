@@ -16,8 +16,9 @@ class TitleCardRenderer:
         self.width = width
         self.height = height
 
-    def render(self, cover: Path | None = None, book_title: str | None = None,
-               chapter_title: str | None = None) -> Image.Image:
+    def render(
+        self, cover: Path | None = None, book_title: str | None = None, chapter_title: str | None = None
+    ) -> Image.Image:
         frame = Image.new("RGB", (self.width, self.height), color="black")
         if cover:
             try:

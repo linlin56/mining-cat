@@ -71,11 +71,13 @@ class MacOSCapture(CaptureBackend):
             # Apps keep many hidden helper windows: those have no title.
             if not info.get("kCGWindowIsOnscreen") and not info.get("kCGWindowName"):
                 continue
-            windows.append(WindowInfo(
-                id=int(info["kCGWindowNumber"]),
-                owner=str(info.get("kCGWindowOwnerName") or "?"),
-                title=str(info.get("kCGWindowName") or ""),
-            ))
+            windows.append(
+                WindowInfo(
+                    id=int(info["kCGWindowNumber"]),
+                    owner=str(info.get("kCGWindowOwnerName") or "?"),
+                    title=str(info.get("kCGWindowName") or ""),
+                )
+            )
         return windows
 
     def select_window(self, window: WindowInfo | None = None) -> None:
@@ -96,7 +98,9 @@ class MacOSCapture(CaptureBackend):
             or next((w for w in windows if w.owner == saved.owner), None)
         )
         if match is None:
-            raise CaptureError(f"Window '{saved.label}' not found: is it open (and not minimized)? Otherwise select the window again.")
+            raise CaptureError(
+                f"Window '{saved.label}' not found: is it open (and not minimized)? Otherwise select the window again."
+            )
         self.select_window(match)
 
     @property
@@ -178,7 +182,9 @@ class MacOSCapture(CaptureBackend):
                 results.put((None, exc))
 
         SCK.SCScreenshotManager.captureImageWithFilter_configuration_completionHandler_(
-            self._sck_filter, self._sck_config, on_image,
+            self._sck_filter,
+            self._sck_config,
+            on_image,
         )
         image, error = self._wait(results)
         if image is None:
@@ -212,4 +218,6 @@ class MacOSCapture(CaptureBackend):
             raise CaptureError(f"Screen capture failed: {error}") from error
         if error is not None and error.code() == _SCK_ERROR_USER_DECLINED:
             raise CaptureError(PERMISSION_HINT)
-        raise CaptureError(f"Screen capture failed: {error.localizedDescription() if error is not None else 'unknown error'}")
+        raise CaptureError(
+            f"Screen capture failed: {error.localizedDescription() if error is not None else 'unknown error'}"
+        )

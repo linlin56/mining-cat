@@ -1,4 +1,5 @@
 """Settings › Components: the list, installs and uninstalls as jobs, the Google Cloud Vision key."""
+
 import io
 import json
 
@@ -25,8 +26,11 @@ def client():
 def jobs(monkeypatch):
     """The jobs started: InstallJob's arguments."""
     started = []
-    monkeypatch.setattr(components_bp, "_start", lambda job: started.append(
-        (job.engines, job.page, job.pytorch, job.uninstall)) or {"started": True})
+    monkeypatch.setattr(
+        components_bp,
+        "_start",
+        lambda job: started.append((job.engines, job.page, job.pytorch, job.uninstall)) or {"started": True},
+    )
     return started
 
 
@@ -50,8 +54,11 @@ def test_install_and_uninstall_start_jobs(client, jobs, monkeypatch):
     assert client.post("/api/components/speech/install", json={"pytorch": "cuda"}, headers=HEADERS).status_code == 200
     assert client.post("/api/components/rapidocr/install", json={}, headers=HEADERS).status_code == 200
     assert client.post("/api/components/rapidocr/uninstall", json={}, headers=HEADERS).status_code == 200
-    assert jobs == [("speech", "settings", "cuda", False), ("rapidocr", "settings", None, False),
-                    ("rapidocr", "settings", None, True)]
+    assert jobs == [
+        ("speech", "settings", "cuda", False),
+        ("rapidocr", "settings", None, False),
+        ("rapidocr", "settings", None, True),
+    ]
 
 
 def test_unknown_components_and_builds_are_refused(client, jobs, monkeypatch):
@@ -64,8 +71,12 @@ def test_unknown_components_and_builds_are_refused(client, jobs, monkeypatch):
 
 def test_google_vision_key(client, key_file):
     def send(content: bytes):
-        return client.post("/api/ocr/google-vision-key", data={"key": (io.BytesIO(content), "key.json")},
-                           headers=HEADERS, content_type="multipart/form-data")
+        return client.post(
+            "/api/ocr/google-vision-key",
+            data={"key": (io.BytesIO(content), "key.json")},
+            headers=HEADERS,
+            content_type="multipart/form-data",
+        )
 
     assert send(b'{"type": "authorized_user"}').status_code == 400 and not key_file.exists()
     key = json.dumps({"type": "service_account", "private_key": "k"}).encode()

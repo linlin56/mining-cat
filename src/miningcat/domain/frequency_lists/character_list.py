@@ -1,4 +1,5 @@
 """Kanji Grid character lists: the characters of a text, most frequent first, in groups of a thousand."""
+
 from collections import Counter
 
 from miningcat.domain.languages import Language
@@ -23,12 +24,14 @@ def build_json(name: str, language: Language, counter: Counter, group_size: int 
     sorted_chars = [ch for ch, _ in counter.most_common()]
     groups = []
     for i in range(0, len(sorted_chars), group_size):
-        group_chars = sorted_chars[i: i + group_size]
+        group_chars = sorted_chars[i : i + group_size]
         rank = i + group_size
-        groups.append({
-            "name": f"Top {rank // 1000}k characters",
-            "characters": "".join(group_chars),
-        })
+        groups.append(
+            {
+                "name": f"Top {rank // 1000}k characters",
+                "characters": "".join(group_chars),
+            }
+        )
     return {
         "version": 1,
         "name": name,

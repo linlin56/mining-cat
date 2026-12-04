@@ -1,5 +1,6 @@
 """The portable release's updates (infrastructure/system/updates.py): GitHub's latest release, its update archive
 checked and written in place, the packages that changed installed after."""
+
 import hashlib
 import io
 import json
@@ -30,9 +31,14 @@ def archive(files: dict[str, str]) -> bytes:
 
 
 def release_files(version: str, **extra: str) -> dict[str, str]:
-    files = {"VERSION": version + "\n", "requirements.txt": "flask\n", "src/miningcat/a.py": "A = 1\n",
-             "launchers/windows/MiningCat.bat": "bat", "launchers/macos/MiningCat.command": "command",
-             "launchers/linux/MiningCat.sh": "sh"}
+    files = {
+        "VERSION": version + "\n",
+        "requirements.txt": "flask\n",
+        "src/miningcat/a.py": "A = 1\n",
+        "launchers/windows/MiningCat.bat": "bat",
+        "launchers/macos/MiningCat.command": "command",
+        "launchers/linux/MiningCat.sh": "sh",
+    }
     return {**files, **extra}
 
 
@@ -42,7 +48,9 @@ class FakeGitHub:
     def __init__(self):
         self.version = "0.1.0"
         self.files = release_files("0.1.0")
-        self.notes = "### Added\n- **Components.** Install Whisper from the settings.\n- Faster OCR\n\n---\n- download help"
+        self.notes = (
+            "### Added\n- **Components.** Install Whisper from the settings.\n- Faster OCR\n\n---\n- download help"
+        )
         self.bad_checksum = False
         self.error = None
 
@@ -54,9 +62,16 @@ class FakeGitHub:
             raise self.error
         if url == updates.RELEASES_URL:
             name = updates.UPDATE_ASSET.format(version=self.version)
-            return json.dumps({"tag_name": f"v{self.version}", "body": self.notes, "assets": [
-                {"name": name, "browser_download_url": ARCHIVE_URL},
-                {"name": "SHA256SUMS.txt", "browser_download_url": SUMS_URL}]}).encode()
+            return json.dumps(
+                {
+                    "tag_name": f"v{self.version}",
+                    "body": self.notes,
+                    "assets": [
+                        {"name": name, "browser_download_url": ARCHIVE_URL},
+                        {"name": "SHA256SUMS.txt", "browser_download_url": SUMS_URL},
+                    ],
+                }
+            ).encode()
         assert url == SUMS_URL
         digest = "0" * 64 if self.bad_checksum else hashlib.sha256(self.data()).hexdigest()
         return f"{digest}  {updates.UPDATE_ASSET.format(version=self.version)}\n".encode()
@@ -93,8 +108,11 @@ def root(tmp_path, monkeypatch, github):
 @pytest.fixture
 def processes(monkeypatch):
     calls = []
-    monkeypatch.setattr(updates.subprocess, "run",
-                        lambda command, *a, **k: calls.append(command) or subprocess.CompletedProcess(command, 0))
+    monkeypatch.setattr(
+        updates.subprocess,
+        "run",
+        lambda command, *a, **k: calls.append(command) or subprocess.CompletedProcess(command, 0),
+    )
     return calls
 
 
@@ -109,7 +127,11 @@ def test_the_last_database_backups_stay(root):
     for version in ("0.1.0", "0.2.0", "0.3.0", "0.4.0"):
         updates.backup_database(version)
     assert sorted(path.name for path in (root / "library/backups").iterdir()) == [
-        "miningcat-0.2.0.db", "miningcat-0.3.0.db", "miningcat-0.4.0.db", "miningcat-mine.db"]
+        "miningcat-0.2.0.db",
+        "miningcat-0.3.0.db",
+        "miningcat-0.4.0.db",
+        "miningcat-mine.db",
+    ]
 
 
 def test_versions():
@@ -141,6 +163,7 @@ def test_an_older_release_isnt_offered(root, github):
 
 def test_no_release_yet_isnt_github_unreachable(root, github):
     import urllib.error
+
     github.error = urllib.error.HTTPError(updates.RELEASES_URL, 404, "Not Found", {}, None)
     assert updates.check().error == "GitHub knows no release of MiningCat."
 
@@ -164,12 +187,16 @@ def test_the_update_writes_what_changed_and_keeps_the_users_files(root, github, 
     assert words(root / "library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
     assert "src/miningcat/b.py" in (root / "MANIFEST.txt").read_text()
     # this system's launcher at the root
-    launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(__import__("platform").system(),
-                                                                              "MiningCat.sh")
+    launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(
+        __import__("platform").system(), "MiningCat.sh"
+    )
     assert (root / launcher).exists()
     # the packages: requirements.txt didn't change
-    assert updates.read_pending() == {"from": "0.1.0", "to": "0.2.0",
-                                      "changed": sorted({"VERSION", "src/miningcat/b.py", launcher})}
+    assert updates.read_pending() == {
+        "from": "0.1.0",
+        "to": "0.2.0",
+        "changed": sorted({"VERSION", "src/miningcat/b.py", launcher}),
+    }
     assert updates.pending_install() == "0.1.0"
 
 

@@ -1,4 +1,5 @@
 """The comics and manga of the reader."""
+
 from flask import Blueprint, jsonify, render_template, request, send_file
 
 from miningcat.application import study_language as studied
@@ -14,6 +15,7 @@ bp = Blueprint("comics", __name__, url_prefix="/reader")
 def comic_page(comic_id: str):
     return render_template("comic.html")
 
+
 @bp.get("/api/comics")
 def api_comics():
     study = studied.current()
@@ -26,12 +28,16 @@ def api_comics():
 def api_import_comic():
     study = studied.current()
     name = request.args.get("name") or ""
-    return jsonify(comic=comics.import_stream(name, request.stream, language=studied.default_tag(study) if study else None))
+    return jsonify(
+        comic=comics.import_stream(name, request.stream, language=studied.default_tag(study) if study else None)
+    )
 
 
 @bp.get("/api/comics/<comic_id>")
 def api_comic(comic_id: str):
-    return jsonify(comic=comics.get_meta(comic_id), progress=comics.get_progress(comic_id), prefs=comics.get_prefs(comic_id))
+    return jsonify(
+        comic=comics.get_meta(comic_id), progress=comics.get_progress(comic_id), prefs=comics.get_prefs(comic_id)
+    )
 
 
 @bp.get("/api/comics/<comic_id>/pages/<int:number>")

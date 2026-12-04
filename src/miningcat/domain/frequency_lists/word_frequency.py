@@ -1,4 +1,5 @@
 """Word frequency lists: the words of a text and their number of occurrences."""
+
 import re
 from collections import Counter
 
@@ -8,12 +9,14 @@ from miningcat.domain.text import taigi
 
 def _segment_chinese(text: str) -> list[str]:
     import jieba
+
     text = re.sub(r"[^一-鿿㐀-䶿]", " ", text)
     return list(jieba.cut(text))
 
 
 def _segment_japanese(text: str) -> list[str]:
     from janome.tokenizer import Tokenizer
+
     t = Tokenizer()
     return [token.surface for token in t.tokenize(text)]
 

@@ -5,6 +5,7 @@ It needs a Discord application (https://discord.com/developers/applications): it
 ("Playing MiningCat"), its Application ID goes in DISCORD_CLIENT_ID or the MININGCAT_DISCORD_CLIENT_ID environment
 variable, and an image named "logo" in its Rich Presence › Art Assets is shown next to the status.
 """
+
 import os
 
 from flask import request
@@ -63,7 +64,7 @@ def game_activity(source_name: str) -> str:
     if not source_name:
         return PAGES[GAME_PAGE]
     doing = f"Playing {source_name}"
-    return doing if len(doing) <= MAX_DETAILS else doing[:MAX_DETAILS - 1] + "…"
+    return doing if len(doing) <= MAX_DETAILS else doing[: MAX_DETAILS - 1] + "…"
 
 
 class DiscordStatus:
@@ -99,5 +100,8 @@ class DiscordStatus:
             self.presence.show(None)
             return
         language = study_language.current()
-        self.presence.show(Activity(details=self.doing, state=studying(language, self.streak),
-                                    large_image=LOGO, large_text="MiningCat"))
+        self.presence.show(
+            Activity(
+                details=self.doing, state=studying(language, self.streak), large_image=LOGO, large_text="MiningCat"
+            )
+        )

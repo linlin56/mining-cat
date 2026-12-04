@@ -1,5 +1,6 @@
 """The lines of the live text, followed from one reading to the next: when each one appeared and when it went away, to
 find its voice in the recording."""
+
 import itertools
 import uuid
 from collections import deque
@@ -28,13 +29,13 @@ class LiveLine:
     id: str
     text: str
     box: list[float]
-    at: float                  # when it appeared
-    seen: float                # when it was last read
-    end: float | None = None   # when it was gone
-    changed: float = 0.0       # when its text last changed
+    at: float  # when it appeared
+    seen: float  # when it was last read
+    end: float | None = None  # when it was gone
+    changed: float = 0.0  # when its text last changed
     block: dict | None = None  # as last read, with the screenshot it was read on: until it's told
     screenshot: object = None
-    told: bool = False         # it's in the history, with this text
+    told: bool = False  # it's in the history, with this text
 
 
 def _letters(text: str) -> str:
@@ -57,7 +58,7 @@ def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
         return False
     if len(text) < _MIN_LENGTH_RATIO * len(line.text):
         return False
-    return SequenceMatcher(None, line.text, text[:len(line.text)], autojunk=False).ratio() >= _MIN_RATIO
+    return SequenceMatcher(None, line.text, text[: len(line.text)], autojunk=False).ratio() >= _MIN_RATIO
 
 
 class LiveLines:
@@ -105,8 +106,13 @@ class LiveLines:
     def settled(self, now: float) -> list[LiveLine]:
         """Copies of the lines to add to the history, or to replace in it (same id): whole, or gone, and not told yet.
         They're told from then on."""
-        return self._tell([line for line in self._lines.values()
-                           if ((now - line.changed >= _SETTLED_S) if line.end is None else (now - line.seen >= _GONE_S))])
+        return self._tell(
+            [
+                line
+                for line in self._lines.values()
+                if ((now - line.changed >= _SETTLED_S) if line.end is None else (now - line.seen >= _GONE_S))
+            ]
+        )
 
     def close(self, now: float) -> tuple[list[LiveLine], list[LiveLine]]:
         """Nothing is read any more: (the lines gone, those of them to add to the history)."""

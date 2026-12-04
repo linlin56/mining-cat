@@ -11,6 +11,7 @@ from miningcat.infrastructure.files.srt_files import save_srt
 
 # --- Segment ---
 
+
 def test_segment_fmt_zero():
     seg = Segment(1, 0.0, 0.0, "")
     assert seg._fmt(0.0) == "00:00:00,000"
@@ -31,6 +32,7 @@ def test_segment_to_srt():
 
 # --- save_srt ---
 
+
 def test_save_srt_writes_content(tmp_path):
     segs = [Segment(0, 0.0, 1.0, "A"), Segment(0, 1.0, 2.0, "B")]
     out = tmp_path / "out.srt"
@@ -50,6 +52,7 @@ def test_save_srt_creates_parent_dirs(tmp_path):
 
 
 # --- fix_leading_punct ---
+
 
 def test_fix_leading_punct_no_leading():
     segs = [Segment(1, 0.0, 1.0, "你好"), Segment(2, 1.0, 2.0, "世界")]
@@ -82,6 +85,7 @@ def test_fix_leading_punct_first_seg_unchanged():
 
 # --- fix_trailing_opening_punct ---
 
+
 def test_fix_trailing_opening_punct_no_opening():
     segs = [Segment(1, 0.0, 1.0, "Hola."), Segment(2, 1.0, 2.0, "¿Cómo estás?")]
     result = fix_trailing_opening_punct(segs, Language.SPANISH)
@@ -110,6 +114,7 @@ def test_fix_trailing_opening_punct_noop_for_language_without_opening():
 
 
 # --- restore_opening_punct ---
+
 
 def test_restore_opening_punct_adds_missing_inverted_question():
     ref = "conducir al revés. ¿Quieres intentarlo?"
@@ -147,6 +152,7 @@ def test_restore_opening_punct_multiple_questions():
 
 
 # --- prepare_text ---
+
 
 def test_prepare_text_strips_mandarin_annotations():
     raw = "學習[1]很重要\n\n一[12]二"
@@ -188,8 +194,12 @@ def test_srt_lines_without_formatting_each_once():
 
 
 def test_replace_srt_lines_keeps_the_rest():
-    translated = replace_srt_lines(SRT_TO_TRANSLATE.replace("\n", "\r\n"), {"你好": "Hello", "再見": "Bye", "我們走": "Let's go"})
-    assert translated == """1
+    translated = replace_srt_lines(
+        SRT_TO_TRANSLATE.replace("\n", "\r\n"), {"你好": "Hello", "再見": "Bye", "我們走": "Let's go"}
+    )
+    assert (
+        translated
+        == """1
 00:00:01,000 --> 00:00:02,500
 <i>Hello</i>
 
@@ -202,3 +212,4 @@ def test_replace_srt_lines_keeps_the_rest():
 00:00:05,000 --> 00:00:06,000
 Let's go
 """
+    )

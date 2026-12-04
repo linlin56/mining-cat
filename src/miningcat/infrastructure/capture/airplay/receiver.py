@@ -5,12 +5,13 @@ went quiet (see may_take_over()), so that nobody else on the Wi-Fi interrupts a 
 The exchange: GET /info (what the receiver can do), pair-setup and pair-verify (a secret shared with the phone),
 fp-setup twice (FairPlay), SETUP with the encrypted key `ekey` (the receiver asks the phone for its time from then on),
 SETUP of the screen stream (type 110, over TCP) and later of the sound (type 96, over UDP), then TEARDOWN."""
+
 import asyncio
 import plistlib
 import struct
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 import numpy as np
 
@@ -37,27 +38,52 @@ _REASONS = {200: "OK", 400: "Bad Request", 403: "Forbidden"}
 class StreamPorts:
     """The ports of a mirroring's streams: fixed, so that a firewall can let them through (see the docs); 0 for any
     free port (or when the fixed one is taken)."""
+
     screen: int = 0  # TCP
     timing: int = 0  # UDP
-    audio: int = 0   # UDP
+    audio: int = 0  # UDP
     control: int = 0  # UDP
 
     @classmethod
-    def after(cls, port: int) -> "StreamPorts":
+    def after(cls, port: int) -> StreamPorts:
         """The four ports following the receiver's."""
         return cls(port + 1, port + 2, port + 3, port + 4)
 
 
 def info(identity: Identity, name: str) -> dict:
     return {
-        "deviceID": identity.device_id, "macAddress": identity.device_id, "pi": identity.pi, "pk": identity.public_key,
-        "name": name, "model": MODEL, "sourceVersion": SOURCE_VERSION, "features": features(), "statusFlags": 4,
-        "vv": 2, "keepAliveLowPower": True, "keepAliveSendStatsAsBody": True,
-        "audioFormats": [{"type": t, "audioInputFormats": 67108860, "audioOutputFormats": 67108860} for t in (100, 101)],
+        "deviceID": identity.device_id,
+        "macAddress": identity.device_id,
+        "pi": identity.pi,
+        "pk": identity.public_key,
+        "name": name,
+        "model": MODEL,
+        "sourceVersion": SOURCE_VERSION,
+        "features": features(),
+        "statusFlags": 4,
+        "vv": 2,
+        "keepAliveLowPower": True,
+        "keepAliveSendStatsAsBody": True,
+        "audioFormats": [
+            {"type": t, "audioInputFormats": 67108860, "audioOutputFormats": 67108860} for t in (100, 101)
+        ],
         "audioLatencies": [{"type": t, "audioType": "default", "inputLatencyMicros": False} for t in (100, 101)],
-        "displays": [{"uuid": "e0ff8a27-6738-3d56-8a16-cc53aacee925", "width": DISPLAY[0], "height": DISPLAY[1],
-                      "widthPixels": DISPLAY[0], "heightPixels": DISPLAY[1], "widthPhysical": 0, "heightPhysical": 0,
-                      "refreshRate": 60.0, "maxFPS": 60, "features": 14, "overscanned": False, "rotation": False}],
+        "displays": [
+            {
+                "uuid": "e0ff8a27-6738-3d56-8a16-cc53aacee925",
+                "width": DISPLAY[0],
+                "height": DISPLAY[1],
+                "widthPixels": DISPLAY[0],
+                "heightPixels": DISPLAY[1],
+                "widthPhysical": 0,
+                "heightPhysical": 0,
+                "refreshRate": 60.0,
+                "maxFPS": 60,
+                "features": 14,
+                "overscanned": False,
+                "rotation": False,
+            }
+        ],
     }
 
 
@@ -68,8 +94,16 @@ def volume_gain(db: float) -> float:
 class Mirroring:
     """The streams of one phone's mirroring, and the transports they use."""
 
-    def __init__(self, device: str, peer: str, key: bytes, iv: bytes, timing_port: int, device_id: str = "",
-                 clock: Callable[[], float] = time.monotonic):
+    def __init__(
+        self,
+        device: str,
+        peer: str,
+        key: bytes,
+        iv: bytes,
+        timing_port: int,
+        device_id: str = "",
+        clock: Callable[[], float] = time.monotonic,
+    ):
         self.device, self.peer = device, peer
         self.device_id = device_id or peer  # the phone's own id when it gives it, else its address
         self._clock = clock
@@ -132,17 +166,22 @@ async def _bind(create, port: int):
 
 def _ntp_now() -> bytes:
     now = time.time() + 2208988800  # seconds from 1900, NTP's epoch
-    return struct.pack(">II", int(now), int((now % 1) * 2 ** 32))
+    return struct.pack(">II", int(now), int((now % 1) * 2**32))
 
 
 class Receiver:
     """Runs on an asyncio loop. `on_audio(samples)`: the decoded sound, float32 of shape (2, n) at 44.1 kHz;
     `on_volume(gain)`: the phone's volume changed; `log(message)`: what happens, for the service's log."""
 
-    def __init__(self, identity: Identity, name: str = "MiningCat",
-                 on_audio: Callable[[np.ndarray], None] = lambda _samples: None,
-                 on_volume: Callable[[float], None] = lambda _gain: None,
-                 log: Callable[[str], None] = print, ports: StreamPorts = StreamPorts()):
+    def __init__(
+        self,
+        identity: Identity,
+        name: str = "MiningCat",
+        on_audio: Callable[[np.ndarray], None] = lambda _samples: None,
+        on_volume: Callable[[float], None] = lambda _gain: None,
+        log: Callable[[str], None] = print,
+        ports: StreamPorts = StreamPorts(),
+    ):
         self.identity, self.name = identity, name
         self.ports = ports
         self.on_audio, self.on_volume, self.log = on_audio, on_volume, log
@@ -155,7 +194,7 @@ class Receiver:
         """Until the next screen image, `timeout` s at most."""
         try:
             await asyncio.wait_for(self._new_frame.wait(), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
 
     @property
@@ -192,7 +231,9 @@ class Receiver:
                 head = await reader.readuntil(b"\r\n\r\n")
                 lines = head.decode("utf-8", "replace").split("\r\n")
                 method, path, protocol = lines[0].split(" ", 2)
-                headers = {k.strip().lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:] if line)}
+                headers = {
+                    k.strip().lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:] if line)
+                }
                 body = await reader.readexactly(int(headers.get("content-length", 0)))
                 if state["mirroring"] is not None:
                     state["mirroring"].heard()
@@ -207,17 +248,23 @@ class Receiver:
                 out["Content-Length"] = str(len(payload))
                 out["Server"] = f"AirTunes/{SOURCE_VERSION}"
                 reason = _REASONS.get(status, "Internal Server Error")
-                writer.write(f"{protocol} {status} {reason}\r\n".encode()
-                             + "".join(f"{k}: {v}\r\n" for k, v in out.items()).encode() + b"\r\n" + payload)
+                writer.write(
+                    f"{protocol} {status} {reason}\r\n".encode()
+                    + "".join(f"{k}: {v}\r\n" for k, v in out.items()).encode()
+                    + b"\r\n"
+                    + payload
+                )
                 await writer.drain()
-        except (asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError, ValueError):
+        except asyncio.IncompleteReadError, asyncio.LimitOverrunError, ConnectionError, ValueError:
             pass
         finally:
             writer.close()
             if state["mirroring"] is not None and state["mirroring"] is self.mirroring:
                 self._stop_mirroring()
 
-    async def _answer(self, state: dict, peer: str, method: str, path: str, body: bytes) -> tuple[int, bytes, str | None]:
+    async def _answer(
+        self, state: dict, peer: str, method: str, path: str, body: bytes
+    ) -> tuple[int, bytes, str | None]:
         """(status, payload, content type) of a request."""
         if method == "GET" and path.startswith("/info"):
             return 200, plistlib.dumps(info(self.identity, self.name), fmt=plistlib.FMT_BINARY), _PLIST
@@ -261,13 +308,16 @@ class Receiver:
             self._stop_mirroring()
             mirroring = Mirroring(device, peer, key, request["eiv"], int(request.get("timingPort", 0)), device_id)
             self.mirroring = state["mirroring"] = mirroring
-            transport, _ = await _bind(lambda port: loop.create_datagram_endpoint(
-                _Datagrams, local_addr=("0.0.0.0", port)), self.ports.timing)
+            transport, _ = await _bind(
+                lambda port: loop.create_datagram_endpoint(_Datagrams, local_addr=("0.0.0.0", port)), self.ports.timing
+            )
             mirroring.on_close(transport.close)
             if mirroring.timing_port:
                 mirroring.task(self._ask_time(transport, (peer, mirroring.timing_port)))
             response.update(timingPort=transport.get_extra_info("sockname")[1], eventPort=0)
-            self.log(f"Mirroring from {device} ({request.get('model')}, {request.get('osName')} {request.get('osVersion')})")
+            self.log(
+                f"Mirroring from {device} ({request.get('model')}, {request.get('osName')} {request.get('osVersion')})"
+            )
         mirroring = state["mirroring"]
         streams = []
         for stream in request.get("streams", []):
@@ -275,8 +325,10 @@ class Receiver:
                 return 400, b"", None
             if stream.get("type") == 110:
                 mirroring.video = Video(mirroring.key, int(stream["streamConnectionID"]))
-                server = await _bind(lambda port, m=mirroring: asyncio.start_server(
-                    lambda r, w: self._screen(m, r, w), "0.0.0.0", port), self.ports.screen)
+                server = await _bind(
+                    lambda port, m=mirroring: asyncio.start_server(lambda r, w: self._screen(m, r, w), "0.0.0.0", port),
+                    self.ports.screen,
+                )
                 mirroring.on_close(server.close)
                 streams.append({"type": 110, "dataPort": server.sockets[0].getsockname()[1]})
             elif stream.get("type") == 96:
@@ -284,15 +336,25 @@ class Receiver:
                     self.log(f"Sound format {stream.get('ct')} isn't supported: no sound")
                     continue
                 mirroring.audio = Audio(mirroring.key, mirroring.iv)
-                data, _ = await _bind(lambda port, m=mirroring: loop.create_datagram_endpoint(
-                    lambda: _Datagrams(lambda packet: self._sound(m, packet)), local_addr=("0.0.0.0", port)),
-                    self.ports.audio)
-                control, _ = await _bind(lambda port: loop.create_datagram_endpoint(
-                    _Datagrams, local_addr=("0.0.0.0", port)), self.ports.control)
+                data, _ = await _bind(
+                    lambda port, m=mirroring: loop.create_datagram_endpoint(
+                        lambda: _Datagrams(lambda packet: self._sound(m, packet)), local_addr=("0.0.0.0", port)
+                    ),
+                    self.ports.audio,
+                )
+                control, _ = await _bind(
+                    lambda port: loop.create_datagram_endpoint(_Datagrams, local_addr=("0.0.0.0", port)),
+                    self.ports.control,
+                )
                 mirroring.on_close(data.close)
                 mirroring.on_close(control.close)
-                streams.append({"type": 96, "dataPort": data.get_extra_info("sockname")[1],
-                                "controlPort": control.get_extra_info("sockname")[1]})
+                streams.append(
+                    {
+                        "type": 96,
+                        "dataPort": data.get_extra_info("sockname")[1],
+                        "controlPort": control.get_extra_info("sockname")[1],
+                    }
+                )
         if streams:
             response["streams"] = streams
         return 200, plistlib.dumps(response, fmt=plistlib.FMT_BINARY), _PLIST
@@ -321,7 +383,7 @@ class Receiver:
                     self._new_frame = asyncio.Event()
         except StreamError as exc:
             self.log(f"Screen stream: {exc}")
-        except (asyncio.IncompleteReadError, ConnectionError):
+        except asyncio.IncompleteReadError, ConnectionError:
             pass
         finally:
             writer.close()

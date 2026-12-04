@@ -1,6 +1,6 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import Callable
 
 from miningcat.infrastructure.system import updates
 
@@ -27,10 +27,13 @@ class UpdateOutcome:
     error: str = ""
 
 
-INSTALL_FAILED = "MiningCat is updated, but installing its packages failed (see pip's output in the terminal): run make install."
+INSTALL_FAILED = (
+    "MiningCat is updated, but installing its packages failed (see pip's output in the terminal): run make install."
+)
 # The portable release: the next launch tries the install again (updates.pending_install).
-RELEASE_INSTALL_FAILED = ("MiningCat is updated, but installing its packages failed (see the terminal): start MiningCat "
-                          "again to try again.")
+RELEASE_INSTALL_FAILED = (
+    "MiningCat is updated, but installing its packages failed (see the terminal): start MiningCat again to try again."
+)
 # After INSTALL_FAILED: the server isn't running (neither the old code nor the new one would run right).
 START_AGAIN = "Then start MiningCat again (make gui)."
 
@@ -60,8 +63,12 @@ def describe(check: updates.UpdateCheck, changes: bool = False) -> list[str]:
     return lines + [f"  - {subject}" for subject in check.changes] if changes else lines
 
 
-def update_now(say: Callable[[str], None] = print, say_up_to_date: bool = True,
-               check: updates.UpdateCheck | None = None, install: bool = True) -> UpdateOutcome:
+def update_now(
+    say: Callable[[str], None] = print,
+    say_up_to_date: bool = True,
+    check: updates.UpdateCheck | None = None,
+    install: bool = True,
+) -> UpdateOutcome:
     """Updates MiningCat when a newer commit passed the CI (`check`: a look for it just made, else made here),
     telling how it goes with `say`. Not `install`: only the code moves, the caller installs the packages (with
     updates.install_packages, once no process uses them)."""

@@ -1,9 +1,18 @@
+import io
 import json
 import zipfile
 
 import pytest
 
-from miningcat.application.mining import comprehension, dictionaries, frequency, next_words, preferences, segmentation, words
+from miningcat.application.mining import (
+    comprehension,
+    dictionaries,
+    frequency,
+    next_words,
+    preferences,
+    segmentation,
+    words,
+)
 
 HEADERS = {"X-MiningCat": "1"}
 
@@ -56,9 +65,20 @@ def test_text_list_and_errors(tmp_path):
 def test_occurrence_based_yomitan_list(tmp_path):
     path = tmp_path / "counts.zip"
     with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Counts", "revision": "1", "format": 3, "frequencyMode": "occurrence-based"}))
-        z.writestr("term_meta_bank_1.json", json.dumps([["cat", "freq", 50], ["the", "freq", {"value": 900, "displayValue": "900"}],
-                                                        ["dog", "freq", {"reading": "", "frequency": 7}]]))
+        z.writestr(
+            "index.json",
+            json.dumps({"title": "Counts", "revision": "1", "format": 3, "frequencyMode": "occurrence-based"}),
+        )
+        z.writestr(
+            "term_meta_bank_1.json",
+            json.dumps(
+                [
+                    ["cat", "freq", 50],
+                    ["the", "freq", {"value": 900, "displayValue": "900"}],
+                    ["dog", "freq", {"reading": "", "frequency": 7}],
+                ]
+            ),
+        )
     d = dictionaries.import_dictionary(path, "en")
     assert frequency.ranks(d["id"], d["imported"]) == {"the": 1, "cat": 2, "dog": 3}
 
@@ -163,7 +183,10 @@ def test_next_words_are_the_most_frequent_without_a_status(tmp_path):
     known("eats", status="learning")
     result = next_words.next_words("en", 5)
     # Fish is looked up and saved as the dictionary's fish (once)
-    assert [(w["rank"], w["expression"], w["meaning"]) for w in result["words"]] == [(3, "fish", "fish"), (6, "dog", "dog")]
+    assert [(w["rank"], w["expression"], w["meaning"]) for w in result["words"]] == [
+        (3, "fish", "fish"),
+        (6, "dog", "dog"),
+    ]
     assert [w["expression"] for w in next_words.next_words("en", 1)["words"]] == ["fish"]
     known("fish")
     assert [w["expression"] for w in next_words.next_words("en")["words"]] == ["dog"]
@@ -186,14 +209,15 @@ def test_next_chinese_words_in_the_script_learnt(tmp_path):
 
 def test_lookup_and_settings_api(tmp_path, monkeypatch):
     pytest.importorskip("flask")
-    from miningcat.application.library import books
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
 
     client = web_app.create_app(AppState()).test_client()
     d = json_list(tmp_path, ["the", "cat"])
     data = client.post("/api/dict/lookup", json={"language": "en", "text": "cat"}, headers=HEADERS).get_json()
-    assert data["entries"][0]["frequency_rank"] == 2 and data["frequency"]["dictionaries"] == [{"id": d["id"], "title": "English list"}]
+    assert data["entries"][0]["frequency_rank"] == 2 and data["frequency"]["dictionaries"] == [
+        {"id": d["id"], "title": "English list"}
+    ]
 
     lists = client.get("/api/frequency/lists?language=en").get_json()
     assert lists["chosen"] == [d["id"]] and lists["frontier"]["words"] == 2
@@ -205,6 +229,6 @@ def test_lookup_and_settings_api(tmp_path, monkeypatch):
 
     # a JSON list goes through the same import as dictionaries
     client.post("/api/profile", json={"language": "en"}, headers=HEADERS)
-    upload = {"file": (open(tmp_path / "English list.json", "rb"), "Other.json")}
+    upload = {"file": (io.BytesIO((tmp_path / "English list.json").read_bytes()), "Other.json")}
     res = client.post("/api/dict/import", data=upload, headers=HEADERS, content_type="multipart/form-data").get_json()
     assert res["title"] == "Other" and res["language"] == "en"

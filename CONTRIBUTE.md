@@ -13,6 +13,8 @@ The full contributor guide is on the [documentation site](https://linlin56.githu
 ```bash
 make install        # dependencies (make install-base: the base alone, as the portable version; see Components)
 make test           # the tests (the CI also requires 80% coverage: `make coverage`)
+make lint           # Ruff for the Python, Biome for the JavaScript (Node.js needed), lint and format, as the CI
+make lint-fix       # fix what the linters can fix, and format the code
 make gui            # the web GUI, at http://127.0.0.1:5050/
 cd src && python -m miningcat --help    # the CLI
 ```

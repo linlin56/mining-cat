@@ -1,6 +1,7 @@
 """Where a voiced line is in a recording of a game: around the moment its text appeared, or before the capture key was
 pressed. Told from the loudness alone: it finds the voice over silence or quiet music, not over loud music, so it's only a
 first guess, adjusted on the card creator's waveform."""
+
 import numpy as np
 
 FRAME_S = 0.02
@@ -30,8 +31,8 @@ def voiced_spans(samples: np.ndarray, rate: int) -> list[tuple[float, float]]:
     count = len(samples) // frame
     if count == 0:
         return []
-    frames = np.asarray(samples[:count * frame], dtype=np.float64).reshape(count, frame)
-    rms = np.sqrt(np.mean(frames ** 2, axis=1))
+    frames = np.asarray(samples[: count * frame], dtype=np.float64).reshape(count, frame)
+    rms = np.sqrt(np.mean(frames**2, axis=1))
     threshold = max(SILENCE_RMS, float(np.percentile(rms, FLOOR_PERCENTILE)) * FLOOR_RATIO)
     spans: list[list[float]] = []
     for index in np.flatnonzero(rms > threshold):
@@ -52,7 +53,8 @@ def line_span(spans: list[tuple[float, float]], anchor: float, appeared: bool, d
         fallback = (anchor, anchor + FALLBACK_S)
     else:
         line = next((s for s in spans if s[0] <= anchor <= s[1]), None) or next(
-            (s for s in reversed(spans) if anchor - PRESSED_BEFORE_S <= s[1] <= anchor), None)
+            (s for s in reversed(spans) if anchor - PRESSED_BEFORE_S <= s[1] <= anchor), None
+        )
         fallback = (anchor - FALLBACK_S, anchor)
     start, end = line or fallback
     start = min(max(0.0, start), duration)

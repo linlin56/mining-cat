@@ -2,6 +2,7 @@
 server also answers on another port to every device of the network, but only the e-reader's routes (sending a word
 to the inbox), and only with the token the user enters in the KOReader plugin.
 The token is kept encrypted (infrastructure/persistence/secrets.py)."""
+
 import hmac
 import secrets as random
 
@@ -60,7 +61,9 @@ def save_config(values: dict) -> dict:
         if not isinstance(port, int) or isinstance(port, bool) or not 1024 <= port <= 65535:
             raise EreaderLinkError("The port is a number between 1024 and 65535.")
         config["port"] = port
-    settings.set(SETTING, {"enabled": config["enabled"], "port": config["port"], "token": secrets.encrypt(config["token"])})
+    settings.set(
+        SETTING, {"enabled": config["enabled"], "port": config["port"], "token": secrets.encrypt(config["token"])}
+    )
     return config
 
 
@@ -68,7 +71,9 @@ def renew_token() -> dict:
     """A new token: the e-reader needs it to send words again."""
     config = get_config()
     config["token"] = _new_token()
-    settings.set(SETTING, {"enabled": config["enabled"], "port": config["port"], "token": secrets.encrypt(config["token"])})
+    settings.set(
+        SETTING, {"enabled": config["enabled"], "port": config["port"], "token": secrets.encrypt(config["token"])}
+    )
     return config
 
 

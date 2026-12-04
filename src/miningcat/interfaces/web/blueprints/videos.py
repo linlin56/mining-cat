@@ -1,4 +1,5 @@
 """The player: its library of videos, their subtitles, and what the card creator takes from them."""
+
 import base64
 
 from flask import Blueprint, jsonify, render_template, request, send_file
@@ -22,14 +23,17 @@ def page(video_id: str | None = None):
     return render_template("player.html")
 
 
-
 # Only the videos of the language studied (and those of no known language yet) are in the library.
 @bp.get("/api/videos")
 def api_videos():
     study = studied.current()
     shown = [v for v in videos.list_videos() if not study or language_key(v["language"]) in (study, "")]
-    return jsonify(videos=shown, downloads=videos.downloads(),
-                   extensions=list(videos.VIDEO_EXTENSIONS), subtitle_extensions=list(videos.SUBTITLE_EXTENSIONS))
+    return jsonify(
+        videos=shown,
+        downloads=videos.downloads(),
+        extensions=list(videos.VIDEO_EXTENSIONS),
+        subtitle_extensions=list(videos.SUBTITLE_EXTENSIONS),
+    )
 
 
 # The video is the request's body (not a form): it's written to the library as it arrives.
@@ -38,7 +42,9 @@ def api_import():
     name = request.args.get("name") or ""
     # A video added while studying a language is in that language.
     study = studied.current()
-    return jsonify(video=videos.import_stream(name, request.stream, language=studied.default_tag(study) if study else None))
+    return jsonify(
+        video=videos.import_stream(name, request.stream, language=studied.default_tag(study) if study else None)
+    )
 
 
 @bp.post("/api/videos/url")
@@ -68,8 +74,12 @@ def api_dismiss_download(job_id: str):
 @bp.get("/api/videos/<video_id>")
 def api_video(video_id: str):
     meta = videos.get_meta(video_id)
-    return jsonify(video=meta, audio_tracks=videos.audio_tracks(meta),
-                   progress=videos.get_progress(video_id), prefs=videos.get_prefs(video_id))
+    return jsonify(
+        video=meta,
+        audio_tracks=videos.audio_tracks(meta),
+        progress=videos.get_progress(video_id),
+        prefs=videos.get_prefs(video_id),
+    )
 
 
 # Share of the words of the video's subtitles the user knows, and its recommended (i+1) lines
@@ -85,7 +95,9 @@ def api_comprehension(video_id: str):
         return jsonify(comprehension=None)
     path = videos.video_folder(video_id) / "comprehension.json"
     lines = lambda: [cue["text"].replace("\n", " ") for cue in videos.cues(video_id, track_id)]
-    return jsonify(comprehension=comprehension.cached(path, language, [track_id, tracks[track_id].get("sha")], lines, whole=True))
+    return jsonify(
+        comprehension=comprehension.cached(path, language, [track_id, tracks[track_id].get("sha")], lines, whole=True)
+    )
 
 
 @bp.get("/api/videos/<video_id>/file")
@@ -114,7 +126,6 @@ def api_prepare(video_id: str):
     return jsonify(video=videos.get_meta(video_id))
 
 
-
 @bp.get("/api/videos/<video_id>/subtitles/<track_id>")
 def api_cues(video_id: str, track_id: str):
     return jsonify(cues=videos.cues(video_id, track_id, request.args.get("punctuation", "")))
@@ -137,15 +148,19 @@ def api_add_subtitles(video_id: str):
 @bp.post("/api/videos/<video_id>/subtitles/<track_id>/translate")
 def api_translate_subtitles(video_id: str, track_id: str):
     meta = videos.get_meta(video_id)
-    language = language_key(videos.get_prefs(video_id).get("language") or meta.get("language")
-                            or studied.default_tag(studied.current()))
+    language = language_key(
+        videos.get_prefs(video_id).get("language") or meta.get("language") or studied.default_tag(studied.current())
+    )
     return jsonify(translation=videos.start_translation(video_id, track_id, language))
 
 
 @bp.get("/api/videos/<video_id>/translation")
 def api_translation(video_id: str):
-    return jsonify(translation=videos.translation_state(video_id), tracks=videos.get_meta(video_id).get("tracks", []),
-                   prefs=videos.get_prefs(video_id))
+    return jsonify(
+        translation=videos.translation_state(video_id),
+        tracks=videos.get_meta(video_id).get("tracks", []),
+        prefs=videos.get_prefs(video_id),
+    )
 
 
 # Auto-align: the track timed on the video's own subtitles (or on `reference`), saved in the prefs.
@@ -175,7 +190,6 @@ def api_clip(video_id: str):
 def api_frame(video_id: str):
     data = videos.frame(video_id, json_body().get("time"))
     return jsonify(data="data:image/jpeg;base64," + base64.b64encode(data).decode("ascii"), name="screenshot.jpg")
-
 
 
 @bp.post("/api/videos/<video_id>/progress")

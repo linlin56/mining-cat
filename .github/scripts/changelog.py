@@ -1,7 +1,7 @@
 """Read or stamp the "## Unreleased" section of CHANGELOG.md.
 
-    python3 .github/scripts/changelog.py extract         # print the release notes
-    python3 .github/scripts/changelog.py stamp VERSION   # move them under "## VERSION"
+python3 .github/scripts/changelog.py extract         # print the release notes
+python3 .github/scripts/changelog.py stamp VERSION   # move them under "## VERSION"
 """
 
 import re

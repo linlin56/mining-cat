@@ -25,7 +25,7 @@ def load_font(size: int) -> ImageFont.FreeTypeFont:
     for path in FONT_CANDIDATES:
         try:
             return ImageFont.truetype(path, size)
-        except (IOError, OSError):
+        except OSError:
             continue
     try:
         return ImageFont.load_default(size=size)
@@ -33,7 +33,9 @@ def load_font(size: int) -> ImageFont.FreeTypeFont:
         return ImageFont.load_default()
 
 
-def fit_font(draw: ImageDraw.ImageDraw, text: str, base_size: int, max_width: int, min_size: int = 12) -> ImageFont.FreeTypeFont:
+def fit_font(
+    draw: ImageDraw.ImageDraw, text: str, base_size: int, max_width: int, min_size: int = 12
+) -> ImageFont.FreeTypeFont:
     """The largest font (from base_size down to min_size) in which `text` fits in max_width."""
     size = base_size
     while size >= min_size:
@@ -42,4 +44,3 @@ def fit_font(draw: ImageDraw.ImageDraw, text: str, base_size: int, max_width: in
             return font
         size -= 2
     return load_font(min_size)
-

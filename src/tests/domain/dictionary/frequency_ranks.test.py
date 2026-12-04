@@ -8,8 +8,10 @@ def rows(*pairs):
 
 
 def test_numbers_and_objects_are_ranks():
-    table = ranks_from_rows(rows(("的", 1), ("是", {"value": 2, "displayValue": "2㋕"}),
-                                 ("我", {"reading": "wo3", "frequency": 3})), occurrences=False)
+    table = ranks_from_rows(
+        rows(("的", 1), ("是", {"value": 2, "displayValue": "2㋕"}), ("我", {"reading": "wo3", "frequency": 3})),
+        occurrences=False,
+    )
     assert table == {"的": 1, "是": 2, "我": 3}
 
 

@@ -19,7 +19,7 @@ SCHEMA = gnome._GNOME_BINDING_SCHEMA
 
 
 def test_supported_keys_and_default():
-    assert hotkey.HOTKEYS == tuple(f"F{i}" for i in range(1, 13))
+    assert tuple(f"F{i}" for i in range(1, 13)) == hotkey.HOTKEYS
     assert hotkey.DEFAULT_HOTKEY == "F9"
 
 
@@ -49,15 +49,19 @@ def test_create_hotkey_defaults_to_current_platform():
         assert isinstance(hotkey.create_hotkey("F9"), GnomeHotkey)
 
 
-@pytest.mark.parametrize("value, expected", [
-    ("@as []\n", []),
-    ("['/a/', '/b/']\n", ["/a/", "/b/"]),
-])
+@pytest.mark.parametrize(
+    "value, expected",
+    [
+        ("@as []\n", []),
+        ("['/a/', '/b/']\n", ["/a/", "/b/"]),
+    ],
+)
 def test_parse_gsettings_list(value, expected):
     assert gnome._parse_gsettings_list(value) == expected
 
 
 # ---- GNOME
+
 
 class FakeGsettings:
     def __init__(self, bindings="['/custom0/']", fail_on=None):
@@ -128,6 +132,7 @@ def test_gnome_gsettings_failure_raises(tools_available):
 
 # ---- macOS (fake Quartz)
 
+
 def _fake_quartz(listen_access=True, tap=object()):
     q = MagicMock()
     q.kCGEventKeyDown = 10
@@ -172,10 +177,10 @@ def test_macos_listens_to_the_selected_key_only():
         fields[event] = {quartz.kCGKeyboardEventKeycode: keycode, quartz.kCGKeyboardEventAutorepeat: autorepeat}
         assert callback(None, quartz.kCGEventKeyDown, event, None) is event  # the key still reaches the game
 
-    press(100)                 # F8
-    press(101, autorepeat=1)   # F9 held down
+    press(100)  # F8
+    press(101, autorepeat=1)  # F9 held down
     on_press.assert_not_called()
-    press(101)                 # F9
+    press(101)  # F9
     on_press.assert_called_once()
 
 
@@ -202,6 +207,7 @@ def test_macos_stop_stops_run_loop():
 
 # ---- Windows (fake ctypes.WinDLL)
 
+
 def _fake_windows_api():
     user32, kernel32 = MagicMock(), MagicMock()
     kernel32.GetCurrentThreadId.return_value = 4242
@@ -215,8 +221,10 @@ def _fake_windows_api():
 # WINFUNCTYPE is faked as a no-op decorator, so `self._hook_ref` stays the plain Python callback, callable directly.
 @contextlib.contextmanager
 def _windows_hotkey_modules(dlls):
-    with patch.object(windows.ctypes, "WinDLL", lambda name, **_kwargs: dlls[name], create=True), \
-         patch.object(windows.ctypes, "WINFUNCTYPE", lambda *_types: (lambda f: f), create=True):
+    with (
+        patch.object(windows.ctypes, "WinDLL", lambda name, **_kwargs: dlls[name], create=True),
+        patch.object(windows.ctypes, "WINFUNCTYPE", lambda *_types: lambda f: f, create=True),
+    ):
         yield
 
 
@@ -285,6 +293,7 @@ def test_windows_pumps_messages_until_none_are_left():
             done.set()
             return 0
         return 1  # one message, then none: the loop must exit
+
     dlls["user32"].GetMessageW.side_effect = get_message
 
     with _windows_hotkey_modules(dlls):

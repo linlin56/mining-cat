@@ -28,7 +28,13 @@ class Line:
 
     @property
     def thickness(self) -> float:
-        return self.w if self.orientation == "vertical" else self.h if self.orientation == "horizontal" else min(self.w, self.h)
+        return (
+            self.w
+            if self.orientation == "vertical"
+            else self.h
+            if self.orientation == "horizontal"
+            else min(self.w, self.h)
+        )
 
 
 @dataclass
@@ -104,7 +110,8 @@ def group_lines(lines: list[Line], right_to_left: bool = True) -> list[Block]:
     blocks = []
     for members in groups.values():
         vertical = any(l.orientation == "vertical" for l in members) or (
-            len(members) > 1 and all(l.orientation == "square" for l in members) and _columns(members))
+            len(members) > 1 and all(l.orientation == "square" for l in members) and _columns(members)
+        )
         if vertical:
             members.sort(key=lambda l: -(l.x + l.w / 2) if right_to_left else l.x + l.w / 2)
         else:
@@ -148,12 +155,16 @@ def block_text(block: Block, no_space: bool) -> str:
 
 def to_json(blocks: list[Block], width: int, height: int, no_space: bool) -> list[dict]:
     """Blocks with their boxes as fractions of the page (the viewer scales them to the page as shown)."""
+
     def frac(x, y, w, h):
         return [round(x / width, 5), round(y / height, 5), round(w / width, 5), round(h / height, 5)]
 
-    return [{
-        "box": frac(*b.box),
-        "vertical": b.vertical,
-        "text": block_text(b, no_space),
-        "lines": [{"text": l.text.strip(), "box": frac(l.x, l.y, l.w, l.h)} for l in b.lines],
-    } for b in blocks]
+    return [
+        {
+            "box": frac(*b.box),
+            "vertical": b.vertical,
+            "text": block_text(b, no_space),
+            "lines": [{"text": l.text.strip(), "box": frac(l.x, l.y, l.w, l.h)} for l in b.lines],
+        }
+        for b in blocks
+    ]

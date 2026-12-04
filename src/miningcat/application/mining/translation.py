@@ -1,6 +1,6 @@
 import re
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.application.anki.config import get_config
 from miningcat.domain.languages import LANGUAGES
@@ -114,8 +114,16 @@ def models() -> dict:
         "model": model(),
         "card_model": card_model(),
         "cards_with_context": bool(get_config().get("translation_cards_with_context")),
-        "models": [{"id": name, "label": m.label, "installed": installed(name), "size": m.size,
-                    "context": _engine(name) is qwen} for name, m in MODELS.items()],
+        "models": [
+            {
+                "id": name,
+                "label": m.label,
+                "installed": installed(name),
+                "size": m.size,
+                "context": _engine(name) is qwen,
+            }
+            for name, m in MODELS.items()
+        ],
         "job": dict(_install.state),
     }
 
@@ -139,12 +147,15 @@ def delete_model(name: str) -> None:
         _engine(name).uninstall(name)
 
 
-def _translate(name: str, lines: list[str], source: str, target: str,
-               progress: Callable[[int, int], None] | None = None) -> list[str]:
+def _translate(
+    name: str, lines: list[str], source: str, target: str, progress: Callable[[int, int], None] | None = None
+) -> list[str]:
     """Lines translated by a model, which must be downloaded (it's never downloaded here)."""
     if not installed(name):
-        raise TranslateError(f"{MODELS[name].label} isn't downloaded yet: download it in Settings › Translation, "
-                             f"or with `{model_install.MAKE_TARGET}`.")
+        raise TranslateError(
+            f"{MODELS[name].label} isn't downloaded yet: download it in Settings › Translation, "
+            f"or with `{model_install.MAKE_TARGET}`."
+        )
     engine = _engine(name)
     # the memory of an engine the settings don't use anymore
     used = {_engine(model()), _engine(card_model())}
@@ -152,7 +163,9 @@ def _translate(name: str, lines: list[str], source: str, target: str,
         if other not in used:
             other.unload()
     try:
-        return [re.sub(r"\s+", " ", line).strip() for line in engine.translate_lines(name, lines, source, target, progress)]
+        return [
+            re.sub(r"\s+", " ", line).strip() for line in engine.translate_lines(name, lines, source, target, progress)
+        ]
     except TranslateError:
         raise
     except Exception as exc:
@@ -186,8 +199,7 @@ def translate(language: str, text: str) -> str | None:
     return _translate(name, [text], _code(language, text), _code(target))[0]
 
 
-def translate_lines(language: str, lines: list[str],
-                    progress: Callable[[int, int], None] | None = None) -> list[str]:
+def translate_lines(language: str, lines: list[str], progress: Callable[[int, int], None] | None = None) -> list[str]:
     """Lines (of subtitles, in order) translated to the language of the settings, a few at a time (Qwen3 with the
     lines before them as context). `progress(done, total)` after each step."""
     target = check(language)

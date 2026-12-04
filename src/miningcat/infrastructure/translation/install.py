@@ -2,7 +2,8 @@
 NLLB-200 needs CTranslate2 (which faster-whisper brings already) and SentencePiece (requirements-nllb.txt); Qwen3
 needs transformers, like Qwen3-ASR (requirements-qwen.txt). With `make install-translation`
 (python -m miningcat install-translation), or from the settings."""
-from typing import Callable
+
+from collections.abc import Callable
 
 from miningcat.config.paths import PROJECT_ROOT
 from miningcat.infrastructure.system import pip

@@ -23,7 +23,7 @@ class YomitanArchive:
         self.index = self._read_index()
 
     @classmethod
-    def open(cls, path: Path) -> "YomitanArchive":
+    def open(cls, path: Path) -> YomitanArchive:
         try:
             return cls(zipfile.ZipFile(path))
         except zipfile.BadZipFile:
@@ -32,7 +32,7 @@ class YomitanArchive:
     def close(self) -> None:
         self._zf.close()
 
-    def __enter__(self) -> "YomitanArchive":
+    def __enter__(self) -> YomitanArchive:
         return self
 
     def __exit__(self, *_exc) -> None:
@@ -99,7 +99,9 @@ class YomitanArchive:
 
     def meta_rows(self, bank: str, dict_id: int) -> list[tuple]:
         """Frequencies, pitch accents and IPA of words."""
-        return [(dict_id, str(r[0]), str(r[1]), _json(r[2])) for r in self.rows(bank) if isinstance(r, list) and len(r) >= 3]
+        return [
+            (dict_id, str(r[0]), str(r[1]), _json(r[2])) for r in self.rows(bank) if isinstance(r, list) and len(r) >= 3
+        ]
 
     # Only single characters are kept: some dictionaries (CC-CEDICT Hanzi) also put whole words in their kanji banks.
     def kanji_rows(self, bank: str, dict_id: int):
@@ -108,18 +110,35 @@ class YomitanArchive:
                 continue
             meanings = [str(m) for m in row[4]] if isinstance(row[4], list) else [str(row[4])]
             stats = row[5] if len(row) > 5 and isinstance(row[5], dict) else {}
-            yield (dict_id, str(row[0]), str(row[1] or ""), str(row[2] or ""), str(row[3] or ""),
-                   json.dumps(meanings, ensure_ascii=False), json.dumps(stats, ensure_ascii=False))
+            yield (
+                dict_id,
+                str(row[0]),
+                str(row[1] or ""),
+                str(row[2] or ""),
+                str(row[3] or ""),
+                json.dumps(meanings, ensure_ascii=False),
+                json.dumps(stats, ensure_ascii=False),
+            )
 
     def kanji_meta_rows(self, bank: str, dict_id: int) -> list[tuple]:
-        return [(dict_id, str(r[0]), str(r[1]), _json(r[2]))
-                for r in self.rows(bank) if isinstance(r, list) and len(r) >= 3 and len(str(r[0])) == 1]
+        return [
+            (dict_id, str(r[0]), str(r[1]), _json(r[2]))
+            for r in self.rows(bank)
+            if isinstance(r, list) and len(r) >= 3 and len(str(r[0])) == 1
+        ]
 
     def tag_rows(self, bank: str, dict_id: int) -> list[tuple]:
         return [
-            (dict_id, str(r[0]), str(r[1] or ""), int(r[2] or 0) if isinstance(r[2], (int, float)) else 0,
-             str(r[3] or ""), int(r[4] or 0) if isinstance(r[4], (int, float)) else 0)
-            for r in self.rows(bank) if isinstance(r, list) and len(r) >= 5
+            (
+                dict_id,
+                str(r[0]),
+                str(r[1] or ""),
+                int(r[2] or 0) if isinstance(r[2], (int, float)) else 0,
+                str(r[3] or ""),
+                int(r[4] or 0) if isinstance(r[4], (int, float)) else 0,
+            )
+            for r in self.rows(bank)
+            if isinstance(r, list) and len(r) >= 5
         ]
 
     def extract_media(self, target: Path) -> None:

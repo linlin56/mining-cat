@@ -4,9 +4,9 @@
 "use strict";
 
 const CSV = {
-  file: "",            // name of the CSV file
+  file: "", // name of the CSV file
   header: [],
-  rows: [],            // [[cell]]
+  rows: [], // [[cell]]
   running: false,
   stop: false,
 };
@@ -34,28 +34,41 @@ function csvLanguage() {
 function parseCsv(text) {
   text = text.replace(/^﻿/, "");
   const firstLine = text.slice(0, text.search(/\r?\n|$/)).replace(/"[^"]*"/g, "");
-  const delimiter = [",", ";", "\t"].reduce((best, d) => (firstLine.split(d).length > firstLine.split(best).length ? d : best), ",");
+  const delimiter = [",", ";", "\t"].reduce(
+    (best, d) => (firstLine.split(d).length > firstLine.split(best).length ? d : best),
+    ",",
+  );
   const rows = [];
-  let row = [], cell = "", quoted = false;
+  let row = [],
+    cell = "",
+    quoted = false;
   for (let i = 0; i < text.length; i++) {
     const ch = text[i];
     if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') { cell += '"'; i++; }
-      else if (ch === '"') quoted = false;
+      if (ch === '"' && text[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"' && cell === "") {
       quoted = true;
     } else if (ch === delimiter) {
-      row.push(cell); cell = "";
+      row.push(cell);
+      cell = "";
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && text[i + 1] === "\n") i++;
-      row.push(cell); cell = "";
-      rows.push(row); row = [];
+      row.push(cell);
+      cell = "";
+      rows.push(row);
+      row = [];
     } else {
       cell += ch;
     }
   }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
+  if (cell !== "" || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
@@ -79,9 +92,16 @@ function guessColumn(kind, taken) {
 
 function renderCsvPreview() {
   const table = $("csv-preview");
-  const columns = [["Word", "csv-col-word"], ["Pronunciation", "csv-col-reading"], ["Sentence", "csv-col-sentence"],
-    ["Translation", "csv-col-translation"], ["Notes", "csv-col-notes"], ["Tag", "csv-col-tag"]]
-    .map(([label, id]) => [label, csvColumn(id)]).filter(([, i]) => i >= 0);
+  const columns = [
+    ["Word", "csv-col-word"],
+    ["Pronunciation", "csv-col-reading"],
+    ["Sentence", "csv-col-sentence"],
+    ["Translation", "csv-col-translation"],
+    ["Notes", "csv-col-notes"],
+    ["Tag", "csv-col-tag"],
+  ]
+    .map(([label, id]) => [label, csvColumn(id)])
+    .filter(([, i]) => i >= 0);
   const head = document.createElement("tr");
   for (const [label] of columns) head.append(Object.assign(document.createElement("th"), { textContent: label }));
   const body = CSV.rows.slice(0, 3).map((row) => {
@@ -110,18 +130,26 @@ async function selectCsv(fileList) {
   CSV.file = file.name;
   CSV.header = rows[0].map((c) => c.trim());
   CSV.rows = rows.slice(1);
-  $("csv-label").textContent = `${file.name} — ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
+  $("csv-label").textContent =
+    `${file.name} — ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
   setSelected($("csv-label"), true);
   $("csv-source").value = file.name.replace(/\.(csv|tsv|txt)$/i, "");
 
   const taken = new Set();
-  for (const [kind, id, optional] of [["word", "csv-col-word", false], ["sentence", "csv-col-sentence", false],
-    ["reading", "csv-col-reading", true], ["translation", "csv-col-translation", true], ["notes", "csv-col-notes", true],
-    ["tag", "csv-col-tag", true]]) {
+  for (const [kind, id, optional] of [
+    ["word", "csv-col-word", false],
+    ["sentence", "csv-col-sentence", false],
+    ["reading", "csv-col-reading", true],
+    ["translation", "csv-col-translation", true],
+    ["notes", "csv-col-notes", true],
+    ["tag", "csv-col-tag", true],
+  ]) {
     const select = csvColumnSelect(id, optional);
     const guess = guessColumn(kind, taken);
-    if (guess >= 0) { select.value = String(guess); taken.add(guess); }
-    else if (!optional) select.value = String(CSV.header.findIndex((_, i) => !taken.has(i)));
+    if (guess >= 0) {
+      select.value = String(guess);
+      taken.add(guess);
+    } else if (!optional) select.value = String(CSV.header.findIndex((_, i) => !taken.has(i)));
   }
   for (const id of ["csv-columns-panel", "csv-content-panel", "csv-tags-panel"]) $(id).hidden = false;
   renderCsvPreview();
@@ -138,21 +166,41 @@ function renderCsvActions() {
 async function setupCsv() {
   const language = csvLanguage();
   filePicker("csv-select", "csv-input", ".csv,.tsv,.txt,text/csv", selectCsv);
-  for (const id of ["csv-col-word", "csv-col-sentence", "csv-col-reading", "csv-col-translation", "csv-col-notes", "csv-col-tag"]) {
+  for (const id of [
+    "csv-col-word",
+    "csv-col-sentence",
+    "csv-col-reading",
+    "csv-col-translation",
+    "csv-col-notes",
+    "csv-col-tag",
+  ]) {
     $(id).addEventListener("change", renderCsvPreview);
   }
   $("csv-start").addEventListener("click", () => runCsv(true));
   $("csv-later").addEventListener("click", () => runCsv(false));
-  $("csv-stop").addEventListener("click", () => { CSV.stop = true; renderCsvActions(); setStatus("Stopping after the cards being made…", 0); });
+  $("csv-stop").addEventListener("click", () => {
+    CSV.stop = true;
+    renderCsvActions();
+    setStatus("Stopping after the cards being made…", 0);
+  });
   if (!language) return;
 
   const kinds = MiningCatMining.cardParts.definitionKinds(language);
-  $("csv-definitions").replaceChildren(...kinds.map(([key, label], i) => {
-    const item = Object.assign(document.createElement("label"), { className: "form-check form-check-inline" });
-    item.append(Object.assign(document.createElement("input"), { className: "form-check-input", type: "checkbox", value: key, checked: i === 0 }),
-      Object.assign(document.createElement("span"), { className: "form-check-label", textContent: label }));
-    return item;
-  }));
+  $("csv-definitions").replaceChildren(
+    ...kinds.map(([key, label], i) => {
+      const item = Object.assign(document.createElement("label"), { className: "form-check form-check-inline" });
+      item.append(
+        Object.assign(document.createElement("input"), {
+          className: "form-check-input",
+          type: "checkbox",
+          value: key,
+          checked: i === 0,
+        }),
+        Object.assign(document.createElement("span"), { className: "form-check-label", textContent: label }),
+      );
+      return item;
+    }),
+  );
   $("csv-readings-help").hidden = language !== "zh";
 
   try {
@@ -166,15 +214,20 @@ async function setupCsv() {
       $("csv-sentence-audio").value = "";
       $("csv-sentence-audio").disabled = true;
     }
-  } catch { /* no voices: the selects keep their defaults and generation errors are logged */ }
+  } catch {
+    /* no voices: the selects keep their defaults and generation errors are logged */
+  }
 
   try {
     const { config } = await api("/api/anki/config");
     const setup = config.notes[language];
-    $("csv-target").textContent = setup && setup.deck && setup.model
-      ? `Anki: ${setup.deck} › ${setup.model}`
-      : "No Anki note type set for this language yet (Settings › Anki): the cards will wait until then.";
-  } catch { /* shown when Anki is set up */ }
+    $("csv-target").textContent =
+      setup && setup.deck && setup.model
+        ? `Anki: ${setup.deck} › ${setup.model}`
+        : "No Anki note type set for this language yet (Settings › Anki): the cards will wait until then.";
+  } catch {
+    /* shown when Anki is set up */
+  }
 }
 
 // ---------------------------------------------------------------- making the cards
@@ -210,41 +263,64 @@ async function voiceAudio(language, text, voice, name, notes) {
 async function makeCsvCard(row, settings) {
   const { language, columns } = settings;
   const cell = (key) => (columns[key] >= 0 ? (row[columns[key]] || "").trim() : "");
-  const word = cell("word"), sentence = cell("sentence"), csvReading = cell("reading");
+  const word = cell("word"),
+    sentence = cell("sentence"),
+    csvReading = cell("reading");
   const parts = MiningCatMining.cardParts;
   const entry = await csvEntry(language, word, csvReading).catch(() => null);
   const notes = [];
 
-  const definition = entry && settings.definitions.length ? parts.definitionHtml(entry, language, settings.definitions) : "";
+  const definition =
+    entry && settings.definitions.length ? parts.definitionHtml(entry, language, settings.definitions) : "";
   if (!entry) notes.push("not in your dictionaries");
-  const reading = csvReading || (entry && entry.reading !== entry.expression ? entry.display_reading || entry.reading : "");
+  const reading =
+    csvReading || (entry && entry.reading !== entry.expression ? entry.display_reading || entry.reading : "");
 
   let translation = cell("translation");
   if (!translation && settings.translate && sentence) {
-    translation = await parts.translateSentence(language, sentence).catch((err) => { notes.push(`no translation: ${err.message}`); return ""; }) || "";
+    translation =
+      (await parts.translateSentence(language, sentence).catch((err) => {
+        notes.push(`no translation: ${err.message}`);
+        return "";
+      })) || "";
   }
 
   const media = {};
   if (settings.wordAudio === "online") {
-    const sources = await parts.wordAudio({ expression: word, reading: entry ? entry.reading : csvReading }, language).catch(() => []);
+    const sources = await parts
+      .wordAudio({ expression: word, reading: entry ? entry.reading : csvReading }, language)
+      .catch(() => []);
     if (sources.length) media.audio = { url: sources[0].url };
   }
   if (!media.audio && settings.wordAudio && settings.voice) {
-    media.audio = await voiceAudio(language, word, settings.voice, "word.mp3", notes).catch((err) => { notes.push(`no word audio: ${err.message}`); return undefined; });
+    media.audio = await voiceAudio(language, word, settings.voice, "word.mp3", notes).catch((err) => {
+      notes.push(`no word audio: ${err.message}`);
+      return undefined;
+    });
   }
   if (settings.sentenceAudio && settings.voice && sentence) {
-    media.sentence_audio = await voiceAudio(language, sentence, settings.voice, "sentence.mp3", notes)
-      .catch((err) => { notes.push(`no sentence audio: ${err.message}`); return undefined; });
+    media.sentence_audio = await voiceAudio(language, sentence, settings.voice, "sentence.mp3", notes).catch((err) => {
+      notes.push(`no sentence audio: ${err.message}`);
+      return undefined;
+    });
   }
   for (const key of Object.keys(media)) if (!media[key]) delete media[key];
 
   const tagValue = cell("tag").replace(/\s+/g, "_");
   const { card } = await api("/api/cards", {
-    language, send: settings.send, tags: [settings.tags, tagValue].filter(Boolean).join(" "),
+    language,
+    send: settings.send,
+    tags: [settings.tags, tagValue].filter(Boolean).join(" "),
     key_reading: entry && entry.reading !== entry.expression ? entry.reading : "",
     fields: {
-      word, reading, definition, sentence: sentenceHtml(sentence, word), sentence_translation: translation,
-      notes: cell("notes"), source: settings.source, frequency: entry && entry.frequency_rank ? String(entry.frequency_rank) : "",
+      word,
+      reading,
+      definition,
+      sentence: sentenceHtml(sentence, word),
+      sentence_translation: translation,
+      notes: cell("notes"),
+      source: settings.source,
+      frequency: entry && entry.frequency_rank ? String(entry.frequency_rank) : "",
     },
     media,
   });
@@ -256,17 +332,21 @@ async function csvPlan(settings) {
   const limit = parseInt($("csv-limit").value, 10);
   const rows = Number.isFinite(limit) && limit > 0 ? CSV.rows.slice(0, limit) : CSV.rows;
   const word = (row) => (row[settings.columns.word] || "").trim();
-  let statuses = {};
+  const statuses = {};
   if (settings.skip) {
     const words = [...new Set(rows.map(word).filter(Boolean))];
     for (let i = 0; i < words.length; i += 20000) {
-      Object.assign(statuses, (await api("/api/words/statuses", { language: settings.language, expressions: words.slice(i, i + 20000) })).statuses);
+      Object.assign(
+        statuses,
+        (await api("/api/words/statuses", { language: settings.language, expressions: words.slice(i, i + 20000) }))
+          .statuses,
+      );
     }
   }
   const seen = new Set();
   return rows.map((row, i) => {
     const w = word(row);
-    const line = i + 2;  // the header is line 1
+    const line = i + 2; // the header is line 1
     if (!w) return { line, row, skip: "no word" };
     if (!settings.skip) return { line, row };
     const key = `${w}|${(row[settings.columns.reading] || "").trim()}`;
@@ -280,15 +360,21 @@ async function csvPlan(settings) {
 async function runCsv(send) {
   const language = csvLanguage();
   const columns = {
-    word: csvColumn("csv-col-word"), sentence: csvColumn("csv-col-sentence"), reading: csvColumn("csv-col-reading"),
-    translation: csvColumn("csv-col-translation"), notes: csvColumn("csv-col-notes"), tag: csvColumn("csv-col-tag"),
+    word: csvColumn("csv-col-word"),
+    sentence: csvColumn("csv-col-sentence"),
+    reading: csvColumn("csv-col-reading"),
+    translation: csvColumn("csv-col-translation"),
+    notes: csvColumn("csv-col-notes"),
+    tag: csvColumn("csv-col-tag"),
   };
   if (columns.word === columns.sentence) {
     showError(new ApiError("CSV", "Choose two different columns for the word and the sentence."));
     return;
   }
   const settings = {
-    language, columns, send,
+    language,
+    columns,
+    send,
     definitions: [...$("csv-definitions").querySelectorAll("input:checked")].map((b) => b.value),
     wordAudio: $("csv-word-audio").value,
     sentenceAudio: $("csv-sentence-audio").value,
@@ -314,7 +400,9 @@ async function runCsv(send) {
     }
     appendLog(`${todo.length} card${todo.length === 1 ? "" : "s"} to make from ${CSV.file}.\n`);
 
-    let next = 0, done = 0, ankiWarned = false;
+    let next = 0,
+      done = 0,
+      ankiWarned = false;
     const worker = async () => {
       while (next < todo.length && !CSV.stop) {
         const p = todo[next++];
@@ -324,9 +412,15 @@ async function runCsv(send) {
           counts[card.status] = (counts[card.status] || 0) + 1;
           // Anki closed: said once. Another reason to wait (a recording that couldn't be downloaded yet): on its card.
           const unreachable = card.status === "pending" && card.error && /reachable|Settings/.test(card.error);
-          const state = { sent: "sent to Anki", failed: `refused by Anki (${card.error})`,
-            pending: send && card.error && !unreachable ? `waiting (${card.error})` : "saved" }[card.status] || card.status;
-          appendLog(`${card.status === "failed" ? "✗" : "✓"} line ${p.line} ${word}: ${state}${notes.length ? ` — ${notes.join("; ")}` : ""}\n`);
+          const state =
+            {
+              sent: "sent to Anki",
+              failed: `refused by Anki (${card.error})`,
+              pending: send && card.error && !unreachable ? `waiting (${card.error})` : "saved",
+            }[card.status] || card.status;
+          appendLog(
+            `${card.status === "failed" ? "✗" : "✓"} line ${p.line} ${word}: ${state}${notes.length ? ` — ${notes.join("; ")}` : ""}\n`,
+          );
           if (send && unreachable && !ankiWarned) {
             ankiWarned = true;
             appendLog(`  ${card.error} The cards will be sent at the next sync.\n`);
@@ -341,14 +435,20 @@ async function runCsv(send) {
     };
     await Promise.all(Array.from({ length: CSV_CONCURRENCY }, worker));
 
-    const summary = [
-      counts.sent && `${counts.sent} sent to Anki`,
-      counts.pending && `${counts.pending} waiting for Anki`,
-      counts.failed && `${counts.failed} refused by Anki`,
-      counts.errors && `${counts.errors} errors`,
-      counts.skipped && `${counts.skipped} rows skipped`,
-    ].filter(Boolean).join(", ") || "No card made";
-    setStatus(`${CSV.stop ? "Stopped" : "Done"}: ${summary}.`, CSV.stop ? (done / Math.max(1, todo.length)) * 100 : 100);
+    const summary =
+      [
+        counts.sent && `${counts.sent} sent to Anki`,
+        counts.pending && `${counts.pending} waiting for Anki`,
+        counts.failed && `${counts.failed} refused by Anki`,
+        counts.errors && `${counts.errors} errors`,
+        counts.skipped && `${counts.skipped} rows skipped`,
+      ]
+        .filter(Boolean)
+        .join(", ") || "No card made";
+    setStatus(
+      `${CSV.stop ? "Stopped" : "Done"}: ${summary}.`,
+      CSV.stop ? (done / Math.max(1, todo.length)) * 100 : 100,
+    );
     appendLog(`\n${CSV.stop ? "Stopped" : "Done"}: ${summary}.\n`);
   } catch (err) {
     setStatus("", 0);

@@ -107,8 +107,17 @@ def test_plan_counts_the_learning_words_known_by_the_date():
     in_days = lambda days: TODAY + timedelta(days=days)
     # half of the new cards known within 10 days, all of them within 20
     within = (0.0,) * 10 + (0.5,) * 10 + (1.0,)
-    pipeline = Pipeline(known=1000, learning=300, backlog=0, new_per_day=10, lag=10, success=1.0,
-                        learning_ages=(0,) * 100 + (15,) * 100 + (100,) * 100, known_within=within, seen_per_day=12.0)
+    pipeline = Pipeline(
+        known=1000,
+        learning=300,
+        backlog=0,
+        new_per_day=10,
+        lag=10,
+        success=1.0,
+        learning_ages=(0,) * 100 + (15,) * 100 + (100,) * 100,
+        known_within=within,
+        seen_per_day=12.0,
+    )
     plan = goals.plan(Goal(1200, in_days(10)), pipeline, 5.0, TODAY)
     # in 10 days: the ones seen today get to 10 days (half of them), the ones seen 15 days ago to 25 (the ones not known
     # yet, all of them); the ones seen 100 days ago and not known yet never will be (all the others were by then)
@@ -197,11 +206,17 @@ def test_settle_active():
     curve = {days_ago(n): 100 - n for n in range(20)}
     assert goals.status(goals.settle(goal(500, TODAY), curve, TODAY)) == goals.ACTIVE
     # known words before the goal was set don't reach it
-    assert goals.status(goals.settle(goal(90, TODAY + timedelta(days=5), created=TODAY), {**curve, TODAY: 85}, TODAY)) == goals.ACTIVE
+    assert (
+        goals.status(goals.settle(goal(90, TODAY + timedelta(days=5), created=TODAY), {**curve, TODAY: 85}, TODAY))
+        == goals.ACTIVE
+    )
 
 
 def test_active_goals():
-    goals_ = [goal(500, TODAY + timedelta(days=90)), goal(300, TODAY + timedelta(days=30)),
-              goal(200, days_ago(3), reached_on=days_ago(5).isoformat())]
+    goals_ = [
+        goal(500, TODAY + timedelta(days=90)),
+        goal(300, TODAY + timedelta(days=30)),
+        goal(200, days_ago(3), reached_on=days_ago(5).isoformat()),
+    ]
     assert goals.active(goals_[2:]) == []
     assert [g["words"] for g in goals.active(goals_)] == [300, 500]

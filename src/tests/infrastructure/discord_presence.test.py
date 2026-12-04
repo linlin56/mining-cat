@@ -1,7 +1,8 @@
 import time
 
-from miningcat.infrastructure.system.discord_presence import Activity, DiscordPresence
 from pypresence.exceptions import DiscordNotFound, PipeClosed
+
+from miningcat.infrastructure.system.discord_presence import Activity, DiscordPresence
 
 
 class FakeClient:
@@ -63,6 +64,7 @@ def test_connects_again_when_discord_is_closed():
 
     def closed(**fields):
         raise PipeClosed
+
     first.update = closed
     presence.show(Activity(details="Watching a video"))
     presence.sync()

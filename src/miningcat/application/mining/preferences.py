@@ -3,9 +3,9 @@ from miningcat.domain.words.forms import READING_SYSTEMS, SCRIPTS
 from miningcat.domain.words.status import WordError
 from miningcat.infrastructure.persistence.settings_store import settings
 
-_SCRIPTS_SETTING = "chinese_scripts"            # {language: traditional, simplified or both}
-_READING_SYSTEMS_SETTING = "reading_systems"    # {"zh": pinyin or zhuyin, "nan": tailo or poj}
-_TAIWAN_READINGS_SETTING = "taiwan_readings"    # True: MiningCat's Taiwan readings win over the dictionaries'
+_SCRIPTS_SETTING = "chinese_scripts"  # {language: traditional, simplified or both}
+_READING_SYSTEMS_SETTING = "reading_systems"  # {"zh": pinyin or zhuyin, "nan": tailo or poj}
+_TAIWAN_READINGS_SETTING = "taiwan_readings"  # True: MiningCat's Taiwan readings win over the dictionaries'
 
 
 def taiwan_readings() -> bool:

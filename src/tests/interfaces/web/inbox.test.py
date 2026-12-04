@@ -21,10 +21,24 @@ def receive(client, **values):
 
 
 def test_a_word_waits_in_the_inbox_until_it_is_removed(client):
-    res = receive(client, word="  猫 ", sentence="吾輩は猫である。", language="ja_JP", book="吾輩は猫である", location="12 / 300", sent=1_700_000_000)
+    res = receive(
+        client,
+        word="  猫 ",
+        sentence="吾輩は猫である。",
+        language="ja_JP",
+        book="吾輩は猫である",
+        location="12 / 300",
+        sent=1_700_000_000,
+    )
     item = res.get_json()["item"]
-    assert (item["language"], item["word"], item["sentence"], item["book"], item["location"], item["sent"]) \
-        == ("ja", "猫", "吾輩は猫である。", "吾輩は猫である", "12 / 300", 1_700_000_000)
+    assert (item["language"], item["word"], item["sentence"], item["book"], item["location"], item["sent"]) == (
+        "ja",
+        "猫",
+        "吾輩は猫である。",
+        "吾輩は猫である",
+        "12 / 300",
+        1_700_000_000,
+    )
     data = client.get("/api/inbox?language=ja").get_json()
     assert [i["id"] for i in data["items"]] == [item["id"]]
     assert data["counts"] == {"ja": 1}
@@ -74,7 +88,9 @@ def test_the_page_needs_a_language(client):
 
 
 def test_the_e_reader_can_send_the_text_around_the_word(client):
-    item = receive(client, word="猫", before="前の文だ。吾輩は", after="である。次の文。", language="ja").get_json()["item"]
+    item = receive(client, word="猫", before="前の文だ。吾輩は", after="である。次の文。", language="ja").get_json()[
+        "item"
+    ]
     assert item["sentence"] == "吾輩は猫である。"
 
 
@@ -83,7 +99,9 @@ def test_a_book_s_language_without_a_dictionary_is_taken_for_a_wrong_one(client,
     dictionary of the book's language."""
     import json
     import zipfile
+
     from miningcat.application.mining import dictionaries
+
     study_language.set_current("zh")
     assert receive(client, word="說話", sentence="他說話。", language="en").get_json()["item"]["language"] == "zh"
     path = tmp_path / "ja.zip"

@@ -1,4 +1,5 @@
 """Reading SRT subtitles."""
+
 import re
 from dataclasses import dataclass
 
@@ -21,12 +22,11 @@ def parse_srt(text: str) -> list[Cue]:
             m = _TIMESTAMP.search(line)
             if m:
                 h1, m1, s1, ms1, h2, m2, s2, ms2 = (int(v) for v in m.groups())
-                cue_text = " ".join(l.strip() for l in lines[i + 1:] if l.strip())
+                cue_text = " ".join(l.strip() for l in lines[i + 1 :] if l.strip())
                 cue_text = re.sub(r"<[^>]+>", "", cue_text)
                 cues.append(Cue(h1 * 3600 + m1 * 60 + s1 + ms1 / 1000, h2 * 3600 + m2 * 60 + s2 + ms2 / 1000, cue_text))
                 break
     return cues
-
 
 
 _SRT_TIMESTAMP_LINE = re.compile(r"^\d{2}:\d{2}:\d{2},\d{3}\s*-->\s*\d{2}:\d{2}:\d{2},\d{3}$")
@@ -73,7 +73,7 @@ def srt_lines(text: str) -> list[str]:
     for lines in _text_lines(text):
         i = _timestamp_index(lines)
         if i is not None:
-            found += [inner for _, inner, _ in map(_split_line, lines[i + 1:]) if inner]
+            found += [inner for _, inner, _ in map(_split_line, lines[i + 1 :]) if inner]
     return list(dict.fromkeys(found))
 
 

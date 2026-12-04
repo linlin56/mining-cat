@@ -53,17 +53,27 @@ def test_a_folder_needs_a_name(client):
 def test_move_items_in_and_out_of_a_folder(client):
     comic_id = import_image(client, "red")
     folder_id = client.post("/reader/api/folders", json={"name": "Signs"}, headers=HEADERS).json["folder"]["id"]
-    client.post("/reader/api/folders/move", json={"items": [{"kind": "comic", "id": comic_id}], "folder": folder_id}, headers=HEADERS)
+    client.post(
+        "/reader/api/folders/move",
+        json={"items": [{"kind": "comic", "id": comic_id}], "folder": folder_id},
+        headers=HEADERS,
+    )
     assert client.get("/reader/api/folders").json["items"] == {f"comic:{comic_id}": folder_id}
 
-    client.post("/reader/api/folders/move", json={"items": [{"kind": "comic", "id": comic_id}], "folder": None}, headers=HEADERS)
+    client.post(
+        "/reader/api/folders/move", json={"items": [{"kind": "comic", "id": comic_id}], "folder": None}, headers=HEADERS
+    )
     assert client.get("/reader/api/folders").json["items"] == {}
 
 
 def test_deleting_a_folder_keeps_what_it_held(client):
     comic_id = import_image(client, "red")
     folder_id = client.post("/reader/api/folders", json={"name": "Signs"}, headers=HEADERS).json["folder"]["id"]
-    client.post("/reader/api/folders/move", json={"items": [{"kind": "comic", "id": comic_id}], "folder": folder_id}, headers=HEADERS)
+    client.post(
+        "/reader/api/folders/move",
+        json={"items": [{"kind": "comic", "id": comic_id}], "folder": folder_id},
+        headers=HEADERS,
+    )
     client.post(f"/reader/api/folders/{folder_id}/delete", json={}, headers=HEADERS)
     assert client.get("/reader/api/folders").json["items"] == {}
     assert [c["id"] for c in client.get("/reader/api/comics").json["comics"]] == [comic_id]
@@ -78,10 +88,18 @@ def test_a_deleted_comic_leaves_its_folder(client):
 
 
 def test_unknown_folders_and_items_are_refused(client):
-    res = client.post("/reader/api/folders/move", json={"items": [{"kind": "comic", "id": "0" * 16}], "folder": "nope"}, headers=HEADERS)
+    res = client.post(
+        "/reader/api/folders/move",
+        json={"items": [{"kind": "comic", "id": "0" * 16}], "folder": "nope"},
+        headers=HEADERS,
+    )
     assert res.status_code == 400
     folder_id = folders.create_folder("Signs")["id"]
-    res = client.post("/reader/api/folders/move", json={"items": [{"kind": "video", "id": "../../x"}], "folder": folder_id}, headers=HEADERS)
+    res = client.post(
+        "/reader/api/folders/move",
+        json={"items": [{"kind": "video", "id": "../../x"}], "folder": folder_id},
+        headers=HEADERS,
+    )
     assert res.status_code == 400
 
 
@@ -95,13 +113,18 @@ def test_folders_belong_to_the_language_studied(client):
 
 # ---------------------------------------------------------------- folders in folders
 
+
 def test_folders_go_into_folders(client):
     manga = folders.create_folder("Manga", "ja")["id"]
     res = client.post("/reader/api/folders", json={"name": "One Piece", "parent": manga}, headers=HEADERS)
     one_piece = res.json["folder"]["id"]
     assert client.get("/reader/api/folders").json["folders"][one_piece]["parent"] == manga
     # out of Manga, into the library
-    client.post("/reader/api/folders/move", json={"items": [{"kind": "folder", "id": one_piece}], "folder": None}, headers=HEADERS)
+    client.post(
+        "/reader/api/folders/move",
+        json={"items": [{"kind": "folder", "id": one_piece}], "folder": None},
+        headers=HEADERS,
+    )
     assert client.get("/reader/api/folders").json["folders"][one_piece]["parent"] is None
 
 
@@ -110,7 +133,9 @@ def test_a_folder_never_goes_into_itself_or_its_folders(client):
     b = folders.create_folder("B", "ja", parent=a)["id"]
     c = folders.create_folder("C", "ja", parent=b)["id"]
     for target in (a, c):
-        res = client.post("/reader/api/folders/move", json={"items": [{"kind": "folder", "id": a}], "folder": target}, headers=HEADERS)
+        res = client.post(
+            "/reader/api/folders/move", json={"items": [{"kind": "folder", "id": a}], "folder": target}, headers=HEADERS
+        )
         assert res.status_code == 400
     assert folders.list_folders("ja")["folders"][a]["parent"] is None
 
@@ -133,6 +158,7 @@ def test_a_folder_of_another_language_is_never_a_parent_shown(client):
 
 
 # ---------------------------------------------------------------- albums
+
 
 def test_a_picture_dropped_on_a_picture_makes_an_album(client):
     first, second, third = import_image(client, "red"), import_image(client, "green"), import_image(client, "blue")
@@ -157,21 +183,32 @@ def test_a_picture_dropped_on_a_picture_makes_an_album(client):
 
 def test_only_pictures_go_into_albums(client, tmp_path):
     import zipfile
+
     picture = import_image(client, "red")
     archive = io.BytesIO()
     with zipfile.ZipFile(archive, "w") as zf:
         zf.writestr("1.png", image_bytes("green"))
         zf.writestr("2.png", image_bytes("blue"))
-    comic = client.post("/reader/api/comics?name=vol1.cbz", data=archive.getvalue(), headers=HEADERS).json["comic"]["id"]
-    assert client.post(f"/reader/api/comics/{comic}/append", json={"image": picture}, headers=HEADERS).status_code == 400
-    assert client.post(f"/reader/api/comics/{picture}/append", json={"image": comic}, headers=HEADERS).status_code == 400
-    assert client.post(f"/reader/api/comics/{picture}/append", json={"image": picture}, headers=HEADERS).status_code == 400
+    comic = client.post("/reader/api/comics?name=vol1.cbz", data=archive.getvalue(), headers=HEADERS).json["comic"][
+        "id"
+    ]
+    assert (
+        client.post(f"/reader/api/comics/{comic}/append", json={"image": picture}, headers=HEADERS).status_code == 400
+    )
+    assert (
+        client.post(f"/reader/api/comics/{picture}/append", json={"image": comic}, headers=HEADERS).status_code == 400
+    )
+    assert (
+        client.post(f"/reader/api/comics/{picture}/append", json={"image": picture}, headers=HEADERS).status_code == 400
+    )
     assert len(client.get("/reader/api/comics").json["comics"]) == 2
 
 
 def test_importing_the_first_picture_of_an_album_again_gives_the_picture(client):
     first, second = import_image(client, "red"), import_image(client, "green")
-    album_id = client.post(f"/reader/api/comics/{first}/append", json={"image": second}, headers=HEADERS).json["comic"]["id"]
+    album_id = client.post(f"/reader/api/comics/{first}/append", json={"image": second}, headers=HEADERS).json["comic"][
+        "id"
+    ]
     res = client.post("/reader/api/comics?name=page.png", data=image_bytes("red"), headers=HEADERS).json["comic"]
     assert res["id"] == first and res["new"] and res["image"]
     assert sorted(c["pages"] for c in client.get("/reader/api/comics").json["comics"]) == [1, 2]
@@ -183,7 +220,9 @@ def test_importing_the_first_picture_of_an_album_again_gives_the_picture(client)
 def test_an_album_reads_its_progress_out_of_its_new_number_of_pages(client):
     first, second = import_image(client, "red"), import_image(client, "green")
     assert client.post(f"/reader/api/comics/{first}/progress", json={"page": 1}, headers=HEADERS).json["percent"] == 100
-    album_id = client.post(f"/reader/api/comics/{first}/append", json={"image": second}, headers=HEADERS).json["comic"]["id"]
+    album_id = client.post(f"/reader/api/comics/{first}/append", json={"image": second}, headers=HEADERS).json["comic"][
+        "id"
+    ]
     assert client.get(f"/reader/api/comics/{album_id}").json["progress"]["percent"] == 50
     assert client.get("/reader/api/comics").json["comics"][0]["percent"] == 50
 
@@ -192,8 +231,11 @@ def test_a_folder_of_pictures_makes_an_album_named_after_it(client):
     first, second, third = import_image(client, "red"), import_image(client, "green"), import_image(client, "blue")
     folder_id = folders.create_folder("Chapter 1", "ja")["id"]
     folders.move([{"kind": "comic", "id": first}, {"kind": "comic", "id": third}], folder_id)
-    res = client.post("/reader/api/comics/album", json={"images": [first, second, second, third], "title": " Chapter 1 "},
-                      headers=HEADERS)
+    res = client.post(
+        "/reader/api/comics/album",
+        json={"images": [first, second, second, third], "title": " Chapter 1 "},
+        headers=HEADERS,
+    )
     album = res.json["comic"]
     assert album["album"] and album["title"] == "Chapter 1" and len(album["pages"]) == 3
     assert [(c["id"], c["pages"]) for c in client.get("/reader/api/comics").json["comics"]] == [(album["id"], 3)]
@@ -218,6 +260,7 @@ def test_a_folder_without_an_id_is_refused(client):
 
 def test_deleting_what_is_in_no_folder_leaves_the_folders_alone(client):
     from miningcat.config.paths import paths
+
     comic_id = import_image(client, "red")
     client.post(f"/reader/api/comics/{comic_id}/delete", json={}, headers=HEADERS)
     assert not paths.reader_folders.exists()

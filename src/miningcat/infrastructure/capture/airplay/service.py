@@ -10,6 +10,7 @@ for the screen and the sound on 127.0.0.1 (see backend.py):
                                 the time of its first sample (the clock is the system's, shared by MiningCat's processes)
 
 It stops when its standard input closes: the process that started it ended (see backend.ensure_service())."""
+
 import asyncio
 import sys
 import threading
@@ -46,9 +47,15 @@ def api(receiver: Receiver, ring: AudioRing) -> web.Application:
     async def status(_request):
         video = receiver.video
         frame = video.frame if video else None
-        return web.json_response({"device": receiver.device, "frames": video.frames if video else 0,
-                                  "idle": receiver.mirroring is not None and receiver.mirroring.idle,
-                                  "width": frame.width if frame else 0, "height": frame.height if frame else 0})
+        return web.json_response(
+            {
+                "device": receiver.device,
+                "frames": video.frames if video else 0,
+                "idle": receiver.mirroring is not None and receiver.mirroring.idle,
+                "width": frame.width if frame else 0,
+                "height": frame.height if frame else 0,
+            }
+        )
 
     def is_converted(video) -> bool:
         return converted["video"] is video and converted["frames"] == video.frames
@@ -75,20 +82,31 @@ def api(receiver: Receiver, ring: AudioRing) -> web.Application:
             if not is_converted(video):
                 image, frames = video.frame, video.frames
                 rgb = await asyncio.to_thread(image.to_ndarray, format="rgb24")
-                converted.update(video=video, frames=frames, number=converted["number"] + 1, body=rgb.tobytes(),
-                                 size=(rgb.shape[1], rgb.shape[0]))
+                converted.update(
+                    video=video,
+                    frames=frames,
+                    number=converted["number"] + 1,
+                    body=rgb.tobytes(),
+                    size=(rgb.shape[1], rgb.shape[0]),
+                )
             (width, height), number, body = converted["size"], converted["number"], converted["body"]
-        return web.Response(body=body, content_type="application/octet-stream",
-                            headers={"X-Width": str(width), "X-Height": str(height), "X-Frame": str(number)})
+        return web.Response(
+            body=body,
+            content_type="application/octet-stream",
+            headers={"X-Width": str(width), "X-Height": str(height), "X-Frame": str(number)},
+        )
 
     async def audio(request):
         try:
             start, end = float(request.query["start"]), float(request.query["end"])
-        except (KeyError, ValueError):
+        except KeyError, ValueError:
             return web.json_response({"error": "start and end are needed."}, status=400)
         first, samples = ring.read(start, end)
-        return web.Response(body=samples.astype("<f4").tobytes(), content_type="application/octet-stream",
-                            headers={"X-Start": repr(first), "X-Rate": str(ring.rate)})
+        return web.Response(
+            body=samples.astype("<f4").tobytes(),
+            content_type="application/octet-stream",
+            headers={"X-Start": repr(first), "X-Rate": str(ring.rate)},
+        )
 
     app.router.add_get("/status", status)
     app.router.add_get("/frame", frame)
@@ -108,8 +126,14 @@ async def serve() -> None:
     def on_volume(gain: float) -> None:
         player.gain = gain
 
-    receiver = Receiver(Identity.load(paths.airplay_identity), NAME, on_audio=on_audio, on_volume=on_volume, log=log,
-                        ports=StreamPorts.after(RECEIVER_PORT))
+    receiver = Receiver(
+        Identity.load(paths.airplay_identity),
+        NAME,
+        on_audio=on_audio,
+        on_volume=on_volume,
+        log=log,
+        ports=StreamPorts.after(RECEIVER_PORT),
+    )
     try:
         port = await receiver.start(RECEIVER_PORT)
     except OSError:

@@ -1,4 +1,5 @@
 """Pictures of comics, with Pillow."""
+
 import shutil
 from pathlib import Path
 
@@ -19,7 +20,7 @@ def add_page(source: Path, target: Path, number: int) -> dict | None:
                 name = f"{number:04d}.png"
                 img.convert("RGB").save(target / name)
                 return {"file": name, "width": width, "height": height}
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except OSError, ValueError, Image.DecompressionBombError:
         return None
     name = f"{number:04d}.{'jpg' if ext == 'jpeg' else ext}"
     shutil.move(source, target / name)

@@ -8,6 +8,7 @@ def device() -> str:
     """The device Whisper runs on: the GPU when PyTorch has CUDA."""
     try:
         import torch
+
         return "cuda" if torch.cuda.is_available() else "cpu"
     except ImportError:
         return "cpu"
@@ -35,7 +36,7 @@ class Whisper:
         self._model = model
 
     @classmethod
-    def load(cls, model_name: str) -> "Whisper":
+    def load(cls, model_name: str) -> Whisper:
         import stable_whisper
 
         return cls(stable_whisper.load_model(model_name, device=device()))
@@ -45,7 +46,7 @@ class Whisper:
         from whisper.tokenizer import LANGUAGES
 
         code = lang.profile.whisper_code
-        if code not in tuple(LANGUAGES.keys())[:self._model.num_languages]:
+        if code not in tuple(LANGUAGES.keys())[: self._model.num_languages]:
             raise ValueError(
                 f"This Whisper checkpoint only supports {self._model.num_languages} languages and "
                 f"doesn't include {lang.name} (code '{code}'). Use --model large (large-v3) "

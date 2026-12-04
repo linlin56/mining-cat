@@ -39,6 +39,7 @@ def _run(session, check, auto=False, interval=0.01, language=Language.MANDARIN_T
         app = server.create_app(session, language, auto=auto, interval=interval, hotkey=hotkey, port=7010, audio=audio)
         async with TestClient(TestServer(app)) as client:
             await check(client, app)
+
     asyncio.run(main())
 
 
@@ -91,7 +92,13 @@ def test_capture_ids_and_their_line_audio():
         second = await ws.receive_json()
         assert second["id"] != first["id"]
         # the second capture ends the first one's line: its clip is told, and kept for the tabs opened later
-        assert await ws.receive_json() == {"type": "audio", "id": first["id"], "duration": 20.0, "start": 15.0, "end": 17.0}
+        assert await ws.receive_json() == {
+            "type": "audio",
+            "id": first["id"],
+            "duration": 20.0,
+            "start": 15.0,
+            "end": 17.0,
+        }
         assert app[server.HUB_KEY].history[0]["audio"]["end"] == 17.0
 
         response = await client.post(f"/audio/{second['id']}")
@@ -104,6 +111,7 @@ def test_capture_ids_and_their_line_audio():
         assert (await client.get(f"/audio/{second['id']}.wav")).status == 400
         assert (await client.get(f"/audio/{second['id']}.wav?start=nan&end=1")).status == 400
         await ws.close()
+
     _run(session, check, audio=audio)
 
 
@@ -119,8 +127,15 @@ def test_a_silent_line_is_told_to_the_open_tabs(capsys):
         await ws.receive_json()
         # said like a skipped capture, not kept in the clip's info
         assert await ws.receive_json() == {"type": "silent", "reason": server.SILENT_REASON}
-        assert await ws.receive_json() == {"type": "audio", "id": first["id"], "duration": 20.0, "start": 15.0, "end": 17.0}
+        assert await ws.receive_json() == {
+            "type": "audio",
+            "id": first["id"],
+            "duration": 20.0,
+            "start": 15.0,
+            "end": 17.0,
+        }
         await ws.close()
+
     _run(FakeSession(_result("一"), _result("二")), check, audio=audio)
     assert f"no sound: {server.SILENT_REASON}" in capsys.readouterr().out
 
@@ -132,6 +147,7 @@ def test_without_sound_captures_have_no_audio():
         assert (await ws.receive_json())["audio"] is False
         assert (await client.post("/audio/1")).status == 404
         await ws.close()
+
     _run(FakeSession(_result()), check)
 
 
@@ -150,6 +166,7 @@ def test_index_injects_language_and_auto_mode():
         assert '<html lang="ja-JP">' in html
         assert "const AUTO    = false;" in html
         assert "{{" not in html
+
     _run(FakeSession(), check, language=Language.JAPANESE)
 
 
@@ -161,18 +178,23 @@ def test_page_links_its_stylesheet_which_is_served():
         assert response.status == 200
         assert response.content_type == "text/css"
         assert ".line" in await response.text()
+
     _run(FakeSession(), check)
 
 
 def test_page_gets_bootstrap_from_the_web_gui():
     async def check(client, _app):
         html = await (await client.get("/")).text()
-        for path in ("/static/vendor/bootstrap/bootstrap.min.css", "/static/vendor/bootstrap-icons/bootstrap-icons.min.css",
-                     "/static/theme.css"):
+        for path in (
+            "/static/vendor/bootstrap/bootstrap.min.css",
+            "/static/vendor/bootstrap-icons/bootstrap-icons.min.css",
+            "/static/theme.css",
+        ):
             assert f'href="{path}"' in html
             response = await client.get(path)
             assert response.status == 200
             assert response.content_type == "text/css"
+
     _run(FakeSession(), check)
 
 
@@ -187,6 +209,7 @@ def test_manual_capture_broadcasts_to_websocket_and_keeps_history():
         assert message["text"] == "你好"
         assert app[server.HUB_KEY].history == [message]
         await ws.close()
+
     _run(session, check)
     assert session.forced == [True]
 
@@ -200,6 +223,7 @@ def test_manual_capture_reports_skipped_reason():
         assert await ws.receive_json() == {"type": "skipped", "reason": "no text detected"}
         assert app[server.HUB_KEY].history == []  # not replayed to the tabs opened later
         await ws.close()
+
     _run(FakeSession((None, "no text detected")), check)
 
 
@@ -208,6 +232,7 @@ def test_manual_capture_error_returns_500():
         response = await client.post("/capture")
         assert response.status == 500
         assert await response.json() == {"error": "window gone"}
+
     _run(FakeSession(CaptureError("window gone")), check)
 
 
@@ -217,6 +242,7 @@ def test_a_failed_capture_is_told_to_the_open_tabs():
         await client.post("/capture")
         assert await ws.receive_json() == {"type": "failed", "reason": "window gone"}
         await ws.close()
+
     _run(FakeSession(CaptureError("window gone")), check)
 
 
@@ -227,6 +253,7 @@ def test_websocket_replays_recent_history():
         replayed = [await ws.receive_json() for _ in range(20)]
         assert [m["text"] for m in replayed] == [str(i) for i in range(10, 30)]
         await ws.close()
+
     _run(FakeSession(), check)
 
 
@@ -241,6 +268,7 @@ def test_clear_empties_history_notifies_tabs_and_forgets_last_text():
         assert await ws.receive_json() == {"type": "clear"}
         assert app[server.HUB_KEY].history == []
         await ws.close()
+
     _run(session, check)
     assert session.forgot == 1
 
@@ -251,6 +279,7 @@ def test_hub_history_is_bounded():
     async def main():
         for i in range(server._HISTORY_MAX + 5):
             await hub.broadcast({"i": i})
+
     asyncio.run(main())
     assert len(hub.history) == server._HISTORY_MAX
     assert hub.history[0] == {"i": 5}
@@ -293,6 +322,7 @@ def test_run_opens_browser_on_startup():
             await app.on_startup[0](app)
             await asyncio.sleep(0.6)
         open_browser.assert_called_once_with("http://127.0.0.1:7001/")
+
     asyncio.run(startup())
 
 
@@ -327,6 +357,7 @@ def test_page_mentions_the_capture_key():
     async def check(client, _app):
         html = await (await client.get("/")).text()
         assert 'const HOTKEY  = "F9";' in html
+
     _run(FakeSession(), check, hotkey=FakeHotkey())
 
 
@@ -382,4 +413,5 @@ def test_a_live_line_told_again_replaces_its_beginning():
         await hub.broadcast({"type": "capture", "id": "x-1", "text": "好"})
         await hub.broadcast({"type": "capture", "id": "live-1", "live": True, "text": "我想去"})
         assert [p["text"] for p in hub.history] == ["我想去", "好"]
+
     asyncio.run(main())

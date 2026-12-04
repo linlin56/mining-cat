@@ -33,8 +33,9 @@ class LexiconCache:
             if cached is not None and cached.signature == signature:
                 return cached
             with database.session() as conn:
-                lex = build_lexicon(language, signature, DictionaryQueries(conn).headwords(language),
-                                    transformer_for(language))
+                lex = build_lexicon(
+                    language, signature, DictionaryQueries(conn).headwords(language), transformer_for(language)
+                )
             self._lexicons[language] = lex
             return lex
 

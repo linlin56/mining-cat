@@ -56,12 +56,12 @@ class YourOsCapture(CaptureBackend):
     def restore(self, state: dict) -> None: ...
 
     @property
-    def state(self) -> dict: ...          # JSON data for restore()
+    def state(self) -> dict: ...  # JSON data for restore()
 
     @property
-    def window_label(self) -> str: ...    # shown in the GUI
+    def window_label(self) -> str: ...  # shown in the GUI
 
-    def grab_frame(self) -> Image.Image: ...   # RGB image of the window
+    def grab_frame(self) -> Image.Image: ...  # RGB image of the window
     def close(self) -> None: ...
 ```
 
@@ -80,13 +80,15 @@ If the backend needs a Python package, add it to `requirements.txt` with an envi
 Add a `BackendInfo` to `BACKENDS` in `src/miningcat/infrastructure/capture/__init__.py`:
 
 ```python
-BackendInfo(
-    id="your_os",
-    label="Your OS (Tested on ...)",   # shown in the GUI's "Capture" line
-    platforms=("win32",),              # sys.platform values
-    module="miningcat.infrastructure.capture.your_os",
-    class_name="YourOsCapture",
-),
+(
+    BackendInfo(
+        id="your_os",
+        label="Your OS (Tested on ...)",  # shown in the GUI's "Capture" line
+        platforms=("win32",),  # sys.platform values
+        module="miningcat.infrastructure.capture.your_os",
+        class_name="YourOsCapture",
+    ),
+)
 ```
 
 The `id` is saved in `sources/game_ocr.json` with the backend's `state`: never rename an existing one.

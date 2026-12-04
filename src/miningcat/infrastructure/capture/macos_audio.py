@@ -1,5 +1,6 @@
 """The sound of the captured window's app, recorded with ScreenCaptureKit (macOS 13 or later), with the same Screen
 Recording permission as the window capture."""
+
 import queue
 
 import numpy as np
@@ -17,8 +18,8 @@ _sink_class = None
 def _audio_sink_class():
     global _sink_class
     if _sink_class is None:
-        import objc
         import CoreMedia
+        import objc
         import ScreenCaptureKit
         from Foundation import NSObject
 
@@ -57,7 +58,8 @@ class MacOSAudioRecorder(AudioRecorder):
 
         self._SCK = SCK
         content_filter = SCK.SCContentFilter.alloc().initWithDisplay_includingApplications_exceptingWindows_(
-            display, [application], [])
+            display, [application], []
+        )
         config = SCK.SCStreamConfiguration.alloc().init()
         config.setCapturesAudio_(True)
         # "The current process" is the app MiningCat was launched from (Terminal, VS Code...): a game launched from the
@@ -73,9 +75,12 @@ class MacOSAudioRecorder(AudioRecorder):
         self._stream = SCK.SCStream.alloc().initWithFilter_configuration_delegate_(content_filter, config, None)
         self._queue = dispatch.dispatch_queue_create(b"miningcat.capture.audio", None)
         added, error = self._stream.addStreamOutput_type_sampleHandlerQueue_error_(
-            self._sink, SCK.SCStreamOutputTypeAudio, self._queue, None)
+            self._sink, SCK.SCStreamOutputTypeAudio, self._queue, None
+        )
         if not added:
-            raise CaptureError(f"Couldn't record the window's sound: {error.localizedDescription() if error else 'unknown error'}")
+            raise CaptureError(
+                f"Couldn't record the window's sound: {error.localizedDescription() if error else 'unknown error'}"
+            )
         self._started = False
 
     def start(self) -> None:

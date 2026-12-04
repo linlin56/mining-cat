@@ -9,8 +9,9 @@ from miningcat.infrastructure.ocr import engine
 
 
 def _fake_line(text, width=0.8, center_y=0.5, center_x=0.5, height=0.05):
-    return SimpleNamespace(text=text, bounding_box=SimpleNamespace(width=width, center_y=center_y, center_x=center_x,
-                                                                   height=height))
+    return SimpleNamespace(
+        text=text, bounding_box=SimpleNamespace(width=width, center_y=center_y, center_x=center_x, height=height)
+    )
 
 
 def _fake_ocr_result(*lines):
@@ -22,10 +23,12 @@ def _fake_ocr_result(*lines):
 
 # _flatten_text
 def test_flatten_text_joins_lines_across_paragraphs():
-    result = SimpleNamespace(paragraphs=[
-        SimpleNamespace(lines=[_fake_line("line one", center_y=0.4), _fake_line("line two", center_y=0.6)]),
-        SimpleNamespace(lines=[_fake_line("line three", center_y=0.8)]),
-    ])
+    result = SimpleNamespace(
+        paragraphs=[
+            SimpleNamespace(lines=[_fake_line("line one", center_y=0.4), _fake_line("line two", center_y=0.6)]),
+            SimpleNamespace(lines=[_fake_line("line three", center_y=0.8)]),
+        ]
+    )
     assert engine._flatten_text(result) == "line one\nline two\nline three"
 
 
@@ -61,8 +64,9 @@ def test_flatten_text_joins_the_pieces_of_a_row():
 
 
 def test_flatten_text_keeps_vertical_columns_apart():
-    result = _fake_ocr_result(_fake_line("右", width=0.05, height=0.6, center_x=0.8),
-                              _fake_line("左", width=0.05, height=0.6, center_x=0.2))
+    result = _fake_ocr_result(
+        _fake_line("右", width=0.05, height=0.6, center_x=0.8), _fake_line("左", width=0.05, height=0.6, center_x=0.2)
+    )
     assert sorted(engine._flatten_text(result, drop_narrow_lines=False).split("\n")) == ["右", "左"]
 
 
@@ -81,10 +85,12 @@ def test_build_impl_uses_apple_vision_on_darwin():
     mock_apple_vision_cls = MagicMock(return_value=MagicMock(available=True))
     fake_module = MagicMock(AppleVision=mock_apple_vision_cls)
 
-    with patch.object(engine.sys, "platform", "darwin"), \
-         patch.object(engine, "engine_installed", _installed("avision", "screenai", "easyocr")), \
-         patch.object(engine, "_ensure_owocr_objc_global"), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "darwin"),
+        patch.object(engine, "engine_installed", _installed("avision", "screenai", "easyocr")),
+        patch.object(engine, "_ensure_owocr_objc_global"),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("fr-FR", "fr")
 
     mock_apple_vision_cls.assert_called_once_with(language="fr-FR", config={"language_correction": True})
@@ -96,10 +102,12 @@ def test_build_impl_falls_back_to_the_next_engine_when_apple_vision_unavailable(
     mock_easyocr_cls = MagicMock(return_value=MagicMock(available=True))
     fake_module = MagicMock(AppleVision=mock_apple_vision_cls, EasyOCR=mock_easyocr_cls)
 
-    with patch.object(engine.sys, "platform", "darwin"), \
-         patch.object(engine, "engine_installed", _installed("avision", "easyocr")), \
-         patch.object(engine, "_ensure_owocr_objc_global"), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "darwin"),
+        patch.object(engine, "engine_installed", _installed("avision", "easyocr")),
+        patch.object(engine, "_ensure_owocr_objc_global"),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("fr-FR", "fr")
 
     mock_easyocr_cls.assert_called_once_with(config={}, language="fr")
@@ -108,9 +116,11 @@ def test_build_impl_falls_back_to_the_next_engine_when_apple_vision_unavailable(
 
 def test_build_impl_prefers_what_windows_has():
     fake_module = MagicMock()
-    with patch.object(engine.sys, "platform", "win32"), \
-         patch.object(engine, "engine_installed", _installed("oneocr", "screenai", "winrtocr", "easyocr")), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "win32"),
+        patch.object(engine, "engine_installed", _installed("oneocr", "screenai", "winrtocr", "easyocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("zh-Hant", "ch_tra")
 
     assert impl is fake_module.OneOCR.return_value
@@ -121,10 +131,12 @@ def test_build_impl_gives_windows_ocr_its_language_tag():
     fake_module = MagicMock()
     fake_module.OneOCR.return_value = MagicMock(available=False)
     fake_module.ChromeScreenAI.return_value = MagicMock(available=False)
-    with patch.object(engine.sys, "platform", "win32"), \
-         patch.object(engine, "engine_installed", _installed("oneocr", "screenai", "winrtocr")), \
-         patch.object(engine, "_winrt_languages", lambda: ["en-US", "zh-Hant-TW"]), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "win32"),
+        patch.object(engine, "engine_installed", _installed("oneocr", "screenai", "winrtocr")),
+        patch.object(engine, "_winrt_languages", lambda: ["en-US", "zh-Hant-TW"]),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("zh-Hant", "ch_tra")
 
     fake_module.WinRTOCR.assert_called_once_with(config={}, language="zh-Hant-TW")
@@ -133,10 +145,12 @@ def test_build_impl_gives_windows_ocr_its_language_tag():
 
 def test_windows_ocr_without_the_language_pack_gives_way():
     fake_module = MagicMock()
-    with patch.object(engine.sys, "platform", "win32"), \
-         patch.object(engine, "engine_installed", _installed("winrtocr", "rapidocr")), \
-         patch.object(engine, "_winrt_languages", lambda: ["en-US", "fr-FR"]), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "win32"),
+        patch.object(engine, "engine_installed", _installed("winrtocr", "rapidocr")),
+        patch.object(engine, "_winrt_languages", lambda: ["en-US", "fr-FR"]),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("zh-Hant", "ch_tra")
 
     fake_module.WinRTOCR.assert_not_called()
@@ -156,9 +170,11 @@ def test_build_impl_skips_engines_not_installed_on_linux():
     mock_easyocr_cls = MagicMock(return_value=MagicMock(available=True))
     fake_module = MagicMock(EasyOCR=mock_easyocr_cls)
 
-    with patch.object(engine.sys, "platform", "linux"), \
-         patch.object(engine, "engine_installed", _installed("easyocr")), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "linux"),
+        patch.object(engine, "engine_installed", _installed("easyocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("en-US", "en")
 
     mock_easyocr_cls.assert_called_once_with(config={}, language="en")
@@ -168,17 +184,21 @@ def test_build_impl_skips_engines_not_installed_on_linux():
 
 def test_build_impl_reads_chinese_with_rapidocrs_chinese_model():
     fake_module = MagicMock()
-    with patch.object(engine.sys, "platform", "linux"), \
-         patch.object(engine, "engine_installed", _installed("rapidocr")), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "linux"),
+        patch.object(engine, "engine_installed", _installed("rapidocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         engine._build_impl("zh-Hans", "ch_sim")
 
     fake_module.RapidOCR.assert_called_once_with(config={}, language="zh")
 
 
 def test_meikiocr_is_only_tried_for_japanese():
-    assert "meikiocr" in engine._chain(engine.AUTO, vertical=False, latin=False, japanese=True) or \
-        engine._system() != "linux"
+    assert (
+        "meikiocr" in engine._chain(engine.AUTO, vertical=False, latin=False, japanese=True)
+        or engine._system() != "linux"
+    )
     assert "meikiocr" not in engine._chain(engine.AUTO, vertical=False, latin=False, japanese=False)
 
 
@@ -194,9 +214,11 @@ def test_online_engines_are_used_when_chosen_but_never_automatically():
 def test_a_chosen_engine_that_cant_run_gives_way_to_the_automatic_choice():
     fake_module = MagicMock()
     fake_module.GoogleVision.return_value = MagicMock(available=False)
-    with patch.object(engine.sys, "platform", "linux"), \
-         patch.object(engine, "engine_installed", _installed("gvision", "rapidocr")), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "linux"),
+        patch.object(engine, "engine_installed", _installed("gvision", "rapidocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         impl = engine._build_impl("ja-JP", "ja", preferred="gvision")
 
     assert impl is fake_module.RapidOCR.return_value
@@ -206,9 +228,11 @@ def test_build_impl_raises_when_no_engine_available():
     mock_easyocr_cls = MagicMock(return_value=MagicMock(available=False))
     fake_module = MagicMock(EasyOCR=mock_easyocr_cls)
 
-    with patch.object(engine.sys, "platform", "linux"), \
-         patch.object(engine, "engine_installed", _installed("easyocr")), \
-         patch.dict("sys.modules", {"owocr.ocr": fake_module}):
+    with (
+        patch.object(engine.sys, "platform", "linux"),
+        patch.object(engine, "engine_installed", _installed("easyocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
         with pytest.raises(RuntimeError, match="Settings › Components"):
             engine._build_impl("en-US", "en")
 
@@ -250,6 +274,7 @@ def test_read_text_returns_empty_string_on_failure():
 
 def test_read_text_passes_pil_images_through():
     from PIL import Image
+
     image = Image.new("RGB", (10, 10))
     fake_impl = MagicMock(return_value=(True, _fake_ocr_result("in memory")))
 
@@ -262,8 +287,10 @@ def test_read_text_passes_pil_images_through():
 
 def test_read_text_can_keep_narrow_lines():
     # A game dialog box: the short last line must not be dropped like a hardsubs credit.
-    result = _fake_ocr_result(_fake_line("a long first line of dialogue", width=0.8, center_y=0.3),
-                              _fake_line("short.", width=0.1, center_y=0.6))
+    result = _fake_ocr_result(
+        _fake_line("a long first line of dialogue", width=0.8, center_y=0.3),
+        _fake_line("short.", width=0.1, center_y=0.6),
+    )
     fake_impl = MagicMock(return_value=(True, result))
 
     with patch.object(engine, "_build_impl", return_value=fake_impl):
@@ -274,15 +301,30 @@ def test_read_text_can_keep_narrow_lines():
 
 # OcrEngine - Latin lines of Taigi
 def _boxed_line(text, left, top, width, height):
-    box = SimpleNamespace(left=left, top=top, width=width, height=height, center_y=top + height / 2,
-                          center_x=left + width / 2)
+    box = SimpleNamespace(
+        left=left, top=top, width=width, height=height, center_y=top + height / 2, center_x=left + width / 2
+    )
     return SimpleNamespace(text=text, bounding_box=box)
 
 
 def test_taigi_latin_lines_are_read_again_by_a_latin_model_and_repaired():
     from PIL import Image
-    cjk = MagicMock(return_value=(True, SimpleNamespace(paragraphs=[SimpleNamespace(lines=[
-        _boxed_line("我欲食飯", 0.3, 0.1, 0.4, 0.3), _boxed_line("Gua beh tsiah-png", 0.2, 0.6, 0.6, 0.3)])])))
+
+    cjk = MagicMock(
+        return_value=(
+            True,
+            SimpleNamespace(
+                paragraphs=[
+                    SimpleNamespace(
+                        lines=[
+                            _boxed_line("我欲食飯", 0.3, 0.1, 0.4, 0.3),
+                            _boxed_line("Gua beh tsiah-png", 0.2, 0.6, 0.6, 0.3),
+                        ]
+                    )
+                ]
+            ),
+        )
+    )
     latin = MagicMock(return_value=(True, _fake_ocr_result("Guá beh tsiàh-pñg")))
 
     with patch.object(engine, "_build_impl", side_effect=[cjk, latin]) as build:

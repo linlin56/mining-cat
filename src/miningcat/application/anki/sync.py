@@ -7,8 +7,8 @@ from miningcat.application.anki.cards import send_pending
 from miningcat.application.anki.config import anki, get_config
 from miningcat.application.anki.reviews import CARDS_PER_REQUEST, card_notes
 from miningcat.application.mining import words
-from miningcat.domain.cards.field_text import plain_field_text
 from miningcat.domain.cards.errors import AnkiError
+from miningcat.domain.cards.field_text import plain_field_text
 from miningcat.domain.cards.reviews import anki_day
 from miningcat.domain.text.readings import normalize_reading
 from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
@@ -34,7 +34,7 @@ _lock = threading.Lock()
 def _nid_queries(note_ids: list[int]):
     """Anki searches for the notes (or their cards) of some ids, NOTES_PER_REQUEST ids at a time."""
     for start in range(0, len(note_ids), NOTES_PER_REQUEST):
-        yield "nid:" + ",".join(str(n) for n in note_ids[start:start + NOTES_PER_REQUEST])
+        yield "nid:" + ",".join(str(n) for n in note_ids[start : start + NOTES_PER_REQUEST])
 
 
 class AnkiSync:
@@ -88,7 +88,7 @@ class AnkiSync:
         for source in sources:
             note_ids = self.client.invoke("findNotes", query=f'"deck:{source["deck"]}"')
             for start in range(0, len(note_ids), NOTES_PER_REQUEST):
-                notes = self.client.invoke("notesInfo", notes=note_ids[start:start + NOTES_PER_REQUEST])
+                notes = self.client.invoke("notesInfo", notes=note_ids[start : start + NOTES_PER_REQUEST])
                 intervals = self._intervals([c for n in notes for c in n.get("cards", [])], skip_suspended=True)
                 for note in notes:
                     fields = note.get("fields", {})
@@ -97,7 +97,11 @@ class AnkiSync:
                         if source["field"] in fields:  # emptied in Anki: the note has no word any more
                             self._notes.add((language, note["noteId"]))
                         continue
-                    reading = plain_field_text(fields.get(source["reading_field"], {}).get("value", "")) if source["reading_field"] else ""
+                    reading = (
+                        plain_field_text(fields.get(source["reading_field"], {}).get("value", ""))
+                        if source["reading_field"]
+                        else ""
+                    )
                     updated["notes"] += 1
                     key, interval = (expression, normalize_reading(reading, language)), intervals.get(note["noteId"], 0)
                     if key not in longest or interval > longest[key][1]:
@@ -118,13 +122,16 @@ class AnkiSync:
             intervals.update(self._intervals(self.client.invoke("findCards", query=query), skip_suspended=False))
         for r in rows:
             if r["anki_note_id"] in intervals:
-                self._apply(r["language"], r["expression"], r["reading"], r["anki_note_id"], intervals[r["anki_note_id"]])
+                self._apply(
+                    r["language"], r["expression"], r["reading"], r["anki_note_id"], intervals[r["anki_note_id"]]
+                )
 
     def _apply(self, language: str, expression: str, reading: str, note_id: int, interval: int) -> str:
         """`reading`: normalized (a word's key, or a saved word's)."""
         self._notes.add((language, note_id))
-        return words.apply_anki_state(language, expression, reading, note_id, interval, self.known_interval, self._kept,
-                                      normalized=True)
+        return words.apply_anki_state(
+            language, expression, reading, note_id, interval, self.known_interval, self._kept, normalized=True
+        )
 
     def _forget_edited_notes(self, linked: list[dict]) -> tuple[set[int], int]:
         """Removes the other words of the notes this sync took the word of (of `linked`, the words linked to a note):
@@ -138,7 +145,9 @@ class AnkiSync:
             repository = WordRepository(conn)
             for word in edited:
                 repository.delete(word["id"])
-            left = {language: set(repository.tracked_expressions(language)) for language in {w["language"] for w in edited}}
+            left = {
+                language: set(repository.tracked_expressions(language)) for language in {w["language"] for w in edited}
+            }
         gone = [w for w in edited if w["expression"] not in left[w["language"]]]
         _remember_deleted(gone)
         return {w["id"] for w in edited}, len(gone)
@@ -182,9 +191,21 @@ def _remember_deleted(deleted: list[dict]) -> None:
     waiting = settings.get(DELETED_SETTING, []) or []
     known = {(w["language"], w["expression"], w["reading"]) for w in waiting}
     # their own id: a word's row id is used again once the row is deleted
-    settings.set(DELETED_SETTING, waiting + [
-        {"id": uuid.uuid4().hex, "language": w["language"], "expression": w["expression"], "reading": w["reading"],
-         "status": w["status"]} for w in deleted if (w["language"], w["expression"], w["reading"]) not in known])
+    settings.set(
+        DELETED_SETTING,
+        waiting
+        + [
+            {
+                "id": uuid.uuid4().hex,
+                "language": w["language"],
+                "expression": w["expression"],
+                "reading": w["reading"],
+                "status": w["status"],
+            }
+            for w in deleted
+            if (w["language"], w["expression"], w["reading"]) not in known
+        ],
+    )
 
 
 def sync(send_cards: bool = True) -> dict:
@@ -220,4 +241,6 @@ def settle_deleted_words(language: str, shown_ids: list[str], known_ids: list[st
         for word in deleted_words(language):
             if word["id"] in known:
                 words.set_status(word["language"], word["expression"], word["reading"], "known", normalized=True)
-        settings.set(DELETED_SETTING, [w for w in deleted_words() if w["language"] != language or w["id"] not in answered])
+        settings.set(
+            DELETED_SETTING, [w for w in deleted_words() if w["language"] != language or w["id"] not in answered]
+        )

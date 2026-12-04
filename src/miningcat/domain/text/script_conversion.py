@@ -1,5 +1,6 @@
 """Subtitles and OCR text converted to another script: simplified / traditional Chinese characters (OpenCC), or
 Taigi's writing systems (Hanji, Tâi-lô, POJ)."""
+
 import re
 from itertools import groupby
 
@@ -86,8 +87,10 @@ def convert_chinese(text: str, language: str, target: str) -> str:
     quotes = str.maketrans(_TO_TRADITIONAL_QUOTES if target == "traditional" else _TO_SIMPLIFIED_QUOTES)
     # the lines to convert, a run of them at once (OpenCC's calls cost)
     runs = groupby(text.splitlines(keepends=True), key=lambda line: scripts.script(line) not in kept)
-    return "".join(converter.convert(run) if convert else run
-                   for convert, run in ((convert, "".join(lines)) for convert, lines in runs)).translate(quotes)
+    return "".join(
+        converter.convert(run) if convert else run
+        for convert, run in ((convert, "".join(lines)) for convert, lines in runs)
+    ).translate(quotes)
 
 
 def sample(text: str, size: int = 20_000, pieces: int = 20) -> str:
@@ -95,7 +98,7 @@ def sample(text: str, size: int = 20_000, pieces: int = 20) -> str:
     if len(text) <= size:
         return text
     step, length = len(text) // pieces, size // pieces
-    return "\n".join(text[start:start + length] for start in range(0, step * pieces, step))
+    return "\n".join(text[start : start + length] for start in range(0, step * pieces, step))
 
 
 # Index and timecode lines of an SRT file: Taigi's conversion leaves them as they are.
@@ -106,8 +109,9 @@ def convert_srt(text: str, source_script: str, target_script: str) -> str:
     """The text of an SRT file in another script."""
     if _taigi(source_script, target_script):
         lines = text.split("\n")
-        return "\n".join(line if _SRT_CUE_LINE.match(line) else convert_text(line, source_script, target_script)
-                         for line in lines)
+        return "\n".join(
+            line if _SRT_CUE_LINE.match(line) else convert_text(line, source_script, target_script) for line in lines
+        )
     return convert_text(text, source_script, target_script)
 
 

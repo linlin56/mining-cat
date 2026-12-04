@@ -1,4 +1,5 @@
 """Punctuation that Whisper misplaces at the boundaries of the segments, and text prepared for an alignment."""
+
 import re
 
 from miningcat.domain.languages import Language
@@ -73,7 +74,7 @@ def restore_opening_punct(segs: list[Segment], reference: str, lang: Language) -
             idx = reference.find(key)
         if idx > 0:
             pre = idx - 1
-            while pre >= 0 and reference[pre] in ' \t\n\r':
+            while pre >= 0 and reference[pre] in " \t\n\r":
                 pre -= 1
             if pre >= 0 and reference[pre] in opening_punct:
                 text = reference[pre] + text
@@ -85,6 +86,6 @@ def restore_opening_punct(segs: list[Segment], reference: str, lang: Language) -
 
 # The text of a chapter as the alignment needs it: without vocabulary annotations nor empty lines.
 def prepare_text(raw: str, lang: Language = Language.MANDARIN_TW) -> str:
-    text = re.sub(lang.profile.vocab_annotation_pattern, '', raw)
+    text = re.sub(lang.profile.vocab_annotation_pattern, "", raw)
     lines = [l for l in text.splitlines() if l.strip()]
-    return '\n'.join(lines).strip()
+    return "\n".join(lines).strip()

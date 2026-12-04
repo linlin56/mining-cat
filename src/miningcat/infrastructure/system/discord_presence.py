@@ -3,6 +3,7 @@
 Discord's desktop app is reached through its local socket (pypresence). It may be closed, opened later, or not
 installed at all: a thread keeps trying to connect, and MiningCat works the same without it.
 """
+
 import threading
 import time
 from dataclasses import dataclass
@@ -22,9 +23,9 @@ COALESCE_DELAY = 1.0
 
 @dataclass(frozen=True)
 class Activity:
-    details: str            # first line, e.g. "Reading a book"
-    state: str = ""         # second line, e.g. "Japanese"
-    large_image: str = ""   # the key of an image uploaded in the Discord application's Rich Presence assets
+    details: str  # first line, e.g. "Reading a book"
+    state: str = ""  # second line, e.g. "Japanese"
+    large_image: str = ""  # the key of an image uploaded in the Discord application's Rich Presence assets
     large_text: str = ""
 
 
@@ -94,7 +95,7 @@ class DiscordPresence:
         if self._client is None:
             try:
                 self._client = self._connect()
-            except (PyPresenceException, OSError, RuntimeError):
+            except PyPresenceException, OSError, RuntimeError:
                 return  # Discord isn't running: tried again later
             self._shown = None
         if wanted == self._shown:
@@ -103,10 +104,15 @@ class DiscordPresence:
             if wanted is None:
                 self._client.clear()
             else:
-                self._client.update(details=wanted.details, state=wanted.state or None, start=self._started_at,
-                                    large_image=wanted.large_image or None, large_text=wanted.large_text or None)
+                self._client.update(
+                    details=wanted.details,
+                    state=wanted.state or None,
+                    start=self._started_at,
+                    large_image=wanted.large_image or None,
+                    large_text=wanted.large_text or None,
+                )
             self._shown = wanted
-        except (PyPresenceException, OSError, RuntimeError):
+        except PyPresenceException, OSError, RuntimeError:
             self._disconnect()  # Discord was closed: connected again later
 
     def _disconnect(self) -> None:
@@ -114,5 +120,5 @@ class DiscordPresence:
         if client is not None:
             try:
                 client.close()
-            except (PyPresenceException, OSError, RuntimeError):
+            except PyPresenceException, OSError, RuntimeError:
                 pass

@@ -4,30 +4,32 @@
    furigana: 今日は 日本[にほん]). Mandarin readings with tone numbers are shown in pinyin or zhuyin, and colored by
    tone like Cantonese ones; Taiwanese Hokkien ones (Tâi-lô or POJ) by the tone their marks tell. When the readings
    of a word in characters are as many as its characters, each character gets its own. */
-(function () {
+(() => {
   "use strict";
   const OPTIONS = __OPTIONS__;
 
   const HAN = /[\p{Script=Han}々〆ヶ]/u;
   const NO_SPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー]/u;
   const WORD_END = /[\s\p{P}\p{S}]/u;
-  const INSIDE_WORD = /['’\-‐·]/u;  // l'école, peut-être
-  const BRACKETS = /\[([^\[\]\n]*)\]/g;
+  const INSIDE_WORD = /['’\-‐·]/u; // l'école, peut-être
+  const BRACKETS = /\[([^[\]\n]*)\]/g;
 
   // ------------------------------------------------------------ pinyin (ported from MiningCat's zhuyin.py)
 
-  const ZHUYIN = (function () {
+  const ZHUYIN = (() => {
+    // biome-ignore format: a table, kept dense
     const initials = {
       b: "ㄅ", p: "ㄆ", m: "ㄇ", f: "ㄈ", d: "ㄉ", t: "ㄊ", n: "ㄋ", l: "ㄌ", g: "ㄍ", k: "ㄎ", h: "ㄏ", j: "ㄐ", q: "ㄑ",
       x: "ㄒ", zh: "ㄓ", ch: "ㄔ", sh: "ㄕ", r: "ㄖ", z: "ㄗ", c: "ㄘ", s: "ㄙ",
     };
+    // biome-ignore format: a table, kept dense
     const finals = {
       a: "ㄚ", o: "ㄛ", e: "ㄜ", ai: "ㄞ", ei: "ㄟ", ao: "ㄠ", ou: "ㄡ", an: "ㄢ", en: "ㄣ", ang: "ㄤ", eng: "ㄥ",
       ong: "ㄨㄥ", i: "ㄧ", ia: "ㄧㄚ", ie: "ㄧㄝ", iao: "ㄧㄠ", iu: "ㄧㄡ", ian: "ㄧㄢ", in: "ㄧㄣ", iang: "ㄧㄤ",
       ing: "ㄧㄥ", iong: "ㄩㄥ", u: "ㄨ", ua: "ㄨㄚ", uo: "ㄨㄛ", uai: "ㄨㄞ", ui: "ㄨㄟ", uan: "ㄨㄢ", un: "ㄨㄣ",
       uang: "ㄨㄤ", "ü": "ㄩ", "üe": "ㄩㄝ",
     };
-    const jqxFinals = { u: "ㄩ", ue: "ㄩㄝ", uan: "ㄩㄢ", un: "ㄩㄣ" };  // j, q and x write ü as u
+    const jqxFinals = { u: "ㄩ", ue: "ㄩㄝ", uan: "ㄩㄢ", un: "ㄩㄣ" }; // j, q and x write ü as u
     const combinations = {
       b: "a o ai ei ao an en ang eng i ie iao ian in ing u",
       p: "a o ai ei ao ou an en ang eng i ie iao ian in ing u",
@@ -51,6 +53,7 @@
       c: "a e ai ao ou an en ang eng ong i u uo ui uan un",
       s: "a e ai ao ou an en ang eng ong i u uo ui uan un",
     };
+    // biome-ignore format: a table, kept dense
     const table = new Map(Object.entries({
       a: "ㄚ", o: "ㄛ", e: "ㄜ", "ê": "ㄝ", ai: "ㄞ", ei: "ㄟ", ao: "ㄠ", ou: "ㄡ", an: "ㄢ", en: "ㄣ", ang: "ㄤ",
       eng: "ㄥ", er: "ㄦ", yi: "ㄧ", ya: "ㄧㄚ", yo: "ㄧㄛ", ye: "ㄧㄝ", yai: "ㄧㄞ", yao: "ㄧㄠ", you: "ㄧㄡ", yan: "ㄧㄢ",
@@ -58,7 +61,7 @@
       wan: "ㄨㄢ", wen: "ㄨㄣ", wang: "ㄨㄤ", weng: "ㄨㄥ", yu: "ㄩ", yue: "ㄩㄝ", yuan: "ㄩㄢ", yun: "ㄩㄣ",
       m: "ㄇ", n: "ㄋ", ng: "ㄫ", hm: "ㄏㄇ", hng: "ㄏㄫ",
     }));
-    const syllabic = ["zh", "ch", "sh", "r", "z", "c", "s"];  // zhi, chi, shi, ri, zi, ci, si: the initial alone
+    const syllabic = ["zh", "ch", "sh", "r", "z", "c", "s"]; // zhi, chi, shi, ri, zi, ci, si: the initial alone
     for (const [initial, list] of Object.entries(combinations)) {
       for (const final of list.split(" ")) {
         let zhuyin = initials[initial] + finals[final];
@@ -70,7 +73,7 @@
     return table;
   })();
   const ZHUYIN_TONES = ["", "", "ˊ", "ˇ", "ˋ"];
-  const TONE_MARKS = ["", "̄", "́", "̌", "̀"];  // combining macron, acute, caron, grave
+  const TONE_MARKS = ["", "̄", "́", "̌", "̀"]; // combining macron, acute, caron, grave
 
   function withUmlaut(letters) {
     return letters.replace(/u:|v/g, "ü").replace(/U:|V/g, "Ü");
@@ -86,7 +89,7 @@
     }
     const spelled = ZHUYIN.get(syllable);
     if (!spelled) return null;
-    return (tone === 5 ? "˙" + spelled : spelled + (ZHUYIN_TONES[tone] || "")) + erhua;
+    return (tone === 5 ? `˙${spelled}` : spelled + (ZHUYIN_TONES[tone] || "")) + erhua;
   }
 
   // "zhong", 1 -> "zhōng": the mark on a or e, on the o of ou, else on the last vowel (liú, guǐ).
@@ -99,7 +102,7 @@
     if (at < 0) {
       for (let i = lower.length - 1; i >= 0 && at < 0; i--) if ("iouü".includes(lower[i])) at = i;
     }
-    if (at < 0) at = lower.search(/[mn]/);  // m, ng, hm
+    if (at < 0) at = lower.search(/[mn]/); // m, ng, hm
     if (at < 0) return syllable;
     return (syllable.slice(0, at + 1) + TONE_MARKS[tone] + syllable.slice(at + 1)).normalize("NFC");
   }
@@ -121,9 +124,9 @@
     const tone = Number(match[2]);
     if (language === "zh") {
       const text = OPTIONS.readings.zh === "zhuyin" ? zhuyin(match[1], tone) : markedPinyin(match[1], tone);
-      return { text: text || syllable, tone: "mc-tone" + tone };
+      return { text: text || syllable, tone: `mc-tone${tone}` };
     }
-    return { text: syllable, tone: "mc-tone" + tone };  // Cantonese: jyutping keeps its numbers
+    return { text: syllable, tone: `mc-tone${tone}` }; // Cantonese: jyutping keeps its numbers
   }
 
   // ------------------------------------------------------------ Taiwanese Hokkien
@@ -141,9 +144,9 @@
       const marks = syllable.normalize("NFD");
       const mark = Array.from(marks).find((c) => c in TAIGI_MARKS);
       if (!mark && /̋/.test(marks)) return { text: syllable, tone: "" };
-      const letters = marks.replace(/[^a-z]/gi, "");  // the marks, POJ's o͘ dot and ⁿ off
+      const letters = marks.replace(/[^a-z]/gi, ""); // the marks, POJ's o͘ dot and ⁿ off
       const tone = mark ? TAIGI_MARKS[mark] : /[ptkh]$/i.test(letters) ? 4 : 1;
-      return { text: syllable, tone: letters ? "mc-nan-tone" + tone : "" };
+      return { text: syllable, tone: letters ? `mc-nan-tone${tone}` : "" };
     });
   }
 
@@ -192,13 +195,17 @@
     const { numbered, list } = syllablesOf(reading);
     let language = "";
     if (numbered && (lang === "zh" || lang === "yue")) language = lang;
-    else if (numbered && !lang && inCharacters && list.every((s) => Number(s.slice(-1)) <= 5)) language = "zh";  // another note type's 字[zi4]
+    else if (numbered && !lang && inCharacters && list.every((s) => Number(s.slice(-1)) <= 5)) language = "zh"; // another note type's 字[zi4]
     const syllables = !numbered && lang === "nan" ? taigiSyllables(reading) : list.map((s) => shown(s, language));
     const paired = inCharacters && pairs(chars, list, language);
     if (paired) {
-      paired.forEach(([c, i]) => word.appendChild(i === null ? document.createTextNode(c) : rubyOf(c, syllables[i].text, syllables[i].tone)));
+      paired.forEach(([c, i]) => {
+        word.appendChild(i === null ? document.createTextNode(c) : rubyOf(c, syllables[i].text, syllables[i].tone));
+      });
     } else {
-      const joined = numbered ? syllables.map((s) => s.text).join(OPTIONS.readings.zh === "zhuyin" && language === "zh" ? "" : " ") : reading;
+      const joined = numbered
+        ? syllables.map((s) => s.text).join(OPTIONS.readings.zh === "zhuyin" && language === "zh" ? "" : " ")
+        : reading;
       word.appendChild(rubyOf(base, joined, ""));
     }
     return word;
@@ -210,7 +217,7 @@
     const out = document.createDocumentFragment();
     let pos = 0;
     for (const match of text.matchAll(BRACKETS)) {
-      const reading = match[1].split(";")[0].trim();  // 漢字[かんじ;h]: what follows a ";" isn't the reading
+      const reading = match[1].split(";")[0].trim(); // 漢字[かんじ;h]: what follows a ";" isn't the reading
       const before = Array.from(text.slice(pos, match.index));
       let start = before.length;
       if (start && HAN.test(before[start - 1])) {
@@ -218,7 +225,7 @@
       } else {
         while (start && (!WORD_END.test(before[start - 1]) || INSIDE_WORD.test(before[start - 1]))) start--;
       }
-      if (start === before.length || /^\d*$/.test(reading)) continue;  // no word before it, or a note call ([1])
+      if (start === before.length || /^\d*$/.test(reading)) continue; // no word before it, or a note call ([1])
       let lead = before.slice(0, start).join("");
       if (NO_SPACE.test(before[start]) && lead.endsWith(" ")) lead = lead.slice(0, -1);
       out.appendChild(document.createTextNode(lead));
@@ -236,7 +243,7 @@
   }
 
   function annotate(elem) {
-    if (elem.dataset.mcDone) return;  // Anki may run the script again on the same card
+    if (elem.dataset.mcDone) return; // Anki may run the script again on the same card
     elem.dataset.mcDone = "1";
     const lang = languageOf(elem);
     const walker = document.createTreeWalker(elem, NodeFilter.SHOW_TEXT);
@@ -245,7 +252,9 @@
       const node = walker.currentNode;
       if (node.nodeValue.includes("[") && !node.parentNode.closest("ruby, script, style")) nodes.push(node);
     }
-    nodes.forEach((node) => annotateText(node, lang));
+    nodes.forEach((node) => {
+      annotateText(node, lang);
+    });
   }
 
   document.querySelectorAll(".mc-card .mc-readings").forEach(annotate);
@@ -279,16 +288,20 @@
 
   // ------------------------------------------------------------ copy
 
-  const COPY_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
+  const COPY_ICON =
+    '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/>' +
     '<path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-  const DONE_ICON = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
+  const DONE_ICON =
+    '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
 
   // The words of a sentence as written, without their readings.
   function plainText(elem) {
     const copy = elem.cloneNode(true);
-    copy.querySelectorAll("rt, rp, .mc-hint, .mc-copy").forEach((node) => node.remove());
+    copy.querySelectorAll("rt, rp, .mc-hint, .mc-copy").forEach((node) => {
+      node.remove();
+    });
     return copy.textContent.replace(/\s+/g, " ").trim();
   }
 
@@ -308,12 +321,18 @@
     area.style.opacity = "0";
     document.body.appendChild(area);
     area.select();
-    try { return document.execCommand("copy"); } catch (e) { return false; } finally { area.remove(); }
+    try {
+      return document.execCommand("copy");
+    } catch {
+      return false;
+    } finally {
+      area.remove();
+    }
   }
 
   // A button copying the text of `elem`, put by `place`. On the back only: the front is to be read.
   function addCopyButton(elem, place) {
-    if (elem.dataset.mcCopy) return;  // Anki may run the script again on the same card
+    if (elem.dataset.mcCopy) return; // Anki may run the script again on the same card
     elem.dataset.mcCopy = "1";
     const button = document.createElement("button");
     button.type = "button";
@@ -322,10 +341,12 @@
     button.innerHTML = COPY_ICON;
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      button.blur();  // else Space or Enter, to show the answer, would press it again
+      button.blur(); // else Space or Enter, to show the answer, would press it again
       copyText(plainText(elem)).then(() => {
         button.innerHTML = DONE_ICON;
-        setTimeout(() => { button.innerHTML = COPY_ICON; }, 1200);
+        setTimeout(() => {
+          button.innerHTML = COPY_ICON;
+        }, 1200);
       });
     });
     place(button);

@@ -11,26 +11,55 @@ class DictionaryRepository:
         self._conn = conn
 
     def exists(self, title: str, revision: str) -> bool:
-        return self._conn.execute(
-            "SELECT 1 FROM dictionaries WHERE title = ? AND COALESCE(revision, '') = ?", (title, revision),
-        ).fetchone() is not None
+        return (
+            self._conn.execute(
+                "SELECT 1 FROM dictionaries WHERE title = ? AND COALESCE(revision, '') = ?",
+                (title, revision),
+            ).fetchone()
+            is not None
+        )
 
-    def add(self, *, title: str, revision: str, language: str, freq_mode: str = "", meta_count: int = 0,
-            target_language: str | None = None, author: str | None = None, url: str | None = None,
-            description: str | None = None, attribution: str | None = None) -> int:
+    def add(
+        self,
+        *,
+        title: str,
+        revision: str,
+        language: str,
+        freq_mode: str = "",
+        meta_count: int = 0,
+        target_language: str | None = None,
+        author: str | None = None,
+        url: str | None = None,
+        description: str | None = None,
+        attribution: str | None = None,
+    ) -> int:
         """Adds a dictionary after the others (last in the lookup results). Returns its id."""
         priority = self._conn.execute("SELECT COALESCE(MAX(priority), -1) + 1 FROM dictionaries").fetchone()[0]
         return self._conn.execute(
             "INSERT INTO dictionaries(title, revision, language, target_language, author, url, description,"
             " attribution, priority, imported, freq_mode, meta_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (title, revision, language, target_language, author, url, description, attribution, priority,
-             time.time(), freq_mode, meta_count),
+            (
+                title,
+                revision,
+                language,
+                target_language,
+                author,
+                url,
+                description,
+                attribution,
+                priority,
+                time.time(),
+                freq_mode,
+                meta_count,
+            ),
         ).lastrowid
 
     def add_terms(self, rows) -> None:
         self._conn.executemany(
             "INSERT INTO terms(dict_id, expression, reading, def_tags, rules, score, glossary, sequence, term_tags)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", rows)
+            " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            rows,
+        )
 
     def add_term_meta(self, rows) -> None:
         self._conn.executemany("INSERT INTO term_meta(dict_id, expression, mode, data) VALUES (?, ?, ?, ?)", rows)
@@ -38,18 +67,22 @@ class DictionaryRepository:
     def add_kanji(self, rows) -> None:
         self._conn.executemany(
             "INSERT INTO kanji(dict_id, character, onyomi, kunyomi, tags, meanings, stats) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            rows)
+            rows,
+        )
 
     def add_kanji_meta(self, rows) -> None:
         self._conn.executemany("INSERT INTO kanji_meta(dict_id, character, mode, data) VALUES (?, ?, ?, ?)", rows)
 
     def add_tags(self, rows) -> None:
-        self._conn.executemany("INSERT INTO tags(dict_id, name, category, ord, notes, score) VALUES (?, ?, ?, ?, ?, ?)",
-                               rows)
+        self._conn.executemany(
+            "INSERT INTO tags(dict_id, name, category, ord, notes, score) VALUES (?, ?, ?, ?, ?, ?)", rows
+        )
 
     def set_counts(self, dict_id: int, terms: int, meta: int, kanji: int) -> None:
-        self._conn.execute("UPDATE dictionaries SET term_count = ?, meta_count = ?, kanji_count = ? WHERE id = ?",
-                           (terms, meta, kanji, dict_id))
+        self._conn.execute(
+            "UPDATE dictionaries SET term_count = ?, meta_count = ?, kanji_count = ? WHERE id = ?",
+            (terms, meta, kanji, dict_id),
+        )
 
     def all(self) -> list[dict]:
         return [as_dict(r) for r in self._conn.execute("SELECT * FROM dictionaries ORDER BY language, priority, id")]

@@ -8,6 +8,7 @@ garble() is translated statement by statement onto CInt values (see fairplay/cin
 Python give the operators it uses (* / % + - << >> & ^ | ~ and unary -) the same precedence, so each expression is kept
 as it is, its integer literals wrapped with lit().
 """
+
 import re
 import sys
 from pathlib import Path
@@ -43,8 +44,8 @@ def write_tables(playfair: Path) -> None:
 
 def write_garble(playfair: Path) -> None:
     source = (playfair / "hand_garble.c").read_text()
-    body = source[source.index("void garble("):]
-    body = body[body.index("{") + 1:body.rindex("}")]
+    body = source[source.index("void garble(") :]
+    body = body[body.index("{") + 1 : body.rindex("}")]
     body = re.sub(r"//[^\n]*", "", body)
     body = re.sub(r"printf\([^;]*\);", "", body)
     statement_re = re.compile(r"^(\w+(?:\[[^=]*\])?)\s*([-+^|&*]?)=\s*(.+)$", re.S)
@@ -62,7 +63,7 @@ def write_garble(playfair: Path) -> None:
             sys.exit(f"Can't translate: {statement}")
         target, op, expression = match.groups()
         if "[" in target:
-            name, index = target[:target.index("[")], target[target.index("[") + 1:-1]
+            name, index = target[: target.index("[")], target[target.index("[") + 1 : -1]
             target = f"{name}[{python(index)}]"
         value = f"{target} {op} ({python(expression)})" if op else f"({python(expression)})"
         lines.append(f"    {target} = {value}" if "[" in target else f"    {target} = unsigned({value})")

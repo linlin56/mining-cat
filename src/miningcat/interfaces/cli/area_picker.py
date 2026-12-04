@@ -1,5 +1,6 @@
 """Where `game setup` draws the screenshot and text areas on a capture of the game: a page opened in the browser,
 served on 127.0.0.1 until the user answers."""
+
 import html
 import io
 import json
@@ -18,8 +19,10 @@ TEXT_AREA_TITLE = "Select the text area (read by OCR)"
 
 # Bootstrap and MiningCat's colours, from the web GUI, served next to the page
 _WEB_STATIC = Path(__file__).parent.parent / "web" / "static"
-_STYLES = {"bootstrap.min.css": _WEB_STATIC / "vendor" / "bootstrap" / "bootstrap.min.css",
-           "theme.css": _WEB_STATIC / "theme.css"}
+_STYLES = {
+    "bootstrap.min.css": _WEB_STATIC / "vendor" / "bootstrap" / "bootstrap.min.css",
+    "theme.css": _WEB_STATIC / "theme.css",
+}
 
 _PAGE = """<!doctype html>
 <html lang="en">
@@ -97,13 +100,15 @@ document.getElementById("cancel").onclick = () => answer({{ cancel: true }});
 class AreaPicker:
     """Serves the page of one area to draw, and waits for the user's answer."""
 
-    def __init__(self, image: Image.Image, title: str, default_region: Region = FULL_REGION,
-                 initial_region: Region | None = None):
+    def __init__(
+        self, image: Image.Image, title: str, default_region: Region = FULL_REGION, initial_region: Region | None = None
+    ):
         buffer = io.BytesIO()
         image.convert("RGB").save(buffer, format="JPEG", quality=90)
         self._jpeg = buffer.getvalue()
         self._page = _PAGE.format(
-            title=html.escape(title), default_region=json.dumps(list(default_region)),
+            title=html.escape(title),
+            default_region=json.dumps(list(default_region)),
             initial_region=json.dumps(list(initial_region or default_region)),
         ).encode("utf-8")
         # Only the page opened by this command can answer: its URL holds a random token.
@@ -149,7 +154,7 @@ class AreaPicker:
                 try:
                     body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
                     region = None if body.get("cancel") else valid_region(body.get("region"))
-                except (TypeError, ValueError, AttributeError):
+                except TypeError, ValueError, AttributeError:
                     self._send(400, b"Invalid region.")
                     return
                 self._send(204)
@@ -170,8 +175,9 @@ class AreaPicker:
         return self.result
 
 
-def pick_region(image: Image.Image, title: str, default_region: Region = FULL_REGION,
-                initial_region: Region | None = None) -> Region | None:
+def pick_region(
+    image: Image.Image, title: str, default_region: Region = FULL_REGION, initial_region: Region | None = None
+) -> Region | None:
     """Asks the user to draw a region on the image, in the browser. None when cancelled."""
     picker = AreaPicker(image, title, default_region, initial_region)
     print(f"{title}: draw it in your browser ({picker.url})", flush=True)

@@ -44,12 +44,34 @@ A few rules:
 The CI fails if coverage drops below **80%**. The rules are in `.coveragerc`.
 PR with a failed CI will not be merged.
 
+## Linters
+
+The CI lints the Python with [Ruff](https://docs.astral.sh/ruff/) (rules in `ruff.toml`) and the JavaScript with [Biome](https://biomejs.dev/) (rules in `biome.jsonc`).
+Both also format the code, like Prettier: the CI fails when a file isn't formatted, `make lint-fix` formats it.
+The formatters put one element per line in any collection too long for one line: a table of data written densely on purpose (readings, codes, tags) is kept as written between `# fmt: off` and `# fmt: on` in Python, after `// biome-ignore format: <reason>` in JavaScript.
+
+```bash
+make lint                              # both linters and the format check, as the CI runs them
+make lint-fix                          # fix what they can fix by themselves, and format the code
+```
+
+Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).
+`make install` also sets up a [pre-commit](https://pre-commit.com/) hook (`.pre-commit-config.yaml`): before each commit, it lints and formats the staged files.
+When it fixes or formats a file, the commit stops: look at the change, `git add` it and commit again.
+`pre-commit run --all-files` runs it on the whole code, `git commit --no-verify` skips it once.
+When a rule is wrong in one place, silence it there with a reason: `# noqa: B023 (only used in this iteration)` in Python, `// biome-ignore lint/<group>/<rule>: <reason>` in JavaScript.
+The files in `static/` are classic scripts that share globals, not modules: a global used by another script is marked with such a comment.
+
+The commit that formatted the whole code is listed in `.git-blame-ignore-revs`, so that `git blame` shows who really wrote each line: GitHub reads it by itself, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once to get the same locally.
+A later commit that only changes the form of many files (a new rule, a new formatter version) goes in it too.
+
 ## Continuous integration
 
 On every push and pull request, GitHub Actions (`.github/workflows/actions.yml`):
 
 1. installs the project on Ubuntu with Python 3.14 (`make install`);
-2. runs `make coverage`.
+2. runs `make coverage`;
+3. runs the linters, Ruff and Biome, in a job of its own.
 
 On `main`, it then builds these docs and deploys them to GitHub Pages.
 
@@ -92,7 +114,7 @@ A portable MiningCat is a folder with a `VERSION` file and no `.git`: its update
 
 1. Fork the repository and create a branch from `main`, e.g. `feat/korean-support` or `fix/epub-toc`.
 2. Make your changes, with tests.
-3. Run `make test` locally.
+3. Run `make test` and `make lint` locally.
 4. Update the docs if the change is visible to users (new option, new language, new platform...).
 5. Open a pull request against `main` and describe what you changed and how you tested it.
 

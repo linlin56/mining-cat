@@ -1,5 +1,6 @@
 """Splitting a text into dictionary words: the best split of runs of characters in languages written without
 spaces, whole words (or expressions of a few words) in the others."""
+
 import re
 
 from miningcat.domain.dictionary.deinflection import LanguageTransformer
@@ -21,7 +22,8 @@ _LETTER = re.compile(r"[^\W\d_]", re.UNICODE)
 # Wiktionary-based dictionaries don't always have them as entries.
 KO_PARTICLES = frozenset(
     "은 는 이 가 을 를 의 에 에서 에게 께 께서 한테 와 과 랑 이랑 하고 도 만 까지 부터 로 으로 처럼 보다 "
-    "마다 조차 밖에 이나 나 이나마 이든지 든지 요 이요 야 아 이야 이다 입니다 이에요 예요 였다 이었다".split())
+    "마다 조차 밖에 이나 나 이나마 이든지 든지 요 이요 야 아 이야 이다 입니다 이에요 예요 였다 이었다".split()
+)
 
 # Languages split inside words, like Japanese: Korean words carry their particles and endings.
 _SPLIT_INSIDE_WORDS = {"ko"}
@@ -52,7 +54,7 @@ def _split_run(run: str, offset: int, lex: Lexicon, transformer, memo: dict) -> 
     for i in range(n - 1, -1, -1):
         choice = (_cost(lex, None) + best[i + 1][0], 1, None)
         for length in range(min(lex.max_chars, n - i), 0, -1):
-            piece = run[i:i + length]
+            piece = run[i : i + length]
             if piece not in memo:
                 memo[piece] = match(lex, piece, transformer)
             options = [memo[piece]] if memo[piece] is not None else []

@@ -3,15 +3,21 @@
 
 const $ = (id) => document.getElementById(id);
 const STUDY = document.body.dataset.study;
-let loads = 0;  // the number of the last load: an older one that answers later is ignored
+let loads = 0; // the number of the last load: an older one that answers later is ignored
 
 async function api(path, body) {
-  const init = body === undefined ? {} : {
-    method: "POST", headers: { "Content-Type": "application/json", "X-MiningCat": "1" }, body: JSON.stringify(body),
-  };
+  const init =
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+          body: JSON.stringify(body),
+        };
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+  if (!res.ok)
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
   return data;
 }
 
@@ -46,22 +52,39 @@ async function setStatus(word, status, buttons) {
 function row(word, i) {
   const buttons = [];
   const button = (status, label, name) => {
-    const b = el("button", {
-      type: "button", class: "btn btn-sm btn-link link-secondary p-0", title: label, "aria-label": `${label}: ${word.expression}`,
-      onclick: () => setStatus(word, status, buttons),
-    }, icon(name));
+    const b = el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-sm btn-link link-secondary p-0",
+        title: label,
+        "aria-label": `${label}: ${word.expression}`,
+        onclick: () => setStatus(word, status, buttons),
+      },
+      icon(name),
+    );
     buttons.push(b);
     return b;
   };
-  return el("tr", {},
+  return el(
+    "tr",
+    {},
     el("td", { class: "text-end text-body-secondary", text: String(i + 1) }),
     el("td", { class: "text-end font-monospace small", text: `#${word.rank.toLocaleString(UI_LOCALE)}` }),
     el("td", { class: "fs-5", lang: STUDY, text: word.expression }),
     el("td", { class: "text-nowrap", text: word.reading || "—" }),
     el("td", { class: "small", text: word.meaning || "—" }),
-    el("td", { class: "text-end text-nowrap" },
-      el("div", { class: "d-inline-flex gap-3" },
-        button("known", "Mark known", "check2-circle"), button("ignored", "Ignore", "eye-slash"))));
+    el(
+      "td",
+      { class: "text-end text-nowrap" },
+      el(
+        "div",
+        { class: "d-inline-flex gap-3" },
+        button("known", "Mark known", "check2-circle"),
+        button("ignored", "Ignore", "eye-slash"),
+      ),
+    ),
+  );
 }
 
 async function load() {
@@ -84,8 +107,9 @@ async function load() {
     return;
   }
   const several = frontier.dictionaries.length > 1;
-  $("next-summary").textContent = `${several ? "Lists" : "List"}: ${frontier.title} · you know ${frontier.known.toLocaleString(UI_LOCALE)} `
-    + `of its ${frontier.words.toLocaleString(UI_LOCALE)} words.`;
+  $("next-summary").textContent =
+    `${several ? "Lists" : "List"}: ${frontier.title} · you know ${frontier.known.toLocaleString(UI_LOCALE)} ` +
+    `of its ${frontier.words.toLocaleString(UI_LOCALE)} words.`;
   body.replaceChildren(...(words.length ? words.map(row) : [message("You have every word of these lists.")]));
 }
 

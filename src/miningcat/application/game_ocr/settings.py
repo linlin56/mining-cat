@@ -59,8 +59,14 @@ class GameOcrSettings:
         profiles = read_json(paths.game_profiles, None) if old != state else None
         if not isinstance(profiles, dict):
             return
-        shared = [p["settings"] for p in profiles.values() if isinstance(p, dict) and isinstance(p.get("settings"), dict)
-                  and p["settings"].get("backend") == self.backend and p["settings"].get("backend_state") == old]
+        shared = [
+            p["settings"]
+            for p in profiles.values()
+            if isinstance(p, dict)
+            and isinstance(p.get("settings"), dict)
+            and p["settings"].get("backend") == self.backend
+            and p["settings"].get("backend_state") == old
+        ]
         for settings in shared:
             settings["backend_state"] = state
         if shared:
@@ -74,18 +80,18 @@ class GameOcrSettings:
 
     # `path` defaults to sources/game_ocr.json.
     @classmethod
-    def load(cls, path: Path | None = None) -> "GameOcrSettings":
+    def load(cls, path: Path | None = None) -> GameOcrSettings:
         path = path or paths.game_ocr_settings
         if not path.exists():
             return cls()
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except OSError, json.JSONDecodeError:
             return cls()
         return cls.from_dict(data) if isinstance(data, dict) else cls()
 
     @classmethod
-    def from_dict(cls, data: dict) -> "GameOcrSettings":
+    def from_dict(cls, data: dict) -> GameOcrSettings:
         known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
         for key in ("screenshot_region", "text_region"):
             if known.get(key) is not None:

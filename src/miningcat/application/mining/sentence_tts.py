@@ -6,8 +6,8 @@ from miningcat.application.anki.config import get_config
 from miningcat.application.voices import language_voices, may_default
 from miningcat.domain.languages import Language, language_key
 from miningcat.infrastructure.speech import elevenlabs_tts, engine_install, mms_tts, omnivoice_tts
-from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabsError
 from miningcat.infrastructure.speech.edge_tts import EdgeTts
+from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabsError
 from miningcat.infrastructure.speech.local_models import SpeechError
 
 MAX_CHARS = 1000
@@ -94,7 +94,9 @@ def synthesize(language: str, text: str, voice: str) -> Speech:
         return Speech(_omnivoice(language, text))
     if elevenlabs_tts.is_voice(voice):
         try:
-            return Speech(elevenlabs.client().synthesize_mp3(text, elevenlabs.voice(language), elevenlabs.model(language)))
+            return Speech(
+                elevenlabs.client().synthesize_mp3(text, elevenlabs.voice(language), elevenlabs.model(language))
+            )
         except ElevenLabsError as exc:
             raise TtsError(str(exc))
     try:
@@ -123,12 +125,17 @@ def local_voice(language: str = "") -> dict:
     Edge's voices are used instead when available. For Taigi, its own local voice (MMS) as well: installed or not."""
     config = get_config()
     state = {
-        "installed": omnivoice_tts.installed(), "install_command": omnivoice_tts.INSTALL_COMMAND,
-        "steps": list(omnivoice_tts.STEPS), "chosen_steps": config["tts_steps"], "use_edge": config["tts_use_edge"],
+        "installed": omnivoice_tts.installed(),
+        "install_command": omnivoice_tts.INSTALL_COMMAND,
+        "steps": list(omnivoice_tts.STEPS),
+        "chosen_steps": config["tts_steps"],
+        "use_edge": config["tts_use_edge"],
     }
     if language == "nan":
-        state["mms"] = {"installed": engine_install.installed(engine_install.TAIGI),
-                        "install_command": "make install-taigi"}
+        state["mms"] = {
+            "installed": engine_install.installed(engine_install.TAIGI),
+            "install_command": "make install-taigi",
+        }
     return state
 
 

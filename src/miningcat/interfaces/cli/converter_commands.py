@@ -1,7 +1,9 @@
 """The steps of the converter, run one by one (the GUI runs them as subprocesses), or all at once."""
+
 import argparse
 
 from miningcat.application.converter import video_subtitles
+from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.steps import (
     audio_preparation,
     ebook_extraction,
@@ -14,7 +16,6 @@ from miningcat.application.converter.video_request import VideoRequestBuilder
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import valid_region
 from miningcat.domain.ocr.sampling import OCR_FPS_DEFAULT, OCR_FPS_MAX, OCR_FPS_MIN
-from miningcat.application.converter.errors import ConverterError
 from miningcat.infrastructure.speech import engine_install
 from miningcat.infrastructure.system import components
 from miningcat.interfaces.cli.command import CONVERT_TARGETS, Command
@@ -59,8 +60,9 @@ class EpubCommand(Command):
         parser.add_argument("--preview", action="store_true", help="Print a text excerpt for each chapter")
 
     def run(self, args):
-        ebook_extraction.run(list_only=args.list, range_str=args.range_str, chapters_str=args.chapters_str,
-                             preview=args.preview)
+        ebook_extraction.run(
+            list_only=args.list, range_str=args.range_str, chapters_str=args.chapters_str, preview=args.preview
+        )
 
 
 class AlignCommand(Command):
@@ -90,13 +92,19 @@ class TranscribeCommand(Command):
 
 
 class TtsCommand(Command):
-    name, help = "tts", "Generate audio from EPUB text using OmniVoice (local), edge-tts, ElevenLabs or a local Taigi voice"
+    name, help = (
+        "tts",
+        "Generate audio from EPUB text using OmniVoice (local), edge-tts, ElevenLabs or a local Taigi voice",
+    )
 
     def configure(self, parser):
-        parser.add_argument("--voice", required=True,
-                            help="OmniVoice's voice of the language (e.g. zh-OmniVoice, local), an Edge-TTS voice name "
-                                 "(e.g. zh-TW-HsiaoChenNeural), the ElevenLabs voice of Settings › Voice (e.g. "
-                                 "zh-ElevenLabs, uses credits), or nan-TW-MmsTaigi for Taigi (local)")
+        parser.add_argument(
+            "--voice",
+            required=True,
+            help="OmniVoice's voice of the language (e.g. zh-OmniVoice, local), an Edge-TTS voice name "
+            "(e.g. zh-TW-HsiaoChenNeural), the ElevenLabs voice of Settings › Voice (e.g. "
+            "zh-ElevenLabs, uses credits), or nan-TW-MmsTaigi for Taigi (local)",
+        )
         self.add_language(parser)
 
     def run(self, args):
@@ -110,22 +118,32 @@ class ExportCommand(Command):
         parser.add_argument("--chapter", type=int, default=None)
         parser.add_argument("--all", action="store_true")
         self.add_language(parser)
-        parser.add_argument("--preset", default="ultrafast",
-                            choices=["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"])
+        parser.add_argument(
+            "--preset", default="ultrafast", choices=["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"]
+        )
 
     def run(self, args):
-        mp4_export.run(chapter_num=args.chapter, all_chapters=args.all, preset=args.preset,
-                       subtitle_lang=Language.from_id(args.language).profile.iso639_2)
+        mp4_export.run(
+            chapter_num=args.chapter,
+            all_chapters=args.all,
+            preset=args.preset,
+            subtitle_lang=Language.from_id(args.language).profile.iso639_2,
+        )
 
 
 class ConvertCommand(Command):
     name, help = "convert", "Convert SRT character script with OpenCC, or Taigi's writing system"
 
     def configure(self, parser):
-        parser.add_argument("--source", required=True, choices=["s", "tw", "hk", "nan"],
-                            help="Source script (s=Simplified, tw=Traditional Taiwan, hk=Hong Kong, nan=any Taigi text)")
-        parser.add_argument("--target", required=True, choices=CONVERT_TARGETS,
-                            help="Target script (Taigi: hanji, tailo or poj)")
+        parser.add_argument(
+            "--source",
+            required=True,
+            choices=["s", "tw", "hk", "nan"],
+            help="Source script (s=Simplified, tw=Traditional Taiwan, hk=Hong Kong, nan=any Taigi text)",
+        )
+        parser.add_argument(
+            "--target", required=True, choices=CONVERT_TARGETS, help="Target script (Taigi: hanji, tailo or poj)"
+        )
 
     def run(self, args):
         script_conversion.convert_srt_dir(args.source, args.target)
@@ -157,22 +175,53 @@ class VideoCommand(Command):
         source.add_argument("--file", dest="video_path", help="Path to a local video file")
         self.add_model(parser)
         self.add_language(parser)
-        parser.add_argument("--app-id", dest="app_id", default="web",
-                            help="Instagram X-IG-App-ID (numeric id, 'ios', or 'web')")
-        parser.add_argument("--convert-to", dest="convert_to", default=None, choices=CONVERT_TARGETS,
-                            help="Convert the generated SRT to this script (e.g. s=Simplified)")
-        parser.add_argument("--audio-track", dest="audio_track", type=int, default=None,
-                            help="Index of the audio track to transcribe, if the video has several (0-based)")
-        parser.add_argument("--ocr", action="store_true",
-                            help="Use OCR on burned-in subtitles instead of Whisper (skips audio extraction/transcription)")
-        parser.add_argument("--ocr-region", dest="ocr_region", type=parse_ocr_region, default=None,
-                            metavar="X,Y,W,H", help="Normalized subtitle region as fractions 0-1 (default: bottom third)")
-        parser.add_argument("--ocr-fps", dest="ocr_fps", type=int, default=OCR_FPS_DEFAULT,
-                            choices=range(OCR_FPS_MIN, OCR_FPS_MAX + 1), metavar=f"[{OCR_FPS_MIN}-{OCR_FPS_MAX}]",
-                            help=f"OCR frame sampling rate in frames/second (default: {OCR_FPS_DEFAULT})")
-        parser.add_argument("--second-subs", dest="second_subs", default=None, metavar="TRACK",
-                            help="Also add second subtitles, translated to the language of the settings, from 'main' "
-                                 "(the generated subtitles) or the index of a subtitle track of the video (0-based)")
+        parser.add_argument(
+            "--app-id", dest="app_id", default="web", help="Instagram X-IG-App-ID (numeric id, 'ios', or 'web')"
+        )
+        parser.add_argument(
+            "--convert-to",
+            dest="convert_to",
+            default=None,
+            choices=CONVERT_TARGETS,
+            help="Convert the generated SRT to this script (e.g. s=Simplified)",
+        )
+        parser.add_argument(
+            "--audio-track",
+            dest="audio_track",
+            type=int,
+            default=None,
+            help="Index of the audio track to transcribe, if the video has several (0-based)",
+        )
+        parser.add_argument(
+            "--ocr",
+            action="store_true",
+            help="Use OCR on burned-in subtitles instead of Whisper (skips audio extraction/transcription)",
+        )
+        parser.add_argument(
+            "--ocr-region",
+            dest="ocr_region",
+            type=parse_ocr_region,
+            default=None,
+            metavar="X,Y,W,H",
+            help="Normalized subtitle region as fractions 0-1 (default: bottom third)",
+        )
+        parser.add_argument(
+            "--ocr-fps",
+            dest="ocr_fps",
+            type=int,
+            default=OCR_FPS_DEFAULT,
+            choices=range(OCR_FPS_MIN, OCR_FPS_MAX + 1),
+            metavar=f"[{OCR_FPS_MIN}-{OCR_FPS_MAX}]",
+            help=f"OCR frame sampling rate in frames/second (default: {OCR_FPS_DEFAULT})",
+        )
+        parser.add_argument(
+            "--second-subs",
+            dest="second_subs",
+            default=None,
+            metavar="TRACK",
+            help="Also add second subtitles, translated to the language of the settings, from 'main' "
+            "(the generated subtitles) or the index of a subtitle track of the video (0-based)",
+        )
 
     @staticmethod
     def request(args):
@@ -204,9 +253,18 @@ class InstallCommand(Command):
 
 
 CONVERTER_COMMANDS: list[Command] = [
-    AudioCommand(), EpubCommand(), AlignCommand(), TranscribeCommand(), TtsCommand(), ExportCommand(),
-    ConvertCommand(), RunCommand(), VideoCommand(),
+    AudioCommand(),
+    EpubCommand(),
+    AlignCommand(),
+    TranscribeCommand(),
+    TtsCommand(),
+    ExportCommand(),
+    ConvertCommand(),
+    RunCommand(),
+    VideoCommand(),
     InstallCommand(engine_install.QWEN, "Install Qwen3-ASR (optional instead of Whisper)"),
     InstallCommand(engine_install.TAIGI, "Install Taigi's local speech engines (Qwen3-ASR and Meta's MMS)"),
-    InstallCommand(engine_install.OMNIVOICE, "Install OmniVoice, the local voice of every language (in .venv-omnivoice)"),
+    InstallCommand(
+        engine_install.OMNIVOICE, "Install OmniVoice, the local voice of every language (in .venv-omnivoice)"
+    ),
 ]

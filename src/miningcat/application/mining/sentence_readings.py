@@ -1,3 +1,5 @@
+from zhuyin_converter import numbered_pinyin
+
 from miningcat.application.mining import segmentation
 from miningcat.application.mining.preferences import reading_system, taiwan_readings_apply
 from miningcat.domain.segmentation.lexicon import match
@@ -5,7 +7,6 @@ from miningcat.domain.sentence_readings.card_sentence import bracketed, display_
 from miningcat.domain.sentence_readings.context_rules import Context, choose_reading
 from miningcat.domain.sentence_readings.senses import reading_weight
 from miningcat.domain.text.taiwan_readings import taiwan_reading
-from zhuyin_converter import numbered_pinyin
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQueries
 
@@ -44,12 +45,20 @@ def annotate(language: str, sentence_html: str, word_reading: str = "") -> dict:
             word = text[a:b].strip()
             lead = len(text[a:b]) - len(text[a:b].lstrip())
             headword = match(lex, word) or word
-            tokens.append({"start": a + lead, "end": a + lead + len(word), "text": word, "headword": headword,
-                           "target": True})
+            tokens.append(
+                {"start": a + lead, "end": a + lead + len(word), "text": word, "headword": headword, "target": True}
+            )
             continue
         for start, length, headword in segmentation.segment(language, text[a:b]):
-            tokens.append({"start": a + start, "end": a + start + length, "text": text[a + start:a + start + length],
-                           "headword": headword, "target": False})
+            tokens.append(
+                {
+                    "start": a + start,
+                    "end": a + start + length,
+                    "text": text[a + start : a + start + length],
+                    "headword": headword,
+                    "target": False,
+                }
+            )
 
     candidates = _candidates(language, [t["headword"] for t in tokens])
     system = reading_system(language)
@@ -58,7 +67,9 @@ def annotate(language: str, sentence_html: str, word_reading: str = "") -> dict:
     for i, token in enumerate(tokens):
         options = candidates.get(token["headword"], [])
         # the card's reading, else the forced Taiwan reading of MiningCat's list, else the dictionaries'
-        forced = target_pinyin if token["target"] and target_pinyin else taiwan_reading(token["headword"]) if taiwan else ""
+        forced = (
+            target_pinyin if token["target"] and target_pinyin else taiwan_reading(token["headword"]) if taiwan else ""
+        )
         if forced:
             token["pinyin"] = forced
             if forced not in [o["pinyin"] for o in options]:
@@ -83,9 +94,15 @@ def _han_parts(token: dict) -> list[dict]:
     split, start = [], token["start"]
     for i, (text, pinyin) in enumerate(parts):
         own = [c[i][1] for c in choices if len(c) == len(parts) and c[i][1]] if pinyin else []
-        split.append({**token, "start": start, "end": start + len(text), "text": text, "pinyin": pinyin,
-                      "choices": list(dict.fromkeys(own))})
+        split.append(
+            {
+                **token,
+                "start": start,
+                "end": start + len(text),
+                "text": text,
+                "pinyin": pinyin,
+                "choices": list(dict.fromkeys(own)),
+            }
+        )
         start += len(text)
     return split
-
-

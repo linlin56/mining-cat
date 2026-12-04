@@ -1,10 +1,6 @@
 import shutil
 
 import pytest
-
-from miningcat.application.converter.steps import ebook_extraction
-from miningcat.config.paths import paths
-
 from shared import (
     MOCK_EPUB_CN,
     MOCK_EPUB_DE,
@@ -17,9 +13,9 @@ from shared import (
     MOCK_EPUB_KO,
     MOCK_EPUB_PL,
     MOCK_EPUB_PT,
+    MOCK_EPUB_RU,
     MOCK_EPUB_TW,
     MOCK_EPUB_VI,
-    MOCK_EPUB_RU,
     MOCK_EPUB_YUE_HK,
     MOCK_SRT_DE,
     MOCK_SRT_EN_GB,
@@ -31,8 +27,8 @@ from shared import (
     MOCK_SRT_KO,
     MOCK_SRT_PL,
     MOCK_SRT_PT,
-    MOCK_SRT_VI,
     MOCK_SRT_RU,
+    MOCK_SRT_VI,
     MOCK_SRT_YUE_HK,
     MOCK_TXT_CN,
     MOCK_TXT_DE,
@@ -45,9 +41,9 @@ from shared import (
     MOCK_TXT_KO,
     MOCK_TXT_PL,
     MOCK_TXT_PT,
+    MOCK_TXT_RU,
     MOCK_TXT_TW,
     MOCK_TXT_VI,
-    MOCK_TXT_RU,
     MOCK_TXT_YUE_HK,
     skip_if_no_epub_cn,
     skip_if_no_epub_de,
@@ -60,9 +56,9 @@ from shared import (
     skip_if_no_epub_ko,
     skip_if_no_epub_pl,
     skip_if_no_epub_pt,
+    skip_if_no_epub_ru,
     skip_if_no_epub_tw,
     skip_if_no_epub_vi,
-    skip_if_no_epub_ru,
     skip_if_no_epub_yue_hk,
     skip_if_no_srt_de,
     skip_if_no_srt_en_gb,
@@ -74,8 +70,8 @@ from shared import (
     skip_if_no_srt_ko,
     skip_if_no_srt_pl,
     skip_if_no_srt_pt,
-    skip_if_no_srt_vi,
     skip_if_no_srt_ru,
+    skip_if_no_srt_vi,
     skip_if_no_srt_yue_hk,
     skip_if_no_txt_cn,
     skip_if_no_txt_de,
@@ -88,11 +84,14 @@ from shared import (
     skip_if_no_txt_ko,
     skip_if_no_txt_pl,
     skip_if_no_txt_pt,
+    skip_if_no_txt_ru,
     skip_if_no_txt_tw,
     skip_if_no_txt_vi,
-    skip_if_no_txt_ru,
     skip_if_no_txt_yue_hk,
 )
+
+from miningcat.application.converter.steps import ebook_extraction
+from miningcat.config.paths import paths
 
 EXPECTED_LINES_TW = [
     "你好。",
@@ -156,7 +155,7 @@ EXPECTED_LINES_PL = [
     "Cześć.",
     "Jestem plikiem testowym.",
     "Służę do testowania poprawnego działania oprogramowania.",
-    "„To jest bardzo interesujące zdanie, które zawiera znaki interpunkcyjne.\"",
+    '„To jest bardzo interesujące zdanie, które zawiera znaki interpunkcyjne."',
 ]
 
 EXPECTED_LINES_KO = [
@@ -170,7 +169,7 @@ EXPECTED_LINES_DE = [
     "Hallo.",
     "Ich bin eine Testdatei.",
     "Ich werde verwendet, um die ordnungsgemäße Funktion der Software zu testen.",
-    "„Das ist ein sehr interessanter Satz, der Satzzeichen enthält.\"",
+    '„Das ist ein sehr interessanter Satz, der Satzzeichen enthält."',
 ]
 
 EXPECTED_LINES_PT = [
@@ -241,30 +240,31 @@ def test_run_saves_chapters(epub_dir):
     assert len(list(paths.chapters_text.glob("chapter_*.txt"))) > 0
 
 
-@pytest.mark.parametrize("epub_dir,expected", [
-    pytest.param(MOCK_EPUB_TW, EXPECTED_LINES_TW, marks=skip_if_no_epub_tw, id="zh-TW"),
-    pytest.param(MOCK_EPUB_CN, EXPECTED_LINES_CN, marks=skip_if_no_epub_cn, id="zh-CN"),
-    pytest.param(MOCK_EPUB_JA, EXPECTED_LINES_JA, marks=skip_if_no_epub_ja, id="ja"),
-    pytest.param(MOCK_EPUB_FR, EXPECTED_LINES_FR, marks=skip_if_no_epub_fr, id="fr"),
-    pytest.param(MOCK_EPUB_EN_US, EXPECTED_LINES_EN_US, marks=skip_if_no_epub_en_us, id="en-US"),
-    pytest.param(MOCK_EPUB_EN_GB, EXPECTED_LINES_EN_GB, marks=skip_if_no_epub_en_gb, id="en-GB"),
-    pytest.param(MOCK_EPUB_IT, EXPECTED_LINES_IT, marks=skip_if_no_epub_it, id="it"),
-    pytest.param(MOCK_EPUB_ES, EXPECTED_LINES_ES, marks=skip_if_no_epub_es, id="es"),
-    pytest.param(MOCK_EPUB_PL, EXPECTED_LINES_PL, marks=skip_if_no_epub_pl, id="pl"),
-    pytest.param(MOCK_EPUB_KO, EXPECTED_LINES_KO, marks=skip_if_no_epub_ko, id="ko"),
-    pytest.param(MOCK_EPUB_DE, EXPECTED_LINES_DE, marks=skip_if_no_epub_de, id="de"),
-    pytest.param(MOCK_EPUB_PT, EXPECTED_LINES_PT, marks=skip_if_no_epub_pt, id="pt"),
-    pytest.param(MOCK_EPUB_VI, EXPECTED_LINES_VI, marks=skip_if_no_epub_vi, id="vi"),
-    pytest.param(MOCK_EPUB_RU, EXPECTED_LINES_RU, marks=skip_if_no_epub_ru, id="ru"),
-    pytest.param(MOCK_EPUB_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_epub_yue_hk, id="yue-HK"),
-], indirect=["epub_dir"])
+@pytest.mark.parametrize(
+    "epub_dir,expected",
+    [
+        pytest.param(MOCK_EPUB_TW, EXPECTED_LINES_TW, marks=skip_if_no_epub_tw, id="zh-TW"),
+        pytest.param(MOCK_EPUB_CN, EXPECTED_LINES_CN, marks=skip_if_no_epub_cn, id="zh-CN"),
+        pytest.param(MOCK_EPUB_JA, EXPECTED_LINES_JA, marks=skip_if_no_epub_ja, id="ja"),
+        pytest.param(MOCK_EPUB_FR, EXPECTED_LINES_FR, marks=skip_if_no_epub_fr, id="fr"),
+        pytest.param(MOCK_EPUB_EN_US, EXPECTED_LINES_EN_US, marks=skip_if_no_epub_en_us, id="en-US"),
+        pytest.param(MOCK_EPUB_EN_GB, EXPECTED_LINES_EN_GB, marks=skip_if_no_epub_en_gb, id="en-GB"),
+        pytest.param(MOCK_EPUB_IT, EXPECTED_LINES_IT, marks=skip_if_no_epub_it, id="it"),
+        pytest.param(MOCK_EPUB_ES, EXPECTED_LINES_ES, marks=skip_if_no_epub_es, id="es"),
+        pytest.param(MOCK_EPUB_PL, EXPECTED_LINES_PL, marks=skip_if_no_epub_pl, id="pl"),
+        pytest.param(MOCK_EPUB_KO, EXPECTED_LINES_KO, marks=skip_if_no_epub_ko, id="ko"),
+        pytest.param(MOCK_EPUB_DE, EXPECTED_LINES_DE, marks=skip_if_no_epub_de, id="de"),
+        pytest.param(MOCK_EPUB_PT, EXPECTED_LINES_PT, marks=skip_if_no_epub_pt, id="pt"),
+        pytest.param(MOCK_EPUB_VI, EXPECTED_LINES_VI, marks=skip_if_no_epub_vi, id="vi"),
+        pytest.param(MOCK_EPUB_RU, EXPECTED_LINES_RU, marks=skip_if_no_epub_ru, id="ru"),
+        pytest.param(MOCK_EPUB_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_epub_yue_hk, id="yue-HK"),
+    ],
+    indirect=["epub_dir"],
+)
 def test_run_chapter_content(epub_dir, expected):
     ebook_extraction.run()
 
-    all_text = "".join(
-        f.read_text(encoding="utf-8")
-        for f in sorted(paths.chapters_text.glob("chapter_*.txt"))
-    )
+    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted(paths.chapters_text.glob("chapter_*.txt")))
     for line in expected:
         assert line in all_text, f"Expected line not found in output: {line!r}"
 
@@ -311,30 +311,31 @@ def test_txt_saves_single_chapter(txt_dir):
     assert len(chapters) == 1
 
 
-@pytest.mark.parametrize("txt_dir,expected", [
-    pytest.param(MOCK_TXT_TW, EXPECTED_LINES_TW, marks=skip_if_no_txt_tw, id="zh-TW"),
-    pytest.param(MOCK_TXT_CN, EXPECTED_LINES_CN, marks=skip_if_no_txt_cn, id="zh-CN"),
-    pytest.param(MOCK_TXT_JA, EXPECTED_LINES_JA, marks=skip_if_no_txt_ja, id="ja"),
-    pytest.param(MOCK_TXT_FR, EXPECTED_LINES_FR, marks=skip_if_no_txt_fr, id="fr"),
-    pytest.param(MOCK_TXT_EN_US, EXPECTED_LINES_EN_US, marks=skip_if_no_txt_en_us, id="en-US"),
-    pytest.param(MOCK_TXT_EN_GB, EXPECTED_LINES_EN_GB, marks=skip_if_no_txt_en_gb, id="en-GB"),
-    pytest.param(MOCK_TXT_IT, EXPECTED_LINES_IT, marks=skip_if_no_txt_it, id="it"),
-    pytest.param(MOCK_TXT_ES, EXPECTED_LINES_ES, marks=skip_if_no_txt_es, id="es"),
-    pytest.param(MOCK_TXT_PL, EXPECTED_LINES_PL, marks=skip_if_no_txt_pl, id="pl"),
-    pytest.param(MOCK_TXT_KO, EXPECTED_LINES_KO, marks=skip_if_no_txt_ko, id="ko"),
-    pytest.param(MOCK_TXT_DE, EXPECTED_LINES_DE, marks=skip_if_no_txt_de, id="de"),
-    pytest.param(MOCK_TXT_PT, EXPECTED_LINES_PT, marks=skip_if_no_txt_pt, id="pt"),
-    pytest.param(MOCK_TXT_VI, EXPECTED_LINES_VI, marks=skip_if_no_txt_vi, id="vi"),
-    pytest.param(MOCK_TXT_RU, EXPECTED_LINES_RU, marks=skip_if_no_txt_ru, id="ru"),
-    pytest.param(MOCK_TXT_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_txt_yue_hk, id="yue-HK"),
-], indirect=["txt_dir"])
+@pytest.mark.parametrize(
+    "txt_dir,expected",
+    [
+        pytest.param(MOCK_TXT_TW, EXPECTED_LINES_TW, marks=skip_if_no_txt_tw, id="zh-TW"),
+        pytest.param(MOCK_TXT_CN, EXPECTED_LINES_CN, marks=skip_if_no_txt_cn, id="zh-CN"),
+        pytest.param(MOCK_TXT_JA, EXPECTED_LINES_JA, marks=skip_if_no_txt_ja, id="ja"),
+        pytest.param(MOCK_TXT_FR, EXPECTED_LINES_FR, marks=skip_if_no_txt_fr, id="fr"),
+        pytest.param(MOCK_TXT_EN_US, EXPECTED_LINES_EN_US, marks=skip_if_no_txt_en_us, id="en-US"),
+        pytest.param(MOCK_TXT_EN_GB, EXPECTED_LINES_EN_GB, marks=skip_if_no_txt_en_gb, id="en-GB"),
+        pytest.param(MOCK_TXT_IT, EXPECTED_LINES_IT, marks=skip_if_no_txt_it, id="it"),
+        pytest.param(MOCK_TXT_ES, EXPECTED_LINES_ES, marks=skip_if_no_txt_es, id="es"),
+        pytest.param(MOCK_TXT_PL, EXPECTED_LINES_PL, marks=skip_if_no_txt_pl, id="pl"),
+        pytest.param(MOCK_TXT_KO, EXPECTED_LINES_KO, marks=skip_if_no_txt_ko, id="ko"),
+        pytest.param(MOCK_TXT_DE, EXPECTED_LINES_DE, marks=skip_if_no_txt_de, id="de"),
+        pytest.param(MOCK_TXT_PT, EXPECTED_LINES_PT, marks=skip_if_no_txt_pt, id="pt"),
+        pytest.param(MOCK_TXT_VI, EXPECTED_LINES_VI, marks=skip_if_no_txt_vi, id="vi"),
+        pytest.param(MOCK_TXT_RU, EXPECTED_LINES_RU, marks=skip_if_no_txt_ru, id="ru"),
+        pytest.param(MOCK_TXT_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_txt_yue_hk, id="yue-HK"),
+    ],
+    indirect=["txt_dir"],
+)
 def test_txt_chapter_content(txt_dir, expected):
     ebook_extraction.run()
 
-    all_text = "".join(
-        f.read_text(encoding="utf-8")
-        for f in sorted(paths.chapters_text.glob("chapter_*.txt"))
-    )
+    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted(paths.chapters_text.glob("chapter_*.txt")))
     for line in expected:
         assert line in all_text, f"Expected line not found in output: {line!r}"
 
@@ -343,7 +344,7 @@ def test_txt_chapter_content(txt_dir, expected):
 
 multi_txt_skip = pytest.mark.skipif(
     not (MOCK_TXT_TW.exists() and MOCK_TXT_CN.exists()),
-    reason="tests/mock/book_zh-TW.txt and book_zh-CN.txt not available"
+    reason="tests/mock/book_zh-TW.txt and book_zh-CN.txt not available",
 )
 
 
@@ -371,6 +372,7 @@ def test_multi_txt_saves_one_chapter_per_file(multi_txt_dir):
 @multi_txt_skip
 def test_multi_txt_chapter_titles(multi_txt_dir):
     import json
+
     ebook_extraction.run()
     manifest = json.loads((paths.temp / "ebook_chapters.json").read_text())
     titles = {entry["title"] for entry in manifest}
@@ -381,10 +383,7 @@ def test_multi_txt_chapter_titles(multi_txt_dir):
 @multi_txt_skip
 def test_multi_txt_chapter_content(multi_txt_dir):
     ebook_extraction.run()
-    all_text = "".join(
-        f.read_text(encoding="utf-8")
-        for f in sorted((paths.chapters_text).glob("chapter_*.txt"))
-    )
+    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted((paths.chapters_text).glob("chapter_*.txt")))
     for line in EXPECTED_LINES_TW + EXPECTED_LINES_CN:
         assert line in all_text, f"Expected line not found: {line!r}"
 
@@ -404,6 +403,7 @@ def test_multi_txt_chapters_str(multi_txt_dir):
 
 
 # SRT tests
+
 
 @skip_if_no_srt_ja
 def test_srt_ja_segment_count():

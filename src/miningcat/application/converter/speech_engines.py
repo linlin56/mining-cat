@@ -1,13 +1,16 @@
 """The speech engines of a language: Whisper, or the local engines of the languages it doesn't know (Taigi). Qwen3-ASR
 can also replace Whisper for the languages it knows, when one of its models is asked for (it's optional)."""
+
 from miningcat.application.converter.errors import ConverterError
 from miningcat.domain.languages import Language, SpeechEngine
 from miningcat.infrastructure.speech import qwen3_asr
 from miningcat.infrastructure.speech.whisper import Whisper
 from miningcat.infrastructure.system import components
 
-MISSING_SPEECH = ("Transcription & alignment (Whisper) isn't installed: install it in Settings › Components "
-                  "(or `make install-speech`).")
+MISSING_SPEECH = (
+    "Transcription & alignment (Whisper) isn't installed: install it in Settings › Components "
+    "(or `make install-speech`)."
+)
 
 
 def _whisper(model_name: str, lang: Language) -> Whisper:
@@ -42,6 +45,7 @@ def load_aligner(model_name: str, lang: Language):
     lang)`."""
     if lang.profile.aligner is SpeechEngine.MMS:
         from miningcat.infrastructure.speech.mms_aligner import MmsAligner
+
         return MmsAligner()
     if qwen3_asr.is_model(model_name):
         raise ConverterError("Qwen3-ASR only transcribes: a book is aligned on its audio with a Whisper model.")

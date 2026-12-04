@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 def _isolated_paths(tmp_path, monkeypatch):
     from miningcat.config.paths import paths
     from miningcat.infrastructure.persistence.database import database
+
     monkeypatch.setattr(paths, "root", tmp_path)
     database.reset_cache()
     yield
@@ -22,7 +23,7 @@ def _isolated_paths(tmp_path, monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_omnivoice(tmp_path, monkeypatch):
     from miningcat.infrastructure.speech import omnivoice_tts
+
     venv = tmp_path / "no-omnivoice-venv"
     monkeypatch.setattr(omnivoice_tts, "VENV", venv)
     monkeypatch.setattr(omnivoice_tts, "PYTHON", venv / "bin" / "python3")
-

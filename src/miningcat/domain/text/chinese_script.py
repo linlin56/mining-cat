@@ -14,6 +14,7 @@ class OpenCcConverter:
         if config not in self._converters:
             try:
                 import opencc
+
                 self._converters[config] = opencc.OpenCC(config)
             except Exception:
                 self._converters[config] = None
@@ -30,6 +31,7 @@ class OpenCcConverter:
         if self._tables is None:
             try:
                 import opencc
+
                 folder = Path(opencc.__file__).parent / "dictionary"
                 simplified_only = self._single_script(folder / "STCharacters.txt")
                 traditional_only = self._single_script(folder / "TSCharacters.txt")

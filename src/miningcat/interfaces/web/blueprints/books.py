@@ -1,4 +1,5 @@
 """The reader's books."""
+
 from flask import Blueprint, jsonify, render_template, request, send_file
 
 from miningcat.application import study_language as studied
@@ -87,7 +88,9 @@ def api_comprehension(book_id: str):
         return jsonify(comprehension=None)
     path = books.book_folder(book_id) / "comprehension.json"
     texts = lambda: [books.chapter_text(book_id, i) for i in range(len(meta["chapters"]))]
-    return jsonify(comprehension=comprehension.cached(path, language, [meta.get("render_version"), len(meta["chapters"])], texts))
+    return jsonify(
+        comprehension=comprehension.cached(path, language, [meta.get("render_version"), len(meta["chapters"])], texts)
+    )
 
 
 @bp.post("/api/books/<book_id>/delete")

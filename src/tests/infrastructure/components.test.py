@@ -1,4 +1,5 @@
 """The optional components (infrastructure/system/components.py): their install commands, PyTorch first and once."""
+
 import pytest
 
 from miningcat.infrastructure.speech import engine_install
@@ -41,7 +42,8 @@ def test_whisper_drops_tritons_gpu_kernels_with_the_cpu_build(installed, monkeyp
 def test_pytorch_isnt_installed_twice(installed):
     installed["pytorch"] = pip.CPU
     assert components.commands(components.EASYOCR) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-easyocr.txt"))]
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements-easyocr.txt"))
+    ]
 
 
 def test_light_ocr_engines_need_no_pytorch(installed):
@@ -50,7 +52,8 @@ def test_light_ocr_engines_need_no_pytorch(installed):
 
 def test_airplay_needs_no_pytorch(installed):
     assert components.commands(components.AIRPLAY) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-airplay.txt"))]
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements-airplay.txt"))
+    ]
 
 
 def test_airplays_modules_are_its_requirements():
@@ -63,7 +66,9 @@ def test_airplays_modules_are_its_requirements():
 def test_taigi_brings_the_speech_component_first(installed):
     commands = components.commands(components.TAIGI)
     assert commands[0] == pip.install_pytorch(pip.CUDA)
-    assert commands[-len(engine_install.commands(engine_install.TAIGI)):] == engine_install.commands(engine_install.TAIGI)
+    assert commands[-len(engine_install.commands(engine_install.TAIGI)) :] == engine_install.commands(
+        engine_install.TAIGI
+    )
     installed["components"].add(components.SPEECH)
     installed["pytorch"] = pip.CUDA
     assert components.commands(components.TAIGI) == engine_install.commands(engine_install.TAIGI)
@@ -73,13 +78,15 @@ def test_an_update_installs_again_only_what_changed(installed):
     installed["components"] |= {components.SPEECH, components.RAPIDOCR}
     assert components.reinstall_commands({"requirements.txt"}, False) == []
     assert components.reinstall_commands({"requirements-speech.txt"}, False) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-speech.txt"))]  # no PyTorch again
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements-speech.txt"))
+    ]  # no PyTorch again
     assert len(components.reinstall_commands(set(), True)) == 2  # components.py's install lines changed
 
 
 def test_uninstall_leaves_pytorch(installed):
     assert components.uninstall_commands(components.RAPIDOCR) == [
-        [components.PYTHON, "-m", "pip", "uninstall", "-y", "rapidocr", "onnxruntime"]]
+        [components.PYTHON, "-m", "pip", "uninstall", "-y", "rapidocr", "onnxruntime"]
+    ]
     assert components.uninstall_commands(components.SPEECH)[0][-2:] == ["stable-ts", "faster-whisper"]
     assert components.uninstall_commands(components.TAIGI) == []
 
@@ -87,7 +94,8 @@ def test_uninstall_leaves_pytorch(installed):
 def test_uninstall_keeps_what_another_package_needs(installed, monkeypatch):
     monkeypatch.setattr(components, "_needed_by_others", lambda names: names & {"onnxruntime"})  # pymupdf's
     assert components.uninstall_commands(components.RAPIDOCR) == [
-        [components.PYTHON, "-m", "pip", "uninstall", "-y", "rapidocr"]]
+        [components.PYTHON, "-m", "pip", "uninstall", "-y", "rapidocr"]
+    ]
 
 
 class FakeDistribution:
@@ -96,11 +104,15 @@ class FakeDistribution:
 
 
 def test_packages_needed_by_others(monkeypatch):
-    monkeypatch.setattr(components.importlib.metadata, "distributions", lambda: [
-        FakeDistribution("PyMuPDF", ["onnxruntime"]),
-        FakeDistribution("owocr", ['easyocr; extra == "easyocr"']),  # an extra's need doesn't count
-        FakeDistribution("rapidocr", ["shapely"]),  # uninstalled together
-    ])
+    monkeypatch.setattr(
+        components.importlib.metadata,
+        "distributions",
+        lambda: [
+            FakeDistribution("PyMuPDF", ["onnxruntime"]),
+            FakeDistribution("owocr", ['easyocr; extra == "easyocr"']),  # an extra's need doesn't count
+            FakeDistribution("rapidocr", ["shapely"]),  # uninstalled together
+        ],
+    )
     assert components._needed_by_others({"onnxruntime", "easyocr", "shapely", "rapidocr"}) == {"onnxruntime"}
 
 
@@ -113,6 +125,7 @@ def test_a_component_another_needs_stays(installed):
 def test_cuda_index_from_the_driver_and_the_gpu(monkeypatch):
     def nvidia_smi(output):
         monkeypatch.setattr(pip.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": output})())
+
     nvidia_smi("580.82.07, 8.6\n")
     assert pip.cuda_index() == pip.PYTORCH_CUDA_INDEX
     nvidia_smi("570.10, 12.0\n")  # an RTX 50 whose driver is too old for CUDA 13

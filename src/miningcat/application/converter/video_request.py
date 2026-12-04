@@ -35,8 +35,8 @@ class VideoRequest:
 class VideoRequestBuilder:
     """Builds a VideoRequest from the user's choices, checking each one:
 
-        VideoRequestBuilder(Language.JAPANESE).local_file(path, audio_track=1).whisper("small").build()
-        VideoRequestBuilder(Language.FRENCH).url(url).ocr(region=(0, 0.7, 1, 0.3), fps=6).build()
+    VideoRequestBuilder(Language.JAPANESE).local_file(path, audio_track=1).whisper("small").build()
+    VideoRequestBuilder(Language.FRENCH).url(url).ocr(region=(0, 0.7, 1, 0.3), fps=6).build()
     """
 
     def __init__(self, language: Language):
@@ -61,11 +61,11 @@ class VideoRequestBuilder:
         """OCR of the subtitles: fps is kept between OCR_FPS_MIN and OCR_FPS_MAX, the region must be valid."""
         try:
             region = valid_region(region) if region is not None else None
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             raise ConverterError("The subtitle region is invalid.", "Invalid region")
         try:
             fps = int(fps) if fps is not None else OCR_FPS_DEFAULT
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             fps = OCR_FPS_DEFAULT
         self._values.update(use_ocr=True, ocr_region=region, ocr_fps=max(OCR_FPS_MIN, min(OCR_FPS_MAX, fps)))
         return self
@@ -78,7 +78,7 @@ class VideoRequestBuilder:
         else:
             try:
                 source = int(source)
-            except (TypeError, ValueError):
+            except TypeError, ValueError:
                 raise ConverterError("The subtitles to translate are invalid.", "Invalid track")
             if source < 0:
                 raise ConverterError("The subtitles to translate are invalid.", "Invalid track")

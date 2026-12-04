@@ -14,9 +14,9 @@ class Step:
 class ConversionMode(Enum):
     """The three ways of making a mineable audiobook, and their steps."""
 
-    STANDARD = "Standard"                          # the book's text aligned on its audio
-    GENERATE_SUBTITLES = "Generate subtitles"      # no book: Whisper transcribes the audio
-    GENERATE_AUDIO = "Generate audio"              # no audio: edge-tts reads the book
+    STANDARD = "Standard"  # the book's text aligned on its audio
+    GENERATE_SUBTITLES = "Generate subtitles"  # no book: Whisper transcribes the audio
+    GENERATE_AUDIO = "Generate audio"  # no audio: edge-tts reads the book
 
     @property
     def needs_audio(self) -> bool:

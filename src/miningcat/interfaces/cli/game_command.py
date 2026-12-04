@@ -14,10 +14,13 @@ class GameCommand(Command):
         game_sub = parser.add_subparsers(dest="game_command", required=True)
         setup = game_sub.add_parser("setup", help="Select the game window, then its screenshot area and text area")
         setup.add_argument("--window", default=None, metavar="TITLE",
-                           help="macOS, Windows, --webcam: pick the first window (or camera) whose name or title contains "
-                                "TITLE, instead of asking")
-        setup.add_argument("--webcam", action="store_true",
-                           help="Capture a webcam or capture card (console, other computer...) instead of a window")
+                           help="macOS, Windows, --webcam, --android: pick the first window (or camera, device) whose "
+                                "name or title contains TITLE, instead of asking")
+        device = setup.add_mutually_exclusive_group()
+        device.add_argument("--webcam", action="store_true",
+                            help="Capture a webcam or capture card (console, other computer...) instead of a window")
+        device.add_argument("--android", action="store_true",
+                            help="Capture an Android phone or tablet (USB or Wireless debugging) instead of a window")
         setup.add_argument("--areas-only", dest="areas_only", action="store_true",
                            help="Keep the saved window, only select the areas again")
         serve = game_sub.add_parser("serve", help="Start capturing and serve the web page (Ctrl+C to stop)")

@@ -8,6 +8,11 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **Choose what each dictionary shows.** You can now fine-tune dictionaries (in settings, dictionaries, click the options icon next to it) to only display what you need. There are 2 settings, one for the pop-up dictionary (what you see when you click on a word) and one for the card editor (what goes in your anki card) so that you can get rid of clutter. This should work with most yomitan dictionaries.
 - **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
 
+- **Android phones and tablets (video game).** Pick **Android (via USB or Wi-Fi)** in the **Capture** list to mine a game on an Android device: MiningCat shows its screen at the game's frame rate and records its sound, over USB or the Wi-Fi.
+Its sound plays on the device or on the computer, as you choose.
+It needs the device's Developer options, turned on once (Android has no open equivalent of AirPlay), and the new **Android mirroring** component (Google's adb and scrcpy's server); nothing is installed on the device.
+Pair it over the Wi-Fi from **Select device…** with the code shown in **Wireless debugging**.
+
 ### Changed
 - **Japanese words are also looked up by their kana reading.** 食べる also finds the dictionaries' entry for たべる after 食べる's own entries, with a 食べる badge, and its card is made for 食べる (たべる its reading).
 An entry that only links to other words ("→ たべる") is no longer shown.

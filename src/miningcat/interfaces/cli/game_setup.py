@@ -37,7 +37,8 @@ def select_window(backend: CaptureBackend, settings: GameOcrSettings, query: str
         backend.select_window(choose_window(backend.list_windows(), query))
     settings.set_window(source_id, backend.state, backend.window_label)
     settings.save()
-    print(f"{'Camera' if source_id == capture.WEBCAM.id else 'Window'}: {settings.window_label}")
+    kind = {capture.WEBCAM.id: "Camera", capture.ANDROID.id: "Device"}.get(source_id, "Window")
+    print(f"{kind}: {settings.window_label}")
     if source_id == capture.WEBCAM.id:
         audio = getattr(backend, "audio_input", None)
         print(f"Sound:  {audio.label if audio else 'none found for this camera (the GUI picker can choose one)'}")
@@ -66,17 +67,17 @@ def select_areas(backend: CaptureBackend, settings: GameOcrSettings) -> bool:
     return True
 
 
-# `webcam`: capture a webcam / capture card instead of a window.
-def setup(window_query: str | None = None, areas_only: bool = False, webcam: bool = False) -> None:
+# `webcam`: capture a webcam / capture card instead of a window; `android`: an Android device (see capture/android/).
+def setup(window_query: str | None = None, areas_only: bool = False, webcam: bool = False, android: bool = False) -> None:
     from miningcat.application.game_ocr.session import open_saved_window
 
     settings = GameOcrSettings.load()
-    info = capture.WEBCAM if webcam else capture.backend_info()
+    info = capture.WEBCAM if webcam else capture.ANDROID if android else capture.backend_info()
     print(f"Capture backend: {info.label if info else sys.platform + ' (unsupported)'}")
     if areas_only:
         backend = open_saved_window(settings)
     else:
-        backend = capture.create_source(info.id) if webcam else capture.create_backend()
+        backend = capture.create_source(info.id) if webcam or android else capture.create_backend()
     with backend:
         if not areas_only:
             select_window(backend, settings, window_query, info.id)
@@ -164,7 +165,7 @@ def serve(
 def main(args) -> None:
     try:
         if args.game_command == "setup":
-            setup(window_query=args.window, areas_only=args.areas_only, webcam=args.webcam)
+            setup(window_query=args.window, areas_only=args.areas_only, webcam=args.webcam, android=args.android)
         else:
             serve(
                 language=Language.from_id(args.language),

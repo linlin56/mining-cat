@@ -32,6 +32,7 @@ them (Whisper before aligning an audiobook, for instance), or install them from 
 - **Qwen3-ASR**, **Taigi speech engines**, **OmniVoice**: see [Taigi](taigi.md) and [Requirements](#requirements);
 - OCR engines: **RapidOCR**, **meikiocr** (Japanese video games), **EasyOCR**, **Google Cloud Vision**;
 - **AirPlay receiver**: an iPhone or iPad mirrored to the [video game source](video-game.md#iphone-or-ipad-airplay).
+- **Android mirroring**: an Android phone or tablet mirrored to the [video game source](video-game.md#android-phone-or-tablet).
 
 The components needing [PyTorch](https://pytorch.org/) install it first, once. With an NVIDIA graphics card, MiningCat
 asks which build: **CUDA** (fast, about 2 GB) or **CPU** (about 200 MB).
@@ -57,7 +58,7 @@ To install MiningCat from its source instead (to work on its code, or on a syste
 
 Everything else (Whisper, yt-dlp, edge-tts, OpenCC, [owocr](https://pypi.org/project/owocr/)...) is installed by `make install`:
 the base and the Whisper, EasyOCR and AirPlay components. `make install-base` installs the base alone, as the portable version
-has it; the components then install from Settings › Components, `make install-speech`, `make install-easyocr`, `make install-airplay`, or
+has it; the components then install from Settings › Components, `make install-speech`, `make install-easyocr`, `make install-airplay`, `make install-android`, or
 `python -m miningcat install-component <id>` (`python -m miningcat components` lists them).
 The local voice reading the sentences and the books, [OmniVoice](https://github.com/k2-fsa/OmniVoice), is large: install
 it from Settings › Voice (Install OmniVoice), or with `make install-omnivoice` (about 4 GB with its model, in its own

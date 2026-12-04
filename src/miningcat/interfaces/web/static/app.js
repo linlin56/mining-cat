@@ -583,7 +583,7 @@ const GAME_AREAS = {
 };
 
 // Server-side state of the capture panel: {supported, backend_label, sources, hotkeys, page_url, running, settings}.
-// `source` is the capture source picked in the panel (a window backend, the webcams, or a phone mirroring with AirPlay):
+// `source` is the capture source picked in the panel (a window backend, the webcams, or a phone mirroring to MiningCat):
 // the saved selection only counts while it's the same source.
 const G = { info: null, busy: false, windows: [], source: null };
 
@@ -595,12 +595,14 @@ const SOURCE_KINDS = {
     hint: "Pick the webcam or capture card to capture (it must be plugged in):" },
   airplay: { button: "Select device…", icon: "bi-phone", none: "No device selected", title: "Select the phone or tablet",
     hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:" },
+  android: { button: "Select device…", icon: "bi-android2", none: "No device selected", title: "Select the Android phone or tablet",
+    hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:" },
 };
 
 // The "Record the sound" checkbox, by source kind: a camera's sound comes from the audio input chosen with it.
 function audioLabel(kind, settings, selected) {
   const why = " (the lines' voice on the cards)";
-  if (kind === SOURCE_KINDS.airplay) return `Record the sound of the phone or tablet${why}`;
+  if (kind === SOURCE_KINDS.airplay || kind === SOURCE_KINDS.android) return `Record the sound of the phone or tablet${why}`;
   if (kind !== SOURCE_KINDS.webcam) return `Record the sound of the window${why}`;
   if (selected && settings.audio_input) return `Record the sound of “${settings.audio_input}”${why}`;
   return "Record the sound: no sound input chosen with the camera (Select camera… to pick one)";
@@ -608,7 +610,8 @@ function audioLabel(kind, settings, selected) {
 
 function sourceKind() {
   const source = G.info && G.info.sources.find((s) => s.id === G.source);
-  return SOURCE_KINDS[source && source.webcam ? "webcam" : source && source.airplay ? "airplay" : "window"];
+  const id = source && ["webcam", "airplay", "android"].find((kind) => source[kind]);
+  return SOURCE_KINDS[id || "window"];
 }
 
 function setLabel(el, text, selected) {
@@ -797,8 +800,13 @@ async function gameRequest(path, body) {
 }
 
 async function loadWindowList() {
-  const { system_picker, windows, audio_inputs } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
+  const { system_picker, windows, audio_inputs, sound, error } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
   G.windows = windows;
+  // Android devices: where their sound plays, and the pairing over the Wi-Fi (even when adb couldn't list them).
+  $("window-sound-row").hidden = $("window-pair").hidden = !sound;
+  if (sound) $("window-sound").value = sound;
+  $("window-error").textContent = error || "";
+  $("window-error").hidden = !error;
   $("window-list").replaceChildren(...windows.map((w) => new Option(w.label, String(w.id))));
   // Cameras: the audio input of their sound, the capture card's own picked when a camera is.
   $("window-audio-row").hidden = !audio_inputs;
@@ -811,18 +819,27 @@ function suggestWindowAudio() {
   if (window_ && "audio" in window_) $("window-audio").value = window_.audio || "";
 }
 
-// The AirPlay receiver isn't in the downloaded MiningCat (a component): offered before its device is picked.
-async function airplayReady(id = G.source) {
+// The components of the sources mirroring a phone, which the downloaded MiningCat doesn't have.
+const SOURCE_COMPONENTS = {
+  airplay: { title: "Install the AirPlay receiver?",
+    text: "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
+      "yet (about 45 MB; you can also install it from Settings › Components)." },
+  android: { title: "Install Android mirroring?",
+    text: "MiningCat mirrors an Android phone or tablet with Google's adb and scrcpy, which aren't installed yet " +
+      "(about 60 MB; you can also install them from Settings › Components)." },
+};
+
+// A source's component, offered before its device is picked. Whether it's installed.
+async function componentReady(id = G.source) {
   const source = G.info.sources.find((s) => s.id === id);
-  if (!source || source.installed !== false) return true;
-  const value = await chooseDialog("Install the AirPlay receiver?",
-    "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
-    "yet (about 45 MB; you can also install it from Settings › Components).", [
-      { label: "Not now", value: "" },
-      { label: "Install", value: "install", primary: true },
-    ]);
+  if (!source || source.installed !== false || !SOURCE_COMPONENTS[source.id]) return true;
+  const { title, text } = SOURCE_COMPONENTS[source.id];
+  const value = await chooseDialog(title, text, [
+    { label: "Not now", value: "" },
+    { label: "Install", value: "install", primary: true },
+  ]);
   if (value === "install") {
-    try { await api("/api/install-engines", { engines: "airplay" }); } catch (err) { showError(err); }
+    try { await api("/api/install-engines", { engines: source.id }); } catch (err) { showError(err); }
   }
   return false;
 }
@@ -833,7 +850,7 @@ async function phoneReady({ start = false } = {}) {
   const s = G.info.settings;
   const source = G.info.sources.find((x) => x.id === s.source);
   if (!source || !source.airplay) return true;
-  if (!(await airplayReady(source.id))) return false;
+  if (!(await componentReady(source.id))) return false;
   let state = await api("/api/game/phone", {});
   if (state.ready) return true;
   const box = $("phone-dialog"), button = $("phone-start");
@@ -877,7 +894,7 @@ async function phoneReady({ start = false } = {}) {
 }
 
 async function selectGameWindow() {
-  if (!(await airplayReady())) return;
+  if (!(await componentReady())) return;
   try {
     if (!(await windowForProfile())) return;
     // Wayland: the OS shows its own dialog, which this request waits for.
@@ -889,12 +906,30 @@ async function selectGameWindow() {
   MiningCatUI.showModal($("window-dialog"));
 }
 
+// Pairs an Android device over the Wi-Fi, then lists it.
+async function pairAndroid() {
+  const status = $("pair-status");
+  $("pair-ok").disabled = true;
+  status.textContent = "Pairing…";
+  try {
+    await api("/api/game/android/pair", { address: $("pair-address").value, code: $("pair-code").value });
+    status.textContent = "Paired.";
+    $("pair-code").value = "";
+    await loadWindowList();
+  } catch (err) {
+    status.textContent = err.message;
+  } finally {
+    $("pair-ok").disabled = false;
+  }
+}
+
 async function confirmGameWindow() {
   const value = $("window-list").value;
   if (!value) return;
   MiningCatUI.hideModal($("window-dialog"));
   const body = { source: G.source, id: Number(value), leave_profile: G.leaveProfile };
   if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
+  if (!$("window-sound-row").hidden) body.sound = $("window-sound").value;
   try { await gameRequest("/api/game/window", body); } catch (err) { showError(err); }
 }
 
@@ -970,6 +1005,7 @@ function setupGame() {
   $("game-page").addEventListener("click", () => window.open("/game/", "miningcat-game"));
   $("window-refresh").addEventListener("click", () => loadWindowList().catch(showError));
   $("window-ok").addEventListener("click", confirmGameWindow);
+  $("pair-ok").addEventListener("click", pairAndroid);
   $("window-list").addEventListener("dblclick", confirmGameWindow);
   $("window-list").addEventListener("change", suggestWindowAudio);
 }

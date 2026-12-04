@@ -1,0 +1,8 @@
+# Android (component "android", `make install-android`): the "Android (via USB or Wi-Fi)" source of the video game page,
+# MiningCat mirroring a phone's or tablet's screen through adb and scrcpy's server (see infrastructure/capture/android/).
+# Google's adb and scrcpy's server aren't Python packages: android/tools.py downloads them after these.
+# decodes the screen (H.264) and sound (Opus): PyAV ships its own FFmpeg libraries
+av>=14
+# plays the device's sound on the computer, when chosen (PortAudio: bundled on Windows and macOS, the system's
+# libportaudio2 on Linux, else ffplay)
+sounddevice>=0.5

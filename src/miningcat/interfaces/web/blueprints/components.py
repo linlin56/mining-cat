@@ -56,7 +56,7 @@ def api_uninstall_component(component_id: str):
     needing = components.required_by(_component(component_id).id)
     if needing:
         raise UserError("Can't uninstall", f"{', '.join(needing)} need it: uninstall them first.")
-    if not components.uninstall_commands(component_id):
+    if not components.can_uninstall(component_id):
         raise UserError("Can't uninstall", "This component can't be uninstalled from MiningCat.")
     return _start(InstallJob(component_id, "settings", uninstall=True))
 

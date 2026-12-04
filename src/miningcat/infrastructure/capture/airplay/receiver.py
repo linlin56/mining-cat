@@ -167,6 +167,11 @@ class Receiver:
     def video(self) -> Video | None:
         return self.mirroring.video if self.mirroring else None
 
+    @property
+    def idle(self) -> bool:
+        """The phone mirroring went quiet (see IDLE_S)."""
+        return self.mirroring is not None and self.mirroring.idle
+
     async def start(self, port: int = 0) -> int:
         self._server = await asyncio.start_server(self._connection, "0.0.0.0", port)
         self.port = self._server.sockets[0].getsockname()[1]

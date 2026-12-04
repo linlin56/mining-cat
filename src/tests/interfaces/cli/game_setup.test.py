@@ -222,7 +222,7 @@ def test_serve_without_recording_the_sound():
 def _args(**overrides):
     values = dict(game_command="serve", language="japanese", convert_to=None, port=None, interval=None,
                   continuous=False, hotkey="F9", keep_line_breaks=False, no_browser=False, window=None, areas_only=False, webcam=False,
-                  no_audio=False)
+                  android=False, no_audio=False)
     values.update(overrides)
     return argparse.Namespace(**values)
 
@@ -236,16 +236,34 @@ def test_main_dispatches_serve_options():
     )
 
 
+def test_setup_android_saves_the_android_source(capsys):
+    backend = FakeBackend()
+    with patch.object(cli.capture, "create_source", return_value=backend) as create_source, \
+         patch.object(cli, "select_areas", return_value=True):
+        cli.setup(window_query="quest", android=True)
+    create_source.assert_called_once_with("android")
+    assert GameOcrSettings.load().backend == "android"
+    out = capsys.readouterr().out
+    assert "Capture backend: Android (via USB or Wi-Fi)" in out
+    assert "Device: SampleApp - Sample Quest" in out
+
+
 def test_main_dispatches_setup():
     with patch.object(cli, "setup") as setup:
         cli.main(_args(game_command="setup", window="quest", areas_only=True))
-    setup.assert_called_once_with(window_query="quest", areas_only=True, webcam=False)
+    setup.assert_called_once_with(window_query="quest", areas_only=True, webcam=False, android=False)
 
 
 def test_main_dispatches_setup_of_a_webcam():
     with patch.object(cli, "setup") as setup:
         cli.main(_args(game_command="setup", window="mirabox", webcam=True))
-    setup.assert_called_once_with(window_query="mirabox", areas_only=False, webcam=True)
+    setup.assert_called_once_with(window_query="mirabox", areas_only=False, webcam=True, android=False)
+
+
+def test_main_dispatches_setup_of_an_android_device():
+    with patch.object(cli, "setup") as setup:
+        cli.main(_args(game_command="setup", android=True))
+    setup.assert_called_once_with(window_query=None, areas_only=False, webcam=False, android=True)
 
 
 def test_main_turns_capture_errors_into_exit_message():
@@ -285,3 +303,10 @@ def test_select_areas_text_area_defaults_to_whole_screenshot_area():
     with patch("miningcat.interfaces.cli.area_picker.pick_region", side_effect=lambda *_a, **_k: next(regions)) as pick:
         cli.select_areas(FakeBackend(), GameOcrSettings())
     assert "default_region" not in pick.call_args_list[1][1]
+
+
+def test_a_webcam_and_an_android_device_cant_both_be_asked_for(capsys):
+    from miningcat.interfaces.cli.main import build_parser
+    with pytest.raises(SystemExit):
+        build_parser().parse_args(["game", "setup", "--webcam", "--android"])
+    assert "not allowed with argument" in capsys.readouterr().err

@@ -53,6 +53,67 @@ def test_airplay_needs_no_pytorch(installed):
         pip_install("-r", str(components.PROJECT_ROOT / "requirements-airplay.txt"))]
 
 
+def test_android_needs_no_pytorch_and_downloads_its_tools(installed, monkeypatch):
+    assert components.commands(components.ANDROID) == [
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements-android.txt"))]
+    from miningcat.infrastructure.capture.android import tools
+    done = []
+    monkeypatch.setattr(pip, "run", lambda commands: done.append("pip") or 0)
+    monkeypatch.setattr(tools, "install", lambda log: done.append("tools"))
+    assert components.install(components.ANDROID) == 0 and done == ["pip", "tools"]
+
+    def unreachable(log):
+        raise tools.ToolsError("dl.google.com can't be reached")
+
+    monkeypatch.setattr(tools, "install", unreachable)
+    assert components.install(components.ANDROID) == 1
+
+
+def test_android_is_installed_with_its_tools(monkeypatch):
+    from miningcat.infrastructure.capture.android import tools
+    monkeypatch.setattr(components, "_importable", lambda _module: True)
+    monkeypatch.setattr(tools, "installed", lambda: False)
+    assert not components.installed(components.ANDROID)
+    monkeypatch.setattr(tools, "installed", lambda: True)
+    assert components.installed(components.ANDROID)
+
+
+def test_uninstalling_android_keeps_what_airplay_needs_and_removes_its_tools(installed, monkeypatch):
+    from miningcat.infrastructure.capture.android import tools
+    installed["components"] = {components.AIRPLAY, components.ANDROID}
+    assert components.uninstall_commands(components.ANDROID) == []  # PyAV and sounddevice are AirPlay's too
+    assert components.can_uninstall(components.ANDROID)
+    removed = []
+    monkeypatch.setattr(pip, "run", lambda commands: 0)
+    monkeypatch.setattr(tools, "remove", lambda: removed.append(True))
+    assert components.uninstall(components.ANDROID) == 0 and removed == [True]
+    installed["components"] = {components.ANDROID}
+    assert components.uninstall_commands(components.ANDROID) == [
+        [components.PYTHON, "-m", "pip", "uninstall", "-y", "av", "sounddevice"]]
+
+
+def test_an_update_downloads_the_new_tools(monkeypatch):
+    from miningcat.infrastructure.capture.android import tools
+    installs = []
+    monkeypatch.setattr(tools, "install", lambda log: installs.append(True))
+    monkeypatch.setattr(tools, "outdated", lambda: False)
+    assert components.update_tools() == 0 and installs == []
+    monkeypatch.setattr(tools, "outdated", lambda: True)
+    assert components.update_tools() == 0 and installs == [True]
+
+    def unreachable(log):
+        raise tools.ToolsError("github.com can't be reached")
+
+    monkeypatch.setattr(tools, "install", unreachable)
+    assert components.update_tools() == 1
+
+
+def test_androids_modules_are_its_requirements():
+    requirements = (components.PROJECT_ROOT / "requirements-android.txt").read_text(encoding="utf-8")
+    packages = {components._name(line) for line in requirements.splitlines() if line and not line.startswith("#")}
+    assert packages == set(components.COMPONENTS[components.ANDROID].modules)
+
+
 def test_airplays_modules_are_its_requirements():
     """installed() checks the modules the requirements file installs (sounddevice, zeroconf, av for PyAV)."""
     requirements = (components.PROJECT_ROOT / "requirements-airplay.txt").read_text(encoding="utf-8")

@@ -18,9 +18,10 @@ from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
-from miningcat.infrastructure.capture.airplay import advertise, backend, fairplay, playback, receiver, service, streams
+from miningcat.infrastructure.capture.airplay import advertise, backend, fairplay, receiver, service, streams
 from miningcat.infrastructure.capture.airplay.pairing import Identity, PairingError, PairVerify
 from miningcat.infrastructure.capture.audio import AudioRing
+from miningcat.infrastructure.capture.mirroring import playback, server
 
 KEY = bytes(range(16))
 IV = bytes(range(16, 32))
@@ -337,7 +338,7 @@ def mirroring_of(phone: receiver.Receiver, clock=lambda: 0.0) -> FakeScreen:
 
 
 def test_only_new_images_are_given_to_the_live_video(identity, monkeypatch):
-    monkeypatch.setattr(service, "FRAME_WAIT_S", 0.1)
+    monkeypatch.setattr(server, "FRAME_WAIT_S", 0.1)
     now = [0.0]
 
     async def scenario():

@@ -59,6 +59,9 @@ Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `n
 When a rule is wrong in one place, silence it there with a reason: `# noqa: B023 (only used in this iteration)` in Python, `// biome-ignore lint/<group>/<rule>: <reason>` in JavaScript.
 The files in `static/` are classic scripts that share globals, not modules: a global used by another script is marked with such a comment.
 
+The commit that formatted the whole code is listed in `.git-blame-ignore-revs`, so that `git blame` shows who really wrote each line: GitHub reads it by itself, run `git config blame.ignoreRevsFile .git-blame-ignore-revs` once to get the same locally.
+A later commit that only changes the form of many files (a new rule, a new formatter version) goes in it too.
+
 ## Continuous integration
 
 On every push and pull request, GitHub Actions (`.github/workflows/actions.yml`):

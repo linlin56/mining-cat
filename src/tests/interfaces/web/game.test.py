@@ -52,6 +52,15 @@ class FakeBackend(CaptureBackend):
         self.closed = True
 
 
+@pytest.fixture(autouse=True)
+def android_released(monkeypatch):
+    """The times the Android service was asked to end its session: never the real service's, which a MiningCat open
+    while the tests run may have started."""
+    released = []
+    monkeypatch.setattr(game.android_backend, "release", lambda: released.append(True))
+    return released
+
+
 @pytest.fixture
 def backend(monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: INFO)
@@ -115,39 +124,124 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay"]
+    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay", "android"]
 
 
-def test_state_lists_windows_then_webcams_then_airplay(client, backend):
+def test_state_lists_windows_then_webcams_then_phones(client, backend):
     data = client.get("/api/game/state").get_json()
-    airplay_installed = components.installed(components.AIRPLAY)
+    kinds = {"webcam": False, "airplay": False, "android": False}
     assert data["sources"] == [
-        {
-            "id": "fake",
-            "label": "Window - Fake OS",
-            "webcam": False,
-            "airplay": False,
-            "records_audio": False,
-            "installed": True,
-        },
+        {"id": "fake", "label": "Window - Fake OS", **kinds, "records_audio": False, "installed": True},
         {
             "id": "webcam",
             "label": "Webcam / capture card",
+            **kinds,
             "webcam": True,
-            "airplay": False,
             "records_audio": True,
             "installed": True,
         },
-        # a component: offered by the panel when it's missing
+        # components: offered by the panel when they're missing
         {
             "id": "airplay",
             "label": "iPhone / iPad (AirPlay)",
-            "webcam": False,
+            **kinds,
             "airplay": True,
             "records_audio": True,
-            "installed": airplay_installed,
+            "installed": components.installed(components.AIRPLAY),
+        },
+        {
+            "id": "android",
+            "label": "Android (via USB or Wi-Fi)",
+            **kinds,
+            "android": True,
+            "records_audio": True,
+            "installed": components.installed(components.ANDROID),
         },
     ]
+
+
+def test_select_an_android_device_and_where_its_sound_plays(client, backend, monkeypatch):
+    class FakeAndroid(FakeBackend):
+        windows = [WindowInfo(7, "Xiaomi Pad 7 Pro", "USB")]
+        sound = "device"
+
+        def select_sound(self, sound):
+            FakeAndroid.sound = sound
+
+        @property
+        def state(self):
+            return {"serial": "a64776ce", "model": self._window.owner, "sound": FakeAndroid.sound}
+
+    monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: FakeAndroid())
+    data = client.get("/api/game/windows?source=android").get_json()
+    assert data == {
+        "system_picker": False,
+        "windows": [{"id": 7, "label": "Xiaomi Pad 7 Pro - USB"}],
+        "sound": "device",
+    }
+    data = post(client, "/api/game/window", {"source": "android", "id": 7, "sound": "computer"}).get_json()
+    assert FakeAndroid.sound == "computer"
+    assert (data["settings"]["source"], data["settings"]["sound"]) == ("android", "computer")
+    # picked again: its sound as chosen last
+    assert client.get("/api/game/windows?source=android").get_json()["sound"] == "computer"
+
+
+def test_another_source_gives_the_android_device_its_screen_and_sound_back(
+    client, backend, monkeypatch, android_released
+):
+    class FakeAndroid(FakeBackend):
+        windows = [WindowInfo(7, "Xiaomi Pad 7 Pro", "USB")]
+
+    monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: FakeAndroid())
+    post(client, "/api/game/window", {"source": "android", "id": 7})
+    quest = post(client, "/api/game/profiles", {"name": "Quest"}).get_json()["settings"]["profile"]
+    post(client, "/api/game/profiles/select", {"id": quest})
+    assert android_released == []  # still Android: its session goes on
+    monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: FakeBackend())
+    post(client, "/api/game/window", {"source": "webcam", "id": 1})
+    assert android_released == [True]
+
+
+def test_android_devices_adb_cant_list_still_open_the_dialog(client, backend, monkeypatch):
+    class Waiting(FakeBackend):
+        def list_windows(self):
+            raise CaptureError("The device hasn't allowed this computer yet")
+
+    monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: Waiting())
+    response = client.get("/api/game/windows?source=android")
+    assert response.status_code == 200
+    assert response.get_json() == {
+        "system_picker": False,
+        "windows": [],
+        "sound": "device",
+        "error": "The device hasn't allowed this computer yet",
+    }
+
+
+def test_an_android_device_is_paired_over_the_wifi(client, monkeypatch):
+    calls = []
+
+    class FakeAdb:
+        def pair(self, address, code):
+            calls.append(("pair", address, code))
+            if code != "568947":
+                raise CaptureError("The pairing failed (Wrong password)")
+
+        def connect_paired(self):
+            calls.append(("connect",))
+
+    monkeypatch.setattr(game, "Adb", FakeAdb)
+    monkeypatch.setattr(components, "installed", lambda _id: False)
+    assert (
+        post(client, "/api/game/android/pair", {"address": "192.168.1.175:35201", "code": "568947"}).status_code == 400
+    )
+    monkeypatch.setattr(components, "installed", lambda _id: True)
+    assert post(client, "/api/game/android/pair", {"address": "192.168.1.175:35201", "code": "568947"}).get_json() == {
+        "paired": True
+    }
+    assert calls == [("pair", "192.168.1.175:35201", "568947"), ("connect",)]
+    response = post(client, "/api/game/android/pair", {"address": "192.168.1.175:35201", "code": "000000"})
+    assert response.status_code == 400 and "Wrong password" in response.get_json()["error"]
 
 
 def test_select_a_webcam(client, backend, monkeypatch):

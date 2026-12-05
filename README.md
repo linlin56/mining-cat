@@ -12,7 +12,7 @@ MiningCat is a free and open source, all-in-one tool for learning languages thro
 
 - 📚 **Read** EPUB, TXT, HTML, Markdown, comics and manga (horizontal or vertical text, furigana, saved progress), or paste any text in the Clipboard page.
 - 🎬 **Watch** local videos, or YouTube, Instagram (Reels) and Bilibili videos, in a player made for mining.
-- 🎮 **Play**: dialog boxes of a game (or any window) are read with OCR and sent, with a screenshot, to a page you can mine from.
+- 🎮 **Play**: dialog boxes of a game (a window, a capture card, an iPhone or iPad, an Android phone or tablet) are read with OCR and sent, with a screenshot, to a page you can mine from.
 - 🔎 **Look up** words with a popup that reads [Yomitan](https://github.com/yomidevs/yomitan)-format dictionaries, with conjugation handling, pitch accent, audio and frequency ranks.
 - 📈 **Track** your progress: words coloured by status, comprehension of each text, and the **i+1** sentences worth mining next.
 - 🃏 **Make cards** (word, reading, definitions, sentence, audio, image, translation) sent to Anki through AnkiConnect, or exported as `.apkg`. Your Anki decks keep your word statuses up to date.

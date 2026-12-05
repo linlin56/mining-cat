@@ -1,6 +1,6 @@
-"""Plays the mirrored sound on the computer: while it mirrors, the phone sends its sound to the receiver instead of
-playing it. With sounddevice (PortAudio, in the AirPlay component), else with ffplay (when FFmpeg comes with it: not
-in MiningCat's download), fed raw samples."""
+"""Plays the mirrored sound on the computer: while it mirrors, an iPhone sends its sound to the receiver instead of
+playing it (an Android device too, when asked to). With sounddevice (PortAudio, in the AirPlay and Android components),
+else with ffplay (when FFmpeg comes with it: not in MiningCat's download), fed raw samples."""
 
 import shutil
 import subprocess
@@ -93,8 +93,8 @@ class Player:
         self.gain = 1.0
         if self._output_class is None:
             log(
-                "Neither sounddevice (the AirPlay component) nor ffplay can play sound here: the phone's sound won't be "
-                "played on this computer (it's still recorded for the cards)"
+                "Neither sounddevice (the AirPlay and Android components) nor ffplay can play sound here: the device's "
+                "sound won't be played on this computer (it's still recorded for the cards)"
             )
 
     def play(self, samples: np.ndarray) -> None:
@@ -102,7 +102,7 @@ class Player:
         if self._output_class is None:
             return
         if self._thread is None:
-            self._thread = threading.Thread(target=self._feed, name="airplay-playback", daemon=True)
+            self._thread = threading.Thread(target=self._feed, name="mirroring-playback", daemon=True)
             self._thread.start()
         with self._changed:
             self._chunks.append((samples.T * self.gain).astype("<f4").tobytes())
@@ -136,7 +136,7 @@ class Player:
             except Exception as exc:  # no output device, unplugged, ffplay gone...: opened again with the next sound
                 if not self._failed:
                     self._failed = True
-                    self._log(f"The phone's sound can't be played on this computer ({exc})")
+                    self._log(f"The device's sound can't be played on this computer ({exc})")
                 self._close_output()
         self._close_output()
 

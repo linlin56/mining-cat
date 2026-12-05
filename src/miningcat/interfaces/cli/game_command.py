@@ -17,13 +17,19 @@ class GameCommand(Command):
             "--window",
             default=None,
             metavar="TITLE",
-            help="macOS, Windows, --webcam: pick the first window (or camera) whose name or title contains "
-            "TITLE, instead of asking",
+            help="macOS, Windows, --webcam, --android: pick the first window (or camera, device) whose "
+            "name or title contains TITLE, instead of asking",
         )
-        setup.add_argument(
+        device = setup.add_mutually_exclusive_group()
+        device.add_argument(
             "--webcam",
             action="store_true",
             help="Capture a webcam or capture card (console, other computer...) instead of a window",
+        )
+        device.add_argument(
+            "--android",
+            action="store_true",
+            help="Capture an Android phone or tablet (USB or Wireless debugging) instead of a window",
         )
         setup.add_argument(
             "--areas-only",

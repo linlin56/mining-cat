@@ -60,7 +60,7 @@ src/miningcat/
 │   ├── media/                # ffmpeg: FfmpegCommand builder, m4b chapters, video files, browser copies, title cards...
 │   ├── speech/               # Whisper, OmniVoice (own environment and process), edge-tts, ElevenLabs; Taigi's Qwen3-ASR, MMS
 │   ├── downloads/            # one VideoHandler per platform (yt-dlp), and their registry
-│   ├── capture/ hotkeys/     # window capture and the global capture key, one module per OS (+ webcams and AirPlay, any OS)
+│   ├── capture/ hotkeys/     # window capture and the global capture key, one module per OS (+ webcams, AirPlay and Android, any OS)
 │   ├── ocr/                  # OcrEngine (owocr), and the OCR worker process of comics
 │   ├── anki/                 # AnkiConnect client, .apkg writer
 │   ├── word_audio/           # one AudioSource per website (JapanesePod101, Wiktionary, Lingua Libre)
@@ -185,7 +185,7 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
 4. pushes the screenshot + text to the page through a websocket (`interfaces/game_page/server.py`).
 
 When the backend can record the sound (`CaptureBackend.audio_recorder()`: a window's on macOS, `macos_audio.py`; a
-capture card's audio input with FFmpeg, `webcam_audio.py`; a phone's through the AirPlay service), its recorder keeps
+capture card's audio input with FFmpeg, `webcam_audio.py`; a phone's through the AirPlay or Android service), its recorder keeps
 the last two minutes in memory (`infrastructure/capture/audio.py`). Each capture's clip is cut from it once its line
 is over, with the line's span found by `domain/audio/voice.py` (`application/game_ocr/capture_audio.py`), and the card
 creator gets it through MiningCat's server (`/api/game/audio/...`, `application/game_ocr/line_audio.py`).
@@ -194,8 +194,15 @@ The **iPhone / iPad (AirPlay)** source (`infrastructure/capture/airplay/`, the A
 AirPlay screen mirroring, as [UxPlay](https://github.com/FDH2/UxPlay) does it: `python -m miningcat airplay`, started by
 `backend.py` and running as long as MiningCat does, announces itself with Bonjour (`advertise.py`), answers the phone's
 RTSP requests (`receiver.py`: pairing in `pairing.py`, FairPlay in `fairplay/`), decrypts and decodes its screen and
-sound with PyAV (`streams.py`), plays the sound (`playback.py`), and serves the latest frame and the recorded sound to
-the capture process on 127.0.0.1 (`service.py`).
+sound with PyAV (`streams.py`), plays the sound, and serves the latest frame and the recorded sound to the capture
+process on 127.0.0.1 (`service.py`).
+
+The **Android (via USB or Wi-Fi)** source (`infrastructure/capture/android/`, the Android component) runs [scrcpy](https://github.com/Genymobile/scrcpy)'s server on the device through adb, both downloaded at fixed versions by `tools.py`.
+`adb.py` lists the devices (over USB, or over the Wi-Fi once paired with Wireless debugging) and pairs them.
+`scrcpy.py` speaks scrcpy's protocol, and decodes the screen (H.264) and sound (Opus) with PyAV.
+`python -m miningcat android` (`service.py`, started by `backend.py`) keeps the session with the selected device, and connects to it again when it's lost.
+
+Both services share `infrastructure/capture/mirroring/`: the API they serve to the capture process on 127.0.0.1 (`server.py`: `/status`, `/frame`, `/audio`), starting them and asking them for the screen and sound (`client.py`), and playing the device's sound on the computer (`playback.py`).
 
 See [Add a capture backend](add-capture-backend.md) to support another OS.
 

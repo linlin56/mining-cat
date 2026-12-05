@@ -37,10 +37,9 @@ class ComponentUninstallCommand(Command):
         needing = components.required_by(args.component)
         if needing:
             raise ConverterError(f"{', '.join(needing)} need it: uninstall them first.")
-        commands = components.uninstall_commands(args.component)
-        if not commands:
+        if not components.can_uninstall(args.component):
             raise ConverterError("This component can't be uninstalled from MiningCat.")
-        if pip.run(commands) != 0:
+        if components.uninstall(args.component) != 0:
             raise ConverterError("The uninstall failed: see pip's output above.")
 
 

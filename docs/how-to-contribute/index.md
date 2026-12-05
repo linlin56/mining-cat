@@ -78,7 +78,7 @@ On `main`, it then builds these docs and deploys them to GitHub Pages.
 ## Components
 
 `requirements/base.txt` is MiningCat's base: what the portable version ships.
-The large, optional parts are components (`src/miningcat/infrastructure/system/components.py`): Whisper (`requirements/speech.txt`), EasyOCR (`requirements/easyocr.txt`), RapidOCR, meikiocr, Google Cloud Vision, the AirPlay receiver (`requirements/airplay.txt`), and the speech engines of `infrastructure/speech/engine_install.py` (Qwen3-ASR, Taigi, OmniVoice).
+The large, optional parts are components (`src/miningcat/infrastructure/system/components.py`): Whisper (`requirements/speech.txt`), EasyOCR (`requirements/easyocr.txt`), RapidOCR, meikiocr, Google Cloud Vision, the AirPlay receiver (`requirements/airplay.txt`), Android mirroring (`requirements/android.txt`, plus the programs its `tools` module, `infrastructure/capture/android/tools.py`, downloads), and the speech engines of `infrastructure/speech/engine_install.py` (Qwen3-ASR, Taigi, OmniVoice).
 Each says what it installs, which components it needs first, and whether it needs PyTorch, installed once with the first component needing it.
 
 ```bash

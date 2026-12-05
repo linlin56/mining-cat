@@ -284,7 +284,7 @@ def install_since(old: str) -> int:
     except UpdateError as exc:
         print(f"{exc}: run make install." if not is_release() else f"{exc}.")
         return 1
-    returncode = pip.run(miningcat_commands(changed)) or pip.run(engine_commands(changed))
+    returncode = pip.run(miningcat_commands(changed)) or pip.run(engine_commands(changed)) or components.update_tools()
     if returncode == 0 and is_release():
         _pending_path().unlink(missing_ok=True)
     return returncode

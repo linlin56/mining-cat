@@ -3,6 +3,7 @@ import sys
 
 from miningcat.application.converter.errors import ConverterError
 from miningcat.interfaces.cli.airplay_command import AirPlayCommand
+from miningcat.interfaces.cli.android_command import AndroidCommand
 from miningcat.interfaces.cli.command import Command
 from miningcat.interfaces.cli.component_command import COMPONENT_COMMANDS
 from miningcat.interfaces.cli.converter_commands import CONVERTER_COMMANDS
@@ -15,6 +16,7 @@ COMMANDS: list[Command] = [
     *COMPONENT_COMMANDS,
     GameCommand(),
     AirPlayCommand(),
+    AndroidCommand(),
     TranslationInstallCommand(),
     UpdateCommand(),
 ]

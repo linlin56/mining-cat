@@ -1,4 +1,4 @@
-.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay update install-translation install-qwen install-taigi install-omnivoice test coverage lint lint-fix screenshots audio epub align export chapter1 chapter run clean video game-setup game
+.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay install-android update install-translation install-qwen install-taigi install-omnivoice test coverage lint lint-fix screenshots audio epub align export chapter1 chapter run clean video game-setup game
 
 # Defaults
 CHAPTER  ?= 1
@@ -64,6 +64,7 @@ help:
 	@echo "  make install-speech             Install Whisper (transcription & alignment), with PyTorch"
 	@echo "  make install-easyocr            Install EasyOCR, with PyTorch"
 	@echo "  make install-airplay            Install the AirPlay receiver (an iPhone / iPad mirrored to the video game source)"
+	@echo "  make install-android            Install Android mirroring (an Android phone / tablet for the video game source)"
 	@echo "  python -m miningcat components  List the optional components (install-component <id> installs one)"
 	@echo "  make update                     Update MiningCat (the newest version whose tests passed)"
 	@echo "  make install-qwen               Install Qwen3-ASR, optional instead of Whisper (MODEL=qwen3-0.6b|qwen3-1.7b)"
@@ -125,6 +126,9 @@ install-easyocr:
 
 install-airplay:
 	$(MAIN) install-component airplay
+
+install-android:
+	$(MAIN) install-component android
 
 # The newest commit of main whose tests passed (the CI's), then the packages that changed.
 # Same as the home page's update (infrastructure/system/updates.py).

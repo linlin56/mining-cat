@@ -17,9 +17,11 @@ from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
 from miningcat.infrastructure import capture
-from miningcat.infrastructure.capture import webcam_audio
+from miningcat.infrastructure.capture import android, webcam_audio
 from miningcat.infrastructure.capture.airplay import NAME as AIRPLAY_NAME
 from miningcat.infrastructure.capture.airplay import backend as airplay
+from miningcat.infrastructure.capture.android import backend as android_backend
+from miningcat.infrastructure.capture.android.adb import Adb
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
 from miningcat.infrastructure.system import components
 from miningcat.interfaces.game_page.address import page_url
@@ -54,6 +56,12 @@ def _source(source_id: str | None) -> capture.BackendInfo:
     return info
 
 
+def _release_android(settings: GameOcrSettings) -> None:
+    """Another source than Android selected: the device mirrored until now gets its screen and sound back."""
+    if settings.backend != capture.ANDROID.id:
+        android_backend.release()
+
+
 def _check_unlocked() -> None:
     if current_state().game_capture is not None:
         raise _error("Stop the capture before changing the selection.", 409)
@@ -82,6 +90,10 @@ def describe(settings: GameOcrSettings) -> dict:
         "audio_input": (settings.backend_state.get("audio") or {}).get("label")
         if settings.backend == capture.WEBCAM.id
         else None,
+        # Where an Android device's sound plays while it's mirrored.
+        "sound": settings.backend_state.get("sound") or android.SOUND_DEVICE
+        if settings.backend == capture.ANDROID.id
+        else None,
         "is_ready": settings.is_ready,
         "profile": settings.profile,
         "language": settings.language,
@@ -89,9 +101,13 @@ def describe(settings: GameOcrSettings) -> dict:
     }
 
 
-# The AirPlay receiver is a component (components.py): offered by the panel before the device is picked.
+# The AirPlay receiver and the Android mirroring are components (components.py): offered by the panel before the
+# device is picked.
+_COMPONENTS = {capture.AIRPLAY.id: components.AIRPLAY, capture.ANDROID.id: components.ANDROID}
+
+
 def _installed(source: capture.BackendInfo) -> bool:
-    return source.id != capture.AIRPLAY.id or components.installed(components.AIRPLAY)
+    return source.id not in _COMPONENTS or components.installed(_COMPONENTS[source.id])
 
 
 @bp.get("/state")
@@ -105,9 +121,10 @@ def api_state():
         sources=[
             {
                 "id": s.id,
-                "label": s.label if s in (capture.WEBCAM, capture.AIRPLAY) else f"Window - {s.label}",
+                "label": s.label if s in capture.DEVICES else f"Window - {s.label}",
                 "webcam": s.id == capture.WEBCAM.id,
                 "airplay": s.id == capture.AIRPLAY.id,
+                "android": s.id == capture.ANDROID.id,
                 "records_audio": s.records_audio,
                 "installed": _installed(s),
             }
@@ -131,6 +148,8 @@ def api_windows():
     try:
         if backend.has_system_picker:
             return jsonify(system_picker=True, windows=[])
+        if info.id == capture.ANDROID.id:
+            return _android_windows(backend)
         windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
         if info.id != capture.WEBCAM.id:
             return jsonify(system_picker=False, windows=windows)
@@ -141,6 +160,20 @@ def api_windows():
     finally:
         backend.close()
     return jsonify(system_picker=False, windows=windows, audio_inputs=[{"id": i.id, "label": i.label} for i in inputs])
+
+
+# The Android devices, with where their sound plays. When adb can't list them (a device waiting for the user to allow
+# this computer...), its message comes with no device: the dialog still opens, to pair one over the Wi-Fi instead.
+def _android_windows(backend: capture.CaptureBackend):
+    settings = load_settings()
+    sound = (
+        settings.backend_state.get("sound") if settings.backend == capture.ANDROID.id else None
+    ) or android.SOUND_DEVICE
+    try:
+        windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
+    except capture.CaptureError as exc:
+        return jsonify(system_picker=False, windows=[], sound=sound, error=str(exc))
+    return jsonify(system_picker=False, windows=windows, sound=sound)
 
 
 # Body: {"source": capture source id, "id": window id from /windows, "leave_profile": it's for another game than the
@@ -163,11 +196,14 @@ def api_select_window():
             backend.select_window(window)
             if info.id == capture.WEBCAM.id and "audio" in body:
                 backend.select_audio(body["audio"])
+            if info.id == capture.ANDROID.id and "sound" in body:
+                backend.select_sound(body["sound"])
         settings = load_settings()
         if body.get("leave_profile"):
             settings.profile = settings.source_name = ""
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()
+    _release_android(settings)
     return jsonify(settings=describe(settings))
 
 
@@ -268,6 +304,19 @@ def api_phone():
     return jsonify(ready=ready, device=status.get("device"), receiver=AIRPLAY_NAME)
 
 
+# Pairs an Android device over the Wi-Fi. Body: {"address": its IP address and port, "code": its 6-digit code}, as
+# Developer options › Wireless debugging › Pair device with pairing code shows them.
+@bp.post("/android/pair")
+def api_android_pair():
+    if not components.installed(components.ANDROID):
+        raise _error("Install the Android component first (Settings › Components).")
+    body = json_body()
+    adb = Adb()  # its errors are CaptureErrors, shown as they are (errors.py)
+    adb.pair(str(body.get("address") or ""), str(body.get("code") or ""))
+    adb.connect_paired()
+    return jsonify(paired=True)
+
+
 # ---- profiles (one per game): each answer has the profiles and the settings
 
 
@@ -308,6 +357,7 @@ def api_select_profile():
             raise _error("This profile was made on another system: what it captures doesn't exist on this one.")
     settings.profile = profile_id
     settings.save()
+    _release_android(settings)
     return _profiles(settings)
 
 

@@ -163,7 +163,7 @@ python -m miningcat update [--check]
 
 ## `game`
 
-Video game / screen share OCR: captures a window (or a webcam / capture card, or an iPhone / iPad mirrored with AirPlay, chosen in the GUI), reads its text area with OCR, and pushes the screenshot + text to a local web page. See [Video games & screen share](video-game.md) for the details.
+Video game / screen share OCR: captures a window (or a webcam / capture card, an Android device, or an iPhone / iPad mirrored with AirPlay, chosen in the GUI), reads its text area with OCR, and pushes the screenshot + text to a local web page. See [Video games & screen share](video-game.md) for the details.
 
 ```bash
 python -m miningcat game setup [options]   # 1. pick the window, then draw the screenshot and text areas
@@ -179,6 +179,7 @@ Asks for the window (GNOME's sharing dialog on Linux, a numbered list on macOS a
 | Option         | Description                                                                                     |
 | -------------- | ----------------------------------------------------------------------------------------------- |
 | `--webcam`     | Capture a webcam or capture card (console, other computer...) instead of a window                |
+| `--android`    | Capture an Android phone or tablet (USB or Wireless debugging, see [Android phone or tablet](video-game.md#android-phone-or-tablet)) instead of a window |
 | `--window TEXT`| macOS, Windows, `--webcam`: pick the first window (or camera) whose name contains `TEXT`, instead of asking |
 | `--areas-only` | Keep the saved window, only draw the areas again                                                |
 
@@ -207,6 +208,20 @@ python -m miningcat airplay   # until Ctrl+D (its standard input closing)
 ```
 
 It announces **MiningCat** on the network, receives the mirroring on port 7100 (its streams on 7101 to 7104), and gives the screen and sound to MiningCat's processes on <http://127.0.0.1:7110/>.
+
+## `android`
+
+The Android mirroring of the **Android (via USB or Wi-Fi)** capture source (see [Android phone or tablet](video-game.md#android-phone-or-tablet)).
+It needs the Android component (`make install-android`).
+
+```bash
+python -m miningcat android                                # the service: MiningCat starts it by itself, until Ctrl+D
+python -m miningcat android devices                        # the devices adb reaches, over USB or the Wi-Fi
+python -m miningcat android pair 192.168.1.20:37123 123456 # pair a device over the Wi-Fi
+```
+
+The service keeps the session with the device selected, connects to it again when it's lost, and gives its screen and sound to MiningCat's processes on <http://127.0.0.1:7111/>.
+To pair a device, open **Developer options › Wireless debugging › Pair device with pairing code** on it, and give the IP address, port and code it shows.
 
 ## Language ids
 

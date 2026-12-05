@@ -4,6 +4,7 @@ PyTorch comes with the first component needing it, in the build that fits the co
 The speech engines of Qwen3-ASR, Taigi and OmniVoice keep their own install (engine_install.py): they're components
 here too, their commands coming from there."""
 
+import importlib
 import importlib.metadata
 import importlib.util
 import platform
@@ -16,7 +17,7 @@ from miningcat.infrastructure.system import pip
 
 SPEECH, EASYOCR, RAPIDOCR, MEIKIOCR, GOOGLE_VISION = "speech", "easyocr", "rapidocr", "meikiocr", "gvision"
 QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"  # same ids as engine_install's
-AIRPLAY = "airplay"
+AIRPLAY, ANDROID = "airplay", "android"
 
 
 @dataclass(frozen=True)
@@ -38,10 +39,13 @@ class Component:
     engines: str = ""  # installed by engine_install (QWEN, TAIGI, OMNIVOICE)
     # Packages its dependencies bring that only run on an NVIDIA GPU: uninstalled after it with PyTorch's CPU build.
     gpu_only: tuple[str, ...] = ()
+    # A module downloading what isn't a Python package (programs), after them: its installed(), install(log),
+    # remove() and supported() (the programs run on this computer).
+    tools: str = ""
 
     @property
     def supported(self) -> bool:
-        return platform.system() in self.systems
+        return platform.system() in self.systems and (not self.tools or _tools(self).supported())
 
 
 # Downloads, in MB, of PyTorch's builds (torch, torchaudio, torchvision) for Python 3.14, measured on torch 2.14-2.15:
@@ -137,6 +141,17 @@ COMPONENTS: dict[str, Component] = {
             requirements="requirements/airplay.txt",
             modules=("av", "zeroconf", "sounddevice"),
         ),
+        Component(
+            ANDROID,
+            "Android mirroring",
+            "Mirror an Android phone's or tablet's screen and sound to MiningCat (USB or Wireless debugging), for the "
+            "video game source: Google's adb and scrcpy's server.",
+            60,
+            "capture",
+            requirements="requirements/android.txt",
+            modules=("av", "sounddevice"),
+            tools="miningcat.infrastructure.capture.android.tools",
+        ),
     ]
 }
 
@@ -148,13 +163,19 @@ def _importable(module: str) -> bool:
         return False
 
 
+def _tools(component: Component):
+    return importlib.import_module(component.tools)
+
+
 def installed(component_id: str) -> bool:
     component = COMPONENTS[component_id]
     if component.engines:
         from miningcat.infrastructure.speech import engine_install
 
         return engine_install.installed(component.engines)
-    return all(_importable(module) for module in component.modules)
+    return all(_importable(module) for module in component.modules) and (
+        not component.tools or _tools(component).installed()
+    )
 
 
 def pytorch_installed() -> bool:
@@ -193,9 +214,17 @@ def commands(component_id: str, pytorch_build: str | None = None, dependencies: 
 
 
 def install(component_id: str, pytorch_build: str | None = None) -> int:
-    """Installs a component, pip's output going to this process's. Returns the exit code of the first command that
-    fails, else 0."""
-    return pip.run(commands(component_id, pytorch_build))
+    """Installs a component, pip's output going to this process's, then its tools. Returns the exit code of the first
+    command that fails, else 0 (1 when its tools can't be downloaded)."""
+    code = pip.run(commands(component_id, pytorch_build))
+    component = COMPONENTS[component_id]
+    if code == 0 and component.tools:
+        try:
+            _tools(component).install(log=print)
+        except OSError as exc:
+            print(f"Error: {exc}")
+            return 1
+    return code
 
 
 def _name(spec: str) -> str:
@@ -241,9 +270,59 @@ def uninstall_commands(component_id: str) -> list[list[str]]:
             if line.strip() and not line.lstrip().startswith(("#", "-"))
         ]
     names = [name for name in map(_name, specs) if name]
-    kept = _needed_by_others({_normalized(name) for name in names})
+    kept = _needed_by_others({_normalized(name) for name in names}) | _of_other_components(component_id)
     names = [name for name in names if _normalized(name) not in kept]
     return [[PYTHON, "-m", "pip", "uninstall", "-y", *names]] if names else []
+
+
+def _requirements(component: Component) -> set[str]:
+    """The normalized names of the packages a component installs itself."""
+    specs = [*component.packages, *component.no_deps]
+    if component.requirements:
+        specs += [
+            line
+            for line in (PROJECT_ROOT / component.requirements).read_text(encoding="utf-8").splitlines()
+            if line.strip() and not line.lstrip().startswith(("#", "-"))
+        ]
+    return {_normalized(_name(spec)) for spec in specs if _name(spec)}
+
+
+def _of_other_components(component_id: str) -> set[str]:
+    """The packages another installed component installs too: PyAV is AirPlay's and Android's."""
+    return set().union(
+        *(
+            _requirements(c)
+            for c in COMPONENTS.values()
+            if c.id != component_id and not c.engines and c.supported and installed(c.id)
+        )
+    )
+
+
+def update_tools() -> int:
+    """After an update: downloads again the tools of the components installed whose tools changed (a new scrcpy
+    server), which would count as not installed else. Returns 1 when a download fails, else 0."""
+    code = 0
+    for component in COMPONENTS.values():
+        if component.tools and component.supported and _tools(component).outdated():
+            try:
+                _tools(component).install(log=print)
+            except OSError as exc:
+                print(f"Error: {exc}")
+                code = 1
+    return code
+
+
+def can_uninstall(component_id: str) -> bool:
+    return bool(uninstall_commands(component_id)) or bool(COMPONENTS[component_id].tools)
+
+
+def uninstall(component_id: str) -> int:
+    """Uninstalls a component's packages (those no other needs) and its tools. Returns pip's exit code."""
+    code = pip.run(uninstall_commands(component_id))
+    component = COMPONENTS[component_id]
+    if code == 0 and component.tools:
+        _tools(component).remove()
+    return code
 
 
 def reinstall_commands(changed: set[str], changed_components_file: bool) -> list[list[str]]:

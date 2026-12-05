@@ -63,6 +63,20 @@ AIRPLAY = BackendInfo(
 )
 
 
+# An Android phone or tablet, through adb (USB or Wireless debugging): MiningCat runs scrcpy's server on it, see android/.
+ANDROID = BackendInfo(
+    id="android",
+    label="Android (via USB or Wi-Fi)",
+    platforms=("linux", "darwin", "win32"),
+    module="miningcat.infrastructure.capture.android.backend",
+    class_name="AndroidCapture",
+    records_audio=True,
+)
+
+# The sources that aren't a window, the same on every OS.
+DEVICES = (WEBCAM, AIRPLAY, ANDROID)
+
+
 # Window capture backend of the platform.
 def backend_info(platform: str | None = None) -> BackendInfo | None:
     platform = platform or sys.platform
@@ -81,11 +95,11 @@ def create_backend(platform: str | None = None) -> CaptureBackend:
 
 
 # What the video game source can capture on the platform: windows (its window backend), then webcams / capture cards,
-# then a phone or tablet mirroring to MiningCat.
+# then a phone or tablet mirroring to MiningCat (AirPlay, Android).
 def sources(platform: str | None = None) -> list[BackendInfo]:
     platform = platform or sys.platform
     window = backend_info(platform)
-    return ([window] if window else []) + [s for s in (WEBCAM, AIRPLAY) if platform in s.platforms]
+    return ([window] if window else []) + [s for s in DEVICES if platform in s.platforms]
 
 
 def source_info(backend_id: str | None, platform: str | None = None) -> BackendInfo | None:
@@ -97,7 +111,7 @@ def create_source(backend_id: str, platform: str | None = None) -> CaptureBacken
     info = source_info(backend_id, platform)
     if info is None:
         raise CaptureError(f"Capture source '{backend_id}' isn't available on '{platform or sys.platform}'.")
-    return _instantiate(info) if info in (WEBCAM, AIRPLAY) else create_backend(platform)
+    return _instantiate(info) if info in DEVICES else create_backend(platform)
 
 
 def _instantiate(info: BackendInfo) -> CaptureBackend:
@@ -107,7 +121,9 @@ def _instantiate(info: BackendInfo) -> CaptureBackend:
 
 __all__ = [
     "AIRPLAY",
+    "ANDROID",
     "BACKENDS",
+    "DEVICES",
     "WEBCAM",
     "BackendInfo",
     "CaptureBackend",

@@ -352,13 +352,13 @@ def test_engine_install_commands(monkeypatch):
     )
     assert engine_install.install(engine_install.QWEN) == 0
     qwen = [
-        ["-r", str(engine_install.PROJECT_ROOT / "requirements-qwen.txt")],
+        ["-r", str(engine_install.PROJECT_ROOT / "requirements/qwen.txt")],
         ["--no-deps", engine_install.QWEN_ASR_REQUIREMENT],
     ]
     assert ran == qwen
     ran.clear()
     assert engine_install.install(engine_install.TAIGI) == 0  # Qwen3-ASR transcribes Taigi, then MMS
-    assert ran == qwen + [["-r", str(engine_install.PROJECT_ROOT / "requirements-taigi.txt")]]
+    assert ran == qwen + [["-r", str(engine_install.PROJECT_ROOT / "requirements/taigi.txt")]]
 
 
 def test_engine_install_stops_at_the_first_failure(monkeypatch):
@@ -393,7 +393,7 @@ def test_omnivoice_install_commands(monkeypatch):
     assert engine_install.commands(engine_install.OMNIVOICE) == [
         [engine_install.PYTHON, "-m", "venv", venv],  # its own environment: it needs transformers 5
         [*pip, "torch", "torchaudio", "--index-url", engine_install.pip.PYTORCH_CPU_INDEX],
-        [*pip, "-r", str(engine_install.PROJECT_ROOT / "requirements-omnivoice.txt")],
+        [*pip, "-r", str(engine_install.PROJECT_ROOT / "requirements/omnivoice.txt")],
         [*pip, "--no-deps", engine_install.OMNIVOICE_REQUIREMENT],
         [
             str(omnivoice_tts.PYTHON),

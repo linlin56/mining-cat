@@ -16,11 +16,16 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **Releases announced on Discord.** Each new version is now posted on Discord with its notes, as soon as it is published.
 
 ### Changed
+- **All your data in one folder, `my-data/`.** Your books, videos, dictionaries, words, cards and settings were spread over four folders of MiningCat (`sources/`, `output/`, `library/` and `user/`): they're now all in `my-data/`.
+To move MiningCat to another folder or another computer, copy `my-data/` into the new MiningCat folder.
+MiningCat moves the four folders into `my-data/` by itself the first time you open it after updating: there is nothing to do, and nothing is copied or deleted.
+If another MiningCat is still open, or if Windows can't move a folder because a file of it is open in another program, MiningCat keeps using it where it is and moves it the next time you open MiningCat.
 - **Code checked and formatted automatically.** MiningCat's Python and JavaScript are now checked by linters (Ruff and Biome) and formatted the same way everywhere, before each commit and on each change.
 They caught a few small mistakes on the way, none of them visible in the app.
-Nothing changes in how MiningCat works: this release is behind the scenes.
+Nothing changes in how MiningCat works because of it.
 
 ### Fixed
+- **The KOReader plugin in the portable version.** The portable version didn't have the `koreader/` folder the [e-reader guide](https://linlin56.github.io/mining-cat/how-to-use/ereader/) tells you to copy: it's now there.
 - **Documentation updates.** When publishing the documentation site failed, trying again could never succeed; it now can.
 
 ## 0.4.0 (2026-12-04)

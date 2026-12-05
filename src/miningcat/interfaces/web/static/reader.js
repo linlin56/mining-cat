@@ -112,7 +112,7 @@ async function showLibrary() {
   $("lib-formats").textContent =
     `Supported formats: ${upper(extensions)}; ` +
     `comics and manga: ${upper(comics.extensions)}; images: ${upper(comics.images)} (their text is read by OCR). ` +
-    "Books are stored in the project's library/ folder.";
+    "Books are stored in the project's my-data/library/ folder.";
   $("book-input").accept = [...extensions, ...R.comicExtensions].map((e) => `.${e}`).join(",");
   // books and comics together, in the order chosen; the folders first, by name
   const items = sortItems([
@@ -1437,7 +1437,7 @@ async function linkAudio() {
 async function removeAudio() {
   const ok = await showDialog(
     "Remove audio",
-    "Remove the audio linked to this book? (The conversion's files in output/ are kept.)",
+    "Remove the audio linked to this book? (The conversion's files in my-data/output/ are kept.)",
     [
       { label: "Cancel", value: false },
       { label: "Remove", value: true, primary: true },

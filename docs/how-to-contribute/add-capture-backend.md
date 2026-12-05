@@ -26,7 +26,7 @@ flowchart LR
 - `infrastructure/capture/base.py`: the `CaptureBackend` interface, `WindowInfo` and `CaptureError`.
 - `infrastructure/capture/__init__.py`: the per-OS switch (`BACKENDS`, `backend_info()`, `create_backend()`), and the capture sources of the OS (`sources()`, `source_info()`, `create_source()`): its window backend, then `WEBCAM`.
 - `infrastructure/capture/webcam.py`: webcams and capture cards, the same `CaptureBackend` interface, a camera being a `WindowInfo` (OpenCV index + name).
-- `application/game_ocr/settings.py`: the selected window (`backend` id + `backend_state`) and the two areas, saved in `sources/game_ocr.json`.
+- `application/game_ocr/settings.py`: the selected window (`backend` id + `backend_state`) and the two areas, saved in `my-data/sources/game_ocr.json`.
 - `application/game_ocr/session.py`: crops the screenshot and text areas, runs OCR with `infrastructure/ocr/engine.py`'s `OcrEngine`, and decides when the text changed (with `domain/ocr/`).
 - `interfaces/game_page/server.py` + `page.html`: the local web page (aiohttp + websocket).
 - `interfaces/cli/game_setup.py`: `python -m miningcat game setup|serve`. The web GUI (`interfaces/web/blueprints/game.py`) runs `game serve` in a subprocess (`application/game_ocr/capture_process.py`).
@@ -73,7 +73,7 @@ A few rules:
 - Calls always come from a single thread at a time, but not always the same one: don't rely on thread-local state.
 - Imports of OS-specific libraries (pyobjc, PyGObject...) must stay inside the methods, so that the module imports anywhere.
 
-If the backend needs a Python package, add it to `requirements.txt` with an environment marker, like pyobjc (`pyobjc; platform_system == "Darwin"`). If it needs system packages, document them.
+If the backend needs a Python package, add it to `requirements/base.txt` with an environment marker, like pyobjc (`pyobjc; platform_system == "Darwin"`). If it needs system packages, document them.
 
 ## 2. Register it
 
@@ -91,7 +91,7 @@ Add a `BackendInfo` to `BACKENDS` in `src/miningcat/infrastructure/capture/__ini
 )
 ```
 
-The `id` is saved in `sources/game_ocr.json` with the backend's `state`: never rename an existing one.
+The `id` is saved in `my-data/sources/game_ocr.json` with the backend's `state`: never rename an existing one.
 
 ## 3. Capture key (optional)
 
@@ -109,7 +109,7 @@ Then try it for real (from `src/`): `python -m miningcat game setup`, then `pyth
 
 - [ ] New `CaptureBackend` subclass in `src/miningcat/infrastructure/capture/`, with lazy OS-specific imports
 - [ ] Registered in `BACKENDS` in `src/miningcat/infrastructure/capture/__init__.py`
-- [ ] Dependencies added to `requirements.txt` with an environment marker (if any)
+- [ ] Dependencies added to `requirements/base.txt` with an environment marker (if any)
 - [ ] Capture key in `src/miningcat/infrastructure/hotkeys/` (optional)
 - [ ] Tests with faked OS libraries
 - [ ] Tried for real with the CLI and the GUI

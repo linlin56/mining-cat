@@ -28,9 +28,8 @@ cd src && python -m miningcat --help    # the CLI
 
 ## Components and releases
 
-- `requirements.txt` is the base, what the portable version ships. Whisper, EasyOCR and the other large parts are
-  components (`infrastructure/system/components.py`), installed from Settings › Components or with
-  `python -m miningcat install-component <id>`.
+- `requirements/base.txt` is the base, what the portable version ships.
+  Whisper, EasyOCR and the other large parts are components (`infrastructure/system/components.py`), installed from Settings › Components or with `python -m miningcat install-component <id>`.
 - Add an entry to the *Unreleased* section of `CHANGELOG.md` for each change users will see. Releases are published
   from **Actions › Release** (`.github/workflows/release.yml`); see
   [Releases](docs/how-to-contribute/index.md#releases).

@@ -4,7 +4,7 @@ Select **Video game / Screen share** as the **Source** at the top of the GUI to 
 
 MiningCat watches a window (or a camera, or a phone), reads its text with OCR, and pushes the **screenshot + text** to a web page. Open that page next to your game, click a word to look it up in your [dictionaries](mining.md), and make an Anki card: the screenshot goes on the card, and the **voice of the line** too (see [The line's audio](#the-lines-audio)). Yomitan or any other browser extension works on the page too.
 
-Nothing is recorded in `output/`: everything lives in the page, while the capture runs.
+Nothing is recorded in `my-data/output/`: everything lives in the page, while the capture runs.
 
 ## Supported systems
 
@@ -86,7 +86,7 @@ Pick **iPhone / iPad (AirPlay)** in the **Capture** list to mine a game or an ap
 
 While it mirrors, the phone sends its sound to MiningCat instead of playing it: MiningCat plays it on the computer, with the phone's volume. On Linux, that needs PortAudio (`sudo apt install libportaudio2`) or `ffplay`; without them, the sound is still recorded for the cards, but you won't hear it.
 
-The receiver keeps running while MiningCat does, so that the phone stays connected while you select the areas, and start or stop the capture. Its log is in `output/airplay.log`.
+The receiver keeps running while MiningCat does, so that the phone stays connected while you select the areas, and start or stop the capture. Its log is in `my-data/output/airplay.log`.
 
 !!! info "One device at a time"
     While a phone or tablet mirrors, another device on the Wi-Fi can't take over: it gets an error. It can once the first one stopped mirroring, or has been silent for 10 seconds (out of the Wi-Fi, for instance). The same device can always reconnect.
@@ -125,11 +125,11 @@ The receiver keeps running while MiningCat does, so that the phone stays connect
 
 While the capture runs, the selection is locked and its log shows in the GUI's **Log** panel. Stopping MiningCat (`Ctrl+C` in its terminal) also stops the capture.
 
-The window (or camera), the areas, the capture mode and the source name are remembered for next time, in `sources/game_ocr.json`. Selecting a new window resets the areas, and selecting a new screenshot area resets the text area (it's relative to the screenshot area).
+The window (or camera), the areas, the capture mode and the source name are remembered for next time, in `my-data/sources/game_ocr.json`. Selecting a new window resets the areas, and selecting a new screenshot area resets the text area (it's relative to the screenshot area).
 
 ### Profiles
 
-**New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Profile** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `sources/game_profiles.json`.
+**New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Profile** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `my-data/sources/game_profiles.json`.
 
 !!! tip "Moving or resizing the window"
     Areas are stored as fractions of the window, so moving the window is fine, and resizing it keeps working as long as the game layout scales with it.
@@ -241,7 +241,7 @@ See the [CLI reference](cli.md#game) for all options.
 - **The capture card image is black or "no signal"**: check that the console is on and the HDMI cable connected. Some consoles (PlayStation) turn on HDCP, which capture cards can't record: turn it off in the console's settings.
 - **No audio on the cards**, no **▶**: check that **Record the sound** is checked, and look at the log: `Sound: not recorded (…)` says why. With a capture card, check its input in **Select camera…** › **Sound**, and that no other app (OBS...) records it. The sound of a capture is kept until 20 newer captures: an older capture's card gets no audio.
 - **"No sound: the line's recording is silent"**: the sound is recorded, but nothing comes in. Usually the input is muted in the system's sound settings (a microphone muted from GNOME's top bar, for instance): unmute it, then stop and start the capture.
-- **MiningCat isn't in the phone's Screen Mirroring list** (AirPlay): the phone and the computer must be on the same Wi-Fi (not a guest network, which keeps devices apart), and the receiver must run: click **Select device…**. Check the [firewall](#iphone-or-ipad-airplay) and `output/airplay.log`.
+- **MiningCat isn't in the phone's Screen Mirroring list** (AirPlay): the phone and the computer must be on the same Wi-Fi (not a guest network, which keeps devices apart), and the receiver must run: click **Select device…**. Check the [firewall](#iphone-or-ipad-airplay) and `my-data/output/airplay.log`.
 - **The phone says it can't connect** (AirPlay): another device is mirroring to MiningCat. Stop it there, or wait 10 seconds after it left the Wi-Fi.
 - **"Nothing is mirrored to MiningCat"** (AirPlay): the phone stopped mirroring. Mirror it again from its Control Center.
 - **No sound on the computer while the phone mirrors** (Linux): install PortAudio (`sudo apt install libportaudio2`). The cards still get the sound.

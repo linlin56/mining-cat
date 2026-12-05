@@ -147,3 +147,13 @@ def test_video_ocr_options():
     request = video_request("--file", "/tmp/movie.mp4", "--ocr", "--ocr-region", "0,0.5,1,0.5", "--ocr-fps", "8")
     assert request.use_ocr and request.ocr_region == (0.0, 0.5, 1.0, 0.5) and request.ocr_fps == 8
     assert video_request("--file", "/tmp/movie.mp4", "--ocr").ocr_fps == 4
+
+
+def test_clean_clears_the_output():
+    """make clean: the converter's output folder, wherever paths has it (my-data/output/, or output/ not moved yet)."""
+    from miningcat.config.paths import paths
+
+    (paths.output / "final").mkdir(parents=True)
+    (paths.output / "final" / "chapter_001.mp4").write_text("video")
+    main(["clean"])
+    assert paths.output.is_dir() and not any(paths.output.iterdir())

@@ -1,8 +1,6 @@
-"""Qwen3 (Alibaba, Apache 2.0), a language model translating with context: subtitles go in numbered chunks, each with
-the lines that came before and their translations, so that it knows who speaks and what is meant (omitted subjects,
-pronouns, a sentence cut over several lines). Better than NLLB on spoken language, but large (8 GB) and slower: it
-needs an NVIDIA GPU or an Apple Silicon Mac. It runs with transformers, the packages of Qwen3-ASR
-(requirements-qwen.txt); its model is downloaded by model_files.py (see install.py)."""
+"""Qwen3 (Alibaba, Apache 2.0), a language model translating with context: subtitles go in numbered chunks, each with the lines that came before and their translations, so that it knows who speaks and what is meant (omitted subjects, pronouns, a sentence cut over several lines).
+Better than NLLB on spoken language, but large (8 GB) and slower: it needs an NVIDIA GPU or an Apple Silicon Mac.
+It runs with transformers, the packages of Qwen3-ASR (requirements/qwen.txt); its model is downloaded by model_files.py (see install.py)."""
 
 import importlib.util
 import re

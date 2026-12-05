@@ -86,9 +86,7 @@ def _ensure_service() -> dict:
     deadline = time.monotonic() + _START_TIMEOUT_S
     while time.monotonic() < deadline:
         if _service.poll() is not None:
-            raise CaptureError(
-                f"The AirPlay receiver couldn't start: see {paths.to_ref(paths.output / 'airplay.log')}."
-            )
+            raise CaptureError(f"The AirPlay receiver couldn't start: see {paths.output / 'airplay.log'}.")
         current = status()
         if current is not None:
             return current

@@ -11,7 +11,9 @@ import subprocess
 import sys
 
 from miningcat.application import updates, user_preferences
+from miningcat.config.paths import paths
 from miningcat.config.runtime import SRC_DIR
+from miningcat.infrastructure.system import processes
 from miningcat.infrastructure.system import updates as system_updates
 from miningcat.interfaces.web.process import (
     LAUNCHER_MODULE,
@@ -117,6 +119,18 @@ def relaunch(args: list[str]) -> None:
     sys.exit(_wait(subprocess.Popen([*command, WATCH_PARENT], env=env, stdin=subprocess.PIPE)))
 
 
+def move_legacy_data() -> None:
+    """Moves the data of the versions before my-data/ there (see ProjectPaths), unless another process of MiningCat runs: one on the old code would go on writing at the old place.
+    Until then, MiningCat uses the folders where they are.
+    When the system can't list its processes, the check of the port (done first by main) is all there is: no other MiningCat's server runs."""
+    if not paths.legacy_folders():
+        return
+    if processes.others_running():
+        print("Another MiningCat runs: your data moves into my-data/ at the next launch, once it's closed.")
+        return
+    paths.move_legacy_folders()
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="MiningCat web GUI")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"local port (default {DEFAULT_PORT})")
@@ -138,6 +152,7 @@ def main(argv: list[str] | None = None) -> None:
         *(["--reader"] if args.reader else []),
         *(["--player"] if args.player else []),
     ]
+    move_legacy_data()
     install_pending()
     moved, up_to_date = update_at_launch()
     if moved:

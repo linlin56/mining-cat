@@ -1,13 +1,11 @@
-# Ignore generated files
+# The user's data: books, library, settings, what the converter generates (and copyrighted sources).
+/my-data/
+# The same folders at the root: MiningCat's versions before my-data/, until the next launch moves them there.
 output/
-temp/
-
-# Ignore source files for obvious copyright reasons
 /sources/
 /library/
-
-# The user's own settings (user-config.json)
 /user/
+temp/
 
 # Python
 .venv/

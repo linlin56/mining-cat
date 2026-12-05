@@ -20,8 +20,8 @@ instead). Keep the window that opens while you use MiningCat.
     Settings › Privacy & Security**, click **Open Anyway** next to its name, then double-click it again. (Or, in the
     Terminal, from the MiningCat folder: `xattr -dr com.apple.quarantine .`)
 
-Your books, dictionaries, words and settings are in the folder, in `sources/`, `library/` and `user/`: take them along
-if you move MiningCat. The [updates](#updates) never touch them.
+Your books, dictionaries, words and settings are all in the `my-data/` folder of MiningCat: copy it into the new folder if you move MiningCat (see [Files and folders](files.md)).
+The [updates](#updates) never touch it.
 
 ### Components
 
@@ -73,9 +73,8 @@ your own account's credits. In **Settings › Voice › ElevenLabs**:
 
 1. Paste an API key (ElevenLabs › Developers › API keys) with the permissions **Text to Speech**, **Models: read** and
    **User: read** (**Voices: read** as well, to show the voice's name). A free account can't use the voices of the voice
-   library through the API: a paid plan is needed for them. The key is kept encrypted in the database, with the key
-   file `user/secret.key`: moving MiningCat to another computer, take it along with `library/`, or paste the API key
-   again.
+   library through the API: a paid plan is needed for them.
+   The key is kept encrypted in the database, with the key file `my-data/user/secret.key`: moving MiningCat to another computer, take it along with `my-data/library/`, or paste the API key again.
 2. Pick the model (the list comes from your account). *Latest* (the default) is ElevenLabs' latest model that reads
    the language, the newer one as soon as ElevenLabs releases it.
 3. Paste the ID of the voice reading the language you study: find a voice in the
@@ -147,14 +146,14 @@ The Makefile uses `.venv\Scripts\python.exe` when it exists: no need to activate
 
     ```powershell
     py -3.14 -m venv .venv
-    .venv\Scripts\python.exe -m pip install -r requirements.txt
+    .venv\Scripts\python.exe -m pip install -r requirements/base.txt
     .venv\Scripts\python.exe -m pip install --no-deps "owocr>=1.26.8"
 
     $env:PYTHONPATH = "src"
     .venv\Scripts\python.exe -m miningcat.interfaces.web --port 5050
     ```
 
-    Don't forget the `owocr` line: it isn't in `requirements.txt` (it's installed apart, without its dependencies), and the [video game](video-game.md) OCR needs it. `$env:PYTHONPATH` only lasts as long as the PowerShell window: set it again in a new one.
+    Don't forget the `owocr` line: it isn't in `requirements/base.txt` (it's installed apart, without its dependencies), and the [video game](video-game.md) OCR needs it. `$env:PYTHONPATH` only lasts as long as the PowerShell window: set it again in a new one.
 
 ## Launch the GUI
 
@@ -168,14 +167,15 @@ MiningCat starts a small local server and opens the GUI in your browser at <http
 
 **Portable version.** MiningCat looks for a newer release on GitHub, and the home page offers it with what's new.
 **Update** downloads the code alone (about 1 MB), writes only the files that changed, and installs only the packages
-whose requirements changed: your components stay. A copy of the database is kept first in `library/backups/` (the last
-three updates'). If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
+whose requirements changed: your components stay.
+A copy of the database is kept first in `my-data/library/backups/` (the last three updates').
+If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
 
 **Installed with git.** When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the converter's job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
 
 In **Settings › User preferences › Updates**, choose **Update at launch** to update without being asked: `make gui` then updates MiningCat before opening it. You can also update from the terminal with `make update`.
 
-Your books, videos, dictionaries, words and settings (`sources/`, `output/`, `library/`, `user/`) are never touched by an update. Updates are off (`make update` tells why) when MiningCat can't update on its own:
+Your books, videos, dictionaries, words and settings (`my-data/`) are never touched by an update. Updates are off (`make update` tells why) when MiningCat can't update on its own:
 
 - it wasn't installed with `git clone` (downloaded as a ZIP), or `git` isn't in the PATH;
 - the clone is on another branch than `main`, or its `origin` isn't MiningCat's GitHub repository (a fork);
@@ -245,7 +245,7 @@ The **Settings** have a tab per topic: **Dictionaries** (import a dictionary or 
 
 While MiningCat runs, your Discord profile shows what you do in it ("Reading a book", "Watching a video", "Playing" and the [source name](video-game.md) of a game...) and the language you study, with your Anki streak once the home page got it ("Japanese · 🔥 12-day streak"), if the Discord app is open on the same computer. Turn it off in **Settings › User preferences › Discord**.
 
-You can drag and drop files on the audio, book and video panels. The files you pick are copied into the project's `sources/` folder, like before.
+You can drag and drop files on the audio, book and video panels. The files you pick are copied into the project's `my-data/sources/` folder, like before.
 
 The converter's header has three settings shared by every workflow:
 
@@ -261,7 +261,7 @@ Then pick your workflow:
 - [Videos](video.md): subtitles for a YouTube, Instagram or Bilibili video, or a video file on your computer.
 - [Video games & screen share](video-game.md): OCR the text of a game window, and mine it from a web page.
 
-When you're done, the videos are in `output/final/`. Open them in MiningCat's [video player](player.md), or in any player you like, and start mining!
+When you're done, the videos are in `my-data/output/final/`. Open them in MiningCat's [video player](player.md), or in any player you like, and start mining!
 
 ## Accepted inputs
 

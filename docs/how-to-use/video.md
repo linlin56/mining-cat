@@ -1,6 +1,6 @@
 # Videos
 
-Select **Video** in the **Source** dropdown. You get an `.mp4` with embedded subtitles in `output/final/`, from an online video or a video already on your computer.
+Select **Video** in the **Source** dropdown. You get an `.mp4` with embedded subtitles in `my-data/output/final/`, from an online video or a video already on your computer.
 
 ## Input source
 
@@ -16,7 +16,7 @@ Pick **From web** and paste the video **URL**. The platform is detected from the
 | Instagram | Reels                      | No                              |
 | Bilibili  | Regular videos             | No                              |
 
-More platforms to come (or [add one yourself](../how-to-contribute/add-video-platform.md)!). Downloaded videos are kept in `output/videos/`, so processing the same URL again doesn't download it twice.
+More platforms to come (or [add one yourself](../how-to-contribute/add-video-platform.md)!). Downloaded videos are kept in `my-data/output/videos/`, so processing the same URL again doesn't download it twice.
 
 ### Local file
 
@@ -36,7 +36,7 @@ If the file has several audio tracks (e.g. several dubs), an **Audio track** dro
 
 When it's done, **Watch in the player** opens the video in MiningCat's [video player](player.md): click a word in the subtitles to look it up, and make Anki cards with a screenshot and the line's audio.
 
-Subtitle files are saved in `output/srt/`, so **Convert to** and the [frequency lists](frequency-lists.md) work just like for audiobooks (computed from the Whisper transcript).
+Subtitle files are saved in `my-data/output/srt/`, so **Convert to** and the [frequency lists](frequency-lists.md) work just like for audiobooks (computed from the Whisper transcript).
 
 ## Burned-in subtitles (OCR)
 

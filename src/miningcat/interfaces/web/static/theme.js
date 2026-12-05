@@ -1,4 +1,4 @@
-// The user's colour preferences (Settings › User preferences, kept by the server in user/user-config.json): the
+// The user's colour preferences (Settings › User preferences, kept by the server in my-data/user/user-config.json): the
 // server writes them on <html> (base.html), and this script, loaded in <head>, applies them before the page is drawn,
 // so that it never flashes in the wrong colours:
 // - the colour mode (Bootstrap's data-bs-theme): light, dark, or the system's. A page can choose its own (the

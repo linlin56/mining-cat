@@ -1,0 +1,4 @@
+# Taigi's local speech engines (Whisper and edge-tts don't have it): `make install-taigi`, which first installs Qwen3-ASR (requirements/qwen.txt), Taigi's transcriber.
+# Meta's MMS voice runs with transformers, its aligner with torchaudio (installed with stable-ts).
+taibun>=1.1.8  # also in requirements/base.txt: here for an install made before Taigi was supported
+transformers==4.57.6

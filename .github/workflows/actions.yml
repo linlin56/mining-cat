@@ -18,6 +18,7 @@ jobs:
         with:
           python-version: "3.14"
           cache: "pip"
+          cache-dependency-path: requirements/*.txt
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y --fix-missing ffmpeg
@@ -38,7 +39,7 @@ jobs:
       - name: Ruff (Python)
         uses: astral-sh/ruff-action@v3
         with:
-          version: "0.17.6"  # as in requirements-dev.txt
+          version: "0.17.6"  # as in requirements/dev.txt
 
       - name: Ruff format (Python)
         run: ruff format --check --diff .
@@ -62,6 +63,7 @@ jobs:
         with:
           python-version: "3.14"
           cache: "pip"
+          cache-dependency-path: requirements/*.txt
 
       - name: Install system dependencies
         run: sudo apt-get update && sudo apt-get install -y --fix-missing ffmpeg

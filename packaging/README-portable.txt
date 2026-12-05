@@ -22,7 +22,7 @@ Updates
   Settings › User preferences). Only the files that changed are downloaded:
   your library, your settings and the components stay.
 
-Your files are in sources/, library/ and user/: keep them if you move MiningCat.
+Your files are all in my-data/: copy it into the new folder if you move MiningCat.
 
 Documentation: https://linlin56.github.io/mining-cat/
 Licence: AGPL-3.0-or-later (see LICENSE). FFmpeg (ffmpeg folder) is under the

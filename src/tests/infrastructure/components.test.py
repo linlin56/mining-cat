@@ -26,7 +26,7 @@ def test_pytorch_comes_first_in_the_best_build(installed):
     commands = components.commands(components.SPEECH)
     assert commands[0] == pip.install_pytorch(pip.CUDA)
     assert pip.PYTORCH_CUDA_INDEX in commands[0]
-    assert commands[1] == pip_install("-r", str(components.PROJECT_ROOT / "requirements-speech.txt"))
+    assert commands[1] == pip_install("-r", str(components.PROJECT_ROOT / "requirements/speech.txt"))
     assert pip.PYTORCH_CPU_INDEX in components.commands(components.SPEECH, pip.CPU)[0]
 
 
@@ -42,7 +42,7 @@ def test_whisper_drops_tritons_gpu_kernels_with_the_cpu_build(installed, monkeyp
 def test_pytorch_isnt_installed_twice(installed):
     installed["pytorch"] = pip.CPU
     assert components.commands(components.EASYOCR) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-easyocr.txt"))
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements/easyocr.txt"))
     ]
 
 
@@ -52,13 +52,13 @@ def test_light_ocr_engines_need_no_pytorch(installed):
 
 def test_airplay_needs_no_pytorch(installed):
     assert components.commands(components.AIRPLAY) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-airplay.txt"))
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements/airplay.txt"))
     ]
 
 
 def test_airplays_modules_are_its_requirements():
     """installed() checks the modules the requirements file installs (sounddevice, zeroconf, av for PyAV)."""
-    requirements = (components.PROJECT_ROOT / "requirements-airplay.txt").read_text(encoding="utf-8")
+    requirements = (components.PROJECT_ROOT / "requirements/airplay.txt").read_text(encoding="utf-8")
     packages = {components._name(line) for line in requirements.splitlines() if line and not line.startswith("#")}
     assert packages == set(components.COMPONENTS[components.AIRPLAY].modules)
 
@@ -76,9 +76,9 @@ def test_taigi_brings_the_speech_component_first(installed):
 
 def test_an_update_installs_again_only_what_changed(installed):
     installed["components"] |= {components.SPEECH, components.RAPIDOCR}
-    assert components.reinstall_commands({"requirements.txt"}, False) == []
-    assert components.reinstall_commands({"requirements-speech.txt"}, False) == [
-        pip_install("-r", str(components.PROJECT_ROOT / "requirements-speech.txt"))
+    assert components.reinstall_commands({"requirements/base.txt"}, False) == []
+    assert components.reinstall_commands({"requirements/speech.txt"}, False) == [
+        pip_install("-r", str(components.PROJECT_ROOT / "requirements/speech.txt"))
     ]  # no PyTorch again
     assert len(components.reinstall_commands(set(), True)) == 2  # components.py's install lines changed
 

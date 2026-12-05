@@ -36,7 +36,7 @@ A few rules:
 - **No network in tests.** Mock `yt_dlp.YoutubeDL`, edge-tts, etc. Never point a test at a real URL.
 - **Keep mock files small and open.** Test books, texts and subtitles live in `src/tests/mock/`: a few sentences each, written by us, never copyrighted content. Document any new mock in `src/tests/mock/README.md`.
 - Shared mock paths and `skipif` markers are declared in `src/tests/shared.py`, with test helpers (`redirect_path()`).
-- **Never touch the user's files.** `conftest.py` points every folder of `paths` (sources/, output/, library/ and its database) to a temporary folder in every test: use `paths.srt`, `paths.ebook`... rather than building paths yourself.
+- **Never touch the user's files.** `conftest.py` points every folder of `paths` (my-data/: sources/, output/, library/ and its database) to a temporary folder in every test: use `paths.srt`, `paths.ebook`... rather than building paths yourself.
 - **The layers are checked**: `architecture.test.py` fails when a module imports a layer above its own (see [Project structure](project-structure.md)).
 
 ### Coverage
@@ -148,7 +148,7 @@ The screenshots in `docs/assets/screenshots/` are taken by `tools/screenshots.py
 pip install playwright           # uses your installed Chrome, no browser download
 make screenshots                 # every screenshot
 make screenshots ONLY=reader     # only the reader's: home, reader, card, player, settings, converter, taigi or goal
-make screenshots FREQ=TOCFL      # with a frequency list: a file, or the title of one of your library/
+make screenshots FREQ=TOCFL      # with a frequency list: a file, or the title of one in your my-data/library/
 ```
 
 With `FREQ`, the popup and the card creator show the word's rank. A list of your library is only read (exported to the temporary copy), and the translation models you downloaded are linked into the copy, so that the card creator and Settings › Translation work.

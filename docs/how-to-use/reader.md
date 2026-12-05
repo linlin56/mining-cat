@@ -20,7 +20,7 @@ Click **Add books** or drop files on the page. Supported formats:
 | TXT             | UTF-8, UTF-16, Big5, GB18030, Shift-JIS and EUC-KR are detected. Chapters are found from headings like `第1章`, `Chapter 1`, `제1장`. |
 | HTML, Markdown  | Read as a single chapter.                                                                                                     |
 
-Books are copied into the `library/` folder of the project, with their reading progress. Removing a book from the library deletes this copy, not your original file.
+Books are copied into the `my-data/library/` folder of the project, with their reading progress. Removing a book from the library deletes this copy, not your original file.
 
 ## Folders
 
@@ -92,9 +92,9 @@ For all books: font size, line spacing, margins, serif or sans-serif font, theme
 When you convert a book with its audiobook (or generate its audio with a voice), MiningCat can bring the audio to the reader:
 
 - after the conversion, click **Read with audio** in the *Done* dialog: the book opens in the reader, with its audio;
-- or, for a book already in the library, open **Aa** › *Audio* › **Link the last conversion's audio** (the conversion's files must still be in `output/`).
+- or, for a book already in the library, open **Aa** › *Audio* › **Link the last conversion's audio** (the conversion's files must still be in `my-data/output/`).
 
-The audio and subtitles are copied next to the book in `library/`, so you can clear `output/` or convert another book afterwards.
+The audio and subtitles are copied next to the book in `my-data/library/`, so you can clear `my-data/output/` or convert another book afterwards.
 
 Then, click a word: **▶ Sentence** in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
 

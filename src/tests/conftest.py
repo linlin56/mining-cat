@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -5,9 +6,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
+# Before any test imports MiningCat: the developer's own sources/, library/... at the root aren't moved into my-data/ (see config/paths.py).
+os.environ["MININGCAT_KEEP_LEGACY_DATA"] = "1"
 
-# Never read or write the user's files (sources/, output/, library/ and its database): everything goes to a
-# temporary folder. Every page reads the language studied from the database.
+
+# Never read or write the user's files (my-data/: sources/, output/, library/ and its database): everything goes to a temporary folder.
+# Every page reads the language studied from the database.
 @pytest.fixture(autouse=True)
 def _isolated_paths(tmp_path, monkeypatch):
     from miningcat.config.paths import paths

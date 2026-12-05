@@ -7,7 +7,7 @@ copy, so that the card creator and Settings › Translation work. Chrome (instal
 
     python tools/screenshots.py                          # every screenshot
     python tools/screenshots.py --only reader            # only the reader's (see GROUPS)
-    python tools/screenshots.py --frequency TOCFL        # with a frequency list: a file, or the title of one of library/
+    python tools/screenshots.py --frequency TOCFL        # with a frequency list: a file, or the title of one of my-data/library/
 
 Needs Playwright (pip install playwright, it uses the installed Chrome) and ffmpeg.
 """
@@ -733,7 +733,9 @@ class Shooter:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", choices=GROUPS, help="take only the screenshots of one screen")
-    parser.add_argument("--frequency", help="a frequency list: a file, or the title of a frequency list of library/")
+    parser.add_argument(
+        "--frequency", help="a frequency list: a file, or the title of a frequency list of my-data/library/"
+    )
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
 

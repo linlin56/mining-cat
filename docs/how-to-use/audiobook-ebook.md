@@ -1,6 +1,6 @@
 # Audiobooks & ebooks
 
-Select **Audiobook / Ebook** in the **Source** dropdown. You get one `.mp4` video per chapter in `output/final/`, with the audio and embedded subtitles.
+Select **Audiobook / Ebook** in the **Source** dropdown. You get one `.mp4` video per chapter in `my-data/output/final/`, with the audio and embedded subtitles.
 
 ![The converter with an EPUB selected: its chapters are listed and ticked](../assets/screenshots/converter-audiobook.png)
 

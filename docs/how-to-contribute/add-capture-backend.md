@@ -26,7 +26,7 @@ flowchart LR
 - `infrastructure/capture/base.py`: the `CaptureBackend` interface, `WindowInfo` and `CaptureError`.
 - `infrastructure/capture/__init__.py`: the per-OS switch (`BACKENDS`, `backend_info()`, `create_backend()`), and the capture sources of the OS (`sources()`, `source_info()`, `create_source()`): its window backend, then `WEBCAM`.
 - `infrastructure/capture/webcam.py`: webcams and capture cards, the same `CaptureBackend` interface, a camera being a `WindowInfo` (OpenCV index + name).
-- `application/game_ocr/settings.py`: the selected window (`backend` id + `backend_state`) and the two areas, saved in `sources/game_ocr.json`.
+- `application/game_ocr/settings.py`: the selected window (`backend` id + `backend_state`) and the two areas, saved in `my-data/sources/game_ocr.json`.
 - `application/game_ocr/session.py`: crops the screenshot and text areas, runs OCR with `infrastructure/ocr/engine.py`'s `OcrEngine`, and decides when the text changed (with `domain/ocr/`).
 - `interfaces/game_page/server.py` + `page.html`: the local web page (aiohttp + websocket).
 - `interfaces/cli/game_setup.py`: `python -m miningcat game setup|serve`. The web GUI (`interfaces/web/blueprints/game.py`) runs `game serve` in a subprocess (`application/game_ocr/capture_process.py`).
@@ -91,7 +91,7 @@ Add a `BackendInfo` to `BACKENDS` in `src/miningcat/infrastructure/capture/__ini
 )
 ```
 
-The `id` is saved in `sources/game_ocr.json` with the backend's `state`: never rename an existing one.
+The `id` is saved in `my-data/sources/game_ocr.json` with the backend's `state`: never rename an existing one.
 
 ## 3. Capture key (optional)
 

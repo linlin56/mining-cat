@@ -174,7 +174,7 @@ lint-fix:
 	$(BIOME) check --write .
 
 # The docs' screenshots, on demo data. ONLY: one screen (home, reader, card, player, settings, converter, taigi, goal).
-# FREQ: a frequency list for the popup and the card creator, a file or the title of a list of library/.
+# FREQ: a frequency list for the popup and the card creator, a file or the title of a list of my-data/library/.
 screenshots:
 	$(PYTHON) tools/screenshots.py $(if $(ONLY),--only $(ONLY)) $(if $(FREQ),--frequency "$(FREQ)")
 
@@ -220,6 +220,6 @@ game:
 	$(MAIN) game serve --language $(LANGUAGE) --hotkey $(HOTKEY)
 
 clean:
-	rm -rf temp/*.mp3 temp/*.txt temp/*.srt output/*
+	rm -rf temp/*.mp3 temp/*.txt temp/*.srt my-data/output/*
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete

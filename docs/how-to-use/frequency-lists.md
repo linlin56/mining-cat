@@ -7,7 +7,7 @@ They're available:
 - in **Standard** and **Generate audio** modes, once an ebook is loaded and chapters are selected (the list covers the selected chapters);
 - for **Videos**, once a video has been processed (computed from the Whisper transcript).
 
-Files are saved in `output/frequency/`.
+Files are saved in `my-data/output/frequency/`.
 
 ## Word frequency
 

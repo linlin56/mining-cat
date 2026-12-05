@@ -1,13 +1,20 @@
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
 # config/ -> miningcat/ -> src/ -> project root
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
+# The user's data, the only folder to take along when moving MiningCat (see ProjectPaths).
+DATA_FOLDER = "my-data"
+# The folders the versions before my-data/ kept at the project's root.
+LEGACY_FOLDERS = ("sources", "output", "library", "user")
+# Set by the tests (conftest.py), and so their subprocesses: the developer's own data stays where it is.
+KEEP_LEGACY_DATA_ENV = "MININGCAT_KEEP_LEGACY_DATA"
 
 
 @dataclass
 class ProjectPaths:
-    """Every folder and file MiningCat reads or writes, all under one root.
+    """Every folder and file MiningCat reads or writes, all under one root: the project's my-data/.
 
     `sources/` holds the user's inputs, `output/` what the converter makes (safe to clear), `library/` what the
     reader, the player and the dictionaries keep, `user/` the user's own settings. Tests point `root` to a temporary
@@ -166,8 +173,38 @@ class ProjectPaths:
     # References to files under the root
 
     def to_ref(self, path: Path) -> str:
-        """A path relative to the root, as the web GUI shows it."""
+        """A path relative to the root (my-data/), as the web GUI shows it."""
         return path.resolve().relative_to(self.root.resolve()).as_posix()
 
 
-paths = ProjectPaths(PROJECT_ROOT)
+def move_legacy_data(root: Path = PROJECT_ROOT) -> list[str]:
+    """Moves each of LEGACY_FOLDERS of `root` into root/my-data/, unless my-data/ already has one of that name (then both stay, and the user is told).
+    A rename: instant, nothing copied.
+    Returns the folders moved."""
+    data = root / DATA_FOLDER
+    moved = []
+    for name in LEGACY_FOLDERS:
+        old, new = root / name, data / name
+        if not old.is_dir():
+            continue
+        if new.exists():
+            print(f"{old} wasn't moved into {data}: it already has a {name} folder. Merge them by hand.")
+            continue
+        try:
+            data.mkdir(exist_ok=True)
+            old.rename(new)
+        except OSError as exc:  # Windows: a file of it open in another program
+            print(f"{old} couldn't be moved into {data} ({exc}): MiningCat will try again at the next launch.")
+            continue
+        moved.append(name)
+    if moved:
+        print(f"Your data ({', '.join(f'{name}/' for name in moved)}) is now in {data}.")
+    return moved
+
+
+# Here, and not in a launcher: every process of MiningCat reads this module before it touches a file of my-data/.
+# A process that started elsewhere would otherwise make an empty my-data/library/, and the user's library would stay behind it.
+if not os.environ.get(KEEP_LEGACY_DATA_ENV):
+    move_legacy_data()
+
+paths = ProjectPaths(PROJECT_ROOT / DATA_FOLDER)

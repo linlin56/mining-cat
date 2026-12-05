@@ -96,8 +96,8 @@ def root(tmp_path, monkeypatch, github):
     for name, text in {**release_files("0.1.0"), "MANIFEST.txt": "\n".join(sorted(release_files("0.1.0")))}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
-    (root / "library").mkdir()
-    with closing(sqlite3.connect(root / "library" / "miningcat.db")) as db:
+    (root / "my-data/library").mkdir(parents=True)
+    with closing(sqlite3.connect(root / "my-data/library/miningcat.db")) as db:
         db.execute("CREATE TABLE words (word TEXT)")
         db.execute("INSERT INTO words VALUES ('the user''s words')")
         db.commit()
@@ -122,11 +122,11 @@ def words(database) -> list[str]:
 
 
 def test_the_last_database_backups_stay(root):
-    (root / "library/backups").mkdir()
-    (root / "library/backups/miningcat-mine.db").write_text("the user's own copy")
+    (root / "my-data/library/backups").mkdir()
+    (root / "my-data/library/backups/miningcat-mine.db").write_text("the user's own copy")
     for version in ("0.1.0", "0.2.0", "0.3.0", "0.4.0"):
         updates.backup_database(version)
-    assert sorted(path.name for path in (root / "library/backups").iterdir()) == [
+    assert sorted(path.name for path in (root / "my-data/library/backups").iterdir()) == [
         "miningcat-0.2.0.db",
         "miningcat-0.3.0.db",
         "miningcat-0.4.0.db",
@@ -183,8 +183,8 @@ def test_the_update_writes_what_changed_and_keeps_the_users_files(root, github, 
     assert updates.current_version() == "0.2.0"
     assert (root / "src/miningcat/b.py").read_text() == "B = 2\n"
     assert not (root / "src/miningcat/a.py").exists()  # gone from the release
-    assert words(root / "library/miningcat.db") == ["the user's words"]
-    assert words(root / "library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
+    assert words(root / "my-data/library/miningcat.db") == ["the user's words"]
+    assert words(root / "my-data/library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
     assert "src/miningcat/b.py" in (root / "MANIFEST.txt").read_text()
     # this system's launcher at the root
     launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(
@@ -239,7 +239,10 @@ def test_a_failed_write_puts_the_previous_version_back(root, github, monkeypatch
     assert updates.current_version() == "0.1.0" and updates.pending_install() == ""
 
 
-@pytest.mark.parametrize("name", ["library/miningcat.db", "../outside.txt", "/etc/passwd", "python/python.exe"])
+@pytest.mark.parametrize(
+    "name",
+    ["my-data/library/miningcat.db", "library/miningcat.db", "../outside.txt", "/etc/passwd", "python/python.exe"],
+)
 def test_a_manifest_cant_reach_the_users_files(tmp_path, name):
     (tmp_path / "MANIFEST.txt").write_text(f"VERSION\n{name}\n")
     with pytest.raises(updates.UpdateError):
@@ -261,4 +264,4 @@ def test_a_folder_the_release_no_longer_has_goes(root, github):
     (root / "MANIFEST.txt").write_text((root / "MANIFEST.txt").read_text() + "\nkoreader/miningcat.koplugin/main.lua\n")
     github.version, github.files = "0.2.0", release_files("0.2.0")
     updates.update(updates.check(), install=False)
-    assert not (root / "koreader").exists() and (root / "library").exists()
+    assert not (root / "koreader").exists() and (root / "my-data").exists()

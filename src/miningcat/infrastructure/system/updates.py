@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from miningcat.config.app_info import GITHUB_URL
-from miningcat.config.paths import PROJECT_ROOT, paths
+from miningcat.config.paths import DATA_FOLDER, PROJECT_ROOT, paths
 from miningcat.config.runtime import SRC_DIR, module_command
 from miningcat.infrastructure import http
 from miningcat.infrastructure.system import components, pip
@@ -43,7 +43,7 @@ INSTALL_FILES = {"Makefile", ENGINE_INSTALL, TRANSLATION_INSTALL, COMPONENTS_INS
 # The portable release (no .git, a VERSION file): it updates to GitHub's latest release. Its update archive holds the
 # code only (no Python, no FFmpeg, no component): the files that changed replace the old ones in place, then only the
 # packages whose requirements changed are installed again. MANIFEST.txt lists the files the release owns: a file it
-# no longer has is removed; nothing else in the folder is touched (sources/, library/, user/, python/...).
+# no longer has is removed; nothing else in the folder is touched (my-data/, python/...).
 VERSION_FILE = "VERSION"
 MANIFEST_FILE = "MANIFEST.txt"
 RELEASES_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
@@ -55,11 +55,24 @@ DOWNLOAD_TIMEOUT_S = 120
 UPDATE_DIR = ".update"
 PENDING_FILE = "pending.json"
 # Never written by an update, whatever its manifest says.
-KEPT = {"sources", "output", "library", "user", "python", "ffmpeg", ".venv", ".venv-omnivoice", ".git", UPDATE_DIR}
+# sources/, output/, library/ and user/: the data of the versions before my-data/, until the next launch moves them there (config/paths.py).
+KEPT = {
+    DATA_FOLDER,
+    "sources",
+    "output",
+    "library",
+    "user",
+    "python",
+    "ffmpeg",
+    ".venv",
+    ".venv-omnivoice",
+    ".git",
+    UPDATE_DIR,
+}
 # The launchers of each system, in the release; the one of this system is copied to the root.
 LAUNCHERS = "launchers"
 # Before an update writes its files, a copy of the library's database (the user's progress: the new version may
-# migrate it), in library/backups; the last DATABASE_BACKUPS stay.
+# migrate it), in my-data/library/backups; the last DATABASE_BACKUPS stay.
 DATABASE_BACKUPS = 3
 _INSTALL_LINE = re.compile(r"^[+-](?![+-]).*(REQUIREMENT|requirements|pip|torch|owocr)", re.M)
 
@@ -216,8 +229,8 @@ def check() -> UpdateCheck:
 
 
 def miningcat_commands(changed: set[str]) -> list[list[str]]:
-    """The commands installing again MiningCat's base packages (requirements/base.txt, then owocr) when their requirements
-    changed (`changed`: the files the update changed). PyTorch isn't in the base: the components bring it."""
+    """The commands installing again MiningCat's base packages (requirements/base.txt, then owocr) when their requirements changed (`changed`: the files the update changed).
+    PyTorch isn't in the base: the components bring it."""
     if not changed & {"requirements/base.txt", "Makefile"}:
         return []
     return [pip.install("-r", str(PROJECT_ROOT / "requirements/base.txt")), pip.install("--no-deps", OWOCR_REQUIREMENT)]
@@ -540,13 +553,13 @@ def _remove_empty_folders(removed: set[str]) -> None:
 
 def _database() -> Path:
     """The library's database in this folder (config/paths.py's, PROJECT_ROOT being the release's root)."""
-    return PROJECT_ROOT / paths.database.relative_to(paths.root)
+    return PROJECT_ROOT / DATA_FOLDER / paths.database.relative_to(paths.root)
 
 
 def backup_database(version: str) -> Path | None:
-    """Copies the library's database to library/backups/miningcat-<version>.db with SQLite's backup (consistent even
-    while MiningCat writes it), and keeps the last DATABASE_BACKUPS. None without a database. Raises UpdateError when
-    it can't: nothing is updated then."""
+    """Copies the library's database to my-data/library/backups/miningcat-<version>.db with SQLite's backup (consistent even while MiningCat writes it), and keeps the last DATABASE_BACKUPS.
+    None without a database.
+    Raises UpdateError when it can't: nothing is updated then."""
     source = _database()
     if not source.is_file():
         return None

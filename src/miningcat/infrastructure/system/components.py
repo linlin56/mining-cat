@@ -1,4 +1,4 @@
-"""The optional parts of MiningCat: what the release's archive doesn't ship (requirements.txt is its base), installed
+"""The optional parts of MiningCat: what the release's archive doesn't ship (requirements/base.txt is its base), installed
 from Settings › Components, offered by the page that needs one, or with `python -m miningcat install-component <id>`
 (`make install-<id>`). PyTorch comes with the first component needing it, in the build that fits the computer
 (pip.pytorch_builds: CUDA with an NVIDIA GPU, else CPU; PyPI's on macOS), and serves the others.
@@ -60,7 +60,7 @@ COMPONENTS: dict[str, Component] = {
             150,
             "speech",
             pytorch=True,
-            requirements="requirements-speech.txt",
+            requirements="requirements/speech.txt",
             modules=("stable_whisper", "faster_whisper"),
             gpu_only=("triton",),
         ),  # openai-whisper's on Linux x86_64 (1 GB), its CUDA kernels
@@ -117,7 +117,7 @@ COMPONENTS: dict[str, Component] = {
             150,
             "ocr",
             pytorch=True,
-            requirements="requirements-easyocr.txt",
+            requirements="requirements/easyocr.txt",
             modules=("easyocr",),
         ),
         Component(
@@ -136,7 +136,7 @@ COMPONENTS: dict[str, Component] = {
             "Mirror an iPhone's or iPad's screen and sound to MiningCat, for the video game source.",
             45,
             "capture",
-            requirements="requirements-airplay.txt",
+            requirements="requirements/airplay.txt",
             modules=("av", "zeroconf", "sounddevice"),
         ),
     ]

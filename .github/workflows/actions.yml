@@ -38,7 +38,7 @@ jobs:
       - name: Ruff (Python)
         uses: astral-sh/ruff-action@v3
         with:
-          version: "0.17.6"  # as in requirements-dev.txt
+          version: "0.17.6"  # as in requirements/dev.txt
 
       - name: Ruff format (Python)
         run: ruff format --check --diff .

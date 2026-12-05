@@ -147,14 +147,14 @@ The Makefile uses `.venv\Scripts\python.exe` when it exists: no need to activate
 
     ```powershell
     py -3.14 -m venv .venv
-    .venv\Scripts\python.exe -m pip install -r requirements.txt
+    .venv\Scripts\python.exe -m pip install -r requirements/base.txt
     .venv\Scripts\python.exe -m pip install --no-deps "owocr>=1.26.8"
 
     $env:PYTHONPATH = "src"
     .venv\Scripts\python.exe -m miningcat.interfaces.web --port 5050
     ```
 
-    Don't forget the `owocr` line: it isn't in `requirements.txt` (it's installed apart, without its dependencies), and the [video game](video-game.md) OCR needs it. `$env:PYTHONPATH` only lasts as long as the PowerShell window: set it again in a new one.
+    Don't forget the `owocr` line: it isn't in `requirements/base.txt` (it's installed apart, without its dependencies), and the [video game](video-game.md) OCR needs it. `$env:PYTHONPATH` only lasts as long as the PowerShell window: set it again in a new one.
 
 ## Launch the GUI
 

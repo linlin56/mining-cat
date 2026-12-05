@@ -1,6 +1,6 @@
 # MiningCat's base: what the portable release ships. The large parts are components, installed from
-# Settings › Components or with make (see infrastructure/system/components.py): requirements-speech.txt
-# (Whisper, with PyTorch), requirements-easyocr.txt, requirements-qwen.txt... `make install` installs them all.
+# Settings › Components or with make (see infrastructure/system/components.py): requirements/speech.txt
+# (Whisper, with PyTorch), requirements/easyocr.txt, requirements/qwen.txt... `make install` installs them all.
 ffmpeg-python>=0.2.0
 yt-dlp>=2024.8.6
 ebooklib>=0.18

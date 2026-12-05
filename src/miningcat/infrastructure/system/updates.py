@@ -216,11 +216,11 @@ def check() -> UpdateCheck:
 
 
 def miningcat_commands(changed: set[str]) -> list[list[str]]:
-    """The commands installing again MiningCat's base packages (requirements.txt, then owocr) when their requirements
+    """The commands installing again MiningCat's base packages (requirements/base.txt, then owocr) when their requirements
     changed (`changed`: the files the update changed). PyTorch isn't in the base: the components bring it."""
-    if not changed & {"requirements.txt", "Makefile"}:
+    if not changed & {"requirements/base.txt", "Makefile"}:
         return []
-    return [pip.install("-r", str(PROJECT_ROOT / "requirements.txt")), pip.install("--no-deps", OWOCR_REQUIREMENT)]
+    return [pip.install("-r", str(PROJECT_ROOT / "requirements/base.txt")), pip.install("--no-deps", OWOCR_REQUIREMENT)]
 
 
 def engine_commands(changed: set[str]) -> list[list[str]]:
@@ -235,11 +235,11 @@ def engine_commands(changed: set[str]) -> list[list[str]]:
     commands = components.reinstall_commands(changed, COMPONENTS_INSTALL in changed)
     # Taigi's engines are Qwen3-ASR's and more.
     if engine_install.installed(engine_install.TAIGI):
-        if engines or changed & {"requirements-qwen.txt", "requirements-taigi.txt"}:
+        if engines or changed & {"requirements/qwen.txt", "requirements/taigi.txt"}:
             commands += engine_install.commands(engine_install.TAIGI)
-    elif engine_install.installed(engine_install.QWEN) and (engines or "requirements-qwen.txt" in changed):
+    elif engine_install.installed(engine_install.QWEN) and (engines or "requirements/qwen.txt" in changed):
         commands += engine_install.commands(engine_install.QWEN)
-    if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements-omnivoice.txt" in changed):
+    if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements/omnivoice.txt" in changed):
         commands += engine_install.commands(engine_install.OMNIVOICE)
     # The translation models' engines (Qwen3 shares Qwen3-ASR's packages: not twice)
     for engine, requirements in translation_install.ENGINES.items():

@@ -132,7 +132,7 @@ python -m miningcat video --file <PATH> [options]
 
 ## `install-translation`
 
-Installs a model [translating the sentences and subtitles](mining.md#translation): the packages of its engine (`requirements-nllb.txt` for NLLB-200, `requirements-qwen.txt` for Qwen3), then the model.
+Installs a model [translating the sentences and subtitles](mining.md#translation): the packages of its engine (`requirements/nllb.txt` for NLLB-200, `requirements/qwen.txt` for Qwen3), then the model.
 
 ```bash
 python -m miningcat install-translation [--model nllb-600m|nllb-1.3b|qwen3-4b]

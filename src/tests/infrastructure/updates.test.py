@@ -19,6 +19,7 @@ def git(cwd, *args):
 
 
 def commit(repo, name, text="x"):
+    (repo / name).parent.mkdir(parents=True, exist_ok=True)
     (repo / name).write_text(text)
     git(repo, "add", name)
     git(repo, "commit", "--quiet", "-m", f"add {name}")
@@ -61,7 +62,7 @@ def repos(tmp_path, monkeypatch, github):
     origin, clone = tmp_path / "origin", tmp_path / "clone"
     origin.mkdir()
     git(origin, "init", "--quiet", "-b", "main")
-    github.passing = commit(origin, "requirements.txt", "flask\n")
+    github.passing = commit(origin, "requirements/base.txt", "flask\n")
     git(tmp_path, "clone", "--quiet", str(origin), str(clone))
     monkeypatch.setattr(updates, "PROJECT_ROOT", clone)
     # The clone's origin is a folder, not GitHub
@@ -149,7 +150,7 @@ def test_off_on_another_branch(repos):
 
 def test_off_with_local_changes_to_the_code(repos):
     _, clone = repos
-    (clone / "requirements.txt").write_text("changed\n")
+    (clone / "requirements/base.txt").write_text("changed\n")
     assert "local changes" in updates.check().off
 
 
@@ -231,7 +232,7 @@ def test_install_since_an_unknown_commit(repos, processes):
 
 def test_update_tells_when_the_install_failed(repos, github, processes):
     origin, _ = repos
-    github.passing = commit(origin, "requirements.txt", "flask\nnumpy\n")
+    github.passing = commit(origin, "requirements/base.txt", "flask\nnumpy\n")
     processes[1].append(1)
     assert updates.update(updates.check()).returncode == 1
 
@@ -254,11 +255,11 @@ def test_update_refuses_when_the_code_changed_since_the_check(repos, github):
 def test_install_since_runs_the_commands_until_one_fails(repos, github, processes, monkeypatch):
     origin, clone = repos
     old = git(clone, "rev-parse", "HEAD")
-    commit(origin, "requirements.txt", "flask\nnumpy\n")
+    commit(origin, "requirements/base.txt", "flask\nnumpy\n")
     git(clone, "pull", "--quiet")
     calls, returncodes = processes
     assert updates.install_since(old) == 0
-    assert calls == install_commands({"requirements.txt"})
+    assert calls == install_commands({"requirements/base.txt"})
     calls.clear()
     returncodes.append(2)
     assert updates.install_since(old) == 2 and len(calls) == 1
@@ -293,45 +294,45 @@ def pip_r(requirements):
 
 def test_install_commands_of_miningcat_have_no_pytorch(engines, monkeypatch):
     monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: True)  # PyTorch comes with the components now
-    assert not any("torch" in command for command in install_commands({"requirements.txt"}))
+    assert not any("torch" in command for command in install_commands({"requirements/base.txt"}))
 
 
 def test_install_commands_of_miningcat(engines, monkeypatch):
     monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: False)
     assert install_commands(set()) == []
     assert install_commands({"README.md", "src/miningcat/x.py"}) == []
-    expected = [pip_r("requirements.txt"), [PYTHON, "-m", "pip", "install", "--no-deps", "owocr>=1.26.8"]]
-    assert install_commands({"requirements.txt"}) == expected
+    expected = [pip_r("requirements/base.txt"), [PYTHON, "-m", "pip", "install", "--no-deps", "owocr>=1.26.8"]]
+    assert install_commands({"requirements/base.txt"}) == expected
     assert install_commands({"Makefile"}) == expected
 
 
 def test_install_commands_of_the_installed_engines_only(engines):
     qwen = engine_install.commands(engine_install.QWEN)
-    assert install_commands({"requirements-qwen.txt", "requirements-omnivoice.txt"}) == []
+    assert install_commands({"requirements/qwen.txt", "requirements/omnivoice.txt"}) == []
     engines.add(engine_install.QWEN)
-    assert install_commands({"requirements-qwen.txt"}) == qwen
+    assert install_commands({"requirements/qwen.txt"}) == qwen
     assert install_commands({updates.ENGINE_INSTALL}) == qwen
-    assert install_commands({"requirements-taigi.txt"}) == []
+    assert install_commands({"requirements/taigi.txt"}) == []
     engines.add(engine_install.TAIGI)
-    assert install_commands({"requirements-taigi.txt"}) == engine_install.commands(engine_install.TAIGI)
+    assert install_commands({"requirements/taigi.txt"}) == engine_install.commands(engine_install.TAIGI)
     engines.add(engine_install.OMNIVOICE)
-    assert install_commands({"requirements-omnivoice.txt"}) == engine_install.commands(engine_install.OMNIVOICE)
+    assert install_commands({"requirements/omnivoice.txt"}) == engine_install.commands(engine_install.OMNIVOICE)
 
 
 def test_install_commands_of_the_translation_engines(engines, monkeypatch):
-    assert install_commands({"requirements-nllb.txt", "requirements-qwen.txt"}) == []
+    assert install_commands({"requirements/nllb.txt", "requirements/qwen.txt"}) == []
     engines.add(engines.classes.Nllb)
-    assert install_commands({updates.TRANSLATION_INSTALL}) == [pip_r("requirements-nllb.txt")]  # how they install
+    assert install_commands({updates.TRANSLATION_INSTALL}) == [pip_r("requirements/nllb.txt")]  # how they install
     engines.discard(engines.classes.Nllb)
     engines.add(engines.classes.Nllb)
-    assert install_commands({"requirements-nllb.txt", "requirements-qwen.txt"}) == [pip_r("requirements-nllb.txt")]
+    assert install_commands({"requirements/nllb.txt", "requirements/qwen.txt"}) == [pip_r("requirements/nllb.txt")]
     # Qwen3 without Qwen3-ASR (PyTorch is there: Qwen3 runs with it)
     monkeypatch.setattr(updates.pip, "installed_pytorch_build", lambda: updates.pip.CPU)
     engines.add(engines.classes.Qwen3)
-    assert install_commands({"requirements-qwen.txt"}) == [pip_r("requirements-qwen.txt")]
+    assert install_commands({"requirements/qwen.txt"}) == [pip_r("requirements/qwen.txt")]
     # With it: its packages once
     engines.add(engine_install.QWEN)
-    assert install_commands({"requirements-qwen.txt"}) == engine_install.commands(engine_install.QWEN)
+    assert install_commands({"requirements/qwen.txt"}) == engine_install.commands(engine_install.QWEN)
 
 
 def test_a_change_to_the_makefile_without_the_install_installs_nothing(repos, processes):
@@ -340,7 +341,7 @@ def test_a_change_to_the_makefile_without_the_install_installs_nothing(repos, pr
     commit(origin, "Makefile", "gui:\n\t$(WEB)\n")
     git(clone, "pull", "--quiet")
     assert updates._changed_since(old) == set()
-    commit(origin, "Makefile", "gui:\n\t$(WEB)\ninstall:\n\t$(PYTHON) -m pip install -r requirements.txt\n")
+    commit(origin, "Makefile", "gui:\n\t$(WEB)\ninstall:\n\t$(PYTHON) -m pip install -r requirements/base.txt\n")
     git(clone, "pull", "--quiet")
     assert updates._changed_since(old) == {"Makefile"}
 
@@ -353,7 +354,7 @@ def test_a_passing_commit_unknown_to_git_is_an_error(repos, github):
 
 def test_update_without_install(repos, github, processes):
     origin, clone = repos
-    github.passing = commit(origin, "requirements.txt", "flask\nnumpy\n")
+    github.passing = commit(origin, "requirements/base.txt", "flask\nnumpy\n")
     assert updates.update(updates.check(), install=False) == updates.UpdateResult(1, 0)
     assert git(clone, "rev-parse", "HEAD") == github.passing and processes[0] == []
 
@@ -376,7 +377,7 @@ def test_a_change_to_engine_install_without_its_requirements_installs_nothing(re
 def test_miningcat_packages_are_installed_before_the_engines_are_imported(repos, processes, monkeypatch):
     origin, clone = repos
     old = git(clone, "rev-parse", "HEAD")
-    commit(origin, "requirements.txt", "flask\nnumpy\n")
+    commit(origin, "requirements/base.txt", "flask\nnumpy\n")
     git(clone, "pull", "--quiet")
     monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: False)  # not Linux without a GPU: 2 commands
     order = []

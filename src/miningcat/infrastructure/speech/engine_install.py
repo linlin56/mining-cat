@@ -32,7 +32,7 @@ def _omnivoice_commands() -> list[list[str]]:
     return [
         [PYTHON, "-m", "venv", str(omnivoice_tts.VENV)],
         pytorch,
-        pip.install("-r", str(PROJECT_ROOT / "requirements-omnivoice.txt"), python=python),
+        pip.install("-r", str(PROJECT_ROOT / "requirements/omnivoice.txt"), python=python),
         pip.install("--no-deps", OMNIVOICE_REQUIREMENT, python=python),
         [
             str(omnivoice_tts.PYTHON),
@@ -47,13 +47,13 @@ def commands(engines: str) -> list[list[str]]:
     if engines == OMNIVOICE:
         return _omnivoice_commands()
     qwen = [
-        pip.install("-r", str(PROJECT_ROOT / "requirements-qwen.txt")),
+        pip.install("-r", str(PROJECT_ROOT / "requirements/qwen.txt")),
         pip.install("--no-deps", QWEN_ASR_REQUIREMENT),
     ]
     if engines == QWEN:
         return qwen
     if engines == TAIGI:
-        return qwen + [pip.install("-r", str(PROJECT_ROOT / "requirements-taigi.txt"))]
+        return qwen + [pip.install("-r", str(PROJECT_ROOT / "requirements/taigi.txt"))]
     raise ValueError(f"Unknown engines: {engines!r}")
 
 

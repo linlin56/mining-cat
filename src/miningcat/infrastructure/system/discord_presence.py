@@ -11,7 +11,7 @@ from dataclasses import dataclass
 try:
     from pypresence import Presence
     from pypresence.exceptions import PyPresenceException
-except ImportError:  # pragma: no cover - pypresence is in requirements.txt
+except ImportError:  # pragma: no cover - pypresence is in requirements/base.txt
     Presence = None
     PyPresenceException = Exception
 

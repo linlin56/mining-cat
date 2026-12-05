@@ -55,7 +55,7 @@ make lint                              # both linters and the format check, as t
 make lint-fix                          # fix what they can fix by themselves, and format the code
 ```
 
-Ruff is installed with the tests (`requirements-dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).
+Ruff is installed with the tests (`requirements/dev.txt`); Biome runs through `npx`, so it needs [Node.js](https://nodejs.org/).
 `make install` also sets up a [pre-commit](https://pre-commit.com/) hook (`.pre-commit-config.yaml`): before each commit, it lints and formats the staged files.
 When it fixes or formats a file, the commit stops: look at the change, `git add` it and commit again.
 `pre-commit run --all-files` runs it on the whole code, `git commit --no-verify` skips it once.
@@ -77,9 +77,9 @@ On `main`, it then builds these docs and deploys them to GitHub Pages.
 
 ## Components
 
-`requirements.txt` is MiningCat's base: what the portable version ships. The large, optional parts are components
-(`src/miningcat/infrastructure/system/components.py`): Whisper (`requirements-speech.txt`), EasyOCR
-(`requirements-easyocr.txt`), RapidOCR, meikiocr, Google Cloud Vision, the AirPlay receiver (`requirements-airplay.txt`), and the speech engines of
+`requirements/base.txt` is MiningCat's base: what the portable version ships. The large, optional parts are components
+(`src/miningcat/infrastructure/system/components.py`): Whisper (`requirements/speech.txt`), EasyOCR
+(`requirements/easyocr.txt`), RapidOCR, meikiocr, Google Cloud Vision, the AirPlay receiver (`requirements/airplay.txt`), and the speech engines of
 `infrastructure/speech/engine_install.py` (Qwen3-ASR, Taigi, OmniVoice). Each says what it installs, which components it
 needs first, and whether it needs PyTorch, installed once with the first component needing it.
 
@@ -89,7 +89,7 @@ python -m miningcat components                     # the components, and which a
 python -m miningcat install-component rapidocr     # one of them (--pytorch cpu|cuda with an NVIDIA GPU)
 ```
 
-A new dependency goes in `requirements.txt` only if MiningCat's base needs it. Code using a component imports it
+A new dependency goes in `requirements/base.txt` only if MiningCat's base needs it. Code using a component imports it
 where it's used, and tells which component to install when it's missing.
 
 ## Releases

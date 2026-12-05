@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a portable MiningCat folder and archives it: MiningCat's files (stage-app.sh), an embedded Python with the
-# base installed (requirements.txt: no PyTorch, no Whisper, no EasyOCR; Settings › Components installs them), FFmpeg
+# base installed (requirements/base.txt: no PyTorch, no Whisper, no EasyOCR; Settings › Components installs them), FFmpeg
 # (Windows, Linux), and this system's launcher at the root.
 # Usage: build-portable.sh <windows|macos|linux> <version>
 set -euo pipefail
@@ -46,7 +46,7 @@ echo "::endgroup::"
 echo "::group::The base (as make install-base)"
 # --no-compile: no .pyc in the archive (Python writes them at the first launch), a third lighter.
 PIP=("$PY" -m pip install --no-cache-dir --no-compile --no-warn-script-location)
-"${PIP[@]}" -r "$OUT/requirements.txt"
+"${PIP[@]}" -r "$OUT/requirements/base.txt"
 "${PIP[@]}" --no-deps "owocr>=1.26.8"
 find "$OUT/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 echo "::endgroup::"

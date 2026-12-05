@@ -1,6 +1,6 @@
 """The translation models, and their install (optional, large): the packages of their engine first, then the model.
-NLLB-200 needs CTranslate2 (which faster-whisper brings already) and SentencePiece (requirements-nllb.txt); Qwen3
-needs transformers, like Qwen3-ASR (requirements-qwen.txt). With `make install-translation`
+NLLB-200 needs CTranslate2 (which faster-whisper brings already) and SentencePiece (requirements/nllb.txt); Qwen3
+needs transformers, like Qwen3-ASR (requirements/qwen.txt). With `make install-translation`
 (python -m miningcat install-translation), or from the settings."""
 
 from collections.abc import Callable
@@ -12,7 +12,7 @@ from miningcat.infrastructure.translation.qwen3 import Qwen3
 
 MAKE_TARGET = "make install-translation"
 # Each engine, with the requirements of its packages.
-ENGINES = {Nllb: "requirements-nllb.txt", Qwen3: "requirements-qwen.txt"}
+ENGINES = {Nllb: "requirements/nllb.txt", Qwen3: "requirements/qwen.txt"}
 MODELS = {name: model for engine in ENGINES for name, model in engine.MODELS.items()}
 DEFAULT_MODEL = "nllb-600m"
 

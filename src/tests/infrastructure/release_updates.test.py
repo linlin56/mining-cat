@@ -33,7 +33,7 @@ def archive(files: dict[str, str]) -> bytes:
 def release_files(version: str, **extra: str) -> dict[str, str]:
     files = {
         "VERSION": version + "\n",
-        "requirements.txt": "flask\n",
+        "requirements/base.txt": "flask\n",
         "src/miningcat/a.py": "A = 1\n",
         "launchers/windows/MiningCat.bat": "bat",
         "launchers/macos/MiningCat.command": "command",
@@ -191,7 +191,7 @@ def test_the_update_writes_what_changed_and_keeps_the_users_files(root, github, 
         __import__("platform").system(), "MiningCat.sh"
     )
     assert (root / launcher).exists()
-    # the packages: requirements.txt didn't change
+    # the packages: requirements/base.txt didn't change
     assert updates.read_pending() == {
         "from": "0.1.0",
         "to": "0.2.0",
@@ -204,10 +204,10 @@ def test_the_packages_that_changed_are_installed_then_nothing_is_pending(root, g
     monkeypatch.setattr(updates.components, "reinstall_commands", lambda changed, file: [])
     monkeypatch.setattr(updates, "engine_commands", lambda changed: [])
     github.version = "0.2.0"
-    github.files = release_files("0.2.0", **{"requirements.txt": "flask\nnumpy\n"})
+    github.files = release_files("0.2.0", **{"requirements/base.txt": "flask\nnumpy\n"})
     updates.update(updates.check(), install=False)
     assert updates.install_since("0.1.0") == 0
-    assert processes == updates.miningcat_commands({"requirements.txt"})
+    assert processes == updates.miningcat_commands({"requirements/base.txt"})
     assert updates.pending_install() == ""
 
 

@@ -133,12 +133,12 @@ def test_install_runs_the_engines_pip_then_downloads(fake_hub, monkeypatch):
         lambda command, check: ran.append(command[3:]) or types.SimpleNamespace(returncode=returncode[0]),
     )
     assert install.install("nllb-1.3b") == 0
-    assert ran == [["install", "-r", str(install.PROJECT_ROOT / "requirements-nllb.txt")]]
+    assert ran == [["install", "-r", str(install.PROJECT_ROOT / "requirements/nllb.txt")]]
     files = nllb.MODELS["nllb-1.3b"].files
     assert nllb.Nllb().installed("nllb-1.3b") and len(fake_hub) == len(files)
     assert install.install("nllb-1.3b") == 0 and len(fake_hub) == len(files)  # already downloaded
     assert install.install("qwen3-4b") == 0 and qwen3.Qwen3().installed("qwen3-4b")
-    assert ran[-1] == ["install", "-r", str(install.PROJECT_ROOT / "requirements-qwen.txt")]
+    assert ran[-1] == ["install", "-r", str(install.PROJECT_ROOT / "requirements/qwen.txt")]
     returncode[0] = 2
     assert install.install("nllb-600m") == 2 and not nllb.Nllb().installed("nllb-600m")
     assert set(install.MODELS) == {"nllb-600m", "nllb-1.3b", "qwen3-4b"} and install.DEFAULT_MODEL in install.MODELS

@@ -73,7 +73,7 @@ A few rules:
 - Calls always come from a single thread at a time, but not always the same one: don't rely on thread-local state.
 - Imports of OS-specific libraries (pyobjc, PyGObject...) must stay inside the methods, so that the module imports anywhere.
 
-If the backend needs a Python package, add it to `requirements.txt` with an environment marker, like pyobjc (`pyobjc; platform_system == "Darwin"`). If it needs system packages, document them.
+If the backend needs a Python package, add it to `requirements/base.txt` with an environment marker, like pyobjc (`pyobjc; platform_system == "Darwin"`). If it needs system packages, document them.
 
 ## 2. Register it
 
@@ -109,7 +109,7 @@ Then try it for real (from `src/`): `python -m miningcat game setup`, then `pyth
 
 - [ ] New `CaptureBackend` subclass in `src/miningcat/infrastructure/capture/`, with lazy OS-specific imports
 - [ ] Registered in `BACKENDS` in `src/miningcat/infrastructure/capture/__init__.py`
-- [ ] Dependencies added to `requirements.txt` with an environment marker (if any)
+- [ ] Dependencies added to `requirements/base.txt` with an environment marker (if any)
 - [ ] Capture key in `src/miningcat/infrastructure/hotkeys/` (optional)
 - [ ] Tests with faked OS libraries
 - [ ] Tried for real with the CLI and the GUI

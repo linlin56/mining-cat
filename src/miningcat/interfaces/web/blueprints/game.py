@@ -20,6 +20,7 @@ from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import android, webcam_audio
 from miningcat.infrastructure.capture.airplay import NAME as AIRPLAY_NAME
 from miningcat.infrastructure.capture.airplay import backend as airplay
+from miningcat.infrastructure.capture.android import backend as android_backend
 from miningcat.infrastructure.capture.android.adb import Adb
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
 from miningcat.infrastructure.system import components
@@ -53,6 +54,12 @@ def _source(source_id: str | None) -> capture.BackendInfo:
     if info is None:
         raise _error(f"Unknown capture source: {source_id!r}")
     return info
+
+
+def _release_android(settings: GameOcrSettings) -> None:
+    """Another source than Android selected: the device mirrored until now gets its screen and sound back."""
+    if settings.backend != capture.ANDROID.id:
+        android_backend.release()
 
 
 def _check_unlocked() -> None:
@@ -196,6 +203,7 @@ def api_select_window():
             settings.profile = settings.source_name = ""
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()
+    _release_android(settings)
     return jsonify(settings=describe(settings))
 
 
@@ -349,6 +357,7 @@ def api_select_profile():
             raise _error("This profile was made on another system: what it captures doesn't exist on this one.")
     settings.profile = profile_id
     settings.save()
+    _release_android(settings)
     return _profiles(settings)
 
 

@@ -136,6 +136,7 @@ Click **Select device…**, **Refresh** if the device isn't listed, pick it, and
 
 Then select the areas as for a window, and **Start**.
 MiningCat connects to the device again by itself if the connection is lost (Wi-Fi, device locked...).
+The device stays mirrored between captures, until you select another source or close MiningCat: its screen and sound are then its own again.
 
 The screen comes in full HD at the game's own frame rate (up to 60 images per second), over USB or the Wi-Fi.
 On the Wi-Fi, a 5 GHz network gives a steadier image than 2.4 GHz, especially while the device downloads something.

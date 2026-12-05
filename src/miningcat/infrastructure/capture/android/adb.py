@@ -224,11 +224,13 @@ class Adb:
 
     def find(self, serial: str) -> Device | None:
         """The device of this serial number, connecting to it over the Wi-Fi if needed."""
-        for connect in (False, True):
-            device = next((d for d in self.devices(connect=connect) if d.serial == serial), None)
-            if device:
-                return device
-        return None
+        try:
+            # another device waiting for the user to allow this computer raises when none is ready yet: this one may
+            # only need connecting to
+            device = next((d for d in self.devices(connect=False) if d.serial == serial), None)
+        except AdbError:
+            device = None
+        return device or next((d for d in self.devices(connect=True) if d.serial == serial), None)
 
     def pair(self, address: str, code: str) -> None:
         """Pairs with a device showing Wireless debugging › Pair device with pairing code (its address and code)."""

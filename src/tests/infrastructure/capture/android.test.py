@@ -756,3 +756,122 @@ def test_linux_without_the_udev_rules_says_what_to_do(adb_executable, monkeypatc
     )
     with pytest.raises(AdbError, match="plugdev"):
         Adb(adb_executable).devices()
+
+
+# ---------------------------------------------------------------- what a review found
+
+
+def test_a_device_on_the_wifi_is_found_while_another_waits_for_the_user(adb_executable, monkeypatch):
+    """A phone plugged in that hasn't allowed this computer yet doesn't hide a tablet that only needs connecting to."""
+    connected = []
+    unauthorized = "29231JEGR07271 unauthorized usb:1048576X transport_id:1\n"
+    tablet_line = "192.168.1.175:35547 device product:muyu_eea model:24091RPADG device:muyu transport_id:6\n"
+
+    def answers(serial, args):
+        match args:
+            case ["devices", "-l"]:
+                return 0, "List of devices attached\n" + unauthorized + (tablet_line if connected else ""), ""
+            case ["mdns", "services"]:
+                return 0, SERVICES, ""
+            case ["connect", address]:
+                connected.append(address)
+                return 0, f"connected to {address}", ""
+        return real_devices(serial, args)
+
+    monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(answers))
+    assert Adb(adb_executable).find("a64776ce").transport.name == "192.168.1.175:35547"
+    # nothing else to connect to: what the phone waits for is still said
+    connected.clear()
+    monkeypatch.setattr(Adb, "services", lambda _self: [])
+    with pytest.raises(AdbError, match="Allow USB debugging"):
+        Adb(adb_executable).find("29231JEGR07271")
+
+
+def test_another_device_doesnt_wait_for_the_previous_ones_retries(monkeypatch):
+    monkeypatch.setattr(service, "log", lambda _m: None)
+    ring = AudioRing(scrcpy.AUDIO_RATE)
+    adb = FakeAdb(FakeDevice(), [tablet(), tablet("29231JEGR07271")])
+    mirror = service.Mirror(adb, ring, Recorded(), session_class=BrokenSession)
+    with pytest.raises(CaptureError):
+        mirror.start("a64776ce", SOUND_DEVICE)
+    for now in range(100, 200, 2):  # unplugged for long: tried every MAX_RETRY_S at last
+        mirror.keep(float(now))
+    assert mirror._retry_s == service.MAX_RETRY_S
+    with pytest.raises(CaptureError):
+        mirror.start("29231JEGR07271", SOUND_DEVICE)
+    BrokenSession.failures = 0
+    mirror.keep(200.0)
+    assert BrokenSession.failures == 1  # at once, then after RETRY_S
+    mirror.keep(200.0 + service.RETRY_S)
+    assert BrokenSession.failures == 2
+    mirror.close()
+
+
+def test_the_session_ends_when_asked_and_a_bad_request_is_refused():
+    FakeSession.started = []
+    ring = AudioRing(scrcpy.AUDIO_RATE)
+    mirror = service.Mirror(FakeAdb(FakeDevice(), [tablet()]), ring, Recorded(), session_class=FakeSession)
+
+    async def scenario():
+        mirror.bind(asyncio.get_running_loop())
+        async with TestClient(TestServer(service.api(mirror, ring))) as client:
+            not_an_object = (await client.post("/session", json=["a64776ce"])).status
+            await client.post("/session", json={"serial": "a64776ce", "sound": "computer"})
+            ended = await (await client.delete("/session")).json()
+            target = await (await client.get("/session")).json()
+            return not_an_object, ended, target
+
+    assert asyncio.run(scenario()) == (400, {}, {})
+    assert not FakeSession.started[0].alive
+    mirror.keep()  # not connected to again
+    assert mirror.session is None
+
+
+def test_release_ends_the_session_only_when_the_service_runs(monkeypatch):
+    class Running(FakeService):
+        def __init__(self, running):
+            super().__init__()
+            self.running, self.methods = running, []
+
+        def status(self, path="status"):
+            return {} if self.running else None
+
+        def post(self, path, body, timeout=30, method="POST"):
+            self.methods.append((method, path))
+            return {}
+
+    stopped, running = Running(False), Running(True)
+    monkeypatch.setattr(backend, "SERVICE", stopped)
+    backend.release()
+    monkeypatch.setattr(backend, "SERVICE", running)
+    backend.release()
+    assert stopped.methods == [] and running.methods == [("DELETE", "session")]
+
+
+def test_an_update_downloaded_offline_keeps_the_adb_installed(monkeypatch):
+    tools.adb_path().parent.mkdir(parents=True)
+    tools.adb_path().write_text("the old adb")
+    (tools.folder() / "platform-tools" / "MININGCAT_VERSION").write_text("36.0.0")
+    tools.server_path().write_text("server")
+
+    def offline(_url, **_kwargs):
+        raise OSError("Network is unreachable")
+
+    monkeypatch.setattr(tools.http, "download", offline)
+    monkeypatch.setattr(tools.machine, "machine", lambda: "x86_64")
+    monkeypatch.setattr(tools, "_stop_server", lambda: pytest.fail("adb stopped before the download"))
+    with pytest.raises(tools.ToolsError, match="couldn't be downloaded"):
+        tools.install(log=lambda _m: None, platform="linux")
+    assert tools.adb_path().read_text() == "the old adb"
+
+
+def test_the_android_component_isnt_offered_where_adb_cant_run(monkeypatch):
+    from miningcat.infrastructure.system import components
+
+    android = components.COMPONENTS[components.ANDROID]
+    monkeypatch.setattr(components.platform, "system", lambda: "Linux")
+    monkeypatch.setattr(tools.sys, "platform", "linux")
+    monkeypatch.setattr(tools.machine, "machine", lambda: "aarch64")
+    assert not android.supported and components.COMPONENTS[components.AIRPLAY].supported
+    monkeypatch.setattr(tools.machine, "machine", lambda: "x86_64")
+    assert android.supported

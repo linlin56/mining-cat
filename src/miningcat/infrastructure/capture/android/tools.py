@@ -119,27 +119,41 @@ def _extract_adb(archive: bytes, target: Path) -> None:
                 path.chmod(0o755)
 
 
+def unsupported(platform: str | None = None) -> str | None:
+    """Why adb can't run on this computer, None when it can."""
+    system = platform or sys.platform
+    if system not in PLATFORM_TOOLS:
+        return f"adb isn't available for {system}."
+    # Google's Linux adb is x86_64 only (macOS's is universal, Windows on ARM runs the x86_64 one)
+    if system == "linux" and machine.machine().lower() not in ("x86_64", "amd64"):
+        return f"Google's adb doesn't run on {machine.machine()} Linux computers."
+    return None
+
+
+def supported() -> bool:
+    return unsupported() is None
+
+
 def install(log: Callable[[str], None] = print, platform: str | None = None) -> None:
     """Downloads what's missing. A previous version's server is replaced."""
     target = folder()
     if not _adb_current():
-        system = platform or sys.platform
-        download = PLATFORM_TOOLS.get(system)
-        if download is None:
-            raise ToolsError(f"adb isn't available for {system}.")
-        # Google's Linux adb is x86_64 only (macOS's is universal, Windows on ARM runs the x86_64 one)
-        if system == "linux" and machine.machine().lower() not in ("x86_64", "amd64"):
-            raise ToolsError(f"Google's adb doesn't run on {machine.machine()} Linux computers.")
+        reason = unsupported(platform)
+        if reason:
+            raise ToolsError(reason)
+        # downloaded first: the adb installed before keeps working if it fails (offline, Google's servers...)
+        archive = _fetch(PLATFORM_TOOLS[platform or sys.platform], log)
         tools = target / "platform-tools"
         _stop_server()
         shutil.rmtree(tools, ignore_errors=True)
-        _extract_adb(_fetch(download, log), tools)
+        _extract_adb(archive, tools)
         _version_path().write_text(PLATFORM_TOOLS_VERSION, encoding="utf-8")
     target.mkdir(parents=True, exist_ok=True)
     if not server_path().is_file():
+        server = _fetch(SERVER, log)
         for old in target.glob("scrcpy-server-v*"):
             old.unlink()
-        server_path().write_bytes(_fetch(SERVER, log))
+        server_path().write_bytes(server)
     log(f"adb {PLATFORM_TOOLS_VERSION} and scrcpy's server {SCRCPY_VERSION} are in {target}")
 
 

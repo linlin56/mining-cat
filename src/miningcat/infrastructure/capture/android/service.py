@@ -6,7 +6,9 @@ sound on 127.0.0.1 (see backend.py), with mirroring/server.py's API, and:
     POST /session {"serial", "sound"}   mirrors this device (see adb.Device), its sound playing on SOUND_DEVICE or
                                         SOUND_COMPUTER: {"device": its name}, or {"error"} (400)
     GET /session                        the device it mirrors, or connects to again: {"serial", "sound"}, or {} when
-                                        none was asked for (it just started)
+                                        none was asked for (it just started, or its session was ended)
+    DELETE /session                     ends the session (another capture source was selected): the device's screen
+                                        and sound are its own again, and it isn't connected to again: {}
 
 It stops when its standard input closes: the process that started it ended (see backend.SERVICE, a
 mirroring/client.LocalService)."""
@@ -98,6 +100,8 @@ class Mirror:
             current = self.session
             if current is not None and current.alive and self.target == (serial, sound):
                 return current.device_name
+            if self.target != (serial, sound):  # another device's failures don't delay this one's
+                self._retry_at, self._retry_s, self._last_error = 0.0, RETRY_S, None
             self.target = (serial, sound)
             self._close()
             device = self.adb.find(serial)
@@ -156,6 +160,8 @@ def api(mirror: Mirror, ring: AudioRing) -> web.Application:
             body = await request.json()
         except ValueError:
             body = {}
+        if not isinstance(body, dict):
+            body = {}
         serial, sound = str(body.get("serial") or ""), body.get("sound") or SOUND_DEVICE
         if not serial or sound not in SOUNDS:
             return web.json_response({"error": "A device's serial and where its sound plays are needed."}, status=400)
@@ -169,8 +175,13 @@ def api(mirror: Mirror, ring: AudioRing) -> web.Application:
         serial_sound = mirror.target
         return web.json_response(dict(zip(("serial", "sound"), serial_sound)) if serial_sound else {})
 
+    async def end(_request):
+        await asyncio.to_thread(mirror.close)
+        return web.json_response({})
+
     app.router.add_post("/session", session)
     app.router.add_get("/session", target)
+    app.router.add_delete("/session", end)
     return app
 
 

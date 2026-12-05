@@ -52,10 +52,10 @@ class LocalService:
         with urllib.request.urlopen(self.url + path, timeout=timeout) as response:
             return response.read(), dict(response.headers)
 
-    def post(self, path: str, body: dict, timeout: float = 30) -> dict:
+    def post(self, path: str, body: dict, timeout: float = 30, method: str = "POST") -> dict:
         """A JSON request; an error answer raises CaptureError with its message."""
         request = urllib.request.Request(
-            self.url + path, data=json.dumps(body).encode(), method="POST", headers={"Content-Type": "application/json"}
+            self.url + path, data=json.dumps(body).encode(), method=method, headers={"Content-Type": "application/json"}
         )
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:

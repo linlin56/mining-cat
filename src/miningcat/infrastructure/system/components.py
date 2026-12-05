@@ -39,13 +39,13 @@ class Component:
     engines: str = ""  # installed by engine_install (QWEN, TAIGI, OMNIVOICE)
     # Packages its dependencies bring that only run on an NVIDIA GPU: uninstalled after it with PyTorch's CPU build.
     gpu_only: tuple[str, ...] = ()
-    # A module downloading what isn't a Python package (programs), after them: its installed(), install(log) and
-    # remove().
+    # A module downloading what isn't a Python package (programs), after them: its installed(), install(log),
+    # remove() and supported() (the programs run on this computer).
     tools: str = ""
 
     @property
     def supported(self) -> bool:
-        return platform.system() in self.systems
+        return platform.system() in self.systems and (not self.tools or _tools(self).supported())
 
 
 # Downloads, in MB, of PyTorch's builds (torch, torchaudio, torchvision) for Python 3.14, measured on torch 2.14-2.15:

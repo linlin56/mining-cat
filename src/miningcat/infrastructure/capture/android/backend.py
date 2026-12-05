@@ -36,6 +36,17 @@ def _check_installed() -> None:
 SERVICE = LocalService("android", PORT, "The Android service", _check_installed, HOST)
 
 
+def release() -> None:
+    """Ends the service's session, if it runs: another capture source was selected. The device's screen and sound are
+    its own again (its sound may play on the computer, or be silent on it while it's recorded)."""
+    if SERVICE.status() is None:
+        return
+    try:
+        SERVICE.post("session", {}, method="DELETE")
+    except CaptureError:
+        pass  # it stopped meanwhile
+
+
 def _refusal(_status: int) -> str:
     return NOT_MIRRORING
 

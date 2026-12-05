@@ -13,7 +13,7 @@ from aiohttp import WSMsgType, web
 from PIL import Image
 
 from miningcat.application.game_ocr.capture_audio import CaptureAudio
-from miningcat.application.game_ocr.session import CaptureResult, GameOcrSession
+from miningcat.application.game_ocr.session import NO_NEW_SHOT, CaptureResult, GameOcrSession
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureError
 from miningcat.infrastructure.hotkeys import Hotkey
@@ -127,9 +127,9 @@ async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict
             await app[HUB_KEY].notice({"type": "failed", "reason": str(exc)})
         raise
     if result is None:
-        # Asked for (the capture key, the page's button): said in the log and the page, else it looks like nothing
-        # happened. Continuous capture skips most looks at the text area, silently.
-        if force:
+        # Asked for (the capture key, the page's button), or a screenshot that arrived: said in the log and the page, else it looks like nothing happened.
+        # Continuous capture skips most looks at the text area, silently.
+        if force or (session.takes_shots and reason != NO_NEW_SHOT):
             print(f"[capture] skipped: {reason}", flush=True)
             await app[HUB_KEY].notice({"type": "skipped", "reason": reason})
         return None, reason
@@ -167,6 +167,9 @@ async def _auto_capture_loop(app: web.Application) -> None:
             if str(exc) != last_error:
                 print(f"[auto capture] failed: {exc}", flush=True)
                 last_error = str(exc)
+                # a folder's screenshots stop arriving (folder moved, disk unplugged...): else nothing tells it
+                if app[SESSION_KEY].takes_shots:
+                    await app[HUB_KEY].notice({"type": "failed", "reason": str(exc)})
             delay = max(interval, _ERROR_BACKOFF_S)
         await asyncio.sleep(delay)
 
@@ -294,7 +297,9 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
     ws = web.WebSocketResponse(max_msg_size=32 * 1024 * 1024)
     await ws.prepare(request)
     hub.sockets.add(ws)
-    for item in hub.history[-_HISTORY_REPLAY:]:
+    # A folder's screenshots: all of them (the last _HISTORY_MAX), they're the page's content (a window's captures: the last _HISTORY_REPLAY).
+    replay = hub.history if request.app[SESSION_KEY].takes_shots else hub.history[-_HISTORY_REPLAY:]
+    for item in replay:
         await ws.send_json(item)
     try:
         async for msg in ws:

@@ -162,6 +162,9 @@ async function waitForCapture() {
     G.sourceName = state.settings.source_name;
     G.profile = state.settings.profile;
     G.recording = state.settings.record_audio;
+    // A folder's screenshots are all in the history already: no live image, nothing to capture by hand.
+    const source = (state.sources || []).find((s) => s.id === state.settings.source);
+    $("live-toggle").hidden = $("capture").hidden = Boolean(source && source.folder);
     if (state.running && state.language_tag) {
       G.language = state.language_tag;
       setStatus("connecting…");

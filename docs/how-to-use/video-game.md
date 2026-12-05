@@ -151,18 +151,39 @@ On the Wi-Fi, a 5 GHz network gives a steadier image than 2.4 GHz, especially wh
 - With USB on Windows, some brands need their own USB driver: the Wi-Fi doesn't.
 - The service's log is in `my-data/output/android.log`.
 
+## Folder of screenshots
+
+Pick **Folder of screenshots** in the **Capture** list to mine from screenshots instead of a live image: those of a console without a capture card, for example.
+It suits games whose text waits for you, like visual novels: take a screenshot of each line you want to mine, put them in a folder of the computer, and mine them all at once.
+
+**Select folder…** opens your system's folder picker: pick the folder of your screenshots.
+Pick a folder that holds only them: each image in it is read.
+
+When you click **Start**, every screenshot of the folder is read, in the order they were taken, and the page shows them all, each with its text, ready to be mined.
+The screenshots put in the folder while the capture runs are read too, as they arrive.
+Each **Start** reads the whole folder again: move the screenshots you're done with elsewhere, or delete them.
+
+The areas are selected on the newest screenshots of the folder: browse them with the arrows, to find one with a line of dialogue.
+There's no capture key and no continuous capture to choose, and no Live view: the screenshots are all in the page already.
+There's no sound to record: add the line's audio in the card creator, from a file, if you want one.
+
+MiningCat reads JPEG, PNG, WebP and BMP images.
+The page keeps the last 200 captures.
+On Linux, the folder picker is zenity's (GNOME) or kdialog's (KDE).
+
 ## In the GUI
 
 ![The converter's Video game / Screen share screen](../assets/screenshots/converter-game.png)
 
 1. The game is in the language you study: pick its **Variant** if there are several (and **Convert to**, for Chinese).
-2. Pick what to capture in the **Capture** list: the game's **Window**, a **Webcam / capture card**, an **iPhone / iPad (AirPlay)**, or an **Android (via USB or Wi-Fi)** device.
+2. Pick what to capture in the **Capture** list: the game's **Window**, a **Webcam / capture card**, an **iPhone / iPad (AirPlay)**, an **Android (via USB or Wi-Fi)** device, or a **Folder of screenshots**.
 3. Click **Select window…** and pick the game window:
     - **Linux**: GNOME's sharing dialog opens, pick the window there.
     - **macOS** and **Windows**: MiningCat lists the open windows in a dialog (**Refresh** if the game isn't there yet). The game must be open and not minimized.
     - **Webcam / capture card**: the button is **Select camera…**, and lists the cameras plugged in, with the [sound](#the-capture-cards-sound) to record.
     - **iPhone / iPad (AirPlay)**: the button is **Select device…**, and lists the device mirroring to MiningCat (see [iPhone or iPad](#iphone-or-ipad-airplay)).
     - **Android (via USB or Wi-Fi)**: the button is **Select device…**, and lists the devices plugged in or paired, with where their sound plays (see [Android phone or tablet](#android-phone-or-tablet)).
+    - **Folder of screenshots**: the button is **Select folder…**, and opens your system's folder picker (see [Folder of screenshots](#folder-of-screenshots)).
 4. Click **Select window's full size (for screenshot)…** and draw a box around the part of the window you want to see in the page. It's pre-selected on the whole capture.
     - On **Linux**, the portal captures a screen-sized image with the window pasted on a black background: draw the box around the window's edges.
     - On **macOS** and **Windows**, the capture already is the window: keep it as is, or leave out the title bar or black borders.
@@ -182,6 +203,18 @@ The window (or camera), the areas, the capture mode and the source name are reme
 ### Profiles
 
 **New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Profile** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `my-data/sources/game_profiles.json`.
+
+### Names replaced in the lines
+
+**Names replaced in the lines** replaces the names of the game's characters in its lines, before they reach the page: by a pronoun, so that your cards teach the language rather than the names.
+Click **Add a name**, write the name as the game writes it, and pick what replaces it: a pronoun of the language you study (I, you, he, she, and it for a thing, in the languages that have it), or **Custom…** to write your own text.
+
+Names are replaced in the captures and in the Live view.
+A name in Chinese characters or kana is replaced wherever it is; a name in letters only as a whole word (`Ann` isn't replaced in `Anna`).
+A pronoun replacing a name at the start of a sentence gets a capital letter.
+With **Convert to**, write the names in the game's characters or in the converted ones: both are replaced.
+The names belong to the profile in use, so each game has its own, and they stay on your computer, in `my-data/` with your other settings.
+They can't be changed while capturing: **Stop**, change them, then **Start** again.
 
 !!! tip "Moving or resizing the window"
     Areas are stored as fractions of the window, so moving the window is fine, and resizing it keeps working as long as the game layout scales with it.

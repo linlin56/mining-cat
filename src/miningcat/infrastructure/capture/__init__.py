@@ -73,8 +73,17 @@ ANDROID = BackendInfo(
     records_audio=True,
 )
 
+# A folder of screenshots (a console's, without a capture card): each image arriving in it is captured once, see folder.py.
+FOLDER = BackendInfo(
+    id="folder",
+    label="Folder of screenshots",
+    platforms=("linux", "darwin", "win32"),
+    module="miningcat.infrastructure.capture.folder",
+    class_name="FolderCapture",
+)
+
 # The sources that aren't a window, the same on every OS.
-DEVICES = (WEBCAM, AIRPLAY, ANDROID)
+DEVICES = (WEBCAM, AIRPLAY, ANDROID, FOLDER)
 
 
 # Window capture backend of the platform.
@@ -94,8 +103,7 @@ def create_backend(platform: str | None = None) -> CaptureBackend:
     return _instantiate(info)
 
 
-# What the video game source can capture on the platform: windows (its window backend), then webcams / capture cards,
-# then a phone or tablet mirroring to MiningCat (AirPlay, Android).
+# What the video game source can capture on the platform: windows (its window backend), then webcams / capture cards, then a phone or tablet mirroring to MiningCat (AirPlay, Android), then a folder of screenshots.
 def sources(platform: str | None = None) -> list[BackendInfo]:
     platform = platform or sys.platform
     window = backend_info(platform)
@@ -124,6 +132,7 @@ __all__ = [
     "ANDROID",
     "BACKENDS",
     "DEVICES",
+    "FOLDER",
     "WEBCAM",
     "BackendInfo",
     "CaptureBackend",

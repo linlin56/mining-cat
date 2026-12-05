@@ -4,6 +4,7 @@ from pathlib import Path
 
 from miningcat.config.paths import paths
 from miningcat.domain.ocr.regions import Region
+from miningcat.domain.text import name_replacements
 from miningcat.infrastructure.files.json_files import read_json, write_json
 from miningcat.infrastructure.hotkeys import DEFAULT_FREEZE_HOTKEY, DEFAULT_HOTKEY
 
@@ -37,6 +38,9 @@ class GameOcrSettings:
     convert: str = ""
     # The profile in use (see profiles.py), "" for none.
     profile: str = ""
+    # Names replaced in the lines, each by its replacement: the game's characters by a pronoun (see name_replacements.py).
+    # Kept with the profile, in the user's data: each user has their own.
+    replacements: dict[str, str] = field(default_factory=dict)
 
     @property
     def has_window(self) -> bool:
@@ -72,6 +76,11 @@ class GameOcrSettings:
         if shared:
             write_json(paths.game_profiles, profiles)
 
+    # Another game than the profile's: what belongs to that game (its Source name, its names replaced) isn't kept.
+    def leave_profile(self) -> None:
+        self.profile = self.source_name = ""
+        self.replacements = {}
+
     # The text area is relative to the screenshot area, so it can't be kept when the latter changes.
     def set_screenshot_region(self, region: Region) -> None:
         if region != self.screenshot_region:
@@ -96,6 +105,13 @@ class GameOcrSettings:
         for key in ("screenshot_region", "text_region"):
             if known.get(key) is not None:
                 known[key] = tuple(known[key])
+        if "replacements" in known:
+            replacements = known["replacements"]
+            pairs = replacements.items() if isinstance(replacements, dict) else ()
+            # the same names as the GUI's, whatever the file holds: a name of spaces would remove every space
+            known["replacements"] = name_replacements.cleaned(
+                [{"name": k, "replacement": v} for k, v in pairs if isinstance(k, str) and isinstance(v, str)]
+            )
         return cls(**known)
 
     # The profile in use follows: a Wayland window's restore token is single-use, the one before wouldn't work again.

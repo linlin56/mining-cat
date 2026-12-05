@@ -87,3 +87,12 @@ def test_a_renewed_window_is_renewed_in_the_profiles_that_share_it():
     settings.save()
     states = {p["name"]: profiles.settings_of(p["id"], settings).backend_state for p in profiles.listing()}
     assert states == {"Quest": {"token": "b"}, "Copy": {"token": "b"}, "Elsewhere": {"token": "z"}}
+
+
+def test_each_profile_has_its_own_names_replaced():
+    first = profiles.create("Quest", _settings(replacements={"小美": "她"}))
+    assert first.replacements == {"小美": "她"}  # the names given before the first profile are its own
+    quest = first.profile
+    other = profiles.create("Other", first)
+    assert other.replacements == {}
+    assert profiles.settings_of(quest, other).replacements == {"小美": "她"}

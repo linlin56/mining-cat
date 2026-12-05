@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from miningcat.config.app_info import GITHUB_URL
-from miningcat.config.paths import DATA_FOLDER, PROJECT_ROOT, paths
+from miningcat.config.paths import DATA_FOLDER, PROJECT_ROOT, ProjectPaths
 from miningcat.config.runtime import SRC_DIR, module_command
 from miningcat.infrastructure import http
 from miningcat.infrastructure.system import components, pip
@@ -553,7 +553,7 @@ def _remove_empty_folders(removed: set[str]) -> None:
 
 def _database() -> Path:
     """The library's database in this folder (config/paths.py's, PROJECT_ROOT being the release's root)."""
-    return PROJECT_ROOT / DATA_FOLDER / paths.database.relative_to(paths.root)
+    return ProjectPaths(PROJECT_ROOT / DATA_FOLDER, legacy_root=PROJECT_ROOT).database
 
 
 def backup_database(version: str) -> Path | None:

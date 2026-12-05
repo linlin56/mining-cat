@@ -211,11 +211,17 @@ def write_audio(path: Path, text: str, seconds: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *source, str(path)], check=True)
 
 
+def user_library() -> Path:
+    """The user's library: my-data/library/, or library/ at the root while MiningCat hasn't moved it there yet."""
+    legacy = ROOT / "library"
+    return legacy if legacy.is_dir() and not (ROOT / "my-data" / "library").exists() else ROOT / "my-data" / "library"
+
+
 def frequency_list(name: str, folder: Path) -> Path:
     """The frequency list: a file, or a list of the user's library exported to JSON (most frequent first)."""
     if Path(name).is_file():
         return Path(name)
-    database = ROOT / "library" / "miningcat.db"
+    database = user_library() / "miningcat.db"
     with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
         row = db.execute("SELECT id FROM dictionaries WHERE title = ? AND meta_count > 0", (name,)).fetchone()
         if row is None:
@@ -409,12 +415,13 @@ class Demo:
         self.data = folder / "data"
         self.data.mkdir()
         shutil.copytree(ROOT / "src", self.root / "src", ignore=shutil.ignore_patterns("__pycache__", "tests"))
-        models = ROOT / "library" / "translation_models"
+        models = user_library() / "translation_models"
+        copy = self.root / "my-data" / "library" / "translation_models"
         if models.is_dir():
-            (self.root / "library" / "translation_models").mkdir(parents=True)
+            copy.mkdir(parents=True)
             for model in models.iterdir():
                 try:
-                    (self.root / "library" / "translation_models" / model.name).symlink_to(model, model.is_dir())
+                    (copy / model.name).symlink_to(model, model.is_dir())
                 except OSError:  # no symbolic links (Windows without the right): no translation
                     pass
         self.anki = HTTPServer(("127.0.0.1", free_port()), FakeAnki)

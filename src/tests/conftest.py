@@ -1,13 +1,9 @@
-import os
 import sys
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-
-# Before any test imports MiningCat: the developer's own sources/, library/... at the root aren't moved into my-data/ (see config/paths.py).
-os.environ["MININGCAT_KEEP_LEGACY_DATA"] = "1"
 
 
 # Never read or write the user's files (my-data/: sources/, output/, library/ and its database): everything goes to a temporary folder.
@@ -18,6 +14,7 @@ def _isolated_paths(tmp_path, monkeypatch):
     from miningcat.infrastructure.persistence.database import database
 
     monkeypatch.setattr(paths, "root", tmp_path)
+    monkeypatch.setattr(paths, "legacy_root", None)  # the developer's own library/ at the root isn't used, nor moved
     database.reset_cache()
     yield
     database.reset_cache()

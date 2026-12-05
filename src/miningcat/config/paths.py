@@ -1,4 +1,3 @@
-import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -8,13 +7,14 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DATA_FOLDER = "my-data"
 # The folders the versions before my-data/ kept at the project's root.
 LEGACY_FOLDERS = ("sources", "output", "library", "user")
-# Set by the tests (conftest.py), and so their subprocesses: the developer's own data stays where it is.
-KEEP_LEGACY_DATA_ENV = "MININGCAT_KEEP_LEGACY_DATA"
 
 
 @dataclass
 class ProjectPaths:
     """Every folder and file MiningCat reads or writes, all under one root: the project's my-data/.
+
+    The versions before my-data/ kept its folders at the project's root (`legacy_root`).
+    Until the launcher moves one into my-data/ (move_legacy_folders), MiningCat keeps using it where it is: a process can never start an empty library next to the user's.
 
     `sources/` holds the user's inputs, `output/` what the converter makes (safe to clear), `library/` what the
     reader, the player and the dictionaries keep, `user/` the user's own settings. Tests point `root` to a temporary
@@ -22,12 +22,21 @@ class ProjectPaths:
     """
 
     root: Path
+    legacy_root: Path | None = None
+
+    def _folder(self, name: str) -> Path:
+        """root/name, or legacy_root/name while that one is still there and root/name isn't."""
+        if self.legacy_root is not None:
+            legacy = self.legacy_root / name
+            if legacy.is_dir() and not (self.root / name).exists():
+                return legacy
+        return self.root / name
 
     # Sources: the user's inputs
 
     @property
     def sources(self) -> Path:
-        return self.root / "sources"
+        return self._folder("sources")
 
     @property
     def audiobook(self) -> Path:
@@ -56,7 +65,7 @@ class ProjectPaths:
 
     @property
     def output(self) -> Path:
-        return self.root / "output"
+        return self._folder("output")
 
     @property
     def chapters_audio(self) -> Path:
@@ -97,7 +106,7 @@ class ProjectPaths:
 
     @property
     def library(self) -> Path:
-        return self.root / "library"
+        return self._folder("library")
 
     @property
     def database(self) -> Path:
@@ -151,7 +160,7 @@ class ProjectPaths:
 
     @property
     def user(self) -> Path:
-        return self.root / "user"
+        return self._folder("user")
 
     @property
     def user_config(self) -> Path:
@@ -173,38 +182,51 @@ class ProjectPaths:
     # References to files under the root
 
     def to_ref(self, path: Path) -> str:
-        """A path relative to the root (my-data/), as the web GUI shows it."""
-        return path.resolve().relative_to(self.root.resolve()).as_posix()
+        """A path relative to the root (my-data/), or to legacy_root for a folder not moved yet, as the web GUI shows it."""
+        path = path.resolve()
+        if self.legacy_root is not None and not path.is_relative_to(self.root.resolve()):
+            return path.relative_to(self.legacy_root.resolve()).as_posix()
+        return path.relative_to(self.root.resolve()).as_posix()
+
+    def from_ref(self, ref: str) -> Path:
+        """The path of a reference made by to_ref (not checked: see uploads.resolve_ref)."""
+        first, _, rest = ref.partition("/")
+        folder = self._folder(first) if first in LEGACY_FOLDERS else self.root / first
+        return folder / rest if rest else folder
+
+    # The folders of the versions before my-data/
+
+    def legacy_folders(self) -> list[str]:
+        """The folders of LEGACY_FOLDERS still at legacy_root."""
+        if self.legacy_root is None:
+            return []
+        return [name for name in LEGACY_FOLDERS if (self.legacy_root / name).is_dir()]
+
+    def move_legacy_folders(self) -> list[str]:
+        """Moves each of legacy_folders() into the root, unless the root already has one of that name (then both stay, and the user is told).
+        A rename: instant, nothing copied.
+        A folder that can't move stays in use where it is, and the next launch tries again.
+        Returns the folders moved."""
+        moved = []
+        for name in self.legacy_folders():
+            old, new = self.legacy_root / name, self.root / name
+            if new.exists():
+                print(
+                    f"WARNING: {old} wasn't moved into {self.root}, which already has a {name} folder: MiningCat uses {new}. Merge them by hand."
+                )
+                continue
+            try:
+                self.root.mkdir(exist_ok=True)
+                old.rename(new)
+            except OSError as exc:  # Windows: a file of it open in another program
+                print(
+                    f"{old} couldn't be moved into {self.root} ({exc}): MiningCat uses it where it is, and tries again at the next launch."
+                )
+                continue
+            moved.append(name)
+        if moved:
+            print(f"Your data ({', '.join(f'{name}/' for name in moved)}) is now in {self.root}.")
+        return moved
 
 
-def move_legacy_data(root: Path = PROJECT_ROOT) -> list[str]:
-    """Moves each of LEGACY_FOLDERS of `root` into root/my-data/, unless my-data/ already has one of that name (then both stay, and the user is told).
-    A rename: instant, nothing copied.
-    Returns the folders moved."""
-    data = root / DATA_FOLDER
-    moved = []
-    for name in LEGACY_FOLDERS:
-        old, new = root / name, data / name
-        if not old.is_dir():
-            continue
-        if new.exists():
-            print(f"{old} wasn't moved into {data}: it already has a {name} folder. Merge them by hand.")
-            continue
-        try:
-            data.mkdir(exist_ok=True)
-            old.rename(new)
-        except OSError as exc:  # Windows: a file of it open in another program
-            print(f"{old} couldn't be moved into {data} ({exc}): MiningCat will try again at the next launch.")
-            continue
-        moved.append(name)
-    if moved:
-        print(f"Your data ({', '.join(f'{name}/' for name in moved)}) is now in {data}.")
-    return moved
-
-
-# Here, and not in a launcher: every process of MiningCat reads this module before it touches a file of my-data/.
-# A process that started elsewhere would otherwise make an empty my-data/library/, and the user's library would stay behind it.
-if not os.environ.get(KEEP_LEGACY_DATA_ENV):
-    move_legacy_data()
-
-paths = ProjectPaths(PROJECT_ROOT / DATA_FOLDER)
+paths = ProjectPaths(PROJECT_ROOT / DATA_FOLDER, legacy_root=PROJECT_ROOT)

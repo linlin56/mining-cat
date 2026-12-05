@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 from collections.abc import Callable
 
@@ -36,3 +37,34 @@ def stop(proc: subprocess.Popen, timeout: float = 5) -> None:
         proc.wait(timeout=timeout)
     except subprocess.TimeoutExpired:
         proc.kill()
+
+
+# A process of MiningCat: always started as a module of the package (python -m miningcat...).
+_MININGCAT_COMMAND = re.compile(r"-m\s+miningcat\b")
+
+
+def _command_lines() -> list[tuple[int, str]]:
+    """(pid, command line) of every process. Raises OSError or subprocess.SubprocessError when the system doesn't tell."""
+    if os.name == "nt":
+        script = 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.CommandLine)" }'
+        args = ["powershell", "-NoProfile", "-NonInteractive", "-Command", script]
+    else:
+        args = ["ps", "-A", "-o", "pid=,command="]
+    out = subprocess.run(args, capture_output=True, text=True, check=True, timeout=30).stdout
+    lines = []
+    for line in out.splitlines():
+        pid, _, command = line.strip().partition(" ")
+        if pid.isdigit():
+            lines.append((int(pid), command))
+    return lines
+
+
+def others_running() -> bool:
+    """Whether another process of MiningCat runs (this one and its parent aside: the launcher that started it again after an update).
+    True when the system doesn't tell: the caller then does nothing it couldn't do with MiningCat running."""
+    try:
+        lines = _command_lines()
+    except OSError, subprocess.SubprocessError:
+        return True
+    mine = {os.getpid(), os.getppid()}
+    return any(pid not in mine and _MININGCAT_COMMAND.search(command) for pid, command in lines)

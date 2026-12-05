@@ -1,7 +1,7 @@
 # Publishes a MiningCat release, versioned MAJOR.MINOR.PATCH (tag vX.Y.Z, first
 # release 0.1.0), its notes taken from the "## Unreleased" section of CHANGELOG.md:
 # - a portable archive per system: MiningCat's files, an embedded Python with the
-#   base (requirements.txt), FFmpeg, a launcher. The components (Whisper, EasyOCR...)
+#   base (requirements/base.txt), FFmpeg, a launcher. The components (Whisper, EasyOCR...)
 #   are installed from MiningCat when needed.
 # - the update archive: MiningCat's files alone, that a portable MiningCat downloads
 #   to update in place (infrastructure/system/updates.py).
@@ -168,3 +168,12 @@ jobs:
             --title "MiningCat $VERSION" \
             --notes-file notes.md \
             ${{ inputs.draft && '--draft' || '' }}
+
+  announce:
+    # A draft is announced when it's published (announce.yml runs then).
+    needs: [prepare, publish]
+    if: ${{ !inputs.draft }}
+    uses: ./.github/workflows/announce.yml
+    with:
+      version: ${{ needs.prepare.outputs.version }}
+    secrets: inherit

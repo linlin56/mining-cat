@@ -1,4 +1,4 @@
-.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay install-android update install-translation install-qwen install-taigi install-omnivoice test coverage screenshots audio epub align export chapter1 chapter run clean video game-setup game
+.PHONY: help venv gui reader player install install-base install-speech install-easyocr install-airplay install-android update install-translation install-qwen install-taigi install-omnivoice test coverage lint lint-fix screenshots audio epub align export chapter1 chapter run clean video game-setup game
 
 # Defaults
 CHAPTER  ?= 1
@@ -75,6 +75,8 @@ help:
 	@echo "  make reader                     Open the ebook reader in your browser"
 	@echo "  make player                     Open the video player in your browser"
 	@echo "  make test                       Run tests"
+	@echo "  make lint                       Lint and check the format of the Python (Ruff) and the JavaScript (Biome, through npx)"
+	@echo "  make lint-fix                   Fix what the linters can fix by themselves, and format the code"
 	@echo "  make screenshots [ONLY=reader] [FREQ=TOCFL]  Retake the docs' screenshots (needs Playwright)"
 	@echo "  make audio                      Step 1: prepare audio chapters"
 	@echo "  make epub [RANGE=4-9]           Step 2: extract epub text"
@@ -87,7 +89,7 @@ help:
 	@echo "  make video FILE=...             Use a local video file and generate subtitles"
 	@echo "  make game-setup                 Select the game window, screenshot area and text area"
 	@echo "  make game [HOTKEY=F9]           Start the video game / screen share OCR page (capture with the key)"
-	@echo "  make clean                      Clean temp and output files"
+	@echo "  make clean                      Delete everything the converter made"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make epub RANGE=4-9"
@@ -104,13 +106,15 @@ ifneq ($(OS),Windows_NT)
 		$(PYTHON) -m pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cpu; \
 	fi
 endif
-	$(PYTHON) -m pip install -r requirements.txt -r requirements-speech.txt -r requirements-easyocr.txt -r requirements-airplay.txt -r requirements-dev.txt
+	$(PYTHON) -m pip install -r requirements/base.txt -r requirements/speech.txt -r requirements/easyocr.txt -r requirements/airplay.txt -r requirements/dev.txt
 # Install separately with --no-deps to avoid the PyGObject build error on Linux.
 	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
+# The linters before each commit (.pre-commit-config.yaml).
+	$(PYTHON) -m pre_commit install
 
 # The base alone, as in the portable release: the components are then installed from Settings › Components.
 install-base:
-	$(PYTHON) -m pip install -r requirements.txt
+	$(PYTHON) -m pip install -r requirements/base.txt
 	$(PYTHON) -m pip install --no-deps "owocr>=1.26.8"
 
 # Components (infrastructure/system/components.py): PyTorch first when missing, in the build that fits the computer.
@@ -131,8 +135,8 @@ install-android:
 update:
 	$(MAIN) update
 
-# The model translating sentences and subtitles (optional, large): the packages of its engine (requirements-nllb.txt or
-# requirements-qwen.txt), then the model. Same as the settings' install (infrastructure/translation/install.py).
+# The model translating sentences and subtitles (optional, large): the packages of its engine (requirements/nllb.txt or requirements/qwen.txt), then the model.
+# Same as the settings' install (infrastructure/translation/install.py).
 install-translation:
 	$(MAIN) install-translation --model $(TRANSLATION)
 
@@ -141,12 +145,12 @@ install-translation:
 # Qwen3-ASR: optional instead of Whisper for the languages it knows.
 # Both need the speech component (PyTorch, faster-whisper): installed first.
 install-qwen: install-speech
-	$(PYTHON) -m pip install -r requirements-qwen.txt
+	$(PYTHON) -m pip install -r requirements/qwen.txt
 	$(PYTHON) -m pip install --no-deps "qwen-asr==0.0.6"
 
 # Taigi's: Qwen3-ASR transcribes it, Meta's MMS reads it and aligns its books.
 install-taigi: install-qwen
-	$(PYTHON) -m pip install -r requirements-taigi.txt
+	$(PYTHON) -m pip install -r requirements/taigi.txt
 
 # OmniVoice, the local voice of every language (sentences of the cards, books read aloud), in its own environment
 # .venv-omnivoice: it needs transformers 5, Qwen3-ASR pins 4.57.6. Same commands as engine_install.py.
@@ -159,8 +163,22 @@ test:
 coverage:
 	$(PYTHON) -m pytest --cov=src/miningcat --cov-report=xml --cov-report=term-missing
 
+# The linters and formatters, as the CI runs them: Ruff (ruff.toml) for the Python, Biome (biome.jsonc) for the JavaScript.
+# Biome comes from npm, with Node.js: same version as the CI's.
+BIOME    := npx --yes @biomejs/biome@2.6.10
+
+lint:
+	$(PYTHON) -m ruff check .
+	$(PYTHON) -m ruff format --check .
+	$(BIOME) ci .
+
+lint-fix:
+	$(PYTHON) -m ruff check --fix .
+	$(PYTHON) -m ruff format .
+	$(BIOME) check --write .
+
 # The docs' screenshots, on demo data. ONLY: one screen (home, reader, card, player, settings, converter, taigi, goal).
-# FREQ: a frequency list for the popup and the card creator, a file or the title of a list of library/.
+# FREQ: a frequency list for the popup and the card creator, a file or the title of a list of my-data/library/.
 screenshots:
 	$(PYTHON) tools/screenshots.py $(if $(ONLY),--only $(ONLY)) $(if $(FREQ),--frequency "$(FREQ)")
 
@@ -206,6 +224,6 @@ game:
 	$(MAIN) game serve --language $(LANGUAGE) --hotkey $(HOTKEY)
 
 clean:
-	rm -rf temp/*.mp3 temp/*.txt temp/*.srt output/*
+	$(MAIN) clean
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete

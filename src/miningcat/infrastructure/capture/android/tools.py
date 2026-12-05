@@ -1,9 +1,10 @@
-"""The programs of the "android" component that aren't Python packages, downloaded to library/android/ at fixed
+"""The programs of the "android" component that aren't Python packages, downloaded to my-data/library/android/ at fixed
 versions, each checked against its SHA-256:
 
 - adb, from Google's platform-tools (its license doesn't let MiningCat ship it: it's downloaded from Google);
 - scrcpy's server (Apache-2.0, https://github.com/Genymobile/scrcpy), sent to the device at each session. MiningCat
   speaks its protocol, which changes from one version to the next: SCRCPY_VERSION and scrcpy.py go together."""
+
 import hashlib
 import http.client as http_client
 import io
@@ -12,9 +13,9 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from miningcat.config.paths import paths
 from miningcat.infrastructure import http
@@ -29,18 +30,25 @@ class Download:
     sha256: str
 
 
-SERVER = Download(f"https://github.com/Genymobile/scrcpy/releases/download/v{SCRCPY_VERSION}/"
-                  f"scrcpy-server-v{SCRCPY_VERSION}",
-                  "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536")
+SERVER = Download(
+    f"https://github.com/Genymobile/scrcpy/releases/download/v{SCRCPY_VERSION}/scrcpy-server-v{SCRCPY_VERSION}",
+    "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536",
+)
 
 _PLATFORM_TOOLS = "https://dl.google.com/android/repository/platform-tools_r{version}-{system}.zip"
 PLATFORM_TOOLS = {
-    "darwin": Download(_PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="darwin"),
-                       "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6"),
-    "linux": Download(_PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="linux"),
-                      "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1"),
-    "win32": Download(_PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="win"),
-                      "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d"),
+    "darwin": Download(
+        _PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="darwin"),
+        "df21339b9371fef9b19264404338dc686f59a88a1dce634b963da344909001d6",
+    ),
+    "linux": Download(
+        _PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="linux"),
+        "214548146cadb2ca3508143d8a1d4be4c59de5bb837253e3ede89ed74cf450d1",
+    ),
+    "win32": Download(
+        _PLATFORM_TOOLS.format(version=PLATFORM_TOOLS_VERSION, system="win"),
+        "89d108360a3bf2924d3bea837239edaccc22fd6ff5befd3787c4348a9fe4f09d",
+    ),
 }
 # What's kept of platform-tools: adb and what it loads (fastboot and the others aren't needed).
 _KEPT = ("adb", "adb.exe", "AdbWinApi.dll", "AdbWinUsbApi.dll", "lib64/")
@@ -68,8 +76,11 @@ def _version_path() -> Path:
 
 
 def _adb_current() -> bool:
-    return adb_path().is_file() and _version_path().is_file() and \
-        _version_path().read_text(encoding="utf-8").strip() == PLATFORM_TOOLS_VERSION
+    return (
+        adb_path().is_file()
+        and _version_path().is_file()
+        and _version_path().read_text(encoding="utf-8").strip() == PLATFORM_TOOLS_VERSION
+    )
 
 
 def installed() -> bool:
@@ -129,7 +140,7 @@ def install(log: Callable[[str], None] = print, platform: str | None = None) -> 
         for old in target.glob("scrcpy-server-v*"):
             old.unlink()
         server_path().write_bytes(_fetch(SERVER, log))
-    log(f"adb {PLATFORM_TOOLS_VERSION} and scrcpy's server {SCRCPY_VERSION} are in {paths.to_ref(target)}")
+    log(f"adb {PLATFORM_TOOLS_VERSION} and scrcpy's server {SCRCPY_VERSION} are in {target}")
 
 
 def _stop_server() -> None:
@@ -137,7 +148,7 @@ def _stop_server() -> None:
     if adb_path().is_file():
         try:
             subprocess.run([str(adb_path()), "kill-server"], capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
+        except OSError, subprocess.SubprocessError:
             pass
 
 

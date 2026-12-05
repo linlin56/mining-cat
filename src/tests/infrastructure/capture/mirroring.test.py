@@ -1,5 +1,6 @@
 """What the sources mirroring a device share (infrastructure/capture/mirroring/): the client side of a local service,
 against a real one on a free port."""
+
 import asyncio
 import threading
 
@@ -81,7 +82,7 @@ def test_a_running_service_answers(running):
     local = client.LocalService("android", service.port, "The Android service")
     assert local.ensure() == {"device": "Xiaomi Pad 7 Pro"}  # running already: nothing started
     assert local.post("session", {"serial": "a64776ce"}) == {"device": "Xiaomi Pad 7 Pro"}
-    with pytest.raises(CaptureError, match="^The device isn't connected.$"):
+    with pytest.raises(CaptureError, match=r"^The device isn't connected\.$"):
         local.post("session", {"serial": "gone"})
     with pytest.raises(CaptureError, match="refused the request"):
         local.post("session", {"serial": "broken"})
@@ -99,7 +100,7 @@ def test_a_missing_service_is_said_so(tmp_path):
     assert local.status() is None
     with pytest.raises(CaptureError, match="stopped"):
         local.post("session", {})
-    with pytest.raises(CaptureError, match="^gone$"):
+    with pytest.raises(CaptureError, match=r"^gone$"):
         local.frame(lambda status: "refused", "gone")
     assert client.RemoteRing(local).read(1.0, 2.0)[1].size == 0
     with pytest.raises(CaptureError, match="isn't running"):
@@ -117,7 +118,7 @@ def test_a_service_not_installed_isnt_started():
 def test_a_service_that_cant_start_says_where_its_log_is():
     # `python -m miningcat no-such-command` ends at once, as a service failing to start would
     local = client.LocalService("no-such-command", 9, "The test service")
-    with pytest.raises(CaptureError, match=r"couldn't start: see output/no-such-command\.log"):
+    with pytest.raises(CaptureError, match=r"couldn't start: see .+no-such-command\.log"):
         local.ensure()
     assert local.log_path.read_text(encoding="utf-8")  # argparse's error
 

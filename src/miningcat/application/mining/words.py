@@ -52,9 +52,16 @@ def _word_key(language: str, expression: str, reading: str, normalized: bool = F
     return expression, reading if normalized else normalize_reading(reading, language)
 
 
-def set_status(language: str, expression: str, reading: str, status: str | None,
-               source: str = "manual", anki_note_id: int | None = None, anki_interval: int | None = None,
-               normalized: bool = False) -> dict:
+def set_status(
+    language: str,
+    expression: str,
+    reading: str,
+    status: str | None,
+    source: str = "manual",
+    anki_note_id: int | None = None,
+    anki_interval: int | None = None,
+    normalized: bool = False,
+) -> dict:
     """Sets (or with status=None, clears) the status of a word. Returns the new status. `normalized`: the reading is
     a saved word's (see _word_key)."""
     expression, reading = _word_key(language, expression, reading, normalized)
@@ -75,8 +82,9 @@ def set_status(language: str, expression: str, reading: str, status: str | None,
     return {"status": status}
 
 
-def list_words(language: str | None = None, status: str | None = None, limit: int = 500, offset: int = 0,
-               order: str = "updated") -> list[dict]:
+def list_words(
+    language: str | None = None, status: str | None = None, limit: int = 500, offset: int = 0, order: str = "updated"
+) -> list[dict]:
     """Saved words, by their last change ("updated") or by the date they were added ("added", "added_asc")."""
     with database.session() as conn:
         return WordRepository(conn).search(language, status, limit, offset, order)
@@ -93,9 +101,16 @@ def statuses_for(language: str, expressions: list[str]) -> dict[str, str]:
         return WordRepository(conn).statuses_for(language, expressions)
 
 
-def apply_anki_state(language: str, expression: str, reading: str, note_id: int | None,
-                     interval: int, known_interval: int = DEFAULT_KNOWN_INTERVAL, kept: set[int] | None = None,
-                     normalized: bool = False) -> str:
+def apply_anki_state(
+    language: str,
+    expression: str,
+    reading: str,
+    note_id: int | None,
+    interval: int,
+    known_interval: int = DEFAULT_KNOWN_INTERVAL,
+    kept: set[int] | None = None,
+    normalized: bool = False,
+) -> str:
     """Updates a word from its Anki cards. A word the user marked known or ignored stays as it is. A note edited in
     Anki takes its word along: the note's word not updated yet by this sync (`kept`: the ids of the rows it updated,
     this one added) gets the new word or reading, its own reading kept when it's the same pronunciation written another
@@ -107,14 +122,20 @@ def apply_anki_state(language: str, expression: str, reading: str, note_id: int 
         word = repository.find(language, expression, reading, anki_note_id=note_id)
         if word is None and note_id is not None:
             word = next((w for w in repository.note_words(language, note_id) if w["id"] not in (kept or ())), None)
-            if word and (word["expression"] != expression
-                         or reading_key(word["reading"], language) != reading_key(reading, language)):
+            if word and (
+                word["expression"] != expression
+                or reading_key(word["reading"], language) != reading_key(reading, language)
+            ):
                 repository.rename(word["id"], expression, reading)
         if word and word["source"] == "manual" and word["status"] in ("known", "ignored"):
             status = word["status"]
         elif word:
             repository.update(word["id"], status, "anki", reading, note_id, interval, now)
-        word_id = word["id"] if word else repository.insert(language, expression, reading, status, "anki", note_id, interval, now)
+        word_id = (
+            word["id"]
+            if word
+            else repository.insert(language, expression, reading, status, "anki", note_id, interval, now)
+        )
     if kept is not None:
         kept.add(word_id)
     return status

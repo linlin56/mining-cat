@@ -1,4 +1,5 @@
 """Whether two frames (or crops of the subtitle area) show the same thing."""
+
 from PIL import Image, ImageChops, ImageStat
 
 MAX_PIXEL_DIFF_RATIO = 0.02
@@ -10,7 +11,7 @@ STRONG_PIXEL_DIFF = 64
 # background (black bars, a game's dialog box) barely moves the mean difference, but changes these pixels a lot.
 MAX_STRONG_DIFF_RATIO = 0.005
 
-# Preserve aspect ratio and use a larger downscale size 
+# Preserve aspect ratio and use a larger downscale size
 # so subtitle text remains distinguishable and real changes do not get mistaken for identical frames.
 _DIFF_MAX_DIM = 256
 
@@ -33,5 +34,5 @@ def frames_are_similar(a: Image.Image, b: Image.Image, threshold: float = MAX_PI
     mean_diff = ImageStat.Stat(diff).mean[0]
     if mean_diff / 255 > threshold:
         return False
-    strong = sum(diff.histogram()[STRONG_PIXEL_DIFF + 1:])
+    strong = sum(diff.histogram()[STRONG_PIXEL_DIFF + 1 :])
     return strong / (diff.width * diff.height) <= MAX_STRONG_DIFF_RATIO

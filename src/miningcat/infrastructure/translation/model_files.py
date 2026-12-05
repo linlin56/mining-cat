@@ -1,9 +1,10 @@
 """The files of a translation model, downloaded from Hugging Face at a fixed revision to library/translation_models/<name>/
 (the user sees them in the settings, and removes them there). Once downloaded, nothing is asked to huggingface.co."""
+
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 from miningcat.config.paths import paths
 from miningcat.infrastructure import http

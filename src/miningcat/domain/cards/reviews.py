@@ -1,9 +1,10 @@
 """The user's Anki reviews: where today's reviews stand, and the streak of days with reviews."""
+
 from datetime import date, datetime, timedelta
 
 NOT_STARTED = "not_started"  # cards due, none reviewed yet today
 IN_PROGRESS = "in_progress"  # some reviewed, some still due
-DONE = "done"                # reviewed today, nothing due any more
+DONE = "done"  # reviewed today, nothing due any more
 NOTHING_DUE = "nothing_due"  # nothing reviewed, nothing due
 
 ONE_DAY = timedelta(days=1)

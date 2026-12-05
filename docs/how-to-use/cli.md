@@ -14,8 +14,8 @@ python -m miningcat --help             # every command, and `<command> --help` f
 
 Unlike the GUI, the CLI reads its inputs from fixed folders. Put your files there first:
 
-- the ebook (`.epub` or `.txt`) in `sources/ebook/`
-- the audio files in `sources/audiobook/`
+- the ebook (`.epub` or `.txt`) in `my-data/sources/ebook/`
+- the audio files in `my-data/sources/audiobook/`
 
 Then run the steps in order:
 
@@ -30,7 +30,7 @@ Or all at once (with default options): `python -m miningcat run --range 4-9`.
 
 ### `audio`
 
-Prepares the audio chapters in `output/chapters_audio/`: splits a `.m4b` by chapter markers, or copies the audio files (one per chapter).
+Prepares the audio chapters in `my-data/output/chapters_audio/`: splits a `.m4b` by chapter markers, or copies the audio files (one per chapter).
 
 | Option      | Description                                        |
 | ----------- | -------------------------------------------------- |
@@ -38,7 +38,7 @@ Prepares the audio chapters in `output/chapters_audio/`: splits a `.m4b` by chap
 
 ### `epub`
 
-Extracts the book text into `output/chapters_text/chapter_001.txt`, `chapter_002.txt`...
+Extracts the book text into `my-data/output/chapters_text/chapter_001.txt`, `chapter_002.txt`...
 
 | Option               | Description                                    |
 | -------------------- | ---------------------------------------------- |
@@ -51,7 +51,7 @@ Use `--list` and `--preview` first to find which chapters match the audiobook.
 
 ### `align`
 
-_Standard mode._ Aligns each chapter's text on its audio and writes the subtitles to `output/srt/`.
+_Standard mode._ Aligns each chapter's text on its audio and writes the subtitles to `my-data/output/srt/`.
 
 | Option             | Default       | Description                                                         |
 | ------------------ | ------------- | ------------------------------------------------------------------- |
@@ -82,7 +82,7 @@ has no Edge voice: use `nan-TW-MmsTaigi` or `nan-OmniVoice`, local voices (see [
 
 ### `convert`
 
-Converts every subtitle file in `output/srt/` between Chinese scripts with OpenCC, or writes Taigi subtitles in another writing system.
+Converts every subtitle file in `my-data/output/srt/` between Chinese scripts with OpenCC, or writes Taigi subtitles in another writing system.
 
 | Option     | Values                  | Description                                                     |
 | ---------- | ----------------------- | --------------------------------------------------------------- |
@@ -91,7 +91,7 @@ Converts every subtitle file in `output/srt/` between Chinese scripts with OpenC
 
 ### `export`
 
-Renders the final videos into `output/final/chapter_001.mp4`... Each video shows the book and chapter title over the audio, with the subtitles embedded.
+Renders the final videos into `my-data/output/final/chapter_001.mp4`... Each video shows the book and chapter title over the audio, with the subtitles embedded.
 
 | Option       | Default       | Description                                                                 |
 | ------------ | ------------- | --------------------------------------------------------------------------- |
@@ -107,6 +107,11 @@ Runs `audio`, `epub`, `align` and `export --all` in sequence with default option
 | Option        | Description                         |
 | ------------- | ----------------------------------- |
 | `--range A-B` | Ebook chapter range (e.g. `4-9`)    |
+
+### `clean`
+
+Deletes everything the converter made, in `my-data/output/`, before converting another book.
+Move the videos you want to keep out of `my-data/output/final/` first.
 
 ## `video`
 
@@ -132,7 +137,7 @@ python -m miningcat video --file <PATH> [options]
 
 ## `install-translation`
 
-Installs a model [translating the sentences and subtitles](mining.md#translation): the packages of its engine (`requirements-nllb.txt` for NLLB-200, `requirements-qwen.txt` for Qwen3), then the model.
+Installs a model [translating the sentences and subtitles](mining.md#translation): the packages of its engine (`requirements/nllb.txt` for NLLB-200, `requirements/qwen.txt` for Qwen3), then the model.
 
 ```bash
 python -m miningcat install-translation [--model nllb-600m|nllb-1.3b|qwen3-4b]
@@ -165,7 +170,7 @@ python -m miningcat game setup [options]   # 1. pick the window, then draw the s
 python -m miningcat game serve [options]   # 2. capture until Ctrl+C
 ```
 
-The selection is saved in `sources/game_ocr.json`, so `setup` is only needed once per game.
+The selection is saved in `my-data/sources/game_ocr.json`, so `setup` is only needed once per game.
 
 ### `game setup`
 
@@ -261,7 +266,7 @@ The Makefile wraps the most common commands. Variables can be overridden on the 
 | `make update`                    | `update`                                         |
 | `make game-setup`                | `game setup`                                     |
 | `make game [HOTKEY=F9]`          | `game serve --language ... --hotkey F9`          |
-| `make clean`                     | Delete generated files in `output/` and `temp/`  |
+| `make clean`                     | `clean`                                          |
 
 Available variables and their defaults: `MODEL=tiny`, `LANGUAGE=mandarin_tw`, `PRESET=ultrafast`, `CHAPTER=1`, `APP_ID=web`, `HOTKEY=F9`.
 

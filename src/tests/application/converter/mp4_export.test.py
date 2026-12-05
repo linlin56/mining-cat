@@ -1,16 +1,14 @@
 import json
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 from PIL import Image
+from shared import redirect_path
 
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.steps import mp4_export as export
 from miningcat.infrastructure.media import fonts, still_video
 from miningcat.infrastructure.media.title_card import TitleCardRenderer
-
-from shared import redirect_path
 
 
 def test_run_exits_if_no_audio_dir(tmp_path, monkeypatch):
@@ -31,6 +29,7 @@ def test_run_raises_if_audio_dir_empty(tmp_path, monkeypatch):
 
 # --- _load_font / _fit_font ---
 
+
 def test_load_font_returns_font():
     font = fonts.load_font(20)
     assert font is not None
@@ -38,6 +37,7 @@ def test_load_font_returns_font():
 
 def test_fit_font_returns_font():
     from PIL import ImageDraw
+
     img = Image.new("RGB", (200, 200))
     draw = ImageDraw.Draw(img)
     font = fonts.fit_font(draw, "Hello", 20, 180)
@@ -45,6 +45,7 @@ def test_fit_font_returns_font():
 
 
 # --- _draw_text_overlay ---
+
 
 def test_draw_text_overlay_with_titles():
     frame = Image.new("RGB", (200, 200), "black")
@@ -67,6 +68,7 @@ def test_draw_text_overlay_book_only():
 
 # --- _load_chapter_titles ---
 
+
 def test_load_chapter_titles_no_file(tmp_path, monkeypatch):
     redirect_path(monkeypatch, "temp", tmp_path)
     assert export.chapter_titles() == {}
@@ -74,10 +76,15 @@ def test_load_chapter_titles_no_file(tmp_path, monkeypatch):
 
 def test_load_chapter_titles_with_file(tmp_path, monkeypatch):
     manifest = tmp_path / "ebook_chapters.json"
-    manifest.write_text(json.dumps([
-        {"index": 1, "title": "Intro"},
-        {"index": 2, "title": "Ch 1"},
-    ]), encoding="utf-8")
+    manifest.write_text(
+        json.dumps(
+            [
+                {"index": 1, "title": "Intro"},
+                {"index": 2, "title": "Ch 1"},
+            ]
+        ),
+        encoding="utf-8",
+    )
     redirect_path(monkeypatch, "temp", tmp_path)
     result = export.chapter_titles()
     assert result == {1: "Intro", 2: "Ch 1"}
@@ -99,6 +106,7 @@ def test_load_chapter_titles_skips_entries_without_index(tmp_path, monkeypatch):
 
 # --- get_chapter_audio_files ---
 
+
 def test_get_chapter_audio_files_returns_files(tmp_path, monkeypatch):
     (tmp_path / "ch1.mp3").touch()
     (tmp_path / "ch2.mp3").touch()
@@ -109,6 +117,7 @@ def test_get_chapter_audio_files_returns_files(tmp_path, monkeypatch):
 
 # --- get_audio_duration ---
 
+
 def test_get_audio_duration(tmp_path):
     audio_file = tmp_path / "ch.mp3"
     audio_file.touch()
@@ -118,6 +127,7 @@ def test_get_audio_duration(tmp_path):
 
 
 # --- create_video_frame ---
+
 
 def test_create_video_frame_no_cover(tmp_path, monkeypatch):
     redirect_path(monkeypatch, "temp", tmp_path)
@@ -146,6 +156,7 @@ def test_create_video_frame_with_cover(tmp_path, monkeypatch):
 
 # --- export_chapter_to_mp4 ---
 
+
 def test_export_chapter_to_mp4_no_srt(tmp_path, monkeypatch):
     redirect_path(monkeypatch, "srt", tmp_path / "srt")
     result = export.export_chapter(
@@ -157,6 +168,7 @@ def test_export_chapter_to_mp4_no_srt(tmp_path, monkeypatch):
 
 
 # --- run (chapter_num path) ---
+
 
 def test_run_single_chapter_invalid_num(tmp_path, monkeypatch):
     audio_dir = tmp_path / "audio"
@@ -180,9 +192,11 @@ def test_run_single_chapter_no_srt(tmp_path, monkeypatch):
     frame = tmp_path / "frame.png"
     Image.new("RGB", (10, 10)).save(frame)
 
-    with patch.object(export, "video_frame", return_value=frame), \
-         patch.object(export, "export_chapter", return_value=False), \
-         patch.object(export, "epub_title", return_value=None):
+    with (
+        patch.object(export, "video_frame", return_value=frame),
+        patch.object(export, "export_chapter", return_value=False),
+        patch.object(export, "epub_title", return_value=None),
+    ):
         export.run(chapter_num=1)
 
 
@@ -197,7 +211,9 @@ def test_run_all_chapters(tmp_path, monkeypatch):
     frame = tmp_path / "frame.png"
     Image.new("RGB", (10, 10)).save(frame)
 
-    with patch.object(export, "video_frame", return_value=frame), \
-         patch.object(export, "export_chapter", return_value=False), \
-         patch.object(export, "epub_title", return_value=None):
+    with (
+        patch.object(export, "video_frame", return_value=frame),
+        patch.object(export, "export_chapter", return_value=False),
+        patch.object(export, "epub_title", return_value=None),
+    ):
         export.run(all_chapters=True)

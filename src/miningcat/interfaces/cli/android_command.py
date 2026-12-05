@@ -10,8 +10,10 @@ class AndroidCommand(Command):
     device over the Wi-Fi."""
 
     name = "android"
-    help = ("Android mirroring: the service (started by the video game source), `devices`, or `pair ADDRESS CODE` "
-            "(Wireless debugging › Pair device with pairing code)")
+    help = (
+        "Android mirroring: the service (started by the video game source), `devices`, or `pair ADDRESS CODE` "
+        "(Wireless debugging › Pair device with pairing code)"
+    )
 
     def configure(self, parser: argparse.ArgumentParser) -> None:
         parser.add_argument("action", nargs="?", choices=["service", "devices", "pair"], default="service")
@@ -30,8 +32,10 @@ class AndroidCommand(Command):
             adb = Adb()
             if args.action == "pair":
                 if not args.address or not args.code:
-                    raise ConverterError("pair needs the address and the code the device shows: "
-                                         "python -m miningcat android pair 192.168.1.20:37123 123456")
+                    raise ConverterError(
+                        "pair needs the address and the code the device shows: "
+                        "python -m miningcat android pair 192.168.1.20:37123 123456"
+                    )
                 adb.pair(args.address, args.code)
                 print(f"Paired with {args.address}.")
             devices = adb.devices()

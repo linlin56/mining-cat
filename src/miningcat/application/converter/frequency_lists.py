@@ -40,8 +40,11 @@ class WordFrequencyList(FrequencyListMaker):
         path = paths.frequency / f"{name}_word_freq.csv"
         save_csv(counter, path)
         total = word_frequency.total_count(counter)
-        return SavedList(path, f"Word frequency saved ({len(counter)} unique words, {total} total words).",
-                         f"Word frequency: {len(counter)} unique words, {total} total words : {path}")
+        return SavedList(
+            path,
+            f"Word frequency saved ({len(counter)} unique words, {total} total words).",
+            f"Word frequency: {len(counter)} unique words, {total} total words : {path}",
+        )
 
 
 class CharacterFrequencyList(FrequencyListMaker):
@@ -56,8 +59,11 @@ class CharacterFrequencyList(FrequencyListMaker):
         counter = character_list.compute(text, language)
         path = paths.frequency / f"{name}_char_list.json"
         save_json(character_list.build_json(name, language, counter), path)
-        return SavedList(path, f"Character list saved ({len(counter)} unique characters).",
-                         f"Character list: {len(counter)} unique characters → {path}")
+        return SavedList(
+            path,
+            f"Character list saved ({len(counter)} unique characters).",
+            f"Character list: {len(counter)} unique characters → {path}",
+        )
 
 
 MAKERS: dict[str, FrequencyListMaker] = {"word": WordFrequencyList(), "char": CharacterFrequencyList()}

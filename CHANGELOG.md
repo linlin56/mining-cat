@@ -5,13 +5,38 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
-- **Choose what each dictionary shows.** You can now fine-tune dictionaries (in settings, dictionaries, click the options icon next to it) to only display what you need. There are 2 settings, one for the pop-up dictionary (what you see when you click on a word) and one for the card editor (what goes in your anki card) so that you can get rid of clutter. This should work with most yomitan dictionaries.
-- **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
-
 - **Android phones and tablets (video game).** Pick **Android (via USB or Wi-Fi)** in the **Capture** list to mine a game on an Android device: MiningCat shows its screen at the game's frame rate and records its sound, over USB or the Wi-Fi.
 Its sound plays on the device or on the computer, as you choose.
 It needs the device's Developer options, turned on once (Android has no open equivalent of AirPlay), and the new **Android mirroring** component (Google's adb and scrcpy's server); nothing is installed on the device.
 Pair it over the Wi-Fi from **Select device…** with the code shown in **Wireless debugging**.
+
+### Changed
+- **All your data in one folder, `my-data/`.** Your books, videos, dictionaries, words, cards and settings were spread over four folders of MiningCat (`sources/`, `output/`, `library/` and `user/`): they're now all in `my-data/`.
+To move MiningCat to another folder or another computer, copy `my-data/` into the new MiningCat folder.
+MiningCat moves the four folders into `my-data/` by itself the first time you open it after updating: there is nothing to do, and nothing is copied or deleted.
+If another MiningCat is still open, or if Windows can't move a folder because a file of it is open in another program, MiningCat keeps using it where it is and moves it the next time you open MiningCat.
+
+### Fixed
+- **The KOReader plugin in the portable version.** The portable version didn't have the `koreader/` folder the [e-reader guide](https://linlin56.github.io/mining-cat/how-to-use/ereader/) tells you to copy: it's now there.
+
+## 0.4.1 (2026-12-04)
+
+### Added
+- **Releases announced on Discord.** Each new version is now posted on Discord with its notes, as soon as it is published.
+
+### Changed
+- **Code checked and formatted automatically.** MiningCat's Python and JavaScript are now checked by linters (Ruff and Biome) and formatted the same way everywhere, before each commit and on each change.
+They caught a few small mistakes on the way, none of them visible in the app.
+Nothing changes in how MiningCat works: this release is behind the scenes.
+
+### Fixed
+- **Documentation updates.** When publishing the documentation site failed, trying again could never succeed; it now can.
+
+## 0.4.0 (2026-12-04)
+
+### Added
+- **Choose what each dictionary shows.** You can now fine-tune dictionaries (in settings, dictionaries, click the options icon next to it) to only display what you need. There are 2 settings, one for the pop-up dictionary (what you see when you click on a word) and one for the card editor (what goes in your anki card) so that you can get rid of clutter. This should work with most yomitan dictionaries.
+- **Guided setup.** A language without a dictionary or an Anki deck opens a guided setup on the home page: import a Yomitan dictionary and a frequency list, install Anki and AnkiConnect (with a connection test), create a deck or use one of yours, then the components. It doesn't open again once finished or closed; the **Guided setup** button brings it back until the language has a dictionary, a frequency list and a deck.
 
 ### Changed
 - **Japanese words are also looked up by their kana reading.** 食べる also finds the dictionaries' entry for たべる after 食べる's own entries, with a 食べる badge, and its card is made for 食べる (たべる its reading).

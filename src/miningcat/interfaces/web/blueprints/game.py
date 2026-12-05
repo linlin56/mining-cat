@@ -1,5 +1,6 @@
 """The Video game / Screen share source of the converter: the window and areas saved in sources/game_ocr.json (window
 list, a fresh capture for the area picker), and the capture run as a job."""
+
 import base64
 import io
 import threading
@@ -46,7 +47,9 @@ def load_settings() -> GameOcrSettings:
 
 # The capture source asked for (a window backend or the webcams, see capture.sources()), the OS's windows by default.
 def _source(source_id: str | None) -> capture.BackendInfo:
-    info = capture.source_info(source_id) if source_id else (capture.backend_info() or next(iter(capture.sources()), None))
+    info = (
+        capture.source_info(source_id) if source_id else (capture.backend_info() or next(iter(capture.sources()), None))
+    )
     if info is None:
         raise _error(f"Unknown capture source: {source_id!r}")
     return info
@@ -60,7 +63,7 @@ def _check_unlocked() -> None:
 def _region(value) -> Region:
     try:
         return valid_region(value)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise _error("The selected area is invalid.")
 
 
@@ -77,9 +80,13 @@ def describe(settings: GameOcrSettings) -> dict:
         "source_name": settings.source_name,
         "record_audio": settings.record_audio,
         # A camera's sound comes from an audio input, chosen with it (see webcam_audio.py).
-        "audio_input": (settings.backend_state.get("audio") or {}).get("label") if settings.backend == capture.WEBCAM.id else None,
+        "audio_input": (settings.backend_state.get("audio") or {}).get("label")
+        if settings.backend == capture.WEBCAM.id
+        else None,
         # Where an Android device's sound plays while it's mirrored.
-        "sound": settings.backend_state.get("sound") or android.SOUND_DEVICE if settings.backend == capture.ANDROID.id else None,
+        "sound": settings.backend_state.get("sound") or android.SOUND_DEVICE
+        if settings.backend == capture.ANDROID.id
+        else None,
         "is_ready": settings.is_ready,
         "profile": settings.profile,
         "language": settings.language,
@@ -104,10 +111,18 @@ def api_state():
         language_tag=current_state().game_language,
         supported=bool(sources),
         backend_label=info.label if info else "Not supported on this OS yet",
-        sources=[{"id": s.id, "label": s.label if s in capture.DEVICES else f"Window - {s.label}",
-                  "webcam": s.id == capture.WEBCAM.id, "airplay": s.id == capture.AIRPLAY.id,
-                  "android": s.id == capture.ANDROID.id,
-                  "records_audio": s.records_audio, "installed": _installed(s)} for s in sources],
+        sources=[
+            {
+                "id": s.id,
+                "label": s.label if s in capture.DEVICES else f"Window - {s.label}",
+                "webcam": s.id == capture.WEBCAM.id,
+                "airplay": s.id == capture.AIRPLAY.id,
+                "android": s.id == capture.ANDROID.id,
+                "records_audio": s.records_audio,
+                "installed": _installed(s),
+            }
+            for s in sources
+        ],
         hotkeys=list(HOTKEYS),
         page_url=page_url(),
         running=current_state().game_capture is not None,
@@ -144,8 +159,9 @@ def api_windows():
 # this computer...), its message comes with no device: the dialog still opens, to pair one over the Wi-Fi instead.
 def _android_windows(backend: capture.CaptureBackend):
     settings = load_settings()
-    sound = (settings.backend_state.get("sound") if settings.backend == capture.ANDROID.id else None) \
-        or android.SOUND_DEVICE
+    sound = (
+        settings.backend_state.get("sound") if settings.backend == capture.ANDROID.id else None
+    ) or android.SOUND_DEVICE
     try:
         windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
     except capture.CaptureError as exc:
@@ -206,7 +222,8 @@ def api_frame():
     previews["version"] += 1
     return jsonify(
         frame=f"/api/game/frame.jpg?v={previews['version']}",
-        width=frame.width, height=frame.height,
+        width=frame.width,
+        height=frame.height,
         region=list(region or FULL_REGION),
         settings=describe(settings),
     )
@@ -293,6 +310,7 @@ def api_android_pair():
 
 
 # ---- profiles (one per game): each answer has the profiles and the settings
+
 
 def _profiles(settings: GameOcrSettings):
     discord = current_state().discord
@@ -397,8 +415,11 @@ def api_start():
     settings.save()
     state = current_state()
     process = GameCaptureProcess(
-        lang, options.convert_target(body.get("convert"), lang), continuous=settings.continuous,
-        hotkey=settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY, open_browser=False,
+        lang,
+        options.convert_target(body.get("convert"), lang),
+        continuous=settings.continuous,
+        hotkey=settings.hotkey if settings.hotkey in HOTKEYS else DEFAULT_HOTKEY,
+        open_browser=False,
         record_audio=settings.record_audio,
         freeze_hotkey=settings.freeze_hotkey if settings.freeze_hotkey in HOTKEYS else "",
     )

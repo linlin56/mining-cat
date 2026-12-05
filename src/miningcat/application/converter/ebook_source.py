@@ -9,7 +9,7 @@ from miningcat.infrastructure.ebooks.epub_book import EpubBook
 class EbookSource:
     """The book of sources/ebook: an EPUB, a text file, or several text files (one chapter each)."""
 
-    kind: str           # epub, txt or multi_txt
+    kind: str  # epub, txt or multi_txt
     files: list[Path]
 
     def chapters(self) -> list[tuple[str, str]]:

@@ -1,6 +1,7 @@
 """Taigi's Hanji (漢字), read with taibun (its dictionary is the Ministry of Education's), and romanized words written
 in Hanji with the same dictionary reversed: a pronunciation may have several Hanji, the most common characters are
 chosen, and a syllable without Hanji stays romanized (Hàn-lô)."""
+
 import re
 import unicodedata
 from functools import lru_cache
@@ -19,6 +20,7 @@ from miningcat.domain.text.taigi.romanization import (
 @lru_cache(maxsize=4)
 def _converter(system: str, punctuation: str = "format"):
     from taibun import Converter
+
     return Converter(system=system, punctuation=punctuation)
 
 
@@ -81,6 +83,7 @@ def _hanji_index() -> tuple[dict[tuple[str, ...], str], int]:
 def _chinese_frequencies() -> dict[str, int]:
     try:
         import jieba
+
         jieba.setLogLevel(60)
         jieba.initialize()
         return jieba.dt.FREQ
@@ -93,7 +96,7 @@ def _word_to_hanji(syllables: list[Syllable], index: dict, longest: int) -> list
     pieces, i = [], 0
     while i < len(syllables):
         for n in range(min(longest, len(syllables) - i), 0, -1):
-            key = tuple(s.key for s in syllables[i:i + n])
+            key = tuple(s.key for s in syllables[i : i + n])
             hanji = index.get(key)
             if hanji is None and n == 1:
                 # a neutral-tone syllable (--ah) or a tone sandhi spelling: any tone of the syllable will do
@@ -124,7 +127,7 @@ def to_hanji(text: str) -> str:
         syllables = parse_word(m.group())
         if syllables is None or any(s.upper for s in syllables):  # OK, TV: not Taigi
             continue
-        out.append(nfd[last:m.start()])
+        out.append(nfd[last : m.start()])
         previous_hanji = None
         for piece, is_hanji in _word_to_hanji(syllables, index, longest):
             if previous_hanji is False or (previous_hanji and not is_hanji):
@@ -161,7 +164,7 @@ def _tokens(text: str) -> list[str]:
         while pos < len(text) and text[pos].isspace():
             pieces.append(text[pos])
             pos += 1
-        pieces.append(text[pos:pos + len(token)])
+        pieces.append(text[pos : pos + len(token)])
         pos += len(token)
     if pos < len(text):
         pieces.append(text[pos:])

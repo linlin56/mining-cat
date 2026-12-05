@@ -1,4 +1,5 @@
 """Who may use the capture server: it shows the screen, but browsers let any website reach this computer."""
+
 from urllib.parse import urlsplit
 
 from aiohttp import web

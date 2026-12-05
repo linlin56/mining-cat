@@ -27,7 +27,7 @@ def deck_fields(deck: str) -> list[str]:
     """The fields of the note types used in a deck, those of its most common note type first."""
     client = anki()
     note_ids = client.invoke("findNotes", query=f'"deck:{_search_text(deck)}"')
-    sample = note_ids[::max(1, len(note_ids) // DECK_SAMPLE)]
+    sample = note_ids[:: max(1, len(note_ids) // DECK_SAMPLE)]
     counts: dict[str, int] = {}
     for note in client.in_batches("notesInfo", "notes", sample, 100):
         counts[note["modelName"]] = counts.get(note["modelName"], 0) + 1

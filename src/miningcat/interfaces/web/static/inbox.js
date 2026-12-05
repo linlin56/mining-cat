@@ -9,15 +9,23 @@ const STORE_TAG = "miningcat-inbox-tag";
 
 const I = {
   study: null,
-  items: new Map(),  // id → item
+  items: new Map(), // id → item
 };
 
 function load(key) {
-  try { return localStorage.getItem(key); } catch { return null; }
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
 
 function store(key, value) {
-  try { localStorage.setItem(key, value); } catch { /* blocked: the choice just isn't kept */ }
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* blocked: the choice just isn't kept */
+  }
 }
 
 const api = (path, body) => MiningCatMining.api(path, body);
@@ -54,22 +62,42 @@ function sentenceNode(item) {
     p.textContent = item.sentence;
     return p;
   }
-  p.append(item.sentence.slice(0, at), el("span", { class: "mc-inbox-word", text: item.word }),
-    item.sentence.slice(at + item.word.length));
+  p.append(
+    item.sentence.slice(0, at),
+    el("span", { class: "mc-inbox-word", text: item.word }),
+    item.sentence.slice(at + item.word.length),
+  );
   return p;
 }
 
 function itemNode(item) {
-  const dismiss = el("button", { type: "button", class: "btn btn-sm btn-link link-secondary p-0 ms-auto", title: "Remove it without making a card" },
-    el("i", { class: "bi bi-x-lg", "aria-hidden": "true" }), " Dismiss");
+  const dismiss = el(
+    "button",
+    {
+      type: "button",
+      class: "btn btn-sm btn-link link-secondary p-0 ms-auto",
+      title: "Remove it without making a card",
+    },
+    el("i", { class: "bi bi-x-lg", "aria-hidden": "true" }),
+    " Dismiss",
+  );
   dismiss.addEventListener("click", () => remove(item.id));
-  return el("article", { class: "card mb-3", "data-id": String(item.id) },
-    el("div", { class: "card-body" },
+  return el(
+    "article",
+    { class: "card mb-3", "data-id": String(item.id) },
+    el(
+      "div",
+      { class: "card-body" },
       sentenceNode(item),
-      el("div", { class: "d-flex flex-wrap align-items-baseline gap-2 small text-body-secondary", "data-mc-ignore": "" },
+      el(
+        "div",
+        { class: "d-flex flex-wrap align-items-baseline gap-2 small text-body-secondary", "data-mc-ignore": "" },
         item.book ? el("span", {}, el("i", { class: "bi bi-book me-1", "aria-hidden": "true" }), source(item)) : null,
         el("span", { text: when(item.sent) }),
-        dismiss)));
+        dismiss,
+      ),
+    ),
+  );
 }
 
 function showCount() {
@@ -92,7 +120,10 @@ async function refresh() {
   let items;
   try {
     ({ items } = await api(`/api/inbox?language=${encodeURIComponent(I.study.id)}`));
-  } catch (err) { showError(err); return; }
+  } catch (err) {
+    showError(err);
+    return;
+  }
   const ids = new Set(items.map((item) => item.id));
   for (const id of [...I.items.keys()]) {
     if (ids.has(id)) continue;
@@ -112,7 +143,10 @@ async function refresh() {
 async function remove(id) {
   try {
     await api(`/api/inbox/${id}/delete`, {});
-  } catch (err) { showError(err); return; }
+  } catch (err) {
+    showError(err);
+    return;
+  }
   I.items.delete(id);
   const node = $("items").querySelector(`[data-id="${id}"]`);
   if (node) node.remove();
@@ -133,17 +167,26 @@ function init() {
   select.hidden = I.study.tags.length < 2;
   const saved = load(STORE_TAG);
   if (I.study.tags.some((t) => t.tag === saved)) select.value = saved;
-  select.addEventListener("change", () => { store(STORE_TAG, select.value); render(); });
+  select.addEventListener("change", () => {
+    store(STORE_TAG, select.value);
+    render();
+  });
 
   $("refresh").addEventListener("click", refresh);
   MiningCatMining.attach($("items"), {
     getLanguage: language,
-    getSource: (node) => { const item = itemOf(node); return item && item.book ? source(item) : "E-reader"; },
+    getSource: (node) => {
+      const item = itemOf(node);
+      return item && item.book ? source(item) : "E-reader";
+    },
     getMode: () => "click",
     isVertical: () => false,
     // The card's sentence is all the text sent: the context chosen on the e-reader.
     blockSentence: true,
-    onCard: (card, node) => { const item = itemOf(node); if (item) remove(item.id); },
+    onCard: (_card, node) => {
+      const item = itemOf(node);
+      if (item) remove(item.id);
+    },
   });
   refresh();
 }

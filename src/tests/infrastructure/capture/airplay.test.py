@@ -1,5 +1,6 @@
 """The AirPlay receiver (infrastructure/capture/airplay/): what can be checked without a phone, with the real cryptography,
 sockets and decoders."""
+
 import asyncio
 import hashlib
 import plistlib
@@ -38,6 +39,7 @@ def raw(key) -> bytes:
 
 # ---------------------------------------------------------------- identity and pairing
 
+
 def test_the_identity_is_kept_so_that_phones_find_the_same_receiver(tmp_path):
     path = tmp_path / "user" / "airplay.json"
     first = Identity.load(path)
@@ -61,7 +63,8 @@ def test_pair_verify_shares_a_secret_with_the_phone(identity):
     keystream = Cipher(algorithms.AES(aes_key), modes.CTR(aes_iv)).encryptor()
     signature = keystream.update(encrypted)
     Ed25519PrivateKey.from_private_bytes(identity.private_key).public_key().verify(
-        signature, receiver_x + raw(phone_x.public_key()))
+        signature, receiver_x + raw(phone_x.public_key())
+    )
     # ...and answers with its own, on the keystream that follows
     assert not verify.verified
     theirs = keystream.update(phone_ed.sign(raw(phone_x.public_key()) + receiver_x))
@@ -103,13 +106,20 @@ def test_fairplay_handshake_echoes_the_key_messages_end():
 
 # ---------------------------------------------------------------- the screen
 
+
 def video_header(kind: int, size: int) -> bytes:
     return struct.pack("<IB", size, kind) + bytes(streams.HEADER_SIZE - 5)
 
 
 def avcc(sps: bytes, pps: bytes) -> bytes:
-    return (bytes([1, 0x64, 0, 0x28, 0xFF, 0xE1]) + struct.pack(">H", len(sps)) + sps
-            + bytes([1]) + struct.pack(">H", len(pps)) + pps)
+    return (
+        bytes([1, 0x64, 0, 0x28, 0xFF, 0xE1])
+        + struct.pack(">H", len(sps))
+        + sps
+        + bytes([1])
+        + struct.pack(">H", len(pps))
+        + pps
+    )
 
 
 def stream_cipher(stream_id: int):
@@ -141,19 +151,20 @@ def test_a_screen_frame_with_the_wrong_key_is_refused():
 
 
 def test_h265_mirroring_isnt_supported():
-    with pytest.raises(streams.StreamError, match="H.265"):
+    with pytest.raises(streams.StreamError, match=r"H\.265"):
         streams.Video(KEY, 1).access_unit(video_header(streams.CODEC, 0), b"\x01\x00\x00\x00hvc1" + bytes(20))
 
 
 def test_the_stream_id_is_read_as_unsigned():
     # plistlib may read the phone's unsigned 64-bit id as a negative number: the key is the unsigned one's
     signed = streams.Video(KEY, -1)
-    phone = stream_cipher(2 ** 64 - 1)
+    phone = stream_cipher(2**64 - 1)
     frame = struct.pack(">I", 2) + b"\x65x"
     assert signed.access_unit(video_header(streams.VIDEO, 6), phone.update(frame)) == streams.START_CODE + b"\x65x"
 
 
 # ---------------------------------------------------------------- the sound
+
 
 def sound_packet(sequence: int, payload: bytes) -> bytes:
     """An RTP packet as the phone sends it: its payload's whole 16-byte blocks encrypted with AES-CBC."""
@@ -198,6 +209,7 @@ def test_sound_sequence_numbers_wrap_around():
 
 # ---------------------------------------------------------------- the receiver
 
+
 def test_volume_gain():
     assert receiver.volume_gain(-144.0) == 0.0
     assert receiver.volume_gain(0.0) == 1.0
@@ -210,13 +222,13 @@ def test_another_phone_takes_over_only_once_the_one_mirroring_went_quiet():
     mirroring = receiver.Mirroring("Ana's iPhone", "192.168.1.20", KEY, IV, 0, "AA:BB", clock=lambda: now[0])
     assert receiver.may_take_over(None, "CC:DD")
     assert not receiver.may_take_over(mirroring, "CC:DD")  # someone else on the Wi-Fi
-    assert receiver.may_take_over(mirroring, "AA:BB")      # the same phone, reconnecting
+    assert receiver.may_take_over(mirroring, "AA:BB")  # the same phone, reconnecting
     now[0] += receiver.IDLE_S - 1
     mirroring.heard()
     now[0] += receiver.IDLE_S - 1
     assert not receiver.may_take_over(mirroring, "CC:DD")
     now[0] += 2
-    assert receiver.may_take_over(mirroring, "CC:DD")      # gone without a word (out of the Wi-Fi)
+    assert receiver.may_take_over(mirroring, "CC:DD")  # gone without a word (out of the Wi-Fi)
 
 
 def test_a_phone_without_an_id_is_known_by_its_address():
@@ -249,9 +261,9 @@ def test_the_receiver_answers_phones_over_rtsp(identity):
         receiver_ = receiver.Receiver(identity, "MiningCat", log=lambda _message: None)
         port = await receiver_.start(0)
         try:
-            return await rtsp(port,
-                              b"GET /info RTSP/1.0\r\nCSeq: 1\r\n\r\n",
-                              b"GET_PARAMETER rtsp://x/1 RTSP/1.0\r\nCSeq: 2\r\n\r\n")
+            return await rtsp(
+                port, b"GET /info RTSP/1.0\r\nCSeq: 1\r\n\r\n", b"GET_PARAMETER rtsp://x/1 RTSP/1.0\r\nCSeq: 2\r\n\r\n"
+            )
         finally:
             await receiver_.close()
 
@@ -295,6 +307,7 @@ def test_bonjour_records_announce_a_mirroring_receiver(identity):
 
 # ---------------------------------------------------------------- the local service
 
+
 def test_the_service_gives_the_sound_by_the_shared_clock(identity):
     now = [50.0]
     ring = AudioRing(1000, seconds=10, clock=lambda: now[0])
@@ -319,6 +332,7 @@ def test_the_service_gives_the_sound_by_the_shared_clock(identity):
 
 
 # ---------------------------------------------------------------- the live video
+
 
 class FakeScreen:
     """A mirroring's video, its images given by the test."""
@@ -391,6 +405,7 @@ def test_the_live_video_says_the_phone_went_quiet_and_comes_back_with_it(identit
 
 
 # ---------------------------------------------------------------- playback
+
 
 def test_the_sound_played_never_stays_behind(monkeypatch):
     written, opened = [], threading.Event()

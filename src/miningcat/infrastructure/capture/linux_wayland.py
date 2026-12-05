@@ -16,7 +16,7 @@ _SIGNATURES = {
     "Start": "(osa{sv})",
 }
 
-_SOURCE_TYPE_WINDOW = 2   # a single window (not the whole screen)
+_SOURCE_TYPE_WINDOW = 2  # a single window (not the whole screen)
 _CURSOR_HIDDEN = 1
 _PERSIST_UNTIL_REVOKED = 2
 
@@ -30,6 +30,7 @@ _INSTALL_HINT = (
 def _import_gi():
     try:
         import gi
+
         gi.require_version("Gst", "1.0")
         gi.require_version("GstVideo", "1.0")
         from gi.repository import Gio, GLib, Gst, GstVideo
@@ -117,8 +118,16 @@ class WaylandPortalCapture(CaptureBackend):
         if self._session_handle is not None:
             try:
                 self._bus.call_sync(
-                    BUS_NAME, self._session_handle, "org.freedesktop.portal.Session",
-                    "Close", None, None, self._Gio.DBusCallFlags.NONE, -1, None)
+                    BUS_NAME,
+                    self._session_handle,
+                    "org.freedesktop.portal.Session",
+                    "Close",
+                    None,
+                    None,
+                    self._Gio.DBusCallFlags.NONE,
+                    -1,
+                    None,
+                )
             except self._GLib.Error:
                 pass
             self._session_handle = None
@@ -143,13 +152,20 @@ class WaylandPortalCapture(CaptureBackend):
             event.set()
 
         sub_id = self._bus.signal_subscribe(
-            BUS_NAME, IFACE_REQUEST, "Response", request_path,
-            None, Gio.DBusSignalFlags.NONE, on_response)
+            BUS_NAME, IFACE_REQUEST, "Response", request_path, None, Gio.DBusSignalFlags.NONE, on_response
+        )
         try:
             self._bus.call_sync(
-                BUS_NAME, OBJ_PATH, IFACE_SCREENCAST, method,
+                BUS_NAME,
+                OBJ_PATH,
+                IFACE_SCREENCAST,
+                method,
                 GLib.Variant(_SIGNATURES[method], args),
-                None, Gio.DBusCallFlags.NONE, -1, None)
+                None,
+                Gio.DBusCallFlags.NONE,
+                -1,
+                None,
+            )
             if not event.wait(timeout):
                 raise CaptureError(f"{method}: the desktop portal didn't answer (timeout)")
         finally:
@@ -184,9 +200,17 @@ class WaylandPortalCapture(CaptureBackend):
         self._restore_token = start_res.get("restore_token") or restore_token
 
         body, fd_list = self._bus.call_with_unix_fd_list_sync(
-            BUS_NAME, OBJ_PATH, IFACE_SCREENCAST, "OpenPipeWireRemote",
+            BUS_NAME,
+            OBJ_PATH,
+            IFACE_SCREENCAST,
+            "OpenPipeWireRemote",
             GLib.Variant("(oa{sv})", (self._session_handle, {})),
-            None, Gio.DBusCallFlags.NONE, -1, None, None)
+            None,
+            Gio.DBusCallFlags.NONE,
+            -1,
+            None,
+            None,
+        )
         self._pw_fd = fd_list.get(body.unpack()[0])
 
     def _start_pipeline(self) -> None:

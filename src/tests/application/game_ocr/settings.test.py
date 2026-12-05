@@ -6,8 +6,11 @@ from miningcat.config.paths import paths
 
 def _ready_settings() -> GameOcrSettings:
     return GameOcrSettings(
-        backend="macos", backend_state={"id": 7, "owner": "Game"}, window_label="Game",
-        screenshot_region=(0.0, 0.1, 1.0, 0.9), text_region=(0.0, 0.7, 1.0, 0.3),
+        backend="macos",
+        backend_state={"id": 7, "owner": "Game"},
+        window_label="Game",
+        screenshot_region=(0.0, 0.1, 1.0, 0.9),
+        text_region=(0.0, 0.7, 1.0, 0.3),
     )
 
 

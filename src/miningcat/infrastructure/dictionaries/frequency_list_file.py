@@ -48,5 +48,7 @@ def _text_entries(text: str) -> list[tuple[str, str]]:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         parts = re.split(r"[\t,;]", line.strip())
-        entries.append((parts[0].strip(), parts[1].strip() if len(parts) > 1 and not parts[1].strip().isdigit() else ""))
+        entries.append(
+            (parts[0].strip(), parts[1].strip() if len(parts) > 1 and not parts[1].strip().isdigit() else "")
+        )
     return entries

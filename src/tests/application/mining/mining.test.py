@@ -7,6 +7,7 @@ import urllib.error
 import zipfile
 
 import pytest
+from shared import FakeNllb, FakeQwen
 
 from miningcat.application import anki
 from miningcat.application.mining import dictionaries, lookup, preferences, words
@@ -25,13 +26,12 @@ from miningcat.infrastructure.persistence.database import Database, database
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
-from shared import FakeNllb, FakeQwen
-
 pytest.importorskip("flask")
 
 import fake_ankiconnect
 
 HEADERS = {"X-MiningCat": "1"}
+
 
 def make_dictionary(path, title, terms, meta=None, tags=None, index_extra=None, images=None):
     with zipfile.ZipFile(path, "w") as z:
@@ -48,7 +48,16 @@ def make_dictionary(path, title, terms, meta=None, tags=None, index_extra=None, 
 
 ZH_TERMS = [
     ["說", "shuō", "", "", 0, ["to speak; to say"], 0, ""],
-    ["說話", "shuōhuà", "", "", 0, [{"type": "structured-content", "content": {"tag": "ul", "content": [{"tag": "li", "content": "to talk"}]}}], 0, ""],
+    [
+        "說話",
+        "shuōhuà",
+        "",
+        "",
+        0,
+        [{"type": "structured-content", "content": {"tag": "ul", "content": [{"tag": "li", "content": "to talk"}]}}],
+        0,
+        "",
+    ],
     ["说话", "shuōhuà", "", "", 0, ["to talk (simplified)"], 0, ""],
     ["我們", "wǒmen", "", "", 0, ["we"], 0, ""],
 ]
@@ -68,14 +77,20 @@ def zh_dict(tmp_path):
 
 @pytest.fixture
 def ja_dict(tmp_path):
-    return dictionaries.import_dictionary(make_dictionary(
-        tmp_path / "ja.zip", "Test JMdict", JA_TERMS,
-        meta=[["食べる", "freq", 120], ["行く", "freq", {"value": 30, "displayValue": "30★"}]],
-        tags=[["v1", "partOfSpeech", 0, "Ichidan verb", 0]],
-        images={"img/a.png": b"\x89PNG"}))
+    return dictionaries.import_dictionary(
+        make_dictionary(
+            tmp_path / "ja.zip",
+            "Test JMdict",
+            JA_TERMS,
+            meta=[["食べる", "freq", 120], ["行く", "freq", {"value": 30, "displayValue": "30★"}]],
+            tags=[["v1", "partOfSpeech", 0, "Ichidan verb", 0]],
+            images={"img/a.png": b"\x89PNG"},
+        )
+    )
 
 
 # ---------------------------------------------------------------- languages
+
 
 def test_language_keys():
     assert language_key("zh-Hant") == "zh"
@@ -155,6 +170,7 @@ def test_words_in_both_scripts_keep_their_form():
 
 # ---------------------------------------------------------------- deinflection
 
+
 def test_japanese_deinflection():
     t = transformer_for("ja")
     results = {d.text: d for d in t.transform("食べなかった")}
@@ -170,6 +186,7 @@ def test_no_transformer_for_chinese():
 
 
 # ---------------------------------------------------------------- dictionaries
+
 
 def test_import_and_list(zh_dict, ja_dict):
     assert zh_dict["language"] == "zh" and zh_dict["term_count"] == 4
@@ -188,18 +205,23 @@ def test_duplicate_and_bad_files(tmp_path, zh_dict):
         dictionaries.inspect(tmp_path / "bad.zip")
     with zipfile.ZipFile(tmp_path / "noindex.zip", "w") as z:
         z.writestr("term_bank_1.json", "[]")
-    with pytest.raises(dictionaries.DictionaryError, match="index.json"):
+    with pytest.raises(dictionaries.DictionaryError, match=r"index\.json"):
         dictionaries.inspect(tmp_path / "noindex.zip")
 
 
 def test_source_language_from_index(tmp_path):
-    d = dictionaries.import_dictionary(make_dictionary(tmp_path / "x.zip", "X", [["abc", "", "", "", 0, ["x"], 0, ""]],
-                                                       index_extra={"sourceLanguage": "fr"}))
+    d = dictionaries.import_dictionary(
+        make_dictionary(
+            tmp_path / "x.zip", "X", [["abc", "", "", "", 0, ["x"], 0, ""]], index_extra={"sourceLanguage": "fr"}
+        )
+    )
     assert d["language"] == "fr"
 
 
 def test_disable_reorder_delete(zh_dict, tmp_path):
-    other = dictionaries.import_dictionary(make_dictionary(tmp_path / "b.zip", "Second", [["說", "shuō", "", "", 0, ["say (2)"], 0, ""]]))
+    other = dictionaries.import_dictionary(
+        make_dictionary(tmp_path / "b.zip", "Second", [["說", "shuō", "", "", 0, ["say (2)"], 0, ""]])
+    )
     assert [d["definitions"][0]["dictionary"] for d in lookup.lookup("zh", "說")["entries"]] == ["Test CEDICT"]
     dictionaries.reorder([other["id"], zh_dict["id"]])
     assert lookup.lookup("zh", "說")["entries"][0]["definitions"][0]["dictionary"] == "Second"
@@ -211,6 +233,7 @@ def test_disable_reorder_delete(zh_dict, tmp_path):
 
 def test_background_import(tmp_path):
     import time
+
     job = dictionaries.start_import(make_dictionary(tmp_path / "zh.zip", "Bg", ZH_TERMS), "zh", "zh.zip")
     for _ in range(100):
         status = dictionaries.job_status(job)
@@ -221,6 +244,7 @@ def test_background_import(tmp_path):
 
 
 # ---------------------------------------------------------------- lookups
+
 
 def test_chinese_longest_match(zh_dict):
     result = lookup.lookup("zh", "說話的時候")
@@ -251,7 +275,7 @@ def test_part_of_speech_must_match(ja_dict):
 def test_lookup_without_dictionary():
     assert lookup.lookup("ko", "사랑")["dictionaries"] == 0
     # a selection still gives an entry, to make a card of it
-    entry, = lookup.lookup_selection("ko", " 사랑 ")["entries"]
+    (entry,) = lookup.lookup_selection("ko", " 사랑 ")["entries"]
     assert entry["free"] and entry["expression"] == "사랑" and entry["definitions"] == []
 
 
@@ -259,7 +283,7 @@ def test_selection_lookup_is_exact(zh_dict):
     # the selection's entries only, not the shorter words it starts with
     assert [e["expression"] for e in lookup.lookup_selection("zh", "說話")["entries"]] == ["說話"]
     # a selection no dictionary has: one entry without definitions
-    entry, = lookup.lookup_selection("zh", "說我們")["entries"]
+    (entry,) = lookup.lookup_selection("zh", "說我們")["entries"]
     assert entry["free"] and entry["expression"] == "說我們" and entry["length"] == 3 and entry["definitions"] == []
     assert entry["status"]["status"] == "new"
     # read word by word, when every word has a reading
@@ -276,15 +300,25 @@ def test_selection_lookup_reads_japanese_words(ja_dict):
 
 
 def test_latin_lookup_uses_word_boundaries(tmp_path):
-    dictionaries.import_dictionary(make_dictionary(tmp_path / "fr.zip", "FR", [
-        ["chat", "", "", "", 0, ["cat"], 0, ""], ["cha", "", "", "", 0, ["tea?"], 0, ""],
-        ["pomme de terre", "", "", "", 0, ["potato"], 0, ""], ["pomme", "", "", "", 0, ["apple"], 0, ""],
-    ]), "fr")
+    dictionaries.import_dictionary(
+        make_dictionary(
+            tmp_path / "fr.zip",
+            "FR",
+            [
+                ["chat", "", "", "", 0, ["cat"], 0, ""],
+                ["cha", "", "", "", 0, ["tea?"], 0, ""],
+                ["pomme de terre", "", "", "", 0, ["potato"], 0, ""],
+                ["pomme", "", "", "", 0, ["apple"], 0, ""],
+            ],
+        ),
+        "fr",
+    )
     assert [e["expression"] for e in lookup.lookup("fr", "chats dorment")["entries"]] == ["chat"]
     assert lookup.lookup("fr", "Pomme de terre cuite")["entries"][0]["expression"] == "pomme de terre"
 
 
 # ---------------------------------------------------------------- words
+
 
 def test_word_statuses_are_per_language():
     words.set_status("zh", "說", "shuō", "known")
@@ -333,10 +367,15 @@ def test_anki_state_never_overrides_manual_known():
     assert words.apply_anki_state("zh", "我們", "", 1, interval=2) == "known"
     assert words.apply_anki_state("zh", "天氣", "", 2, interval=30) == "known"
     assert words.apply_anki_state("zh", "公園", "", 3, interval=2) == "learning"
-    assert words.statuses_for("zh", ["我們", "天氣", "公園", "其他"]) == {"我們": "known", "天氣": "known", "公園": "learning"}
+    assert words.statuses_for("zh", ["我們", "天氣", "公園", "其他"]) == {
+        "我們": "known",
+        "天氣": "known",
+        "公園": "learning",
+    }
 
 
 # ---------------------------------------------------------------- Anki
+
 
 @pytest.fixture
 def fake_anki():
@@ -348,14 +387,25 @@ def fake_anki():
 
 def setup_chinese_notes():
     fields = anki.guess_field_templates(["Hanzi", "Zhuyin", "Meaning", "Sentence", "Picture", "Sentence Audio"])
-    anki.save_config({"notes": {"zh": {"deck": "Mining::Chinese", "model": "Chinese (MiningCat test)", "fields": fields, "tags": "mc"}}})
+    anki.save_config(
+        {
+            "notes": {
+                "zh": {"deck": "Mining::Chinese", "model": "Chinese (MiningCat test)", "fields": fields, "tags": "mc"}
+            }
+        }
+    )
     return fields
 
 
 def test_guess_field_templates():
     assert anki.guess_field_templates(["Hanzi", "Zhuyin", "Meaning", "Sentence", "Picture", "Sentence Audio"]) == {
-        "Hanzi": "{word}", "Zhuyin": "{zhuyin}", "Meaning": "{definition}", "Sentence": "{sentence}",
-        "Picture": "{image}", "Sentence Audio": "{sentence_audio}"}
+        "Hanzi": "{word}",
+        "Zhuyin": "{zhuyin}",
+        "Meaning": "{definition}",
+        "Sentence": "{sentence}",
+        "Picture": "{image}",
+        "Sentence Audio": "{sentence_audio}",
+    }
     assert anki.guess_field_templates(["Front", "Back"]) == {"Front": "{word}", "Back": "{definition}"}
     assert anki.guess_field_templates(["A", "B"]) == {"A": "{word}", "B": "{definition}"}
     assert anki.guess_field_templates(["Word", "Translation"]) == {"Word": "{word}", "Translation": "{definition}"}
@@ -363,13 +413,32 @@ def test_guess_field_templates():
 
 # Note types where "Translation" is the sentence's, the definition goes to "Definitions".
 def test_guess_field_templates_with_a_sentence_translation_field():
-    fields = ["Sentence", "Translation", "Target Word", "Definitions", "Screenshot", "Sentence Audio",
-              "Word Audio", "Images", "Example Sentences", "Zhuyin", "Is Vocabulary Card"]
+    fields = [
+        "Sentence",
+        "Translation",
+        "Target Word",
+        "Definitions",
+        "Screenshot",
+        "Sentence Audio",
+        "Word Audio",
+        "Images",
+        "Example Sentences",
+        "Zhuyin",
+        "Is Vocabulary Card",
+    ]
     assert anki.guess_field_templates(fields) == {
-        "Sentence": "{sentence}", "Translation": "{sentence_translation}", "Target Word": "{word}",
-        "Definitions": "{definition}", "Screenshot": "{image}", "Sentence Audio": "{sentence_audio}",
-        "Word Audio": "{audio}", "Images": "", "Example Sentences": "", "Zhuyin": "{zhuyin}",
-        "Is Vocabulary Card": ""}
+        "Sentence": "{sentence}",
+        "Translation": "{sentence_translation}",
+        "Target Word": "{word}",
+        "Definitions": "{definition}",
+        "Screenshot": "{image}",
+        "Sentence Audio": "{sentence_audio}",
+        "Word Audio": "{audio}",
+        "Images": "",
+        "Example Sentences": "",
+        "Zhuyin": "{zhuyin}",
+        "Is Vocabulary Card": "",
+    }
 
 
 def test_guess_field_templates_of_miningcat_note_type():
@@ -398,11 +467,14 @@ def test_note_type_templates():
 def test_japanese_cards_get_the_furigana_of_their_word():
     from miningcat.application.anki.note_fields import derived_fields
     from miningcat.domain.text.japanese_reading import furigana
+
     assert derived_fields("ja", {"word": "食べる", "reading": "たべる"}) == {"word_readings": "食[た]べる"}
     assert furigana("取り扱い", "とりあつかい") == "取[と]り扱[あつか]い"
     assert furigana("お姉さん", "おねえさん") == "お姉[ねえ]さん"
     assert furigana("日本", "にほん") == "日本[にほん]"
-    assert furigana("ＣＤプレーヤー", "シーディープレーヤー") == "ＣＤ[シーディー]プレーヤー"  # as the reading writes it
+    assert (
+        furigana("ＣＤプレーヤー", "シーディープレーヤー") == "ＣＤ[シーディー]プレーヤー"
+    )  # as the reading writes it
     assert furigana("食べる", "くう") == "食べる[くう]"  # the kana don't line up: over the whole word
     assert furigana("たべる", "たべる") == furigana("たべる", "") == "たべる"
 
@@ -435,8 +507,12 @@ def test_note_type_is_created_then_updated(fake_anki):
 def test_card_is_sent_to_miningcat_note_type(fake_anki):
     preferences.set_chinese_script_preference("zh", "traditional")
     setup = anki.install_note_type("zh")
-    anki.save_config({"notes": {"zh": {"deck": "Mining::Chinese", "model": setup["model"], "fields": setup["templates"]}}})
-    card = anki.create_card("zh", {"word": "公園", "reading": "gōngyuán", "definition": "park", "sentence": "去<b>公園</b>"}, {})
+    anki.save_config(
+        {"notes": {"zh": {"deck": "Mining::Chinese", "model": setup["model"], "fields": setup["templates"]}}}
+    )
+    card = anki.create_card(
+        "zh", {"word": "公園", "reading": "gōngyuán", "definition": "park", "sentence": "去<b>公園</b>"}, {}
+    )
     fields = fake_anki.notes[card["anki_note_id"]]["fields"]
     assert fields["Word"] == "公園" and fields["Word with reading"] == "公園[gong1 yuan2]"
     assert fields["Sentence"].startswith("去") and "<b>公園[gong1 yuan2]</b>" in fields["Sentence"]
@@ -451,8 +527,12 @@ def test_status_reports_decks(fake_anki):
 def test_card_is_sent_with_media(fake_anki):
     setup_chinese_notes()
     png = "data:image/png;base64," + __import__("base64").b64encode(b"\x89PNGdata").decode()
-    card = anki.create_card("zh", {"word": "公園", "reading": "gōngyuán", "definition": "park",
-                                   "sentence": "去<b>公園</b>散步"}, {"image": {"data": png, "name": "x.png"}}, "book")
+    card = anki.create_card(
+        "zh",
+        {"word": "公園", "reading": "gōngyuán", "definition": "park", "sentence": "去<b>公園</b>散步"},
+        {"image": {"data": png, "name": "x.png"}},
+        "book",
+    )
     assert card["status"] == "sent" and card["anki_note_id"]
     note = fake_anki.notes[card["anki_note_id"]]
     assert note["fields"]["Hanzi"] == "公園"
@@ -484,8 +564,11 @@ def test_card_waits_when_its_audio_cant_be_downloaded(fake_anki, monkeypatch):
 
     def refused(url, timeout=8):
         raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+
     monkeypatch.setattr(http, "get", refused)
-    card = anki.create_card("zh", {"word": "中央", "definition": "center"}, {"audio": {"url": "https://upload.wikimedia.org/a.mp3"}})
+    card = anki.create_card(
+        "zh", {"word": "中央", "definition": "center"}, {"audio": {"url": "https://upload.wikimedia.org/a.mp3"}}
+    )
     assert card["status"] == "pending" and "next sync" in card["error"]
     monkeypatch.setattr(http, "get", lambda url, timeout=8: b"ID3")
     assert anki.send_pending() == {"sent": 1, "failed": 0, "pending": 0}
@@ -495,23 +578,34 @@ def test_wikimedia_refusals_are_retried(monkeypatch):
     calls, waits = [], []
 
     class Answer:
-        def __enter__(self): return self
-        def __exit__(self, *a): return False
-        def read(self): return b"audio"
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def read(self):
+            return b"audio"
 
     def urlopen(request, timeout, context):
         calls.append(request.full_url)
         if len(calls) < 3:
             raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {"Retry-After": "5"}, None)
         return Answer()
+
     monkeypatch.setattr(http.urllib.request, "urlopen", urlopen)
     monkeypatch.setattr(http.time, "sleep", waits.append)
     assert http.get("https://upload.wikimedia.org/a.mp3") == b"audio"
     assert len(calls) == 3 and [w for w in waits if w >= 5] == [5, 5]  # the Retry-After asked for
 
     calls.clear()
-    monkeypatch.setattr(http.urllib.request, "urlopen",
-                        lambda r, timeout, context: (_ for _ in ()).throw(urllib.error.HTTPError(r.full_url, 404, "Not Found", {}, None)))
+    monkeypatch.setattr(
+        http.urllib.request,
+        "urlopen",
+        lambda r, timeout, context: (_ for _ in ()).throw(
+            urllib.error.HTTPError(r.full_url, 404, "Not Found", {}, None)
+        ),
+    )
     with pytest.raises(urllib.error.HTTPError):
         http.get("https://upload.wikimedia.org/b.mp3")  # a missing file isn't retried
 
@@ -519,8 +613,17 @@ def test_wikimedia_refusals_are_retried(monkeypatch):
 def test_same_sentence_of_another_word_isnt_a_duplicate(fake_anki):
     # Migaku's note type starts with the sentence, the only field Anki compares
     fake_anki.models["Migaku"] = ["Sentence", "Target Word"]
-    anki.save_config({"notes": {"zh": {"deck": "Mining::Chinese", "model": "Migaku",
-                                       "fields": {"Sentence": "{sentence}", "Target Word": "{word}"}}}})
+    anki.save_config(
+        {
+            "notes": {
+                "zh": {
+                    "deck": "Mining::Chinese",
+                    "model": "Migaku",
+                    "fields": {"Sentence": "{sentence}", "Target Word": "{word}"},
+                }
+            }
+        }
+    )
     sentence = "感冒一定愛配溫開水"
     assert anki.create_card("zh", {"word": "開水", "sentence": sentence}, {})["status"] == "sent"
     other = anki.create_card("zh", {"word": "配", "sentence": sentence}, {})
@@ -558,6 +661,7 @@ def test_duplicate_check_failing_doesnt_stop_the_card(fake_anki, monkeypatch):
         if action == "findNotes":
             raise anki.AnkiError("bad search")
         return invoke(self, action, **params)
+
     monkeypatch.setattr(AnkiConnect, "invoke", failing_search)
     card = anki.create_card("zh", {"word": "公園"}, {})
     assert card["status"] == "sent" and not card["duplicate"]
@@ -586,7 +690,9 @@ def test_sync_sends_pending_cards_and_reads_statuses(fake_anki):
     anki.save_config({"url": url, "sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
     fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "<b>我們</b>"}, interval=40)
     fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=3)
-    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "暫停"}, interval=50, suspended=True)
+    fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "暫停"}, interval=50, suspended=True
+    )
     report = anki.sync()
     assert report["cards"]["sent"] == 1
     assert report["languages"]["zh"]["notes"] == 4  # 3 existing + the card just sent
@@ -626,7 +732,9 @@ def zh_ids() -> list[int]:
 
 def test_sync_note_with_a_reading_edited_in_anki_counts_once(fake_anki):
     anki.save_config(ZHUYIN_SYNC)
-    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥ˙ㄈㄨ"}, interval=30)
+    note = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥ˙ㄈㄨ"}, interval=30
+    )
     anki.sync()
     ids = zh_ids()
     fake_anki.notes[note]["fields"]["Zhuyin"] = "ㄍㄨㄥㄈㄨ"
@@ -638,7 +746,9 @@ def test_sync_note_with_a_reading_edited_in_anki_counts_once(fake_anki):
 def test_sync_card_in_a_deck_writing_its_reading_another_way_counts_once(fake_anki):
     # a card sent with a pinyin reading, its note's deck field in zhuyin: the same pronunciation
     anki.save_config(ZHUYIN_SYNC)
-    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄒㄧㄥˊ"}, interval=30)
+    note = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄒㄧㄥˊ"}, interval=30
+    )
     words.set_status("zh", "行", "xíng", "learning", source="card", anki_note_id=note)
     anki.sync()
     anki.sync()
@@ -649,7 +759,9 @@ def test_sync_card_in_a_deck_writing_its_reading_another_way_counts_once(fake_an
 def test_sync_removes_the_words_a_note_was_saved_twice_under(fake_anki):
     # saved before the edits in Anki were followed: the note's word in pinyin, and with another neutral tone
     anki.save_config(ZHUYIN_SYNC)
-    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    note = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30
+    )
     with database.session() as conn:
         repository = WordRepository(conn)
         for reading in ("gōngfu", "ㄍㄨㄥ˙ㄈㄨ", "ㄍㄨㄥㄈㄨ"):
@@ -660,7 +772,9 @@ def test_sync_removes_the_words_a_note_was_saved_twice_under(fake_anki):
 
 def test_sync_note_with_its_word_emptied_in_anki_asks_for_it(fake_anki):
     anki.save_config(ZHUYIN_SYNC)
-    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    note = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30
+    )
     anki.sync()
     fake_anki.notes[note]["fields"]["Hanzi"] = ""
     assert anki.sync()["deleted"] == 1 and zh_rows() == []
@@ -672,7 +786,9 @@ def test_sync_note_with_its_word_emptied_in_anki_asks_for_it(fake_anki):
 
 def test_sync_note_with_a_word_edited_in_anki_asks_for_the_old_one(fake_anki):
     anki.save_config(ZHUYIN_SYNC)
-    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30)
+    note = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "功夫", "Zhuyin": "ㄍㄨㄥㄈㄨ"}, interval=30
+    )
     anki.sync()
     fake_anki.notes[note]["fields"].update(Hanzi="工夫")
     words.set_status("zh", "工夫", "ㄍㄨㄥㄈㄨ", "known")  # set by hand: stays so, and the note counts once
@@ -683,8 +799,12 @@ def test_sync_note_with_a_word_edited_in_anki_asks_for_the_old_one(fake_anki):
 
 def test_sync_note_read_twice_keeps_both_words(fake_anki):
     # two sources reading the same note (a deck and its subdeck): both words stay, sync after sync
-    anki.save_config({"sync": {"zh": [{"deck": "Mining", "field": "Hanzi"}, {"deck": "Mining::Chinese", "field": "Simplified"}]}})
-    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "學習", "Simplified": "学习"}, interval=30)
+    anki.save_config(
+        {"sync": {"zh": [{"deck": "Mining", "field": "Hanzi"}, {"deck": "Mining::Chinese", "field": "Simplified"}]}}
+    )
+    fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "學習", "Simplified": "学习"}, interval=30
+    )
     anki.sync()
     ids = sorted(w["id"] for w in words.list_words("zh"))
     anki.sync()
@@ -720,13 +840,25 @@ def test_sync_without_reading_keeps_each_note_of_the_word(fake_anki):
 
 def test_sync_word_without_reading_isnt_another_notes(fake_anki):
     # a deck read with its readings, another one without: the second one's note doesn't take the first one's word
-    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": "Zhuyin"},
-                                      {"deck": "Other", "field": "Hanzi"}]}})
-    first = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄏㄤˊ"}, interval=30)
+    anki.save_config(
+        {
+            "sync": {
+                "zh": [
+                    {"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": "Zhuyin"},
+                    {"deck": "Other", "field": "Hanzi"},
+                ]
+            }
+        }
+    )
+    first = fake_anki.add_existing(
+        "Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "行", "Zhuyin": "ㄏㄤˊ"}, interval=30
+    )
     fake_anki.add_existing("Other", "Chinese (MiningCat test)", {"Hanzi": "行"}, interval=3)
     anki.sync()
     rows = {w["reading"]: w for w in words.list_words("zh")}
-    assert sorted(rows) == ["", "ㄏㄤˊ"] and rows["ㄏㄤˊ"]["anki_note_id"] == first and rows["ㄏㄤˊ"]["status"] == "known"
+    assert (
+        sorted(rows) == ["", "ㄏㄤˊ"] and rows["ㄏㄤˊ"]["anki_note_id"] == first and rows["ㄏㄤˊ"]["status"] == "known"
+    )
 
 
 def test_plain_field_values():
@@ -743,8 +875,12 @@ def test_config_validation():
 
 def test_apkg_export(tmp_path):
     pytest.importorskip("genanki")
-    card = anki.create_card("zh", {"word": "公園", "reading": "gōngyuán", "definition": "park"},
-                            {"audio": {"data": "data:audio/mpeg;base64,SUQz", "name": "a.mp3"}}, send=False)
+    card = anki.create_card(
+        "zh",
+        {"word": "公園", "reading": "gōngyuán", "definition": "park"},
+        {"audio": {"data": "data:audio/mpeg;base64,SUQz", "name": "a.mp3"}},
+        send=False,
+    )
     path = anki.export_apkg()
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
@@ -757,7 +893,9 @@ def test_apkg_export(tmp_path):
         note = db.execute("select flds from notes").fetchone()[0].split("\x1f")
     fields = dict(zip(note_type.FIELDS, note))
     assert fields["Word"] == "公園" and fields["Word with reading"] == "公園[gong1 yuan2]"
-    assert fields["Word audio"] == f"[sound:{card['media']['audio']['filename']}]" and fields["Language"].startswith("zh")
+    assert fields["Word audio"] == f"[sound:{card['media']['audio']['filename']}]" and fields["Language"].startswith(
+        "zh"
+    )
     assert anki.get_card(card["id"])["status"] == "exported"
     with pytest.raises(anki.AnkiError, match="no cards"):
         anki.export_apkg()
@@ -765,10 +903,12 @@ def test_apkg_export(tmp_path):
 
 # ---------------------------------------------------------------- HTTP API
 
+
 @pytest.fixture
 def client(tmp_path):
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
+
     app = web_app.create_app(AppState())
     app.testing = True
     return app.test_client()
@@ -777,30 +917,52 @@ def client(tmp_path):
 def test_http_lookup_status_and_cards(client, zh_dict, fake_anki):
     res = client.post("/api/dict/lookup", json={"language": "zh-Hant", "text": "說話"}, headers=HEADERS).get_json()
     assert res["language"] == "zh" and res["entries"][0]["expression"] == "說話"
-    assert client.post("/api/dict/lookup", json={"language": "klingon", "text": "x"}, headers=HEADERS).status_code == 400
+    assert (
+        client.post("/api/dict/lookup", json={"language": "klingon", "text": "x"}, headers=HEADERS).status_code == 400
+    )
     # a known reading (a CSV import) tells the entry of that pronunciation
-    entry = client.post("/api/dict/lookup", json={"language": "zh", "text": "說話", "reading": "shuo1hua4"}, headers=HEADERS).get_json()["entries"][0]
+    entry = client.post(
+        "/api/dict/lookup", json={"language": "zh", "text": "說話", "reading": "shuo1hua4"}, headers=HEADERS
+    ).get_json()["entries"][0]
     assert entry["reading_match"] == 2
-    entry = client.post("/api/dict/lookup", json={"language": "zh", "text": "說話", "reading": "shuòhuà"}, headers=HEADERS).get_json()["entries"][0]
+    entry = client.post(
+        "/api/dict/lookup", json={"language": "zh", "text": "說話", "reading": "shuòhuà"}, headers=HEADERS
+    ).get_json()["entries"][0]
     assert entry["reading_match"] == 1
     # text selected in the page (Shift): exactly it, an entry even when no dictionary has it
-    entries = client.post("/api/dict/lookup", json={"language": "zh", "text": "話我", "exact": True}, headers=HEADERS).get_json()["entries"]
+    entries = client.post(
+        "/api/dict/lookup", json={"language": "zh", "text": "話我", "exact": True}, headers=HEADERS
+    ).get_json()["entries"]
     assert len(entries) == 1 and entries[0]["free"] and entries[0]["display_reading"] == ""
 
-    assert client.post("/api/words/status", json={"language": "zh", "expression": "說話", "reading": "shuōhuà", "status": "known"},
-                       headers=HEADERS).get_json() == {"status": "known"}
+    assert client.post(
+        "/api/words/status",
+        json={"language": "zh", "expression": "說話", "reading": "shuōhuà", "status": "known"},
+        headers=HEADERS,
+    ).get_json() == {"status": "known"}
     assert client.get("/api/words?language=zh").get_json()["words"][0]["expression"] == "說話"
-    assert client.post("/api/words/statuses", json={"language": "zh", "expressions": ["說話", "x"]}, headers=HEADERS).get_json() == {"statuses": {"說話": "known"}}
+    assert client.post(
+        "/api/words/statuses", json={"language": "zh", "expressions": ["說話", "x"]}, headers=HEADERS
+    ).get_json() == {"statuses": {"說話": "known"}}
 
     setup_chinese_notes()
-    card = client.post("/api/cards", json={"language": "zh", "fields": {"word": "我們", "definition": "we"}}, headers=HEADERS).get_json()["card"]
+    card = client.post(
+        "/api/cards", json={"language": "zh", "fields": {"word": "我們", "definition": "we"}}, headers=HEADERS
+    ).get_json()["card"]
     assert card["status"] == "sent"
     assert client.get("/api/cards?status=sent").get_json()["cards"][0]["expression"] == "我們"
     assert client.get("/api/anki/status").get_json()["connected"] is True
-    assert client.post("/api/anki/deck", json={"language": "zh"}, headers=HEADERS).get_json()["deck"].endswith(" - MiningCat")
+    assert (
+        client.post("/api/anki/deck", json={"language": "zh"}, headers=HEADERS)
+        .get_json()["deck"]
+        .endswith(" - MiningCat")
+    )
     installed = client.post("/api/anki/note-type", json={"language": "zh"}, headers=HEADERS).get_json()
     assert installed["model"] == "MiningCat"
-    assert client.get("/api/anki/fields?model=MiningCat&language=zh").get_json()["guess"]["Sentence"] == "{sentence_readings}"
+    assert (
+        client.get("/api/anki/fields?model=MiningCat&language=zh").get_json()["guess"]["Sentence"]
+        == "{sentence_readings}"
+    )
     fields = client.get("/api/anki/fields?model=Basic").get_json()
     assert fields["guess"] == {"Front": "{word}", "Back": "{definition}"}
     fake_anki.add_existing("Mining::Japanese", "Basic", {"Front": "猫", "Back": "cat"})
@@ -819,9 +981,14 @@ def test_http_anki_unavailable(client):
 
 def test_http_dictionary_import(client, tmp_path):
     import time
+
     data = make_dictionary(tmp_path / "zh.zip", "Upload", ZH_TERMS).read_bytes()
-    res = client.post("/api/dict/import", data={"file": (io.BytesIO(data), "zh.zip"), "language": ""},
-                      headers=HEADERS, content_type="multipart/form-data").get_json()
+    res = client.post(
+        "/api/dict/import",
+        data={"file": (io.BytesIO(data), "zh.zip"), "language": ""},
+        headers=HEADERS,
+        content_type="multipart/form-data",
+    ).get_json()
     assert res["language"] == "zh"
     for _ in range(100):
         job = client.get(f"/api/dict/import/{res['job']}").get_json()
@@ -845,7 +1012,9 @@ def _fresh_segmentation():
 
 
 def words_of(language, text):
-    return [(text[start:start + length], headword) for start, length, headword in segmentation.segment(language, text)]
+    return [
+        (text[start : start + length], headword) for start, length, headword in segmentation.segment(language, text)
+    ]
 
 
 def test_chinese_longest_words(zh_dict):
@@ -883,8 +1052,14 @@ def test_words_with_spaces_and_expressions(tmp_path):
     ]
     dictionaries.import_dictionary(make_dictionary(tmp_path / "fr.zip", "Wiktionnaire", terms), language="fr")
     assert words_of("fr", "Nous mangeons une pomme de terre. Pomme\nde terre") == [
-        ("Nous", None), ("mangeons", "manger"), ("une", None), ("pomme de terre", "pomme de terre"),
-        ("Pomme", "pomme"), ("de", None), ("terre", None)]
+        ("Nous", None),
+        ("mangeons", "manger"),
+        ("une", None),
+        ("pomme de terre", "pomme de terre"),
+        ("Pomme", "pomme"),
+        ("de", None),
+        ("terre", None),
+    ]
 
 
 def test_segmentation_follows_dictionary_changes(tmp_path, zh_dict):
@@ -903,14 +1078,22 @@ def test_colours_use_the_saved_form(zh_dict):
 
 def test_http_segment(client, zh_dict):
     words.set_status("zh", "我們", "", "known")
-    res = client.post("/api/words/segment", json={"language": "zh-Hant", "text": "我們說話"}, headers=HEADERS).get_json()
+    res = client.post(
+        "/api/words/segment", json={"language": "zh-Hant", "text": "我們說話"}, headers=HEADERS
+    ).get_json()
     assert res["language"] == "zh"
     assert [w["status"] for w in res["words"]] == ["known", "new"]
     assert client.post("/api/words/segment", json={"language": "zh", "text": 3}, headers=HEADERS).status_code == 400
-    assert client.post("/api/words/segment", json={"language": "zh", "text": "x" * (2_000_001)}, headers=HEADERS).status_code == 400
+    assert (
+        client.post(
+            "/api/words/segment", json={"language": "zh", "text": "x" * (2_000_001)}, headers=HEADERS
+        ).status_code
+        == 400
+    )
 
 
 # ---------------------------------------------------------------- zhuyin
+
 
 def test_readings_shown_in_the_chosen_system():
     preferences.set_reading_system("zh", "pinyin")
@@ -932,9 +1115,16 @@ def test_zhuyin_field_of_a_card():
 from miningcat.domain.text import hangul
 
 
-@pytest.mark.parametrize("text, jamo", [
-    ("한글", "ㅎㅏㄴㄱㅡㄹ"), ("와", "ㅇㅗㅏ"), ("값", "ㄱㅏㅂㅅ"), ("먹었다", "ㅁㅓㄱㅇㅓㅆㄷㅏ"), ("ㄳ ㅘ a", "ㄱㅅ ㅗㅏ a"),
-])
+@pytest.mark.parametrize(
+    "text, jamo",
+    [
+        ("한글", "ㅎㅏㄴㄱㅡㄹ"),
+        ("와", "ㅇㅗㅏ"),
+        ("값", "ㄱㅏㅂㅅ"),
+        ("먹었다", "ㅁㅓㄱㅇㅓㅆㄷㅏ"),
+        ("ㄳ ㅘ a", "ㄱㅅ ㅗㅏ a"),
+    ],
+)
 def test_hangul_round_trip(text, jamo):
     assert hangul.disassemble(text) == jamo
     assert hangul.assemble(jamo) == text
@@ -978,6 +1168,7 @@ def test_korean_lookup_finds_the_word_before_its_particle(ko_dict):
 
 # ---------------------------------------------------------------- character dictionaries
 
+
 def make_kanji_dictionary(path, title, rows, meta=None):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
@@ -988,22 +1179,50 @@ def make_kanji_dictionary(path, title, rows, meta=None):
 
 
 def test_kanji_dictionary_import_and_lookup(tmp_path, ja_dict):
-    path = make_kanji_dictionary(tmp_path / "kanji.zip", "KANJIDIC", [
-        ["食", "ショク ジキ", "く.う た.べる", "jouyou", ["eat", "food"], {"strokes": "9", "grade": "2", "skip": "2-2-7"}],
-        ["食べ物", "", "", "", ["a whole word: skipped"], {}],
-    ], meta=[["食", "freq", 328]])
+    path = make_kanji_dictionary(
+        tmp_path / "kanji.zip",
+        "KANJIDIC",
+        [
+            [
+                "食",
+                "ショク ジキ",
+                "く.う た.べる",
+                "jouyou",
+                ["eat", "food"],
+                {"strokes": "9", "grade": "2", "skip": "2-2-7"},
+            ],
+            ["食べ物", "", "", "", ["a whole word: skipped"], {}],
+        ],
+        meta=[["食", "freq", 328]],
+    )
     info = dictionaries.import_dictionary(path)
     assert info["language"] == "ja" and info["kanji_count"] == 1 and info["term_count"] == 0
     entry = lookup.lookup("ja", "食べる")["entries"][0]
-    assert entry["characters"] == [{"character": "食", "entries": [{
-        "dictionary": "KANJIDIC", "onyomi": ["ショク", "ジキ"], "kunyomi": ["く.う", "た.べる"], "meanings": ["eat", "food"],
-        "stats": {"strokes": "9", "grade": "2"}, "frequencies": ["KANJIDIC 328"]}]}]
+    assert entry["characters"] == [
+        {
+            "character": "食",
+            "entries": [
+                {
+                    "dictionary": "KANJIDIC",
+                    "onyomi": ["ショク", "ジキ"],
+                    "kunyomi": ["く.う", "た.べる"],
+                    "meanings": ["eat", "food"],
+                    "stats": {"strokes": "9", "grade": "2"},
+                    "frequencies": ["KANJIDIC 328"],
+                }
+            ],
+        }
+    ]
     dictionaries.delete_dictionary(info["id"])
     assert lookup.lookup("ja", "食べる")["entries"][0]["characters"] == []
 
 
 def test_hanzi_dictionary_language_from_pinyin(tmp_path):
-    path = make_kanji_dictionary(tmp_path / "hanzi.zip", "Hanzi", [["說", "shuō", "", "", ["to speak"], {}], ["話", "huà", "", "", ["speech"], {}]])
+    path = make_kanji_dictionary(
+        tmp_path / "hanzi.zip",
+        "Hanzi",
+        [["說", "shuō", "", "", ["to speak"], {}], ["話", "huà", "", "", ["speech"], {}]],
+    )
     assert dictionaries.inspect(path)["language"] == "zh"
 
 
@@ -1017,12 +1236,15 @@ def test_empty_dictionary_is_refused(tmp_path):
 
 def test_old_databases_get_new_columns(tmp_path, monkeypatch):
     import sqlite3
+
     path = tmp_path / "old.db"
     conn = sqlite3.connect(path)
-    conn.execute("CREATE TABLE dictionaries (id INTEGER PRIMARY KEY, title TEXT NOT NULL, revision TEXT, language TEXT NOT NULL,"
-                 " target_language TEXT, author TEXT, url TEXT, description TEXT, attribution TEXT, enabled INTEGER NOT NULL DEFAULT 1,"
-                 " priority INTEGER NOT NULL DEFAULT 0, term_count INTEGER NOT NULL DEFAULT 0, meta_count INTEGER NOT NULL DEFAULT 0,"
-                 " imported REAL NOT NULL)")
+    conn.execute(
+        "CREATE TABLE dictionaries (id INTEGER PRIMARY KEY, title TEXT NOT NULL, revision TEXT, language TEXT NOT NULL,"
+        " target_language TEXT, author TEXT, url TEXT, description TEXT, attribution TEXT, enabled INTEGER NOT NULL DEFAULT 1,"
+        " priority INTEGER NOT NULL DEFAULT 0, term_count INTEGER NOT NULL DEFAULT 0, meta_count INTEGER NOT NULL DEFAULT 0,"
+        " imported REAL NOT NULL)"
+    )
     conn.commit()
     conn.close()
     with Database(lambda: path).session() as conn:
@@ -1031,15 +1253,22 @@ def test_old_databases_get_new_columns(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- pronunciations and word audio
 
+
 def test_pitch_and_ipa_in_lookups(tmp_path, ja_dict):
     path = tmp_path / "pitch.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": "Pitch", "revision": "1", "format": 3, "sourceLanguage": "ja"}))
-        z.writestr("term_meta_bank_1.json", json.dumps([
-            ["食べる", "pitch", {"reading": "たべる", "pitches": [{"position": 2}, {"position": "LHL"}]}],
-            ["食べる", "pitch", {"reading": "くべる", "pitches": [{"position": 0}]}],
-            ["食べる", "ipa", {"reading": "たべる", "transcriptions": [{"ipa": "[ta̠bɛ̝ɾɯ̟ᵝ]"}]}],
-        ], ensure_ascii=False))
+        z.writestr(
+            "term_meta_bank_1.json",
+            json.dumps(
+                [
+                    ["食べる", "pitch", {"reading": "たべる", "pitches": [{"position": 2}, {"position": "LHL"}]}],
+                    ["食べる", "pitch", {"reading": "くべる", "pitches": [{"position": 0}]}],
+                    ["食べる", "ipa", {"reading": "たべる", "transcriptions": [{"ipa": "[ta̠bɛ̝ɾɯ̟ᵝ]"}]}],
+                ],
+                ensure_ascii=False,
+            ),
+        )
     dictionaries.import_dictionary(path)
     entry = lookup.lookup("ja", "食べる")["entries"][0]
     assert entry["pronunciations"] == [
@@ -1075,6 +1304,7 @@ def fake_web(monkeypatch):
 
 def test_japanesepod101_skips_its_missing_clip(fake_web, monkeypatch):
     import hashlib
+
     fake_web["languagepod101"] = b"real audio"
     assert word_audio.sources("ja", "食べる", "たべる")[0]["name"] == "JapanesePod101"
     missing = b"missing clip"
@@ -1085,19 +1315,55 @@ def test_japanesepod101_skips_its_missing_clip(fake_web, monkeypatch):
 
 
 def test_wiktionary_and_lingua_libre(fake_web):
-    fake_web["prop=images"] = {"query": {"pages": {"1": {"images": [
-        {"title": "File:Fr-manger.ogg"}, {"title": "File:en-uk-manger.ogg"}, {"title": "File:Manger.jpg"}]}}}}
-    fake_web["list=search"] = {"query": {"search": [
-        {"title": "File:LL-Q150 (fra)-Pamputt-manger.wav"}, {"title": "File:LL-Q150 (fra)-Pamputt-manger des pommes.wav"},
-        {"title": "File:LL-Q1860 (eng)-X-manger.wav"}]}}
-    fake_web["prop=imageinfo"] = {"query": {"pages": {
-        "1": {"title": "File:Fr-manger.ogg", "imageinfo": [{"url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Fr-manger.ogg"}]},
-        "2": {"title": "File:LL-Q150 (fra)-Pamputt-manger.wav",
-              "imageinfo": [{"url": "https://upload.wikimedia.org/wikipedia/commons/1/19/LL-Q150_%28fra%29-Pamputt-manger.wav?utm=x"}]}}}}
+    fake_web["prop=images"] = {
+        "query": {
+            "pages": {
+                "1": {
+                    "images": [
+                        {"title": "File:Fr-manger.ogg"},
+                        {"title": "File:en-uk-manger.ogg"},
+                        {"title": "File:Manger.jpg"},
+                    ]
+                }
+            }
+        }
+    }
+    fake_web["list=search"] = {
+        "query": {
+            "search": [
+                {"title": "File:LL-Q150 (fra)-Pamputt-manger.wav"},
+                {"title": "File:LL-Q150 (fra)-Pamputt-manger des pommes.wav"},
+                {"title": "File:LL-Q1860 (eng)-X-manger.wav"},
+            ]
+        }
+    }
+    fake_web["prop=imageinfo"] = {
+        "query": {
+            "pages": {
+                "1": {
+                    "title": "File:Fr-manger.ogg",
+                    "imageinfo": [{"url": "https://upload.wikimedia.org/wikipedia/commons/9/90/Fr-manger.ogg"}],
+                },
+                "2": {
+                    "title": "File:LL-Q150 (fra)-Pamputt-manger.wav",
+                    "imageinfo": [
+                        {
+                            "url": "https://upload.wikimedia.org/wikipedia/commons/1/19/LL-Q150_%28fra%29-Pamputt-manger.wav?utm=x"
+                        }
+                    ],
+                },
+            }
+        }
+    }
     assert word_audio.sources("fr", "manger") == [
-        {"name": "Wiktionary", "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/90/Fr-manger.ogg/Fr-manger.ogg.mp3"},
-        {"name": "Lingua Libre (Pamputt)",
-         "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/19/LL-Q150_%28fra%29-Pamputt-manger.wav/LL-Q150_%28fra%29-Pamputt-manger.wav.mp3"},
+        {
+            "name": "Wiktionary",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/9/90/Fr-manger.ogg/Fr-manger.ogg.mp3",
+        },
+        {
+            "name": "Lingua Libre (Pamputt)",
+            "url": "https://upload.wikimedia.org/wikipedia/commons/transcoded/1/19/LL-Q150_%28fra%29-Pamputt-manger.wav/LL-Q150_%28fra%29-Pamputt-manger.wav.mp3",
+        },
     ]
 
 
@@ -1109,15 +1375,22 @@ def test_mandarin_audio_excludes_other_chinese_languages():
 
 def test_mandarin_audio_of_the_reading():
     from miningcat.application.mining.word_audio import _for_reading
-    found = [{"name": "Wiktionary", "url": "https://x/Zh-zh%C3%B2ng.ogg/Zh-zh%C3%B2ng.ogg.mp3"},
-             {"name": "Lingua Libre", "url": "https://x/LL-Q9192_%28cmn%29-A-%E4%B8%AD.wav/LL-Q9192_%28cmn%29-A-%E4%B8%AD.wav.mp3"},
-             {"name": "Wiktionary", "url": "https://x/Zh-zh%C5%8Dng.ogg/Zh-zh%C5%8Dng.ogg.mp3"}]
+
+    found = [
+        {"name": "Wiktionary", "url": "https://x/Zh-zh%C3%B2ng.ogg/Zh-zh%C3%B2ng.ogg.mp3"},
+        {
+            "name": "Lingua Libre",
+            "url": "https://x/LL-Q9192_%28cmn%29-A-%E4%B8%AD.wav/LL-Q9192_%28cmn%29-A-%E4%B8%AD.wav.mp3",
+        },
+        {"name": "Wiktionary", "url": "https://x/Zh-zh%C5%8Dng.ogg/Zh-zh%C5%8Dng.ogg.mp3"},
+    ]
     # 中 zhōng: its recording first, zhòng's left out, the one named after the characters kept
     assert [s["url"] for s in _for_reading(found, "ㄓㄨㄥ")] == [found[2]["url"], found[1]["url"]]
 
 
 def test_offline_audio_is_retried(fake_web):
     import urllib.error
+
     fake_web["wiktionary"] = urllib.error.URLError("offline")
     fake_web["commons"] = urllib.error.URLError("offline")
     assert word_audio.sources("ko", "먹다") == []
@@ -1125,20 +1398,25 @@ def test_offline_audio_is_retried(fake_web):
 
 
 def test_http_word_audio(client, monkeypatch):
-    monkeypatch.setattr(word_audio, "sources", lambda language, expression, reading: [{"name": "X", "url": f"https://x/{expression}"}])
-    assert client.get("/api/dict/audio?language=fr&expression=manger").get_json() == {"sources": [{"name": "X", "url": "https://x/manger"}]}
+    monkeypatch.setattr(
+        word_audio, "sources", lambda language, expression, reading: [{"name": "X", "url": f"https://x/{expression}"}]
+    )
+    assert client.get("/api/dict/audio?language=fr&expression=manger").get_json() == {
+        "sources": [{"name": "X", "url": "https://x/manger"}]
+    }
     assert client.get("/api/dict/audio?language=fr").status_code == 400
 
 
 def test_tts_voices_by_language():
     from miningcat.application.mining import sentence_tts
+
     anki.save_config({"tts_use_edge": False})
     assert sentence_tts.voices("zh") == {"voices": [], "default": ""}  # no OmniVoice, and Edge isn't used
     assert sentence_tts.voices("nan")["default"] == "nan-TW-MmsTaigi"  # a local voice
     anki.save_config({"tts_use_edge": True})  # the default
     zh = sentence_tts.voices("zh")
     assert zh["default"] == "zh-TW-HsiaoChenNeural" and "zh-CN-XiaoxiaoNeural" in [v["id"] for v in zh["voices"]]
-    assert [v["id"] for v in sentence_tts.voices("yue")["voices"]][0].startswith("zh-HK-")
+    assert sentence_tts.voices("yue")["voices"][0]["id"].startswith("zh-HK-")
     assert sentence_tts.voices("ru")["default"] == "ru-RU-SvetlanaNeural"
     assert sentence_tts.voices("ar") == {"voices": [], "default": ""}
 
@@ -1146,15 +1424,29 @@ def test_tts_voices_by_language():
 def test_http_sentence_tts(client, monkeypatch):
     from miningcat.application.mining import sentence_tts
 
-    monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: f"{voice}:{text}".encode()))
+    monkeypatch.setattr(
+        sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: f"{voice}:{text}".encode())
+    )
     anki.save_config({"tts_use_edge": True})
     assert client.get("/api/tts/voices?language=ja").get_json()["default"] == "ja-JP-NanamiNeural"
-    res = client.post("/api/tts", json={"language": "zh", "text": " 位處大陸\n中央 ", "voice": "zh-TW-YunJheNeural"}, headers=HEADERS)
+    res = client.post(
+        "/api/tts", json={"language": "zh", "text": " 位處大陸\n中央 ", "voice": "zh-TW-YunJheNeural"}, headers=HEADERS
+    )
     assert res.status_code == 200
     assert base64.b64decode(res.get_json()["data"].split(",", 1)[1]) == "zh-TW-YunJheNeural:位處大陸 中央".encode()
     assert res.get_json()["notice"] == ""
-    assert client.post("/api/tts", json={"language": "zh", "text": "x", "voice": "ja-JP-NanamiNeural"}, headers=HEADERS).status_code == 400
-    assert client.post("/api/tts", json={"language": "zh", "text": "  ", "voice": "zh-TW-YunJheNeural"}, headers=HEADERS).status_code == 400
+    assert (
+        client.post(
+            "/api/tts", json={"language": "zh", "text": "x", "voice": "ja-JP-NanamiNeural"}, headers=HEADERS
+        ).status_code
+        == 400
+    )
+    assert (
+        client.post(
+            "/api/tts", json={"language": "zh", "text": "  ", "voice": "zh-TW-YunJheNeural"}, headers=HEADERS
+        ).status_code
+        == 400
+    )
 
 
 def test_default_tag_is_mining_cat():
@@ -1169,6 +1461,7 @@ def test_default_tag_is_mining_cat():
 
 def test_sentence_voice_from_settings(client):
     from miningcat.application.mining import sentence_tts
+
     anki.save_config({"tts_use_edge": True})
     assert sentence_tts.default_voice("zh") == "zh-TW-HsiaoChenNeural"
     anki.save_config({"tts_voices": {"zh": "zh-CN-YunxiNeural", "ja": ""}})
@@ -1181,6 +1474,7 @@ def test_sentence_voice_from_settings(client):
 
 def test_local_voice_preloaded_with_the_voices(client, monkeypatch):
     from miningcat.infrastructure.speech import mms_tts
+
     preloaded = []
     monkeypatch.setattr(mms_tts, "preload", preloaded.append)
     anki.save_config({"tts_use_edge": True})
@@ -1193,20 +1487,27 @@ def test_local_voice_preloaded_with_the_voices(client, monkeypatch):
 def fake_omnivoice(monkeypatch):
     """OmniVoice installed: the sentences it read ([(text, language, steps)]), and what it read them as."""
     from miningcat.infrastructure.speech import omnivoice_tts
+
     read = []
     monkeypatch.setattr(omnivoice_tts, "installed", lambda: True)
-    monkeypatch.setattr(omnivoice_tts, "synthesize_mp3",
-                        lambda text, language, steps: read.append((text, language, steps)) or f"omni:{text}".encode())
+    monkeypatch.setattr(
+        omnivoice_tts,
+        "synthesize_mp3",
+        lambda text, language, steps: read.append((text, language, steps)) or f"omni:{text}".encode(),
+    )
     monkeypatch.setattr(omnivoice_tts, "preload", lambda: read.append("preload"))
     return read
 
 
 def test_omnivoice_voices(fake_omnivoice):
     from miningcat.application.mining import sentence_tts
+
     # Only OmniVoice's, unless the settings use edge-tts (the default).
     anki.save_config({"tts_use_edge": False})
-    assert sentence_tts.voices("zh") == {"voices": [{"id": "zh-OmniVoice", "label": "OmniVoice - Mandarin (local)"}],
-                                         "default": "zh-OmniVoice"}
+    assert sentence_tts.voices("zh") == {
+        "voices": [{"id": "zh-OmniVoice", "label": "OmniVoice - Mandarin (local)"}],
+        "default": "zh-OmniVoice",
+    }
     assert [v["id"] for v in sentence_tts.voices("yue")["voices"]] == ["yue-OmniVoice"]
     assert [v["id"] for v in sentence_tts.voices("nan")["voices"]] == ["nan-TW-MmsTaigi", "nan-OmniVoice"]
     anki.save_config({"tts_use_edge": True})
@@ -1219,7 +1520,10 @@ def test_omnivoice_voices(fake_omnivoice):
 
 def test_omnivoice_reads_its_voices(client, monkeypatch, fake_omnivoice):
     from miningcat.application.mining import sentence_tts
-    monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: pytest.fail("Edge used")))
+
+    monkeypatch.setattr(
+        sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: pytest.fail("Edge used"))
+    )
     anki.save_config({"tts_use_edge": False})
     assert sentence_tts.synthesize("zh", "位處大陸", "zh-OmniVoice") == sentence_tts.Speech("omni:位處大陸".encode())
     anki.save_config({"tts_steps": 32})
@@ -1241,10 +1545,12 @@ def test_omnivoice_takes_over_when_edge_fails(monkeypatch, fake_omnivoice):
     monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=edge_down))
     anki.save_config({"tts_use_edge": True})
     speech = sentence_tts.synthesize("fr", "Bonjour", "fr-FR-DeniseNeural")
-    assert speech.audio == "omni:Bonjour".encode()
+    assert speech.audio == b"omni:Bonjour"
     assert "OmniVoice" in speech.notice  # the user is told another voice read it
     monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: b"edge"))
-    assert sentence_tts.synthesize("fr", "Bonjour", "fr-FR-DeniseNeural") == sentence_tts.Speech(b"edge")  # Edge first when it works
+    assert sentence_tts.synthesize("fr", "Bonjour", "fr-FR-DeniseNeural") == sentence_tts.Speech(
+        b"edge"
+    )  # Edge first when it works
     assert fake_omnivoice == [("Bonjour", "fr", 8)]
 
 
@@ -1256,13 +1562,16 @@ def test_http_sentence_tts_tells_when_omnivoice_took_over(client, monkeypatch, f
 
     monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=edge_down))
     anki.save_config({"tts_use_edge": True})
-    res = client.post("/api/tts", json={"language": "fr", "text": "Bonjour", "voice": "fr-FR-DeniseNeural"}, headers=HEADERS)
+    res = client.post(
+        "/api/tts", json={"language": "fr", "text": "Bonjour", "voice": "fr-FR-DeniseNeural"}, headers=HEADERS
+    )
     assert base64.b64decode(res.get_json()["data"].split(",", 1)[1]) == b"omni:Bonjour"
     assert "OmniVoice" in res.get_json()["notice"]
 
 
 def test_edge_failure_without_omnivoice(monkeypatch):
     from miningcat.application.mining import sentence_tts
+
     monkeypatch.setattr(sentence_tts, "tts", types.SimpleNamespace(synthesize=lambda text, voice: b""))
     anki.save_config({"tts_use_edge": True})
     with pytest.raises(sentence_tts.TtsError, match="Edge returned no audio"):
@@ -1273,13 +1582,21 @@ def test_edge_failure_without_omnivoice(monkeypatch):
 
 def test_local_voice_settings(client, monkeypatch):
     from miningcat.infrastructure.speech import engine_install
+
     monkeypatch.setattr(engine_install, "installed", lambda engines: False)
     state = client.get("/api/tts/local-voice").get_json()
-    assert state == {"installed": False, "install_command": "make install-omnivoice", "steps": [8, 16, 32],
-                     "chosen_steps": 8, "use_edge": True}  # edge-tts by default
+    assert state == {
+        "installed": False,
+        "install_command": "make install-omnivoice",
+        "steps": [8, 16, 32],
+        "chosen_steps": 8,
+        "use_edge": True,
+    }  # edge-tts by default
     assert "mms" not in state
     assert client.get("/api/tts/local-voice?language=nan").get_json()["mms"] == {
-        "installed": False, "install_command": "make install-taigi"}  # Taigi's own voice
+        "installed": False,
+        "install_command": "make install-taigi",
+    }  # Taigi's own voice
     anki.save_config({"tts_use_edge": False, "tts_steps": "16"})
     assert client.get("/api/tts/local-voice").get_json()["chosen_steps"] == 16
     assert anki.get_config()["tts_use_edge"] is False
@@ -1290,6 +1607,7 @@ def test_local_voice_settings(client, monkeypatch):
 def test_new_omnivoice_voice(client, monkeypatch):
     from miningcat.config.paths import paths
     from miningcat.infrastructure.speech import omnivoice_tts
+
     voice = omnivoice_tts._voice_file("fr")
     voice.parent.mkdir(parents=True)
     voice.write_bytes(b"prompt")
@@ -1343,6 +1661,7 @@ def test_translation_model_must_be_downloaded(fake_nllb):
 
 def test_settings_of_argos_are_forgotten(fake_nllb):
     from miningcat.infrastructure.persistence.settings_store import settings
+
     settings.set("anki", {"translation_engine": "argos", "translation_language": "fr"})
     config = anki.get_config()
     assert "translation_engine" not in config and config["translation_model"] == "nllb-600m"
@@ -1353,9 +1672,11 @@ def test_subtitles_translation(fake_nllb, monkeypatch):
     srt = "1\n00:00:01,000 --> 00:00:02,000\n我們去\n\n2\n00:00:03,000 --> 00:00:04,000\n<i>公園</i>\n\n3\n00:00:05,000 --> 00:00:06,000\n我們去\n"
     steps = []
     translated = translation.translate_srt("zh", srt, lambda done, total: steps.append((done, total)))
-    assert translated == ("1\n00:00:01,000 --> 00:00:02,000\n[zt>en] 我們去\n\n"
-                          "2\n00:00:03,000 --> 00:00:04,000\n<i>[zt>en] 公園</i>\n\n"
-                          "3\n00:00:05,000 --> 00:00:06,000\n[zt>en] 我們去\n")
+    assert translated == (
+        "1\n00:00:01,000 --> 00:00:02,000\n[zt>en] 我們去\n\n"
+        "2\n00:00:03,000 --> 00:00:04,000\n<i>[zt>en] 公園</i>\n\n"
+        "3\n00:00:05,000 --> 00:00:06,000\n[zt>en] 我們去\n"
+    )
     assert fake_nllb.batches == [2] and steps == [(2, 2)]  # each line once, all to the engine (in order)
     with pytest.raises(translation.TranslateError, match="already in English"):
         translation.translate_srt("en", "1\n00:00:01,000 --> 00:00:02,000\nHi\n")
@@ -1395,6 +1716,7 @@ def test_translation_with_qwen(fake_qwen, fake_nllb):
 
 def test_engine_unloaded_only_when_idle():
     from miningcat.infrastructure.translation.qwen3 import Qwen3
+
     qwen = Qwen3()
     qwen._loaded = ("qwen3-4b", "model", "tokenizer", "mps")
     with qwen._lock:  # translating
@@ -1406,7 +1728,11 @@ def test_engine_unloaded_only_when_idle():
 
 def test_http_translate(client, fake_nllb):
     res = client.get("/api/translate/languages").get_json()
-    assert res["chosen"] == "en" and "yue" in [l["id"] for l in res["languages"]] and "nan" not in [l["id"] for l in res["languages"]]
+    assert (
+        res["chosen"] == "en"
+        and "yue" in [l["id"] for l in res["languages"]]
+        and "nan" not in [l["id"] for l in res["languages"]]
+    )
     res = client.post("/api/translate", json={"language": "zh", "text": "公园"}, headers=HEADERS).get_json()
     assert res == {"translation": "[zh>en] 公园", "target": "en"}
     assert client.post("/api/translate", json={"language": "nan", "text": "公園"}, headers=HEADERS).status_code == 400
@@ -1414,12 +1740,18 @@ def test_http_translate(client, fake_nllb):
 
 def test_translation_models(client, fake_nllb, monkeypatch):
     monkeypatch.setattr(translation, "_install", translation.ModelInstall())
-    monkeypatch.setattr(translation.threading, "Thread",
-                        lambda target, args=(), **kw: types.SimpleNamespace(start=lambda: target(*args)))
+    monkeypatch.setattr(
+        translation.threading,
+        "Thread",
+        lambda target, args=(), **kw: types.SimpleNamespace(start=lambda: target(*args)),
+    )
     res = client.get("/api/translate/models").get_json()
     assert res["model"] == "nllb-600m" and res["job"]["state"] == "idle"
     assert [(m["id"], m["installed"], m["context"]) for m in res["models"]] == [
-        ("nllb-600m", True, False), ("nllb-1.3b", False, False), ("qwen3-4b", False, True)]
+        ("nllb-600m", True, False),
+        ("nllb-1.3b", False, False),
+        ("qwen3-4b", False, True),
+    ]
 
     # the packages first when they're missing, then the model
     pip = []
@@ -1441,7 +1773,11 @@ def test_translation_models(client, fake_nllb, monkeypatch):
     assert client.post("/api/translate/models/argos/install", json={}, headers=HEADERS).status_code == 400
 
     res = client.post("/api/translate/models/nllb-600m/delete", json={}, headers=HEADERS).get_json()
-    assert [(m["id"], m["installed"]) for m in res["models"]] == [("nllb-600m", False), ("nllb-1.3b", True), ("qwen3-4b", True)]
+    assert [(m["id"], m["installed"]) for m in res["models"]] == [
+        ("nllb-600m", False),
+        ("nllb-1.3b", True),
+        ("qwen3-4b", True),
+    ]
     assert client.post("/api/translate/models/nllb-600m/delete", json={}, headers=HEADERS).status_code == 400
 
     # a failed install is reported
@@ -1452,19 +1788,33 @@ def test_translation_models(client, fake_nllb, monkeypatch):
 
 
 def test_zhuyin_readings(client, zh_dict, fake_anki):
-    lookup_entry = lambda: client.post("/api/dict/lookup", json={"language": "zh", "text": "說話"}, headers=HEADERS).get_json()["entries"][0]
+    lookup_entry = lambda: client.post(
+        "/api/dict/lookup", json={"language": "zh", "text": "說話"}, headers=HEADERS
+    ).get_json()["entries"][0]
     assert lookup_entry()["display_reading"] == "shuōhuà"
-    assert client.post("/api/mining/reading", json={"language": "zh", "system": "zhuyin"}, headers=HEADERS).status_code == 200
+    assert (
+        client.post("/api/mining/reading", json={"language": "zh", "system": "zhuyin"}, headers=HEADERS).status_code
+        == 200
+    )
     assert client.get("/api/mining/languages").get_json()["readings"] == {"zh": "zhuyin", "nan": "tailo"}
     entry = lookup_entry()
     assert entry["reading"] == "shuōhuà" and entry["display_reading"] == "ㄕㄨㄛ ㄏㄨㄚˋ"
-    assert client.post("/api/mining/reading", json={"language": "ja", "system": "zhuyin"}, headers=HEADERS).status_code == 400
+    assert (
+        client.post("/api/mining/reading", json={"language": "ja", "system": "zhuyin"}, headers=HEADERS).status_code
+        == 400
+    )
 
     # the card shows zhuyin, the word stays identified by its pinyin
     setup_chinese_notes()
-    card = client.post("/api/cards", json={"language": "zh", "key_reading": "shuōhuà",
-                                           "fields": {"word": "說話", "reading": "ㄕㄨㄛ ㄏㄨㄚˋ", "definition": "to talk"}},
-                       headers=HEADERS).get_json()["card"]
+    card = client.post(
+        "/api/cards",
+        json={
+            "language": "zh",
+            "key_reading": "shuōhuà",
+            "fields": {"word": "說話", "reading": "ㄕㄨㄛ ㄏㄨㄚˋ", "definition": "to talk"},
+        },
+        headers=HEADERS,
+    ).get_json()["card"]
     assert card["reading"] == "shuōhuà" and card["fields"]["reading"] == "ㄕㄨㄛ ㄏㄨㄚˋ"
     assert fake_anki.notes[card["anki_note_id"]]["fields"]["Zhuyin"] == "ㄕㄨㄛ ㄏㄨㄚˋ"
     assert words.status_of("zh", "說話", "shuōhuà")["status"] == "learning"

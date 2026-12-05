@@ -21,7 +21,6 @@ class Segment:
         return f"{self.index}\n{self._fmt(self.start)} --> {self._fmt(self.end)}\n{self.text}\n"
 
 
-
 def format_srt(segments: list[Segment]) -> str:
     """The SRT file of some segments, numbered from 1."""
     for i, segment in enumerate(segments, 1):

@@ -20,7 +20,8 @@ class ApkgWriter:
             raise AnkiError("The .apkg export needs the genanki package (pip install genanki).")
         self._genanki = genanki
         self._model = genanki.Model(
-            APKG_MODEL_ID, note_type.NAME,
+            APKG_MODEL_ID,
+            note_type.NAME,
             fields=[{"name": name} for name in note_type.FIELDS],
             templates=[{"name": note_type.TEMPLATE_NAME, "qfmt": templates["front"], "afmt": templates["back"]}],
             css=templates["css"],
@@ -33,10 +34,14 @@ class ApkgWriter:
         the values of the note type's fields, by name; `identity`: what tells the note apart, for its guid."""
         deck = self._decks.setdefault(deck_name, self._genanki.Deck(APKG_DECK_ID + deck_number, deck_name))
         tag_list = [re.sub(r"\s", "_", t) for t in re.split(r"[\s,]+", tags) if t]
-        deck.add_note(self._genanki.Note(
-            model=self._model, fields=[fields.get(name, "") for name in note_type.FIELDS],
-            guid=self._genanki.guid_for("miningcat", *identity), tags=tag_list,
-        ))
+        deck.add_note(
+            self._genanki.Note(
+                model=self._model,
+                fields=[fields.get(name, "") for name in note_type.FIELDS],
+                guid=self._genanki.guid_for("miningcat", *identity),
+                tags=tag_list,
+            )
+        )
 
     def add_media(self, path: Path) -> None:
         self._media.add(str(path))

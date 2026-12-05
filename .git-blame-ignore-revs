@@ -1,0 +1,5 @@
+# Commits that git blame skips: mass changes of form, not of meaning, which would otherwise hide each line's real author.
+# GitHub reads this file by itself; locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# fix: apply the very first linters fix (Ruff and Biome: lint fixes and formatting of the whole code)
+965ffc8978a82f27121dec0d13b4ef5e43ee1fd9

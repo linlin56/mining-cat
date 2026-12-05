@@ -41,6 +41,7 @@ def test_detect_audio_mode():
 
 # --- print_chapters ---
 
+
 def test_print_chapters(capsys):
     chapters = [Chapter(1, "Intro", 0.0, 60.0), Chapter(2, "Ch 1", 60.0, 120.0)]
     audio_preparation.print_chapters(chapters, Path("book.m4b"))
@@ -50,6 +51,7 @@ def test_print_chapters(capsys):
 
 
 # --- save_chapters_json ---
+
 
 def test_save_chapters_json(tmp_path):
     chapters = [Chapter(1, "Intro", 0.0, 60.0), Chapter(2, "Ch 1", 60.0, 120.0)]
@@ -61,6 +63,7 @@ def test_save_chapters_json(tmp_path):
 
 
 # --- copy_audio_chapters ---
+
 
 def test_copy_audio_chapters_copies_files(tmp_path):
     src = tmp_path / "src" / "ch1.mp3"
@@ -88,11 +91,12 @@ def test_copy_audio_chapters_handles_non_mp3(tmp_path):
     src.parent.mkdir()
     src.write_bytes(b"audio")
     dst_dir = tmp_path / "dst"
-    result = audio_preparation.copy_audio_chapters([src], dst_dir)
+    audio_preparation.copy_audio_chapters([src], dst_dir)
     assert (dst_dir / "ch1.flac").read_bytes() == b"audio"
 
 
 # --- run non-dry-run paths ---
+
 
 def test_run_multi_mp3_copies_files():
     audiobook("ch1.mp3", "ch2.mp3")
@@ -112,8 +116,11 @@ def test_run_splits_an_m4b_by_its_chapters(monkeypatch):
     chapters = [Chapter(1, "Intro", 0.0, 60.0)]
     monkeypatch.setattr(audio_preparation, "probe_chapters", lambda path: chapters)
     extracted = []
-    monkeypatch.setattr(audio_preparation, "extract_chapter",
-                        lambda path, chapter, folder: extracted.append(chapter) or folder / f"{chapter.slug}.mp3")
+    monkeypatch.setattr(
+        audio_preparation,
+        "extract_chapter",
+        lambda path, chapter, folder: extracted.append(chapter) or folder / f"{chapter.slug}.mp3",
+    )
     audio_preparation.run()
     assert extracted == chapters
     assert (paths.temp / "chapters.json").exists()

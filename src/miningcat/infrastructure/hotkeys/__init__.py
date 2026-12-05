@@ -1,4 +1,5 @@
 """The global keys of the video game page (capture, freeze the Live view), even with the game focused: one Hotkey per OS."""
+
 import sys
 
 from miningcat.infrastructure.hotkeys.base import DEFAULT_FREEZE_HOTKEY, DEFAULT_HOTKEY, HOTKEYS, Hotkey, HotkeyError

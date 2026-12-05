@@ -1,9 +1,11 @@
 """Words sent from an e-reader (the KOReader plugin) with their sentence. They wait in the inbox until the user opens
 them like a text of the Clipboard and makes a card in the card creator."""
+
 import time
 
 from miningcat.application import study_language
-from miningcat.application.mining import dictionaries, frequency, lookup as dictionary_lookup, words
+from miningcat.application.mining import dictionaries, frequency, words
+from miningcat.application.mining import lookup as dictionary_lookup
 from miningcat.domain.dictionary.glossary_html import glossary_html
 from miningcat.domain.languages import LANGUAGES, language_key
 from miningcat.domain.text.sentences import sentence_around
@@ -11,7 +13,15 @@ from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.inbox_repository import InboxRepository
 
 # Longer texts aren't a word and its sentence: the plugin sends a few sentences at most.
-MAX_LENGTHS = {"word": 200, "sentence": 5_000, "before": 5_000, "after": 5_000, "book": 500, "location": 200, "uid": 100}
+MAX_LENGTHS = {
+    "word": 200,
+    "sentence": 5_000,
+    "before": 5_000,
+    "after": 5_000,
+    "book": 500,
+    "location": 200,
+    "uid": 100,
+}
 
 
 class InboxError(Exception):
@@ -56,8 +66,15 @@ def receive(values: dict) -> dict:
     sent = float(sent) if isinstance(sent, (int, float)) and not isinstance(sent, bool) and sent > 0 else time.time()
     with database.session() as conn:
         repository = InboxRepository(conn)
-        item_id = repository.add(_language(values.get("language")), word, sentence, _text(values, "book"),
-                                 _text(values, "location"), sent, _text(values, "uid") or None)
+        item_id = repository.add(
+            _language(values.get("language")),
+            word,
+            sentence,
+            _text(values, "book"),
+            _text(values, "location"),
+            sent,
+            _text(values, "uid") or None,
+        )
         return repository.get(item_id)
 
 
@@ -97,13 +114,16 @@ def lookup(values: dict) -> dict:
         waiting = InboxRepository(conn).words(language)
     entries = []
     for entry in result["entries"][:LOOKUP_ENTRIES]:
-        entries.append({
-            "expression": entry["expression"],
-            "reading": words.display_reading(language, entry["expression"], entry.get("reading") or ""),
-            "status": entry["status"],
-            "frequency_rank": ranker.rank(entry["expression"], entry.get("form") or ""),
-            "in_inbox": bool({entry["expression"], entry.get("form"), entry.get("source")} & waiting),
-            "definitions": [{"dictionary": d["dictionary"], "html": glossary_html(d["glossary"])}
-                            for d in entry["definitions"]],
-        })
+        entries.append(
+            {
+                "expression": entry["expression"],
+                "reading": words.display_reading(language, entry["expression"], entry.get("reading") or ""),
+                "status": entry["status"],
+                "frequency_rank": ranker.rank(entry["expression"], entry.get("form") or ""),
+                "in_inbox": bool({entry["expression"], entry.get("form"), entry.get("source")} & waiting),
+                "definitions": [
+                    {"dictionary": d["dictionary"], "html": glossary_html(d["glossary"])} for d in entry["definitions"]
+                ],
+            }
+        )
     return {"language": language, "dictionaries": result["dictionaries"], "entries": entries}

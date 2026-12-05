@@ -1,7 +1,7 @@
 import json
 from abc import ABC, abstractmethod
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from miningcat.application.mining.dictionaries.catalog import delete_dictionary, get_dictionary
 from miningcat.config.paths import paths
@@ -60,7 +60,11 @@ class FrequencyListImporter(DictionaryImporter):
     def inspect(self) -> dict:
         entries = read_frequency_list(self.path)
         return {
-            "title": self.title, "revision": "", "has_terms": False, "has_meta": True, "has_kanji": False,
+            "title": self.title,
+            "revision": "",
+            "has_terms": False,
+            "has_meta": True,
+            "has_kanji": False,
             "language": guess_dictionary_language(entries[:2000]),
         }
 
@@ -76,8 +80,9 @@ class FrequencyListImporter(DictionaryImporter):
             repository = DictionaryRepository(conn)
             if repository.exists(self.title, ""):
                 raise DictionaryError(f"“{self.title}” is already imported.")
-            dict_id = repository.add(title=self.title, revision="", language=language, freq_mode="rank-based",
-                                     meta_count=len(rows))
+            dict_id = repository.add(
+                title=self.title, revision="", language=language, freq_mode="rank-based", meta_count=len(rows)
+            )
             progress(0.5, f"{len(rows)} words")
             repository.add_term_meta([(dict_id, *row) for row in rows])
         progress(1.0, "Done")
@@ -125,9 +130,14 @@ class YomitanImporter(DictionaryImporter):
             if repository.exists(archive.title, archive.revision):
                 raise DictionaryError(f"“{archive.title}” is already imported.")
             return repository.add(
-                title=archive.title, revision=archive.revision, language=language,
-                target_language=index.get("targetLanguage"), author=index.get("author"), url=index.get("url"),
-                description=index.get("description"), attribution=index.get("attribution"),
+                title=archive.title,
+                revision=archive.revision,
+                language=language,
+                target_language=index.get("targetLanguage"),
+                author=index.get("author"),
+                url=index.get("url"),
+                description=index.get("description"),
+                attribution=index.get("attribution"),
                 freq_mode=str(index.get("frequencyMode") or ""),
             )
 

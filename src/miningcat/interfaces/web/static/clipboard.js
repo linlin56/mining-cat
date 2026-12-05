@@ -1,5 +1,5 @@
 // MiningCat clipboard page: the user types or pastes a text, then clicks Read to look its words up with the
-// dictionary popup, the word colours and the card creator (mining.js). 
+// dictionary popup, the word colours and the card creator (mining.js).
 // The text is kept in this browser, one per study language
 // Long texts are cut into chunks (sections of paragraphs): the browser lays out only the ones near the screen,
 // and each chunk is coloured when it comes close to it, under its own key.
@@ -28,11 +28,19 @@ const C = {
 };
 
 function load(key) {
-  try { return localStorage.getItem(`${key}-${C.study.id}`); } catch { return null; }
+  try {
+    return localStorage.getItem(`${key}-${C.study.id}`);
+  } catch {
+    return null;
+  }
 }
 
 function store(key, value) {
-  try { localStorage.setItem(`${key}-${C.study.id}`, value); } catch { /* full or blocked: the text just isn't kept */ }
+  try {
+    localStorage.setItem(`${key}-${C.study.id}`, value);
+  } catch {
+    /* full or blocked: the text just isn't kept */
+  }
 }
 
 // The text of before, shared by all the languages, goes to the first language whose clipboard is opened.
@@ -42,7 +50,9 @@ function adoptSharedText() {
     if (shared === null) return;
     if (load(STORE_TEXT) === null) store(STORE_TEXT, shared);
     localStorage.removeItem(STORE_TEXT);
-  } catch { /* blocked: nothing kept anyway */ }
+  } catch {
+    /* blocked: nothing kept anyway */
+  }
 }
 
 // A POST to the server's API: its JSON answer, or an error with its message (any answer not in JSON: its status).
@@ -81,13 +91,15 @@ function tagOf(script) {
 // The text as it's read: the editor's, converted to the characters chosen (the editor's text is left as it is), with
 // the scripts it's read and typed in (null when unknown).
 async function readText() {
-  const text = $("editor").value, target = $("chinese-convert").value;
+  const text = $("editor").value,
+    target = $("chinese-convert").value;
   const asTyped = { text, script: null, source: null };
   if (!chinese()) return asTyped;
   if (C.converted?.from === text && C.converted.target === target) return C.converted;
   try {
     const data = await post("/api/chinese/convert", { text, target, language: C.study.id });
-    return C.converted = { ...data, from: text, target };
+    C.converted = { ...data, from: text, target };
+    return C.converted;
   } catch (err) {
     // without a conversion asked, the text is read as typed, under the study's tag
     if (target !== "none") throw err;
@@ -105,10 +117,16 @@ function paragraphs(text) {
   const out = [];
   for (const line of text.replace(/\r\n?/g, "\n").split("\n")) {
     if (!line.trim()) continue;
-    if (line.length <= CHUNK_CHARS) { out.push(line); continue; }
+    if (line.length <= CHUNK_CHARS) {
+      out.push(line);
+      continue;
+    }
     let part = "";
     for (const sentence of line.match(SENTENCE) || [line]) {
-      if (part && part.length + sentence.length > CHUNK_CHARS) { out.push(part); part = ""; }
+      if (part && part.length + sentence.length > CHUNK_CHARS) {
+        out.push(part);
+        part = "";
+      }
       part += sentence;
     }
     if (part) out.push(part);
@@ -118,7 +136,8 @@ function paragraphs(text) {
 
 function chunks(text) {
   const sections = [];
-  let section = null, size = 0;
+  let section = null,
+    size = 0;
   for (const paragraph of paragraphs(text)) {
     if (!section || size + paragraph.length > CHUNK_CHARS) {
       section = Object.assign(document.createElement("section"), { className: "mc-clip-chunk" });
@@ -142,19 +161,22 @@ async function read() {
     MiningCatUI.dialog("Characters", `The text couldn't be converted: ${err.message}`);
     shown = { text: $("editor").value, script: null, source: null };
   }
-  if (id !== C.readId || !C.reading) return;  // an older Read, come back late: the newer one is shown
+  if (id !== C.readId || !C.reading) return; // an older Read, come back late: the newer one is shown
   C.tag = tagOf(shown.script);
-  if (chinese()) $("editor").lang = tagOf(shown.source);  // its glyphs: the typed text's script
+  if (chinese()) $("editor").lang = tagOf(shown.source); // its glyphs: the typed text's script
   const text = $("text");
   text.lang = language();
   text.replaceChildren(...chunks(shown.text));
-  C.observer = new IntersectionObserver((entries) => {
-    for (const entry of entries) {
-      if (!entry.isIntersecting) continue;
-      C.observer.unobserve(entry.target);
-      MiningCatMining.colourWords(entry.target, language(), entry.target.dataset.key);
-    }
-  }, { rootMargin: "1500px 0px" });
+  C.observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        C.observer.unobserve(entry.target);
+        MiningCatMining.colourWords(entry.target, language(), entry.target.dataset.key);
+      }
+    },
+    { rootMargin: "1500px 0px" },
+  );
   for (const section of text.children) C.observer.observe(section);
 }
 
@@ -168,7 +190,10 @@ function edit() {
 }
 
 function setReading(reading) {
-  if (reading && !$("editor").value.trim()) { $("editor").focus(); return; }
+  if (reading && !$("editor").value.trim()) {
+    $("editor").focus();
+    return;
+  }
   C.reading = reading;
   $("editor").hidden = reading;
   $("text").hidden = !reading;
@@ -176,7 +201,10 @@ function setReading(reading) {
   $("toggle").querySelector("span").textContent = reading ? "Edit" : "Read";
   $("clear").hidden = reading;
   if (reading) read();
-  else { edit(); $("editor").focus(); }
+  else {
+    edit();
+    $("editor").focus();
+  }
   window.scrollTo(0, 0);
 }
 
@@ -189,10 +217,13 @@ function init() {
   select.hidden = !chinese();
   const saved = load(STORE_CONVERT);
   if ([...select.options].some((o) => o.value === saved)) select.value = saved;
-  $("editor").lang = C.study.tag;  // its fonts (Taigi's romanizations)
+  $("editor").lang = C.study.tag; // its fonts (Taigi's romanizations)
   select.addEventListener("change", () => {
     store(STORE_CONVERT, select.value);
-    if (C.reading) { edit(); read(); }
+    if (C.reading) {
+      edit();
+      read();
+    }
   });
 
   // Taigi: the text in Hanji, Tâi-lô or POJ, whichever (or whichever mix) it's written in
@@ -208,7 +239,10 @@ function init() {
       $("editor").value = data.text;
       store(STORE_TEXT, data.text);
       showCount();
-      if (C.reading) { edit(); read(); }
+      if (C.reading) {
+        edit();
+        read();
+      }
     } catch (err) {
       MiningCatUI.dialog("Write in…", `The text couldn't be converted: ${err.message}`);
     } finally {
@@ -232,7 +266,10 @@ function init() {
     editor.focus();
   });
   document.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setReading(!C.reading); }
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      setReading(!C.reading);
+    }
   });
 
   MiningCatMining.attach($("text"), {

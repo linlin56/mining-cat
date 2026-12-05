@@ -1,4 +1,5 @@
 """The audio of a converted book in the reader: a sentence played, or cut for the card creator."""
+
 import base64
 
 from flask import Blueprint, jsonify, send_file
@@ -8,6 +9,7 @@ from miningcat.domain.languages import language_key
 from miningcat.interfaces.web.requests import json_body
 
 bp = Blueprint("book_audio", __name__, url_prefix="/reader")
+
 
 def _book_language(book_id: str) -> str:
     return language_key(books.get_prefs(book_id).get("language") or books.get_meta(book_id).get("language"))
@@ -42,8 +44,9 @@ def api_audio_track(book_id: str, track: int):
 @bp.post("/api/books/<book_id>/audio/find")
 def api_audio_find(book_id: str):
     body = json_body()
-    span = book_audio.find_sentence(book_id, str(body.get("sentence") or ""), _chapter(body.get("chapter")),
-                                    _book_language(book_id))
+    span = book_audio.find_sentence(
+        book_id, str(body.get("sentence") or ""), _chapter(body.get("chapter")), _book_language(book_id)
+    )
     if span is None:
         return jsonify(found=False)
     return jsonify(found=True, url=f"/reader/api/books/{book_id}/audio/{span['track']}", **span)
@@ -53,10 +56,12 @@ def api_audio_find(book_id: str):
 @bp.post("/api/books/<book_id>/audio/clip")
 def api_audio_clip(book_id: str):
     body = json_body()
-    span = book_audio.find_sentence(book_id, str(body.get("sentence") or ""), _chapter(body.get("chapter")),
-                                    _book_language(book_id))
+    span = book_audio.find_sentence(
+        book_id, str(body.get("sentence") or ""), _chapter(body.get("chapter")), _book_language(book_id)
+    )
     if span is None:
         return jsonify(found=False)
     data = book_audio.clip(book_id, span["track"], span["start"], span["end"])
-    return jsonify(found=True, data="data:audio/mpeg;base64," + base64.b64encode(data).decode("ascii"),
-                   name="sentence.mp3", **span)
+    return jsonify(
+        found=True, data="data:audio/mpeg;base64," + base64.b64encode(data).decode("ascii"), name="sentence.mp3", **span
+    )

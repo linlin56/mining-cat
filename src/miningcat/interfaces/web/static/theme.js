@@ -1,4 +1,4 @@
-// The user's colour preferences (Settings › User preferences, kept by the server in user/user-config.json): the
+// The user's colour preferences (Settings › User preferences, kept by the server in my-data/user/user-config.json): the
 // server writes them on <html> (base.html), and this script, loaded in <head>, applies them before the page is drawn,
 // so that it never flashes in the wrong colours:
 // - the colour mode (Bootstrap's data-bs-theme): light, dark, or the system's. A page can choose its own (the
@@ -14,16 +14,22 @@ window.MiningCatTheme = (() => {
   const dark = matchMedia("(prefers-color-scheme: dark)");
   // the other tabs of MiningCat follow the choices made in this one
   const tabs = window.BroadcastChannel ? new BroadcastChannel("miningcat-preferences") : null;
-  const prefs = { theme: root.dataset.mcTheme || "system", highlights: root.dataset.mcHighlights || "default",
-    heatmap: root.dataset.mcHeatmap || "orange" };
-  let chosen = "auto";   // the page's own theme
+  const prefs = {
+    theme: root.dataset.mcTheme || "system",
+    highlights: root.dataset.mcHighlights || "default",
+    heatmap: root.dataset.mcHeatmap || "orange",
+  };
+  let chosen = "auto"; // the page's own theme
 
   // The day / night of the whole site: the user's choice, else the system's.
   const site = () => (prefs.theme === "system" ? (dark.matches ? "dark" : "light") : prefs.theme);
 
   // A choice of the settings: a radio is checked, a button pressed.
   function mark(control, on) {
-    if (control.matches("input")) { control.checked = on; return; }
+    if (control.matches("input")) {
+      control.checked = on;
+      return;
+    }
     control.classList.toggle("active", on);
     control.setAttribute("aria-pressed", String(on));
   }
@@ -40,9 +46,12 @@ window.MiningCatTheme = (() => {
       button.title = night ? "Day mode" : "Night mode";
       button.setAttribute("aria-label", button.title);
     }
-    for (const control of document.querySelectorAll("[data-mc-theme-choice]")) mark(control, control.dataset.mcThemeChoice === prefs.theme);
-    for (const control of document.querySelectorAll("[data-mc-highlights-choice]")) mark(control, control.dataset.mcHighlightsChoice === prefs.highlights);
-    for (const control of document.querySelectorAll("[data-mc-heatmap-choice]")) mark(control, control.dataset.mcHeatmapChoice === prefs.heatmap);
+    for (const control of document.querySelectorAll("[data-mc-theme-choice]"))
+      mark(control, control.dataset.mcThemeChoice === prefs.theme);
+    for (const control of document.querySelectorAll("[data-mc-highlights-choice]"))
+      mark(control, control.dataset.mcHighlightsChoice === prefs.highlights);
+    for (const control of document.querySelectorAll("[data-mc-heatmap-choice]"))
+      mark(control, control.dataset.mcHeatmapChoice === prefs.heatmap);
   }
 
   // changes: {theme?, highlights?, heatmap?}, applied at once and saved by the server
@@ -54,24 +63,41 @@ window.MiningCatTheme = (() => {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
       body: JSON.stringify(changes),
-    }).then((res) => (res.ok ? res.json() : null)).then((saved) => {
-      if (!saved) return;
-      Object.assign(prefs, saved);
-      apply();
-      if (tabs) tabs.postMessage(saved);
-    }).catch(() => { /* applied to this page only: MiningCat isn't answering */ });
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((saved) => {
+        if (!saved) return;
+        Object.assign(prefs, saved);
+        apply();
+        if (tabs) tabs.postMessage(saved);
+      })
+      .catch(() => {
+        /* applied to this page only: MiningCat isn't answering */
+      });
   }
 
   // The preferences again from the server: a page shown from the browser's history may be older than them.
   function reload() {
-    fetch("/api/preferences").then((res) => (res.ok ? res.json() : null)).then((saved) => {
-      if (saved) { Object.assign(prefs, saved); apply(); }
-    }).catch(() => {});
+    fetch("/api/preferences")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((saved) => {
+        if (saved) {
+          Object.assign(prefs, saved);
+          apply();
+        }
+      })
+      .catch(() => {});
   }
 
   dark.addEventListener("change", apply);
-  if (tabs) tabs.addEventListener("message", (e) => { Object.assign(prefs, e.data); apply(); });
-  window.addEventListener("pageshow", (e) => { if (e.persisted) reload(); });
+  if (tabs)
+    tabs.addEventListener("message", (e) => {
+      Object.assign(prefs, e.data);
+      apply();
+    });
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) reload();
+  });
   document.addEventListener("DOMContentLoaded", apply);
   document.addEventListener("click", (e) => {
     if (e.target.closest("[data-mc-theme-toggle]")) save({ theme: site() === "dark" ? "light" : "dark" });
@@ -85,5 +111,10 @@ window.MiningCatTheme = (() => {
   apply();
 
   // theme: "light", "dark", "sepia", or "auto" (the site's)
-  return { set(theme) { chosen = theme || "auto"; apply(); } };
+  return {
+    set(theme) {
+      chosen = theme || "auto";
+      apply();
+    },
+  };
 })();

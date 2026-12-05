@@ -20,7 +20,7 @@ The player opens at <http://127.0.0.1:5050/player/>. It's also reachable from th
 
 Subtitle tracks inside the video file (MKV, MP4) are added by themselves. Image-based subtitles (PGS, VobSub) can't be read: make text ones with the [converter's OCR](video.md#burned-in-subtitles-ocr).
 
-Videos are kept in the `library/` folder of the project, with your position in each one. A video copied from `output/` doesn't take extra space (it's a hard link), and removing a video from the player never touches your original file.
+Videos are kept in the `my-data/library/` folder of the project, with your position in each one. A video copied from `my-data/output/` doesn't take extra space (it's a hard link), and removing a video from the player never touches your original file.
 
 ### Videos the browser can't play
 

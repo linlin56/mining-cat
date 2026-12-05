@@ -7,6 +7,7 @@ A request: {"text", "language", "num_step", "voice", "reference_text", "seed", "
 language's voice: when it doesn't exist yet, the model makes up a voice reading `reference_text`, and saves it there
 (OmniVoice's voice clone prompt), so that every sentence of the language is then read by the same voice. The samples
 (mono float32) are written to `output`. The answer: {"sample_rate"}, or {"error"}."""
+
 import json
 import os
 import sys
@@ -50,7 +51,8 @@ class Voices:
         torch.manual_seed(int(request.get("seed") or 0))
         audio = model.generate(text=request["reference_text"], language=request["language"], num_step=VOICE_STEPS)[0]
         prompt = model.create_voice_clone_prompt(
-            (torch.from_numpy(audio.astype("float32")), model.sampling_rate), ref_text=request["reference_text"],
+            (torch.from_numpy(audio.astype("float32")), model.sampling_rate),
+            ref_text=request["reference_text"],
         )
         os.makedirs(os.path.dirname(request["voice"]) or ".", exist_ok=True)
         prompt.save(request["voice"])
@@ -80,7 +82,9 @@ def main() -> None:
             prompt = voices.get(request)
             torch.manual_seed(int(request.get("seed") or 0))  # the same sentence always sounds the same
             audio = model.generate(
-                text=request["text"], language=request["language"], voice_clone_prompt=prompt,
+                text=request["text"],
+                language=request["language"],
+                voice_clone_prompt=prompt,
                 num_step=int(request["num_step"]),
             )[0]
             np.asarray(audio, dtype=np.float32).tofile(request["output"])

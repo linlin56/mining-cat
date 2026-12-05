@@ -1,9 +1,10 @@
 """Videos for the browser, with ffmpeg: what a video holds, how to make a copy the browser can play, thumbnails and
 screenshots."""
+
 import subprocess
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 import ffmpeg
 
@@ -49,8 +50,10 @@ def probe(path: Path) -> dict:
     except ffmpeg.Error as exc:
         raise VideoError(f"This file can't be read as a video: {exc.stderr.decode(errors='replace').strip()[-300:]}")
     streams = data.get("streams", [])
-    video = next((s for s in streams if s.get("codec_type") == "video"
-                  and not (s.get("disposition") or {}).get("attached_pic")), None)
+    video = next(
+        (s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")),
+        None,
+    )
     audio = [s for s in streams if s.get("codec_type") == "audio"]
     try:
         duration = float(data.get("format", {}).get("duration") or 0)
@@ -62,10 +65,16 @@ def probe(path: Path) -> dict:
         "width": video.get("width") if video else None,
         "height": video.get("height") if video else None,
         "pix_fmt": video.get("pix_fmt") if video else None,
-        "audio": [{
-            "index": i, "codec": s.get("codec_name"), "channels": s.get("channels"),
-            "language": (s.get("tags") or {}).get("language", ""), "title": (s.get("tags") or {}).get("title", ""),
-        } for i, s in enumerate(audio)],
+        "audio": [
+            {
+                "index": i,
+                "codec": s.get("codec_name"),
+                "channels": s.get("channels"),
+                "language": (s.get("tags") or {}).get("language", ""),
+                "title": (s.get("tags") or {}).get("title", ""),
+            }
+            for i, s in enumerate(audio)
+        ],
     }
 
 
@@ -77,9 +86,13 @@ def play_plan(ext: str, info: dict, audio_track: int = 0, level: str = "auto") -
     audio_track = audio_track if 0 <= audio_track < len(audio) else 0
     vcodec = info["video_codec"]
     acodec = audio[audio_track]["codec"] if audio else None
-    if (level == "auto" and ext in BROWSER_CONTAINERS and audio_track == 0
-            and (vcodec is None or vcodec in BROWSER_VIDEO_CODECS)
-            and (acodec is None or acodec in BROWSER_AUDIO_CODECS)):
+    if (
+        level == "auto"
+        and ext in BROWSER_CONTAINERS
+        and audio_track == 0
+        and (vcodec is None or vcodec in BROWSER_VIDEO_CODECS)
+        and (acodec is None or acodec in BROWSER_AUDIO_CODECS)
+    ):
         return None
     encode = vcodec is not None and (level == "encode" or vcodec not in MP4_VIDEO_CODECS)
     return {
@@ -114,20 +127,47 @@ def ffmpeg_command(source: Path, target: Path, plan: dict) -> list[str]:
 
 def thumbnail(source: Path, target: Path, duration: float) -> None:
     subprocess.run(
-        ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-ss", f"{duration * 0.1:.2f}", "-i", str(source),
-         "-frames:v", "1", "-vf", f"scale={THUMB_WIDTH}:-2", str(target)],
-        capture_output=True, check=False, timeout=60,
+        [
+            "ffmpeg",
+            "-hide_banner",
+            "-loglevel",
+            "error",
+            "-y",
+            "-ss",
+            f"{duration * 0.1:.2f}",
+            "-i",
+            str(source),
+            "-frames:v",
+            "1",
+            "-vf",
+            f"scale={THUMB_WIDTH}:-2",
+            str(target),
+        ],
+        capture_output=True,
+        check=False,
+        timeout=60,
     )
 
 
-def transcode(source: Path, target: Path, plan: dict, duration: float,
-              on_start: Callable[[subprocess.Popen], None], on_progress: Callable[[float, int | None], None]) -> None:
+def transcode(
+    source: Path,
+    target: Path,
+    plan: dict,
+    duration: float,
+    on_start: Callable[[subprocess.Popen], None],
+    on_progress: Callable[[float, int | None], None],
+) -> None:
     """Makes the browser's copy of a video, following a play_plan(). `on_progress(percent, seconds left)` is called
     about every second."""
     tmp = target.with_name("play.tmp.mp4")
     try:
-        proc = subprocess.Popen(ffmpeg_command(source, tmp, plan), stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                text=True, errors="replace")
+        proc = subprocess.Popen(
+            ffmpeg_command(source, tmp, plan),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            errors="replace",
+        )
     except FileNotFoundError:
         raise VideoError("ffmpeg isn't installed: it's needed to prepare videos.")
     on_start(proc)
@@ -152,14 +192,34 @@ def grab_frame(video: Path, position: float, max_width: int) -> bytes:
     """The picture at `position` (seconds) as JPEG, at most max_width wide."""
     try:
         result = subprocess.run(
-            ["ffmpeg", "-hide_banner", "-loglevel", "error", "-ss", f"{position:.3f}", "-i", str(video),
-             "-frames:v", "1", "-vf", f"scale='min({max_width},iw)':-2", "-c:v", "mjpeg", "-q:v", "3",
-             "-f", "image2pipe", "pipe:1"],
-            capture_output=True, check=True, timeout=30,
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-ss",
+                f"{position:.3f}",
+                "-i",
+                str(video),
+                "-frames:v",
+                "1",
+                "-vf",
+                f"scale='min({max_width},iw)':-2",
+                "-c:v",
+                "mjpeg",
+                "-q:v",
+                "3",
+                "-f",
+                "image2pipe",
+                "pipe:1",
+            ],
+            capture_output=True,
+            check=True,
+            timeout=30,
         )
     except FileNotFoundError:
         raise VideoError("ffmpeg isn't installed: it's needed for screenshots.")
-    except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+    except subprocess.CalledProcessError, subprocess.TimeoutExpired:
         raise VideoError("ffmpeg couldn't take the screenshot.")
     if not result.stdout:
         raise VideoError("There's no picture at this time.")

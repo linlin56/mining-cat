@@ -18,12 +18,12 @@ from miningcat.domain.text import taigi
 from miningcat.domain.text.sentences import split_sentences
 from miningcat.infrastructure.speech.local_models import SAMPLE_RATE, SpeechError, load_audio, require
 
-FRAME_SECONDS = 0.02            # one emission per 320 samples
-WINDOW_FRAMES = 1500            # the model hears 30 s at a time...
-CONTEXT_FRAMES = 50             # ...with 1 s of context on each side
-GROUP_LETTERS = 600             # letters aligned together (about 40 s of speech)
-WINDOW_MARGIN = 1.5             # audio window: the group's expected duration × this...
-WINDOW_EXTRA_FRAMES = 750       # ...+ 15 s
+FRAME_SECONDS = 0.02  # one emission per 320 samples
+WINDOW_FRAMES = 1500  # the model hears 30 s at a time...
+CONTEXT_FRAMES = 50  # ...with 1 s of context on each side
+GROUP_LETTERS = 600  # letters aligned together (about 40 s of speech)
+WINDOW_MARGIN = 1.5  # audio window: the group's expected duration × this...
+WINDOW_EXTRA_FRAMES = 750  # ...+ 15 s
 
 
 def _romanizer(language: str):
@@ -33,6 +33,7 @@ def _romanizer(language: str):
     def letters(text: str) -> str:  # a Latin-script language: its letters without accents
         plain = "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
         return " ".join(re.findall(r"[a-z']+", plain.lower()))
+
     return letters
 
 
@@ -57,13 +58,13 @@ class MmsAligner:
         with torch.inference_mode():
             for start in range(0, len(samples), window):
                 left = min(context, start)
-                piece = samples[start - left:start + window + context]
+                piece = samples[start - left : start + window + context]
                 if len(piece) - left < 400:  # less than one frame left
                     break
                 emission, _ = self.model(torch.from_numpy(piece).unsqueeze(0).to(self.device))
                 emission = torch.log_softmax(emission[0], dim=-1).cpu().numpy()
                 wanted = min(WINDOW_FRAMES, (len(samples) - start) // hop)
-                emission = emission[left // hop:left // hop + wanted]
+                emission = emission[left // hop : left // hop + wanted]
                 if len(emission) < wanted:  # the frame count rounds down: keep the timeline exact
                     emission = np.concatenate([emission, np.repeat(emission[-1:], wanted - len(emission), axis=0)])
                 rows.append(emission)
@@ -72,7 +73,9 @@ class MmsAligner:
     def tokens(self, letters: str) -> list[int]:
         return [self.dictionary[c] for c in letters if c in self.dictionary and c != "-"]
 
-    def align_sentences(self, audio_file, sentences: list[str], language: str, progress: bool = True) -> list[tuple[float, float, str]]:
+    def align_sentences(
+        self, audio_file, sentences: list[str], language: str, progress: bool = True
+    ) -> list[tuple[float, float, str]]:
         """(start, end, sentence) of each sentence of the text read in the audio file."""
         romanize = _romanizer(language)
         units: list[tuple[str, list[int]]] = []
@@ -97,7 +100,9 @@ class MmsAligner:
         return [Segment(0, start, end, sentence) for start, end, sentence in timed]
 
 
-def align_emission(emission: np.ndarray, units: list[tuple[str, list[int]]], progress: bool = False) -> list[tuple[float, float, str]]:
+def align_emission(
+    emission: np.ndarray, units: list[tuple[str, list[int]]], progress: bool = False
+) -> list[tuple[float, float, str]]:
     """(start, end, text) of each (text, tokens) unit, aligned in order on the emission, a few units at a time."""
     total_frames = len(emission)
     total_tokens = sum(len(t) for _, t in units)
@@ -114,7 +119,11 @@ def align_emission(emission: np.ndarray, units: list[tuple[str, list[int]]], pro
             j += 1
         last_group = j == len(units)
         expected = letters * frames_per_token
-        end = total_frames if last_group else min(total_frames, cursor + int(expected * WINDOW_MARGIN) + WINDOW_EXTRA_FRAMES)
+        end = (
+            total_frames
+            if last_group
+            else min(total_frames, cursor + int(expected * WINDOW_MARGIN) + WINDOW_EXTRA_FRAMES)
+        )
         while True:
             tokens = [t for _, toks in units[i:j] for t in toks]
             spans = _token_spans(emission[cursor:end], tokens)

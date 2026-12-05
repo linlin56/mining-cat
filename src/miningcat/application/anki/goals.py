@@ -5,6 +5,7 @@ and what it takes to reach the nearest goal.
 The history comes from two places: the days recorded in the database (known_history, exact), and before them the day
 each known word became known, read from the Anki review log (the day one of its cards reached the known interval) or,
 for the words marked known by hand, from the database."""
+
 from datetime import date, datetime, timedelta
 
 from miningcat.application.anki.config import anki, get_config
@@ -38,8 +39,10 @@ def _all_goals() -> dict[str, list[dict]]:
 
 def get_goals(language: str) -> list[dict]:
     """The goals of a language, by date, each with its status (active, reached, missed)."""
-    return sorted(({**goal, "status": goals.status(goal)} for goal in _all_goals().get(language, [])),
-                  key=lambda goal: (goal["by"], goal["words"]))
+    return sorted(
+        ({**goal, "status": goals.status(goal)} for goal in _all_goals().get(language, [])),
+        key=lambda goal: (goal["by"], goal["words"]),
+    )
 
 
 def _save_goals(language: str, language_goals: list[dict]) -> None:
@@ -54,7 +57,7 @@ def add_goal(language: str, words_goal, by, today: date | None = None) -> dict:
         raise WordError(f"Unknown language: {language}")
     try:
         count, day = int(words_goal), date.fromisoformat(str(by))
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         raise WordError("A goal is a number of words and a date.")
     if not 0 < count <= MAX_WORDS:
         raise WordError(f"A goal is between 1 and {MAX_WORDS:,} words.")
@@ -65,16 +68,18 @@ def add_goal(language: str, words_goal, by, today: date | None = None) -> dict:
     if count <= known:
         raise WordError(f"You already know {known:,} words: aim for more.")
     language_goals = _all_goals().get(language, [])
-    goal = {"id": max((g["id"] for g in language_goals), default=0) + 1, "words": count, "by": day.isoformat(),
-            "created": today.isoformat()}
+    goal = {
+        "id": max((g["id"] for g in language_goals), default=0) + 1,
+        "words": count,
+        "by": day.isoformat(),
+        "created": today.isoformat(),
+    }
     _save_goals(language, [*language_goals, goal])
     return {**goal, "status": goals.ACTIVE}
 
 
 def delete_goal(language: str, goal_id: int) -> None:
     _save_goals(language, [goal for goal in _all_goals().get(language, []) if goal["id"] != goal_id])
-
-
 
 
 def _day(review_id: int) -> date:
@@ -105,9 +110,16 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
         waiting, limit = _new_cards(client, deck, [d for d in decks if reviews.in_deck(d, deck)])
         backlog += waiting
         new_per_day += limit
-    return {"decks": top, "first_seen": first_seen, "matured": matured, "note_known": by_note(matured),
-            "note_first": by_note(first_seen), "backlog": backlog, "new_per_day": new_per_day,
-            "seen_per_day": sum(day > since for day in first_seen.values()) / goals.PACE_DAYS}
+    return {
+        "decks": top,
+        "first_seen": first_seen,
+        "matured": matured,
+        "note_known": by_note(matured),
+        "note_first": by_note(first_seen),
+        "backlog": backlog,
+        "new_per_day": new_per_day,
+        "seen_per_day": sum(day > since for day in first_seen.values()) / goals.PACE_DAYS,
+    }
 
 
 def _new_cards(client: AnkiConnect, top: str, decks: list[str]) -> tuple[int, int]:
@@ -149,8 +161,11 @@ def cached_summary(language: str) -> dict:
 def _plan_json(goal: dict, plan: dict, measured: bool) -> dict:
     """A goal's plan for the home page: with the goal, dates as ISO, and whether lag and success were measured on the
     user's cards (else the usual values)."""
-    return {"goal": goal, **{key: value.isoformat() if isinstance(value, date) else value for key, value in plan.items()},
-            "measured": measured}
+    return {
+        "goal": goal,
+        **{key: value.isoformat() if isinstance(value, date) else value for key, value in plan.items()},
+        "measured": measured,
+    }
 
 
 def summary(language: str, now: datetime | None = None) -> dict:
@@ -185,7 +200,11 @@ def summary(language: str, now: datetime | None = None) -> dict:
             status.update(connected=True, decks=state["decks"])
         except AnkiError as exc:
             status["error"] = str(exc)
-    lag, success, sample = goals.maturity(state["first_seen"], state["matured"], today) if state else (goals.DEFAULT_LAG, goals.DEFAULT_SUCCESS, 0)
+    lag, success, sample = (
+        goals.maturity(state["first_seen"], state["matured"], today)
+        if state
+        else (goals.DEFAULT_LAG, goals.DEFAULT_SUCCESS, 0)
+    )
 
     note_known = state["note_known"] if state else {}
     curve = goals.known_curve([_known_day(w, note_known, lag) for w in known_words], snapshots, today)
@@ -203,32 +222,47 @@ def summary(language: str, now: datetime | None = None) -> dict:
         # backlog.
         learning_ages, within = None, None
         if state:
-            learning_ages = tuple((today - state["note_first"][note]).days
-                                  for note in learning_notes if note in state["note_first"])
+            learning_ages = tuple(
+                (today - state["note_first"][note]).days for note in learning_notes if note in state["note_first"]
+            )
             within = goals.known_within(state["first_seen"], state["matured"], today)
             if within:
                 share = lambda days: round(within[min(days, len(within) - 1)], 2)
                 maturity = {"at_once": share(0), "week": share(7), "month": share(30), "final": share(len(within))}
         pipeline = goals.Pipeline(
-            known=known, learning=counts.get("learning", 0),
-            backlog=state["backlog"] + pending if state else None, new_per_day=state["new_per_day"] if state else None,
-            learning_ages=learning_ages, known_within=within, seen_per_day=state["seen_per_day"] if state else None,
-            lag=lag, success=success)
+            known=known,
+            learning=counts.get("learning", 0),
+            backlog=state["backlog"] + pending if state else None,
+            new_per_day=state["new_per_day"] if state else None,
+            learning_ages=learning_ages,
+            known_within=within,
+            seen_per_day=state["seen_per_day"] if state else None,
+            lag=lag,
+            success=success,
+        )
         targets = [goals.Goal(g["words"], date.fromisoformat(g["by"])) for g in active]
         plans = [goals.plan(target, pipeline, current_pace, today) for target in targets]
         needs = goals.combine(plans)
-        steps = [[day.isoformat(), words, None if index is None else active[index]["id"]]
-                 for day, words, index in goals.needed_steps(known, targets, today)]
+        steps = [
+            [day.isoformat(), words, None if index is None else active[index]["id"]]
+            for day, words, index in goals.needed_steps(known, targets, today)
+        ]
         days = max(14, *((target.by - today).days for target in targets))
         points = goals.forecast(pipeline, today, days)
         forecast = None if points is None else [[day.isoformat(), round(words)] for day, words in points]
     measured = sample >= goals.MIN_SAMPLE
     result = {
-        "version": SUMMARY_VERSION, "goals": get_goals(language), "today": today.isoformat(),
-        "anki": status, "pace": round(current_pace, 2),
+        "version": SUMMARY_VERSION,
+        "goals": get_goals(language),
+        "today": today.isoformat(),
+        "anki": status,
+        "pace": round(current_pace, 2),
         "plans": [_plan_json(g, plan, measured) for g, plan in zip(active, plans)],
-        "needs": needs, "steps": steps, "history": [[day.isoformat(), n] for day, n in curve.items()],
-        "forecast": forecast, "maturity": maturity,
+        "needs": needs,
+        "steps": steps,
+        "history": [[day.isoformat(), n] for day, n in curve.items()],
+        "forecast": forecast,
+        "maturity": maturity,
     }
     cache = settings.get(_PLANS, {}) or {}
     cache[language] = result

@@ -1,4 +1,5 @@
 """Guessing the language of a text from its characters and frequent words."""
+
 import re
 
 _KANA = re.compile(r"[぀-ヿ]")

@@ -13,6 +13,7 @@ def test_ocr_fps_default_within_range():
 
 def test_extract_cropped_frames_defaults_to_ocr_fps_default():
     import inspect
+
     assert inspect.signature(frames.extract_cropped_frames).parameters["fps"].default == sampling.OCR_FPS_DEFAULT
 
 
@@ -57,8 +58,10 @@ def test_grab_sample_frame_uses_fraction_of_duration(tmp_path):
     mock_stream.output.return_value = mock_stream
     mock_stream.overwrite_output.return_value = mock_stream
 
-    with patch("miningcat.infrastructure.media.video_frames.probe_duration", return_value=100.0), \
-         patch("miningcat.infrastructure.media.video_frames.ffmpeg.input", return_value=mock_stream) as mock_input:
+    with (
+        patch("miningcat.infrastructure.media.video_frames.probe_duration", return_value=100.0),
+        patch("miningcat.infrastructure.media.video_frames.ffmpeg.input", return_value=mock_stream) as mock_input,
+    ):
         result = frames.grab_sample_frame(video_file, output_path, at_fraction=0.25)
 
     mock_input.assert_called_once_with(str(video_file), ss=25.0)

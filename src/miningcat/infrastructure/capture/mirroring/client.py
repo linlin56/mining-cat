@@ -1,5 +1,6 @@
 """The side of MiningCat's processes of a mirroring service (server.py's API): starting the service if it isn't running
 yet, and the screen and sound it receives, as a CaptureBackend gives them."""
+
 import http.client
 import json
 import os
@@ -8,7 +9,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from typing import Callable
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -29,8 +30,14 @@ class LocalService:
     for it, it stops with that process: it ends when its standard input closes. `label` names it in the messages
     ("The AirPlay receiver"); `check_installed()` raises CaptureError when its component isn't installed."""
 
-    def __init__(self, command: str, port: int, label: str, check_installed: Callable[[], None] = lambda: None,
-                 host: str = "127.0.0.1"):
+    def __init__(
+        self,
+        command: str,
+        port: int,
+        label: str,
+        check_installed: Callable[[], None] = lambda: None,
+        host: str = "127.0.0.1",
+    ):
         self.command, self.host, self.port, self.label = command, host, port, label
         self.url = f"http://{host}:{port}/"
         self._check_installed = check_installed
@@ -47,15 +54,16 @@ class LocalService:
 
     def post(self, path: str, body: dict, timeout: float = 30) -> dict:
         """A JSON request; an error answer raises CaptureError with its message."""
-        request = urllib.request.Request(self.url + path, data=json.dumps(body).encode(), method="POST",
-                                         headers={"Content-Type": "application/json"})
+        request = urllib.request.Request(
+            self.url + path, data=json.dumps(body).encode(), method="POST", headers={"Content-Type": "application/json"}
+        )
         try:
             with urllib.request.urlopen(request, timeout=timeout) as response:
                 return json.loads(response.read() or b"{}")
         except urllib.error.HTTPError as exc:
             try:
                 message = json.loads(exc.read()).get("error")
-            except (ValueError, OSError):
+            except ValueError, OSError:
                 message = None
             raise CaptureError(message or f"{self.label} refused the request ({exc.code}).") from exc
         except (urllib.error.URLError, OSError) as exc:
@@ -67,7 +75,7 @@ class LocalService:
         """The service's status (or another JSON it gives), None when it isn't running."""
         try:
             return json.loads(self.get(path, timeout=1)[0])
-        except (urllib.error.URLError, OSError, ValueError):
+        except urllib.error.URLError, OSError, ValueError:
             return None
 
     def ensure(self) -> dict:
@@ -82,13 +90,17 @@ class LocalService:
                 self.log_path.parent.mkdir(parents=True, exist_ok=True)
                 with self.log_path.open("ab") as out:
                     self._process = subprocess.Popen(
-                        module_command("miningcat", self.command), stdin=subprocess.PIPE, stdout=out,
-                        stderr=subprocess.STDOUT, cwd=str(SRC_DIR),
-                        env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"})
+                        module_command("miningcat", self.command),
+                        stdin=subprocess.PIPE,
+                        stdout=out,
+                        stderr=subprocess.STDOUT,
+                        cwd=str(SRC_DIR),
+                        env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"},
+                    )
             deadline = time.monotonic() + _START_TIMEOUT_S
             while time.monotonic() < deadline:
                 if self._process.poll() is not None:
-                    raise CaptureError(f"{self.label} couldn't start: see {paths.to_ref(self.log_path)}.")
+                    raise CaptureError(f"{self.label} couldn't start: see {self.log_path}.")
                 current = self.status()
                 if current is not None:
                     return current
@@ -116,8 +128,15 @@ class RemoteVideoStream(VideoStream):
     there's a new one. `refusal(status)`: the message of an error answer; `stopped`: the service isn't there.
     `renew()`: called every _RENEW_S while the images don't come, to ask the service for them again (it restarted...)."""
 
-    def __init__(self, host: str, port: int, refusal: Callable[[int], str], stopped: str, name: str = "mirroring",
-                 renew: Callable[[], None] | None = None):
+    def __init__(
+        self,
+        host: str,
+        port: int,
+        refusal: Callable[[int], str],
+        stopped: str,
+        name: str = "mirroring",
+        renew: Callable[[], None] | None = None,
+    ):
         super().__init__()
         self._address = host, port
         self._refusal, self._stopped = refusal, stopped
@@ -153,7 +172,7 @@ class RemoteVideoStream(VideoStream):
                 number = response.headers["X-Frame"]
                 shape = int(response.headers["X-Height"]), int(response.headers["X-Width"]), 3
                 self._put(cv2.cvtColor(np.frombuffer(data, np.uint8).reshape(shape), cv2.COLOR_RGB2BGR))
-            except (OSError, http.client.HTTPException):
+            except OSError, http.client.HTTPException:
                 connection, number = None, "0"
                 self._fail(self._stopped)
                 self._renew_now()
@@ -188,7 +207,7 @@ class RemoteRing:
     def read(self, start: float, end: float) -> tuple[float, np.ndarray]:
         try:
             data, headers = self._service.get(f"audio?start={start!r}&end={end!r}")
-        except (urllib.error.URLError, OSError):
+        except urllib.error.URLError, OSError:
             return start, np.zeros(0, dtype=np.float32)
         self.rate = int(headers["X-Rate"])
         return float(headers["X-Start"]), np.frombuffer(data, dtype="<f4").astype(np.float32)

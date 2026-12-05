@@ -1,4 +1,5 @@
 """The language the user studies, chosen on the home page: the pages only show its books, videos and words."""
+
 from miningcat.application.mining import dictionaries, preferences, words
 from miningcat.domain.languages import CHINESE_LANGUAGES, LANGUAGES, NATIVE_NAMES, TWO_SCRIPT_LANGUAGES, Language
 from miningcat.infrastructure.persistence.settings_store import settings
@@ -67,8 +68,11 @@ def overview() -> list[dict]:
     dict_counts: dict[str, int] = {}
     for d in dictionaries.list_dictionaries():
         dict_counts[d["language"]] = dict_counts.get(d["language"], 0) + 1
-    return [{
-        **describe(key),
-        "words": sum((counts.get(key) or {}).values()),
-        "dictionaries": dict_counts.get(key, 0),
-    } for key in LANGUAGES]
+    return [
+        {
+            **describe(key),
+            "words": sum((counts.get(key) or {}).values()),
+            "dictionaries": dict_counts.get(key, 0),
+        }
+        for key in LANGUAGES
+    ]

@@ -22,8 +22,9 @@ class OcrEngine:
         self._language = language
         self._preferred = preferred
         profile = language.profile
-        self._impl = _build_impl(profile.ocr_lang_apple, profile.ocr_lang_easyocr, vertical=vertical,
-                                 preferred=preferred)
+        self._impl = _build_impl(
+            profile.ocr_lang_apple, profile.ocr_lang_easyocr, vertical=vertical, preferred=preferred
+        )
         self._latin_impl = None  # built at the first Latin line: see _reread_latin_lines
 
     @property
@@ -82,8 +83,12 @@ class OcrEngine:
                 b = line.bounding_box
                 # tone marks stand above the letters, sometimes outside the CJK model's box
                 pad_x, pad_y = b.height * 0.5, b.height * 0.6
-                box = (max(0, (b.left - pad_x) * width), max(0, (b.top - pad_y) * height),
-                       min(width, (b.left + b.width + pad_x) * width), min(height, (b.top + b.height + pad_y) * height))
+                box = (
+                    max(0, (b.left - pad_x) * width),
+                    max(0, (b.top - pad_y) * height),
+                    min(width, (b.left + b.width + pad_x) * width),
+                    min(height, (b.top + b.height + pad_y) * height),
+                )
                 success, latin = self._latin_impl(img.crop(tuple(round(v) for v in box)).convert("RGB"))
                 reread = [l for p in latin.paragraphs for l in p.lines if l.text] if success else []
                 if reread:
@@ -138,7 +143,7 @@ def _system() -> str:
 def _importable(module: str) -> bool:
     try:
         return importlib.util.find_spec(module) is not None
-    except (ImportError, ValueError):
+    except ImportError, ValueError:
         return False
 
 
@@ -153,15 +158,27 @@ def engine_installed(name: str) -> bool:
 def engines_status() -> list[dict]:
     """The engines of this computer's system, for Settings › Components."""
     auto = AUTO_ORDER.get(_system(), ())
-    return [{"name": name, "label": label, "online": online, "installed": engine_installed(name),
-             "component": ENGINE_COMPONENTS.get(name), "auto": name in auto}
-            for name, (label, systems, _, online) in ENGINES.items() if _system() in systems]
+    return [
+        {
+            "name": name,
+            "label": label,
+            "online": online,
+            "installed": engine_installed(name),
+            "component": ENGINE_COMPONENTS.get(name),
+            "auto": name in auto,
+        }
+        for name, (label, systems, _, online) in ENGINES.items()
+        if _system() in systems
+    ]
 
 
 def _chain(preferred: str, vertical: bool, latin: bool, japanese: bool) -> list[str]:
     """The engines to try, in order: the preferred one, then the automatic choice (never an online engine)."""
-    auto = [name for name in AUTO_ORDER.get(_system(), AUTO_ORDER["linux"])
-            if (name != "alivetext" or (vertical and not latin)) and (name != "meikiocr" or (japanese and not latin))]
+    auto = [
+        name
+        for name in AUTO_ORDER.get(_system(), AUTO_ORDER["linux"])
+        if (name != "alivetext" or (vertical and not latin)) and (name != "meikiocr" or (japanese and not latin))
+    ]
     if preferred in ENGINES:
         return [preferred] + [name for name in auto if name != preferred]
     return auto
@@ -175,6 +192,7 @@ def _winrt_languages() -> list[str]:
     """The OCR languages Windows has (its language packs': zh-Hant-TW, ja, en-US...), [] when it can't tell."""
     try:
         from winrt.windows.media.ocr import OcrEngine as WinOcrEngine
+
         return [language.language_tag for language in WinOcrEngine.available_recognizer_languages]
     except Exception:
         return []
@@ -222,8 +240,13 @@ def _create(name: str, apple_language: str, easyocr_language: str, latin: bool):
             return owocr_ocr.EasyOCR(config={}, language=easyocr_language)
         if name == "oneocr":
             return owocr_ocr.OneOCR(config={})
-        classes = {"screenai": "ChromeScreenAI", "meikiocr": "MeikiOCR", "glens": "GoogleLens", "bing": "Bing",
-                   "gvision": "GoogleVision"}
+        classes = {
+            "screenai": "ChromeScreenAI",
+            "meikiocr": "MeikiOCR",
+            "glens": "GoogleLens",
+            "bing": "Bing",
+            "gvision": "GoogleVision",
+        }
         return getattr(owocr_ocr, classes[name])()
     except Exception as exc:
         print(f"  {ENGINES[name][0]} can't start ({exc})")
@@ -232,8 +255,9 @@ def _create(name: str, apple_language: str, easyocr_language: str, latin: bool):
 
 # `latin`: a model for the Latin lines of a CJK language, which mustn't "correct" them into words of its language.
 # `preferred`: an engine of ENGINES, or AUTO. A preferred engine that can't run gives way to the automatic choice.
-def _build_impl(apple_language: str, easyocr_language: str, vertical: bool = False, latin: bool = False,
-                preferred: str = AUTO):
+def _build_impl(
+    apple_language: str, easyocr_language: str, vertical: bool = False, latin: bool = False, preferred: str = AUTO
+):
     chain = _chain(preferred, vertical, latin, japanese=easyocr_language == "ja")
     for name in chain:
         if not engine_installed(name):
@@ -253,8 +277,10 @@ def _build_impl(apple_language: str, easyocr_language: str, vertical: bool = Fal
 def _apple_live_text(language: str):
     try:
         import objc
+
         objc.loadBundle("VisionKit", {}, bundle_path="/System/Library/Frameworks/VisionKit.framework")
         from owocr.ocr import AppleLiveText
+
         impl = AppleLiveText(language=language)
     except Exception as exc:
         print(f"  Apple Live Text unavailable ({exc}), falling back to Apple Vision")
@@ -268,8 +294,10 @@ def _apple_live_text(language: str):
 # Since we instantiate AppleVision directly, we import `objc` ourselves and inject it the same way.
 def _ensure_owocr_objc_global() -> None:
     import owocr.ocr as owocr_ocr_module
+
     if not hasattr(owocr_ocr_module, "objc"):
         import objc
+
         owocr_ocr_module.objc = objc
 
 
@@ -285,6 +313,7 @@ _MIN_WIDTH_RATIO_OF_WIDEST_LINE = 0.6
 class _Row:
     """Lines of one row of text, left to right: some engines (RapidOCR) cut a line at its punctuation, the piece on
     the right a little higher sometimes."""
+
     text: str
     left: float
     right: float
@@ -303,8 +332,13 @@ class _Row:
 def _row(line, width: float, height: float) -> _Row:
     """In pixels of an image `width` x `height`: owocr's boxes are fractions of each side."""
     box = line.bounding_box
-    return _Row(line.text, (box.center_x - box.width / 2) * width, (box.center_x + box.width / 2) * width,
-                (box.center_y - box.height / 2) * height, (box.center_y + box.height / 2) * height)
+    return _Row(
+        line.text,
+        (box.center_x - box.width / 2) * width,
+        (box.center_x + box.width / 2) * width,
+        (box.center_y - box.height / 2) * height,
+        (box.center_y + box.height / 2) * height,
+    )
 
 
 def _same_row(a: _Row, b: _Row) -> bool:
@@ -337,12 +371,7 @@ def _rows(lines, width: float, height: float) -> list[_Row]:
 
 
 def _flatten_text(ocr_result, drop_narrow_lines: bool = True) -> str:
-    lines = [
-        line
-        for paragraph in ocr_result.paragraphs
-        for line in paragraph.lines
-        if line.text
-    ]
+    lines = [line for paragraph in ocr_result.paragraphs for line in paragraph.lines if line.text]
     if not lines:
         return ""
     image = getattr(ocr_result, "image_properties", None)
@@ -363,12 +392,13 @@ def save_google_vision_credentials(data: bytes) -> None:
     alone. Raises CredentialsError when it isn't one."""
     import json
     import os
+
     try:
         key = json.loads(data.decode("utf-8"))
-    except (UnicodeDecodeError, ValueError):
+    except UnicodeDecodeError, ValueError:
         raise CredentialsError("This file isn't a JSON key.")
     if not isinstance(key, dict) or key.get("type") != "service_account" or "private_key" not in key:
-        raise CredentialsError("This file isn't a Google Cloud service account key (\"type\": \"service_account\").")
+        raise CredentialsError('This file isn\'t a Google Cloud service account key ("type": "service_account").')
     GOOGLE_VISION_CREDENTIALS.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(GOOGLE_VISION_CREDENTIALS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as file:

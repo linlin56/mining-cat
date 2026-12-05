@@ -15,7 +15,9 @@ class FakeTranslator:
 
     def translate_batch(self, tokens, target_prefix, **options):
         self.asked.append((tokens, target_prefix))
-        return [types.SimpleNamespace(hypotheses=[[prefix[0], *line[1:-1]]]) for line, prefix in zip(tokens, target_prefix)]
+        return [
+            types.SimpleNamespace(hypotheses=[[prefix[0], *line[1:-1]]]) for line, prefix in zip(tokens, target_prefix)
+        ]
 
 
 class FakeTokenizer:
@@ -37,8 +39,9 @@ def fake_packages(monkeypatch):
         loaded.append(FakeTranslator(*args, **kwargs))
         return loaded[-1]
 
-    monkeypatch.setitem(sys.modules, "ctranslate2", types.SimpleNamespace(
-        Translator=translator, get_cuda_device_count=lambda: 0))
+    monkeypatch.setitem(
+        sys.modules, "ctranslate2", types.SimpleNamespace(Translator=translator, get_cuda_device_count=lambda: 0)
+    )
     monkeypatch.setitem(sys.modules, "sentencepiece", types.SimpleNamespace(SentencePieceProcessor=FakeTokenizer))
     return loaded
 
@@ -100,7 +103,11 @@ def test_translate_with_the_languages_codes(fake_hub, fake_packages, monkeypatch
     # subtitles, a few lines at a time
     monkeypatch.setattr(nllb, "LINES_PER_STEP", 2)
     steps = []
-    assert model.translate_lines("nllb-600m", ["a", "b", "c"], "en", "fr", lambda *s: steps.append(s)) == ["A", "B", "C"]
+    assert model.translate_lines("nllb-600m", ["a", "b", "c"], "en", "fr", lambda *s: steps.append(s)) == [
+        "A",
+        "B",
+        "C",
+    ]
     assert steps == [(2, 3), (3, 3)]
     model.unload()
     model.translate("nllb-600m", ["a"], "en", "fr")
@@ -120,15 +127,18 @@ def test_missing_packages_tell_how_to_install(fake_hub, monkeypatch):
 def test_install_runs_the_engines_pip_then_downloads(fake_hub, monkeypatch):
     ran = []
     returncode = [0]
-    monkeypatch.setattr(install.pip.subprocess, "run",
-                        lambda command, check: ran.append(command[3:]) or types.SimpleNamespace(returncode=returncode[0]))
+    monkeypatch.setattr(
+        install.pip.subprocess,
+        "run",
+        lambda command, check: ran.append(command[3:]) or types.SimpleNamespace(returncode=returncode[0]),
+    )
     assert install.install("nllb-1.3b") == 0
-    assert ran == [["install", "-r", str(install.PROJECT_ROOT / "requirements-nllb.txt")]]
+    assert ran == [["install", "-r", str(install.PROJECT_ROOT / "requirements/nllb.txt")]]
     files = nllb.MODELS["nllb-1.3b"].files
     assert nllb.Nllb().installed("nllb-1.3b") and len(fake_hub) == len(files)
     assert install.install("nllb-1.3b") == 0 and len(fake_hub) == len(files)  # already downloaded
     assert install.install("qwen3-4b") == 0 and qwen3.Qwen3().installed("qwen3-4b")
-    assert ran[-1] == ["install", "-r", str(install.PROJECT_ROOT / "requirements-qwen.txt")]
+    assert ran[-1] == ["install", "-r", str(install.PROJECT_ROOT / "requirements/qwen.txt")]
     returncode[0] = 2
     assert install.install("nllb-600m") == 2 and not nllb.Nllb().installed("nllb-600m")
     assert set(install.MODELS) == {"nllb-600m", "nllb-1.3b", "qwen3-4b"} and install.DEFAULT_MODEL in install.MODELS
@@ -138,6 +148,7 @@ def test_cli_install_command(fake_hub, monkeypatch, capsys):
     from miningcat.application.converter.errors import ConverterError
     from miningcat.interfaces.cli.main import build_parser
     from miningcat.interfaces.cli.translation_command import TranslationInstallCommand
+
     monkeypatch.setattr(install, "install_packages", lambda name: 0)
     TranslationInstallCommand().run(build_parser().parse_args(["install-translation"]))
     assert nllb.Nllb().installed("nllb-600m") and "is installed" in capsys.readouterr().out
@@ -181,8 +192,10 @@ def test_qwen_translates_in_chunks_with_context(monkeypatch):
     lines = ["a", "b", "c", "d", "e"]
     assert model.translate_lines("qwen3-4b", lines, "en", "fr", lambda *s: steps.append(s)) == ["A", "B", "C", "D", "E"]
     assert steps == [(3, 5), (5, 5)]
-    assert model.chats == ["Translate:\n1. a\n2. b\n3. c",
-                           "Context (already translated):\nb => B\nc => C\n\nTranslate:\n1. d\n2. e"]
+    assert model.chats == [
+        "Translate:\n1. a\n2. b\n3. c",
+        "Context (already translated):\nb => B\nc => C\n\nTranslate:\n1. d\n2. e",
+    ]
     with pytest.raises(TranslateError, match="can't translate"):
         model.translate_lines("qwen3-4b", ["a"], "xx", "en")
 
@@ -192,7 +205,9 @@ def test_qwen_splits_a_chunk_it_answers_wrong(monkeypatch):
     model = FakeQwen(broken={4})
     assert model.translate_lines("qwen3-4b", ["a", "b", "c", "d"], "en", "fr") == ["A", "B", "C", "D"]
     # the halves, the second after the first
-    assert model.chats[1:] == ["Translate:\n1. a\n2. b",
-                               "Context (already translated):\na => A\nb => B\n\nTranslate:\n1. c\n2. d"]
+    assert model.chats[1:] == [
+        "Translate:\n1. a\n2. b",
+        "Context (already translated):\na => A\nb => B\n\nTranslate:\n1. c\n2. d",
+    ]
     model = FakeQwen(broken={1})
     assert model.translate_lines("qwen3-4b", ["a"], "en", "fr") == [""]  # nothing to cut: no translation

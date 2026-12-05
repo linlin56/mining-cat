@@ -1,4 +1,5 @@
 """Script conversion of the subtitles: simplified / traditional (OpenCC), or Taigi's writing systems."""
+
 from pathlib import Path
 
 from miningcat.config.paths import paths

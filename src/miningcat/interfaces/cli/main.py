@@ -11,13 +11,21 @@ from miningcat.interfaces.cli.game_command import GameCommand
 from miningcat.interfaces.cli.translation_command import TranslationInstallCommand
 from miningcat.interfaces.cli.update_command import UpdateCommand
 
-COMMANDS: list[Command] = [*CONVERTER_COMMANDS, *COMPONENT_COMMANDS, GameCommand(), AirPlayCommand(), AndroidCommand(),
-                           TranslationInstallCommand(), UpdateCommand()]
+COMMANDS: list[Command] = [
+    *CONVERTER_COMMANDS,
+    *COMPONENT_COMMANDS,
+    GameCommand(),
+    AirPlayCommand(),
+    AndroidCommand(),
+    TranslationInstallCommand(),
+    UpdateCommand(),
+]
 
 
 def build_parser(commands: list[Command] = COMMANDS) -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="python -m miningcat", description="MiningCat: audiobook, video and game "
-                                     "to mineable material")
+    parser = argparse.ArgumentParser(
+        prog="python -m miningcat", description="MiningCat: audiobook, video and game to mineable material"
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     for command in commands:
         command.configure(sub.add_parser(command.name, help=command.help))

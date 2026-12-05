@@ -1,6 +1,6 @@
 import subprocess
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.application.converter.cli_command import CliCommand
 from miningcat.domain.languages import Language
@@ -11,10 +11,19 @@ class GameCaptureProcess:
     """`python -m miningcat game serve`, run by the GUIs until stopped: its output is passed on line by line, and
     `on_exit(returncode)` is called once it has ended, whatever the reason."""
 
-    def __init__(self, language: Language, convert_target: str | None, continuous: bool, hotkey: str,
-                 open_browser: bool = True, record_audio: bool = True, freeze_hotkey: str = ""):
+    def __init__(
+        self,
+        language: Language,
+        convert_target: str | None,
+        continuous: bool,
+        hotkey: str,
+        open_browser: bool = True,
+        record_audio: bool = True,
+        freeze_hotkey: str = "",
+    ):
         self.command = (
-            CliCommand("game", "serve").option("--language", language.id)
+            CliCommand("game", "serve")
+            .option("--language", language.id)
             .flag("--no-browser", not open_browser)
             .option("--convert-to", convert_target)
             .flag("--continuous", continuous)

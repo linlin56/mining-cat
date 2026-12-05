@@ -1,4 +1,5 @@
 """The web GUI: a Flask server on 127.0.0.1, the page opened in the browser."""
+
 import threading
 import time
 import webbrowser
@@ -32,13 +33,29 @@ from miningcat.interfaces.web.blueprints import (
     words,
 )
 from miningcat.interfaces.web.jobs import AppState
-from miningcat.interfaces.web.process import ServerEnd, port_taken, watch_parent
 from miningcat.interfaces.web.lan import LanListener
+from miningcat.interfaces.web.process import ServerEnd, port_taken, watch_parent
 
 BLUEPRINTS = [
-    pages.bp, preferences.bp, profile.bp, converter.bp, converter_files.bp, converter_results.bp, words.bp, dictionaries.bp,
-    cards.bp, sentence_tools.bp, books.bp, book_audio.bp, comics.bp, library_folders.bp, videos.bp, game.bp, inbox.bp,
-    updates.bp, components.bp,
+    pages.bp,
+    preferences.bp,
+    profile.bp,
+    converter.bp,
+    converter_files.bp,
+    converter_results.bp,
+    words.bp,
+    dictionaries.bp,
+    cards.bp,
+    sentence_tools.bp,
+    books.bp,
+    book_audio.bp,
+    comics.bp,
+    library_folders.bp,
+    videos.bp,
+    game.bp,
+    inbox.bp,
+    updates.bp,
+    components.bp,
 ]
 
 
@@ -62,14 +79,21 @@ def create_app(state: AppState | None = None) -> Flask:
     # The language studied, for every page's header, and the user's colours (base.html), set before the page is drawn.
     @app.context_processor
     def _study_language():
-        return {"study": study_language.describe(study_language.current()),
-                "preferences": user_preferences.get_preferences()}
+        return {
+            "study": study_language.describe(study_language.current()),
+            "preferences": user_preferences.get_preferences(),
+        }
 
     return app
 
 
-def main(port: int = 5050, open_browser: bool = True, page: str = "",
-         update_check: UpdateCheck | None = None, with_parent: bool = False) -> ServerEnd:
+def main(
+    port: int = 5050,
+    open_browser: bool = True,
+    page: str = "",
+    update_check: UpdateCheck | None = None,
+    with_parent: bool = False,
+) -> ServerEnd:
     """Runs the server until Ctrl+C, or until an update stops it. `update_check`: the look for an update made at
     launch, not made again by the home page. `with_parent`: it also stops with the process that started it (see
     process.watch_parent)."""

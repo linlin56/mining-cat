@@ -77,12 +77,12 @@ Replace `xx` with the BCP-47 code of your language (e.g. `ko`, `en-GB`). An EPUB
 
 ```python
 MOCK_EPUB_XX = MOCK_DIR / "book_xx.epub"
-MOCK_TXT_XX  = MOCK_DIR / "book_xx.txt"
-MOCK_SRT_XX  = MOCK_DIR / "srt_xx.srt"
+MOCK_TXT_XX = MOCK_DIR / "book_xx.txt"
+MOCK_SRT_XX = MOCK_DIR / "srt_xx.srt"
 
 skip_if_no_epub_xx = pytest.mark.skipif(not MOCK_EPUB_XX.exists(), reason="tests/mock/book_xx.epub not available")
-skip_if_no_txt_xx  = pytest.mark.skipif(not MOCK_TXT_XX.exists(),  reason="tests/mock/book_xx.txt not available")
-skip_if_no_srt_xx  = pytest.mark.skipif(not MOCK_SRT_XX.exists(),  reason="tests/mock/srt_xx.srt not available")
+skip_if_no_txt_xx = pytest.mark.skipif(not MOCK_TXT_XX.exists(), reason="tests/mock/book_xx.txt not available")
+skip_if_no_srt_xx = pytest.mark.skipif(not MOCK_SRT_XX.exists(), reason="tests/mock/srt_xx.srt not available")
 ```
 
 **`src/tests/domain/languages.test.py`**:

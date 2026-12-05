@@ -75,7 +75,7 @@ def _options(bus, method):
 
 def test_import_gi_missing_raises_install_hint():
     with patch.dict("sys.modules", {"gi": None}):
-        with pytest.raises(CaptureError, match="gstreamer1.0-pipewire"):
+        with pytest.raises(CaptureError, match=r"gstreamer1\.0-pipewire"):
             linux_wayland._import_gi()
 
 
@@ -182,7 +182,9 @@ def test_grab_frame_buffer_map_failure_raises():
         backend = linux_wayland.WaylandPortalCapture()
         backend.select_window()
         buffer = MagicMock(**{"map.return_value": (False, None)})
-        Gst.parse_launch.return_value.get_by_name.return_value.emit.return_value = MagicMock(**{"get_buffer.return_value": buffer})
+        Gst.parse_launch.return_value.get_by_name.return_value.emit.return_value = MagicMock(
+            **{"get_buffer.return_value": buffer}
+        )
         with pytest.raises(CaptureError, match="map"):
             backend.grab_frame()
 

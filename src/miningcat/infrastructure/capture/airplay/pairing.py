@@ -1,5 +1,6 @@
 """The receiver's identity, and AirPlay's legacy pairing (pair-setup, pair-verify), which gives each connection a secret
 shared with the phone: the key of the mirroring stream is derived from it. As UxPlay's lib/pairing.c does."""
+
 import hashlib
 import json
 import secrets
@@ -20,8 +21,9 @@ class PairingError(ValueError):
 @dataclass(frozen=True)
 class Identity:
     """Kept in user/airplay.json, so that a phone finds the receiver back as the same device."""
-    device_id: str      # like a MAC address
-    pi: str             # a UUID
+
+    device_id: str  # like a MAC address
+    pi: str  # a UUID
     private_key: bytes  # Ed25519, raw
 
     @property
@@ -33,18 +35,25 @@ class Identity:
         return _raw(self.key.public_key())
 
     @classmethod
-    def load(cls, path: Path) -> "Identity":
+    def load(cls, path: Path) -> Identity:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             return cls(data["device_id"], data["pi"], bytes.fromhex(data["private_key"]))
-        except (OSError, ValueError, KeyError):
+        except OSError, ValueError, KeyError:
             pass
         # A locally administered MAC address (second bit of the first byte), so that it can't be a real one.
         mac = bytes([secrets.randbits(8) & 0xFC | 0x02]) + secrets.token_bytes(5)
-        identity = cls(":".join(f"{b:02X}" for b in mac), str(uuid.uuid4()), Ed25519PrivateKey.generate().private_bytes_raw())
+        identity = cls(
+            ":".join(f"{b:02X}" for b in mac), str(uuid.uuid4()), Ed25519PrivateKey.generate().private_bytes_raw()
+        )
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps({"device_id": identity.device_id, "pi": identity.pi,
-                                    "private_key": identity.private_key.hex()}, indent=2), encoding="utf-8")
+        path.write_text(
+            json.dumps(
+                {"device_id": identity.device_id, "pi": identity.pi, "private_key": identity.private_key.hex()},
+                indent=2,
+            ),
+            encoding="utf-8",
+        )
         return identity
 
 

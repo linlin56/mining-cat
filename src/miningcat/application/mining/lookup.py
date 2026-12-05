@@ -19,8 +19,8 @@ from miningcat.domain.text.variants import text_variants
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQueries
 
-MAX_SCAN = 20          # characters tried from the cursor in languages without spaces
-MAX_WORDS = 5          # words tried from the cursor in other languages
+MAX_SCAN = 20  # characters tried from the cursor in languages without spaces
+MAX_WORDS = 5  # words tried from the cursor in other languages
 MAX_RESULTS = 12
 STRICT_PART_OF_SPEECH = {"ja", "ko"}
 
@@ -88,9 +88,16 @@ def _taiwan_targets(groups: dict[tuple, dict]) -> list[tuple[dict, str, bool]]:
         if matching:
             targets += [(g, pinyin, True) for g in matching]
         else:
-            closest = max(found, key=lambda g: (reading_match(g["reading"], pinyin, "zh"), g["rank"],
-                                                -min(d["priority"] for d in g["definitions"]), g["score"],
-                                                -min(d["row"] for d in g["definitions"])))
+            closest = max(
+                found,
+                key=lambda g: (
+                    reading_match(g["reading"], pinyin, "zh"),
+                    g["rank"],
+                    -min(d["priority"] for d in g["definitions"]),
+                    g["score"],
+                    -min(d["row"] for d in g["definitions"]),
+                ),
+            )
             targets.append((closest, pinyin, False))
     return targets
 
@@ -188,7 +195,9 @@ class DictionaryLookup:
         candidates: dict[str, list[tuple[str, Deinflection]]] = {}
         for source in sources:
             for variant in text_variants(source, self.language):
-                deinflections = self.transformer.transform(variant) if self.transformer else [Deinflection(variant, 0, ())]
+                deinflections = (
+                    self.transformer.transform(variant) if self.transformer else [Deinflection(variant, 0, ())]
+                )
                 for d in deinflections:
                     candidates.setdefault(d.text, []).append((source, d))
         if self.language == "ja":
@@ -215,9 +224,12 @@ class DictionaryLookup:
                 if key in self.by_reading and key != row["expression"]:
                     continue
                 for source, d in candidates.get(key, ()):
-                    if transformer and not transformer.conditions_match(d.conditions, pos_flags):
-                        if strict or row["rules"].strip():
-                            continue
+                    if (
+                        transformer
+                        and not transformer.conditions_match(d.conditions, pos_flags)
+                        and (strict or row["rules"].strip())
+                    ):
+                        continue
                     rank = (len(source), key not in self.by_reading, -len(d.trace), key == row["expression"])
                     best = matches.get(row["id"])
                     if best is None or rank > best[0]:
@@ -241,10 +253,14 @@ class DictionaryLookup:
                 if group and readable(group["reading"], reading):
                     reading = group["reading"]
                 group = {
-                    "rank": rank, "expression": row["expression"], "reading": reading,
-                    "source": source, "length": len(source),
+                    "rank": rank,
+                    "expression": row["expression"],
+                    "reading": reading,
+                    "source": source,
+                    "length": len(source),
                     "inflections": transformer.describe(tuple(reversed(d.trace))) if transformer and d.trace else [],
-                    "definitions": kept, "score": row["score"],
+                    "definitions": kept,
+                    "score": row["score"],
                     # found by the kana reading of the text: how it's written there (食べる for たべる), else None
                     "written": None if rank[1] else d.text,
                 }
@@ -252,34 +268,48 @@ class DictionaryLookup:
             elif readable(reading, group["reading"]):
                 group["reading"] = reading
             dictionary = dicts[row["dict_id"]]
-            group["definitions"].append({
-                "dictionary": dictionary["title"], "dict_id": dictionary["id"], "priority": dictionary["priority"],
-                "tags": [t for t in row["def_tags"].split() if t], "term_tags": [t for t in row["term_tags"].split() if t],
-                "glossary": structured, "score": row["score"],
-                "sequence": row["sequence"], "row": row["id"],
-            })
+            group["definitions"].append(
+                {
+                    "dictionary": dictionary["title"],
+                    "dict_id": dictionary["id"],
+                    "priority": dictionary["priority"],
+                    "tags": [t for t in row["def_tags"].split() if t],
+                    "term_tags": [t for t in row["term_tags"].split() if t],
+                    "glossary": structured,
+                    "score": row["score"],
+                    "sequence": row["sequence"],
+                    "row": row["id"],
+                }
+            )
             group["score"] = max(group["score"], row["score"])
         return groups
 
     def _same_reading(self, item: dict, group: dict) -> bool:
-        return not item["reading"] or reading_key(item["reading"], self.language) == reading_key(group["reading"], self.language)
+        return not item["reading"] or reading_key(item["reading"], self.language) == reading_key(
+            group["reading"], self.language
+        )
 
-    def _add_frequencies_and_pronunciations(self, queries: DictionaryQueries, dicts: dict[int, dict],
-                                            groups: dict[tuple, dict]) -> None:
+    def _add_frequencies_and_pronunciations(
+        self, queries: DictionaryQueries, dicts: dict[int, dict], groups: dict[tuple, dict]
+    ) -> None:
         expressions = list({g["expression"] for g in groups.values()})
         freqs = queries.frequencies(dicts, expressions)
         sounds = queries.pronunciations(dicts, expressions)
         for g in groups.values():
             g["frequencies"] = [
-                f for f in sorted(freqs.get(g["expression"], []), key=lambda f: f["priority"]) if self._same_reading(f, g)
+                f
+                for f in sorted(freqs.get(g["expression"], []), key=lambda f: f["priority"])
+                if self._same_reading(f, g)
             ]
             g["pronunciations"] = [
                 {k: v for k, v in p.items() if k != "priority"}
-                for p in sorted(sounds.get(g["expression"], []), key=lambda p: p["priority"]) if self._same_reading(p, g)
+                for p in sorted(sounds.get(g["expression"], []), key=lambda p: p["priority"])
+                if self._same_reading(p, g)
             ]
             # rank in the first frequency list that has the word (smaller = more frequent)
-            g["frequency_rank"] = next((f["value"] for f in g["frequencies"] if isinstance(f["value"], (int, float))),
-                                       float("inf"))
+            g["frequency_rank"] = next(
+                (f["value"] for f in g["frequencies"] if isinstance(f["value"], (int, float))), float("inf")
+            )
 
     @staticmethod
     def _order(groups: dict[tuple, dict]) -> list[dict]:
@@ -288,8 +318,16 @@ class DictionaryLookup:
         frequent, the first dictionary, the best score."""
         return sorted(
             groups.values(),
-            key=lambda g: (-g["rank"][0], -g["rank"][1], -g["rank"][2], not g["rank"][3], "taiwan_reading" not in g, g["frequency_rank"],
-                           min(x["priority"] for x in g["definitions"]), -g["score"]),
+            key=lambda g: (
+                -g["rank"][0],
+                -g["rank"][1],
+                -g["rank"][2],
+                not g["rank"][3],
+                "taiwan_reading" not in g,
+                g["frequency_rank"],
+                min(x["priority"] for x in g["definitions"]),
+                -g["score"],
+            ),
         )[:MAX_RESULTS]
 
     @staticmethod
@@ -311,8 +349,11 @@ class DictionaryLookup:
     def _add_characters(queries: DictionaryQueries, dicts: dict[int, dict], ordered: list[dict]) -> None:
         found = queries.characters(dicts, [g["expression"] for g in ordered])
         for g in ordered:
-            g["characters"] = [{"character": c, "entries": found[c]}
-                               for c in dict.fromkeys(HAN_CHARACTER.findall(g["expression"])) if c in found]
+            g["characters"] = [
+                {"character": c, "entries": found[c]}
+                for c in dict.fromkeys(HAN_CHARACTER.findall(g["expression"]))
+                if c in found
+            ]
 
     @staticmethod
     def _other_saved_readings(g: dict, ordered: list[dict]) -> list[str]:
@@ -371,10 +412,19 @@ def _free_entry(language: str, text: str) -> dict:
     character dictionaries."""
     form = words.preferred_form(language, text)
     entry = {
-        "expression": text, "reading": _free_reading(language, text), "source": text, "length": len(text),
-        "inflections": [], "definitions": [],
-        "score": 0, "frequencies": [], "pronunciations": [], "characters": [], "free": True,
-        "form": form, "status": words.status_of(language, form),
+        "expression": text,
+        "reading": _free_reading(language, text),
+        "source": text,
+        "length": len(text),
+        "inflections": [],
+        "definitions": [],
+        "score": 0,
+        "frequencies": [],
+        "pronunciations": [],
+        "characters": [],
+        "free": True,
+        "form": form,
+        "status": words.status_of(language, form),
     }
     with database.session() as conn:
         queries = DictionaryQueries(conn)
@@ -412,8 +462,11 @@ def _japanese_reading(text: str) -> str:
             found.setdefault(expression, reading or expression)
     parts, pos = [], 0
     for start, length, headword in tokens:
-        surface = text[start:start + length]
-        parts += [text[pos:start], _inflected_reading(surface, headword, found.get(headword)) if headword in found else surface]
+        surface = text[start : start + length]
+        parts += [
+            text[pos:start],
+            _inflected_reading(surface, headword, found.get(headword)) if headword in found else surface,
+        ]
         pos = start + length
     reading = "".join([*parts, text[pos:]])
     return "" if HAN_CHARACTER.search(reading) else reading
@@ -421,8 +474,8 @@ def _japanese_reading(text: str) -> str:
 
 def _inflected_reading(surface: str, headword: str, reading: str) -> str:
     """The reading of a conjugated word from its dictionary form's: 食べた from 食べる たべる gives たべた."""
-    stem = os.path.commonprefix([surface, headword])
-    ending = headword[len(stem):]
+    stem = os.path.commonprefix([surface, headword])  # noqa: RUF071 (strings, not paths: character by character is meant)
+    ending = headword[len(stem) :]
     if not stem or HAN_CHARACTER.search(ending) or not reading.endswith(ending):
         return surface
-    return reading[:len(reading) - len(ending)] + surface[len(stem):]
+    return reading[: len(reading) - len(ending)] + surface[len(stem) :]

@@ -67,11 +67,13 @@ class Hub:
 
     async def broadcast(self, payload: dict) -> None:
         # a live line that went on after a pause takes the place of its beginning
-        index = next((i for i, p in enumerate(self.history) if payload.get("live") and p.get("id") == payload["id"]), None)
+        index = next(
+            (i for i, p in enumerate(self.history) if payload.get("live") and p.get("id") == payload["id"]), None
+        )
         if index is None:
             self.history = (self.history + [payload])[-_HISTORY_MAX:]
         else:
-            self.history = [*self.history[:index], payload, *self.history[index + 1:]]
+            self.history = [*self.history[:index], payload, *self.history[index + 1 :]]
         await self._send_all(payload)
 
     # The clip of a capture's line, once cut: kept in the capture's payload too, for the tabs opened later.
@@ -272,11 +274,12 @@ async def handle_audio_info(request: web.Request) -> web.Response:
 
 # A span of a capture's clip as WAV: ?start=&end= in seconds from the clip's start.
 async def handle_audio(request: web.Request) -> web.Response:
-    audio: CaptureAudio | None = (request.app[live.LIVE_KEY].audio if request.match_info["id"].startswith("live-")
-                                  else request.app[AUDIO_KEY])
+    audio: CaptureAudio | None = (
+        request.app[live.LIVE_KEY].audio if request.match_info["id"].startswith("live-") else request.app[AUDIO_KEY]
+    )
     try:
         start, end = float(request.query["start"]), float(request.query["end"])
-    except (KeyError, ValueError):
+    except KeyError, ValueError:
         return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
     if not (math.isfinite(start) and math.isfinite(end)):
         return web.json_response({"error": "start and end are needed, in seconds."}, status=400)
@@ -305,10 +308,11 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
 async def handle_index(request: web.Request) -> web.Response:
     language: Language = request.app[LANGUAGE_KEY]
     html = PAGE_FILE.read_text(encoding="utf-8")
-    html = (html
-            .replace("{{LANG}}", language.profile.ocr_lang_apple)
-            .replace("{{AUTO}}", "true" if request.app[AUTO_KEY] else "false")
-            .replace("{{HOTKEY}}", request.app[HOTKEY_KEY].key if request.app[HOTKEY_KEY] else ""))
+    html = (
+        html.replace("{{LANG}}", language.profile.ocr_lang_apple)
+        .replace("{{AUTO}}", "true" if request.app[AUTO_KEY] else "false")
+        .replace("{{HOTKEY}}", request.app[HOTKEY_KEY].key if request.app[HOTKEY_KEY] else "")
+    )
     return web.Response(text=html, content_type="text/html")
 
 
@@ -343,14 +347,19 @@ def create_app(
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
     app.router.add_get("/ws", handle_ws)
+
     # A line of the live text, in the history like a capture.
     async def add_line(result: CaptureResult, line_id: str) -> None:
         payload = await asyncio.to_thread(build_payload, result, line_id, live_audio is not None)
         await app[HUB_KEY].broadcast({**payload, "live": True})
 
-    app[live.LIVE_KEY] = live.LiveVideo(session, app[EXECUTOR_KEY], audio=live_audio,
-                                        # continuous capture fills the history already
-                                        on_line=None if auto else add_line)
+    app[live.LIVE_KEY] = live.LiveVideo(
+        session,
+        app[EXECUTOR_KEY],
+        audio=live_audio,
+        # continuous capture fills the history already
+        on_line=None if auto else add_line,
+    )
     app.router.add_get("/live", live.handle_live)
     app.router.add_post("/capture", handle_capture)
     app.router.add_post("/freeze", handle_freeze)
@@ -362,7 +371,9 @@ def create_app(
     if auto:
         app.cleanup_ctx.append(_auto_capture_ctx)
     if hotkey is not None:
-        app.cleanup_ctx.append(lambda app: _key_ctx(app, hotkey, lambda app: capture_and_broadcast(app, force=True), "capture"))
+        app.cleanup_ctx.append(
+            lambda app: _key_ctx(app, hotkey, lambda app: capture_and_broadcast(app, force=True), "capture")
+        )
     if freeze_hotkey is not None:
         app.cleanup_ctx.append(lambda app: _key_ctx(app, freeze_hotkey, toggle_freeze, "freeze"))
 
@@ -379,5 +390,6 @@ def run(app: web.Application, port: int = DEFAULT_PORT, open_browser: bool = Tru
         # on_startup runs just before the socket starts listening: give it a moment.
         async def open_page(_app):
             asyncio.get_running_loop().call_later(0.5, webbrowser.open, page_url(port))
+
         app.on_startup.append(open_page)
     web.run_app(app, host=DEFAULT_HOST, port=port, print=None)

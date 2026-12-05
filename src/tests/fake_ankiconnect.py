@@ -59,11 +59,15 @@ class FakeAnki:
                 if params["modelName"] in self.models:
                     raise ValueError("Model name already exists")
                 self.models[params["modelName"]] = list(params["inOrderFields"])
-                self.templates[params["modelName"]] = {"css": params.get("css", ""), "templates": {
-                    t["Name"]: {"Front": t["Front"], "Back": t["Back"]} for t in params["cardTemplates"]}}
+                self.templates[params["modelName"]] = {
+                    "css": params.get("css", ""),
+                    "templates": {t["Name"]: {"Front": t["Front"], "Back": t["Back"]} for t in params["cardTemplates"]},
+                }
                 return {"name": params["modelName"]}
             if action == "modelFieldAdd":
-                self.models[params["modelName"]].insert(params.get("index", len(self.models[params["modelName"]])), params["fieldName"])
+                self.models[params["modelName"]].insert(
+                    params.get("index", len(self.models[params["modelName"]])), params["fieldName"]
+                )
                 return None
             if action == "updateModelTemplates":
                 model = params["model"]
@@ -74,7 +78,9 @@ class FakeAnki:
                     existing[name].update(template)
                 return None
             if action == "updateModelStyling":
-                self.templates.setdefault(params["model"]["name"], {"css": "", "templates": {}})["css"] = params["model"]["css"]
+                self.templates.setdefault(params["model"]["name"], {"css": "", "templates": {}})["css"] = params[
+                    "model"
+                ]["css"]
                 return None
             if action == "storeMediaFile":
                 self.media[params["filename"]] = {k: v for k, v in params.items() if k != "filename"}
@@ -91,12 +97,21 @@ class FakeAnki:
                     raise ValueError("cannot create note because it is empty")
                 allowed = (note.get("options") or {}).get("allowDuplicate")
                 for existing in self.notes.values():
-                    if not allowed and existing["deck"] == note["deckName"] and existing["fields"].get(fields[0]) == first:
+                    if (
+                        not allowed
+                        and existing["deck"] == note["deckName"]
+                        and existing["fields"].get(fields[0]) == first
+                    ):
                         raise ValueError("cannot create note because it is a duplicate")
                 note_id = self._id()
                 card_id = self._id()
-                self.notes[note_id] = {"deck": note["deckName"], "model": note["modelName"],
-                                       "fields": note["fields"], "cards": [card_id], "tags": note.get("tags", [])}
+                self.notes[note_id] = {
+                    "deck": note["deckName"],
+                    "model": note["modelName"],
+                    "fields": note["fields"],
+                    "cards": [card_id],
+                    "tags": note.get("tags", []),
+                }
                 self.cards[card_id] = {"note": note_id, "interval": 0, "queue": 0, "deck": note["deckName"]}
                 return note_id
             if action == "findNotes" and params["query"].startswith("nid:"):
@@ -104,37 +119,69 @@ class FakeAnki:
             if action == "findNotes":
                 match = re.search(r'deck:([^"]+)', params["query"])
                 deck = match.group(1) if match else None
-                return [nid for nid, n in self.notes.items() if deck is None or n["deck"] == deck or n["deck"].startswith(deck + "::")]
+                return [
+                    nid
+                    for nid, n in self.notes.items()
+                    if deck is None or n["deck"] == deck or n["deck"].startswith(deck + "::")
+                ]
             if action == "notesInfo":
                 return [
-                    {"noteId": nid, "modelName": self.notes[nid]["model"], "tags": self.notes[nid]["tags"],
-                     "fields": {k: {"value": v, "order": i} for i, (k, v) in enumerate(self.notes[nid]["fields"].items())},
-                     "cards": self.notes[nid]["cards"]}
-                    for nid in params["notes"] if nid in self.notes
+                    {
+                        "noteId": nid,
+                        "modelName": self.notes[nid]["model"],
+                        "tags": self.notes[nid]["tags"],
+                        "fields": {
+                            k: {"value": v, "order": i} for i, (k, v) in enumerate(self.notes[nid]["fields"].items())
+                        },
+                        "cards": self.notes[nid]["cards"],
+                    }
+                    for nid in params["notes"]
+                    if nid in self.notes
                 ]
             if action == "findCards" and "is:new" in params["query"]:
                 deck = re.search(r'deck:([^"]+)', params["query"]).group(1)
                 own = '-"deck:' in params["query"]  # without its subdecks
-                return [cid for cid, c in self.cards.items()
-                        if c["queue"] == 0 and (c["deck"] == deck or (not own and c["deck"].startswith(deck + "::")))]
+                return [
+                    cid
+                    for cid, c in self.cards.items()
+                    if c["queue"] == 0 and (c["deck"] == deck or (not own and c["deck"].startswith(deck + "::")))
+                ]
             if action == "findCards":
                 ids = {int(x) for x in re.findall(r"\d+", params["query"])}
                 return [cid for cid, c in self.cards.items() if c["note"] in ids]
             if action == "cardsInfo":
-                return [{"cardId": cid, "note": self.cards[cid]["note"], "interval": self.cards[cid]["interval"],
-                         "queue": self.cards[cid]["queue"], "deckName": self.cards[cid]["deck"]}
-                        for cid in params["cards"] if cid in self.cards]
+                return [
+                    {
+                        "cardId": cid,
+                        "note": self.cards[cid]["note"],
+                        "interval": self.cards[cid]["interval"],
+                        "queue": self.cards[cid]["queue"],
+                        "deckName": self.cards[cid]["deck"],
+                    }
+                    for cid in params["cards"]
+                    if cid in self.cards
+                ]
             if action == "cardReviews":  # the reviews of the deck itself, not of its subdecks
                 self.review_reads.append((params["deck"], params["startID"]))
                 rows = [(*row, 1, 10)[:5] for row in self.revlog]
-                return [[rid, card, -1, 3, interval, 5, 2500, 6000, kind] for rid, deck, kind, card, interval in rows
-                        if deck == params["deck"] and rid > params["startID"]]
+                return [
+                    [rid, card, -1, 3, interval, 5, 2500, 6000, kind]
+                    for rid, deck, kind, card, interval in rows
+                    if deck == params["deck"] and rid > params["startID"]
+                ]
             if action == "getDeckConfig":
                 return {"name": "Default", "new": {"perDay": self.new_per_day.get(params["deck"], 20)}}
             if action == "getDeckStats":
                 empty = {"new_count": 0, "learn_count": 0, "review_count": 0}
-                return {str(self.decks[name]): {"deck_id": self.decks[name], "name": name, **empty, **self.deck_stats.get(name, {})}
-                        for name in params["decks"]}
+                return {
+                    str(self.decks[name]): {
+                        "deck_id": self.decks[name],
+                        "name": name,
+                        **empty,
+                        **self.deck_stats.get(name, {}),
+                    }
+                    for name in params["decks"]
+                }
             raise ValueError(f"unsupported action: {action}")
 
 
@@ -167,11 +214,20 @@ def serve(port: int = 0, anki: FakeAnki | None = None):
 if __name__ == "__main__":
     import sys
     import time
+
     server, anki, url = serve(int(sys.argv[1]) if len(sys.argv) > 1 else 8765)
-    anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們", "Zhuyin": "", "Meaning": "we",
-                      "Sentence": "", "Picture": "", "Sentence Audio": ""}, interval=40)
-    anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣", "Zhuyin": "", "Meaning": "weather",
-                      "Sentence": "", "Picture": "", "Sentence Audio": ""}, interval=3)
+    anki.add_existing(
+        "Mining::Chinese",
+        "Chinese (MiningCat test)",
+        {"Hanzi": "我們", "Zhuyin": "", "Meaning": "we", "Sentence": "", "Picture": "", "Sentence Audio": ""},
+        interval=40,
+    )
+    anki.add_existing(
+        "Mining::Chinese",
+        "Chinese (MiningCat test)",
+        {"Hanzi": "天氣", "Zhuyin": "", "Meaning": "weather", "Sentence": "", "Picture": "", "Sentence Audio": ""},
+        interval=3,
+    )
     print(f"Fake AnkiConnect on {url}")
     while True:
         time.sleep(3600)

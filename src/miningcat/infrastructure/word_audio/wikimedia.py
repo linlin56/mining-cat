@@ -1,4 +1,5 @@
 """Recordings of Wiktionary and of Lingua Libre, both hosted on Wikimedia Commons."""
+
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -58,7 +59,9 @@ class WikimediaSource(AudioSource):
     def _file_urls(self, titles: list[str]) -> list[dict]:
         if not titles:
             return []
-        data = self._json(WIKTIONARY_API, {"action": "query", "titles": "|".join(titles[:50]), "prop": "imageinfo", "iiprop": "url"})
+        data = self._json(
+            WIKTIONARY_API, {"action": "query", "titles": "|".join(titles[:50]), "prop": "imageinfo", "iiprop": "url"}
+        )
         by_title = {p.get("title"): p for p in data.get("query", {}).get("pages", {}).values()}
         out = []
         for title in titles:
@@ -72,9 +75,15 @@ class WiktionarySource(WikimediaSource):
     """The recordings shown on the Wiktionary page of a word."""
 
     def find(self, language: str, expression: str, reading: str, words: list[str]) -> list[dict]:
-        data = self._json(WIKTIONARY_API, {"action": "query", "titles": "|".join(words), "prop": "images", "imlimit": 200})
-        titles = [i["title"] for p in data.get("query", {}).get("pages", {}).values() for i in p.get("images", [])
-                  if is_language_file(i["title"], language)]
+        data = self._json(
+            WIKTIONARY_API, {"action": "query", "titles": "|".join(words), "prop": "images", "imlimit": 200}
+        )
+        titles = [
+            i["title"]
+            for p in data.get("query", {}).get("pages", {}).values()
+            for i in p.get("images", [])
+            if is_language_file(i["title"], language)
+        ]
         return self._file_urls(titles[:MAX_SOURCES])
 
 
@@ -85,8 +94,10 @@ class LinguaLibreSource(WikimediaSource):
         titles = []
 
         def search(word: str) -> dict:
-            return self._json(COMMONS_API, {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 20,
-                                            "srsearch": f'intitle:"{word}"'})
+            return self._json(
+                COMMONS_API,
+                {"action": "query", "list": "search", "srnamespace": 6, "srlimit": 20, "srsearch": f'intitle:"{word}"'},
+            )
 
         with ThreadPoolExecutor(max_workers=len(words) or 1) as pool:
             results = list(pool.map(search, words))

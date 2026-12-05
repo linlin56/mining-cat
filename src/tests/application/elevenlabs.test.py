@@ -1,6 +1,6 @@
 import io
-import os
 import json
+import os
 import urllib.error
 
 import numpy as np
@@ -31,8 +31,14 @@ def api(monkeypatch):
 
     def send(request):
         path = request.full_url.removeprefix(elevenlabs_tts.API).split("?")[0]
-        sent.append({"path": path, "url": request.full_url, "key": request.get_header("Xi-api-key"),
-                     "body": json.loads(request.data) if request.data else None})
+        sent.append(
+            {
+                "path": path,
+                "url": request.full_url,
+                "key": request.get_header("Xi-api-key"),
+                "body": json.loads(request.data) if request.data else None,
+            }
+        )
         answer = answers.get(path, b"mp3")
         if isinstance(answer, list):
             answer = answer.pop(0)
@@ -58,6 +64,7 @@ def set_up(api):
 
 # ---------------------------------------------------------------- the API
 
+
 def test_speakable_removes_what_would_be_audio_tags():
     assert elevenlabs_tts.speakable("在[zai4]陽明山[yang2 ming2 shan1]上，\n老鷹[lao3 ying1]") == "在陽明山上， 老鷹"
     assert elevenlabs_tts.speakable("[laughs]") == elevenlabs_tts.speakable("……") == ""
@@ -65,21 +72,32 @@ def test_speakable_removes_what_would_be_audio_tags():
 
 def test_synthesize_sends_the_key_model_and_clean_text(api):
     assert ElevenLabs("sk_x").synthesize_mp3("老鷹[lao3 ying1]盤旋", VIVIAN, "eleven_v4") == b"mp3"
-    assert api.sent == [{"path": f"/v1/text-to-speech/{VIVIAN}", "key": "sk_x",
-                         "url": f"{elevenlabs_tts.API}/v1/text-to-speech/{VIVIAN}?output_format=mp3_44100_128",
-                         "body": {"text": "老鷹盤旋", "model_id": "eleven_v4"}}]
+    assert api.sent == [
+        {
+            "path": f"/v1/text-to-speech/{VIVIAN}",
+            "key": "sk_x",
+            "url": f"{elevenlabs_tts.API}/v1/text-to-speech/{VIVIAN}?output_format=mp3_44100_128",
+            "body": {"text": "老鷹盤旋", "model_id": "eleven_v4"},
+        }
+    ]
     with pytest.raises(ElevenLabsError, match="nothing"):
         ElevenLabs("sk_x").synthesize_mp3("[whispers]", VIVIAN, "eleven_v4")
     with pytest.raises(ElevenLabsError, match="API key"):
         ElevenLabs("")
 
 
-@pytest.mark.parametrize("refusal, message", [
-    (_refusal(401, "quota_exceeded"), "credits are used up"),
-    (_refusal(401, "missing_permissions", "missing the permission models_read"), "missing a permission: .*models_read"),
-    (_refusal(402, "payment_required", "Free users cannot use library voices via the API."), "Free users"),
-    (_refusal(401, "invalid_api_key", "Invalid API key"), "refused the API key"),
-])
+@pytest.mark.parametrize(
+    "refusal, message",
+    [
+        (_refusal(401, "quota_exceeded"), "credits are used up"),
+        (
+            _refusal(401, "missing_permissions", "missing the permission models_read"),
+            "missing a permission: .*models_read",
+        ),
+        (_refusal(402, "payment_required", "Free users cannot use library voices via the API."), "Free users"),
+        (_refusal(401, "invalid_api_key", "Invalid API key"), "refused the API key"),
+    ],
+)
 def test_refusals_are_explained(api, refusal, message):
     api.answers["/v1/models"] = refusal
     with pytest.raises(ElevenLabsError, match=message):
@@ -88,8 +106,11 @@ def test_refusals_are_explained(api, refusal, message):
 
 
 def test_busy_and_timeouts_are_tried_again(api):
-    api.answers["/v1/user/subscription"] = [_refusal(503, "busy"), TimeoutError("read timed out"),
-                                            json.dumps({"character_count": 6497, "character_limit": 39622}).encode()]
+    api.answers["/v1/user/subscription"] = [
+        _refusal(503, "busy"),
+        TimeoutError("read timed out"),
+        json.dumps({"character_count": 6497, "character_limit": 39622}).encode(),
+    ]
     assert ElevenLabs("sk_x").credits() == {"used": 6497, "limit": 39622, "reset": None}
     api.answers["/v1/user/subscription"] = TimeoutError("read timed out")
     with pytest.raises(ElevenLabsError, match="didn't answer"):
@@ -97,11 +118,18 @@ def test_busy_and_timeouts_are_tried_again(api):
 
 
 def test_models_that_read(api):
-    api.answers["/v1/models"] = json.dumps([
-        {"model_id": "eleven_v4", "name": "Eleven v4", "can_do_text_to_speech": True,
-         "model_rates": {"character_cost_multiplier": 1.0}, "languages": [{"language_id": "zh"}]},
-        {"model_id": "eleven_english_sts_v2", "name": "Eleven English v2", "can_do_text_to_speech": False},
-    ]).encode()
+    api.answers["/v1/models"] = json.dumps(
+        [
+            {
+                "model_id": "eleven_v4",
+                "name": "Eleven v4",
+                "can_do_text_to_speech": True,
+                "model_rates": {"character_cost_multiplier": 1.0},
+                "languages": [{"language_id": "zh"}],
+            },
+            {"model_id": "eleven_english_sts_v2", "name": "Eleven English v2", "can_do_text_to_speech": False},
+        ]
+    ).encode()
     assert ElevenLabs("sk_x").models() == [{"id": "eleven_v4", "name": "Eleven v4", "languages": ["zh"]}]
 
 
@@ -118,6 +146,7 @@ def test_chapter_read_sentence_by_sentence(api, monkeypatch, tmp_path):
 
 
 # ---------------------------------------------------------------- the voices offered
+
 
 def test_not_offered_until_set_up(api):
     anki.save_config({"tts_use_edge": True})
@@ -151,11 +180,13 @@ def test_main_voice(set_up):
 
 
 def test_latest_model_by_default(set_up):
-    set_up.answers["/v1/models"] = json.dumps([
-        {"model_id": "eleven_v9_en", "can_do_text_to_speech": True, "languages": [{"language_id": "en"}]},
-        {"model_id": "eleven_v8", "can_do_text_to_speech": True, "languages": [{"language_id": "zh"}]},
-        {"model_id": "eleven_v7", "can_do_text_to_speech": True, "languages": [{"language_id": "zh"}]},
-    ]).encode()
+    set_up.answers["/v1/models"] = json.dumps(
+        [
+            {"model_id": "eleven_v9_en", "can_do_text_to_speech": True, "languages": [{"language_id": "en"}]},
+            {"model_id": "eleven_v8", "can_do_text_to_speech": True, "languages": [{"language_id": "zh"}]},
+            {"model_id": "eleven_v7", "can_do_text_to_speech": True, "languages": [{"language_id": "zh"}]},
+        ]
+    ).encode()
     assert elevenlabs.model("zh") == "eleven_v4"  # the one chosen
     elevenlabs.save_settings({"model": ""}, "zh")
     assert elevenlabs.get_settings()["model"] == elevenlabs.LATEST
@@ -165,7 +196,10 @@ def test_latest_model_by_default(set_up):
     assert [r["path"] for r in set_up.sent].count("/v1/models") == 2  # asked once per language
     sentence_tts.synthesize("zh", "你好", "zh-ElevenLabs")
     assert set_up.sent[-1]["body"]["model_id"] == "eleven_v8"
-    assert elevenlabs.save_settings({"api_key": "sk_new"}, "zh") and elevenlabs.get_settings()["model"] == elevenlabs.LATEST
+    assert (
+        elevenlabs.save_settings({"api_key": "sk_new"}, "zh")
+        and elevenlabs.get_settings()["model"] == elevenlabs.LATEST
+    )
 
 
 def test_cards_read_by_it(set_up):
@@ -180,35 +214,45 @@ def test_cards_read_by_it(set_up):
 
 def test_books_read_by_it(set_up, monkeypatch, tmp_path):
     read = []
-    monkeypatch.setattr(ElevenLabs, "synthesize_chapter",
-                        lambda self, sentences, voice, model, path: read.append((sentences, voice, model)) or [(0, 1, "你好。")])
-    n = speech_synthesis._synthesize_chapter("你好。", "zh-ElevenLabs", Language.MANDARIN_TW, tmp_path / "c.mp3",
-                                             tmp_path / "c.srt", anki.get_config())
+    monkeypatch.setattr(
+        ElevenLabs,
+        "synthesize_chapter",
+        lambda self, sentences, voice, model, path: read.append((sentences, voice, model)) or [(0, 1, "你好。")],
+    )
+    n = speech_synthesis._synthesize_chapter(
+        "你好。", "zh-ElevenLabs", Language.MANDARIN_TW, tmp_path / "c.mp3", tmp_path / "c.srt", anki.get_config()
+    )
     assert n == 1 and read == [(["你好。"], VIVIAN, "eleven_v4")]
     elevenlabs.save_settings({"voice": ""}, "zh")
     with pytest.raises(ConverterError, match="Settings › Voice"):
-        speech_synthesis._synthesize_chapter("你好。", "zh-ElevenLabs", Language.MANDARIN_TW, tmp_path / "c.mp3",
-                                             tmp_path / "c.srt", anki.get_config())
+        speech_synthesis._synthesize_chapter(
+            "你好。", "zh-ElevenLabs", Language.MANDARIN_TW, tmp_path / "c.mp3", tmp_path / "c.srt", anki.get_config()
+        )
 
 
 # ---------------------------------------------------------------- the settings page
+
 
 @pytest.fixture
 def client():
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
+
     app = web_app.create_app(AppState())
     app.testing = True
     return app.test_client()
 
 
 def test_http_settings_never_give_the_key_back(client, api):
-    res = client.post("/api/tts/elevenlabs", json={"language": "zh", "api_key": " sk_secret9876 ", "voice": VIVIAN},
-                      headers=HEADERS).get_json()
+    res = client.post(
+        "/api/tts/elevenlabs", json={"language": "zh", "api_key": " sk_secret9876 ", "voice": VIVIAN}, headers=HEADERS
+    ).get_json()
     assert res["has_key"] and res["key_hint"] == "…9876" and res["voice"] == VIVIAN
     assert res["voice_name"] == ""  # the fake API has no name for it
     page = client.get("/api/tts/elevenlabs?language=zh").get_json()
-    assert "sk_secret9876" not in json.dumps(page) and "sk_secret9876" not in json.dumps(client.get("/api/anki/config").get_json())
+    assert "sk_secret9876" not in json.dumps(page) and "sk_secret9876" not in json.dumps(
+        client.get("/api/anki/config").get_json()
+    )
     assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"
     assert client.get("/api/tts/elevenlabs?language=ja").get_json()["voice"] == ""
     key_id = "547" + "0" * 61  # what ElevenLabs' list of keys shows
@@ -221,7 +265,9 @@ def test_http_account(client, set_up):
     set_up.answers["/v1/models"] = json.dumps([]).encode()
     set_up.answers["/v1/user/subscription"] = json.dumps({"character_count": 1, "character_limit": 10}).encode()
     assert client.get("/api/tts/elevenlabs/account").get_json() == {
-        "models": [], "credits": {"used": 1, "limit": 10, "reset": None}}
+        "models": [],
+        "credits": {"used": 1, "limit": 10, "reset": None},
+    }
     set_up.answers["/v1/models"] = _refusal(401, "missing_permissions", "models_read")
     res = client.get("/api/tts/elevenlabs/account")
     assert res.status_code == 400 and "models_read" in res.get_json()["error"]
@@ -229,13 +275,16 @@ def test_http_account(client, set_up):
 
 # ---------------------------------------------------------------- the key, encrypted
 
+
 def _stored_key() -> str:
     from miningcat.infrastructure.persistence.settings_store import settings
+
     return settings.get("elevenlabs")["api_key"]
 
 
 def test_key_encrypted_in_the_database(api):
     from miningcat.config.paths import paths
+
     elevenlabs.save_settings({"api_key": "sk_secret9876"}, "zh")
     assert _stored_key().startswith("fernet:") and "sk_secret9876" not in _stored_key()
     assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"
@@ -246,6 +295,7 @@ def test_key_encrypted_in_the_database(api):
 
 def test_key_saved_in_clear_is_encrypted(api):
     from miningcat.infrastructure.persistence.settings_store import settings
+
     settings.set("elevenlabs", {"api_key": "sk_old", "model": "eleven_v4"})  # before keys were encrypted
     assert elevenlabs.get_settings()["api_key"] == "sk_old"
     assert _stored_key().startswith("fernet:")
@@ -254,6 +304,7 @@ def test_key_saved_in_clear_is_encrypted(api):
 
 def test_key_file_lost(api):
     from miningcat.config.paths import paths
+
     elevenlabs.save_settings({"api_key": "sk_secret9876", "voice": VIVIAN}, "zh")
     key_file = paths.secret_key.read_bytes()
     paths.secret_key.unlink()

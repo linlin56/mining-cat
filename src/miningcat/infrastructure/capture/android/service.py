@@ -10,6 +10,7 @@ sound on 127.0.0.1 (see backend.py), with mirroring/server.py's API, and:
 
 It stops when its standard input closes: the process that started it ended (see backend.SERVICE, a
 mirroring/client.LocalService)."""
+
 import asyncio
 import sys
 import threading
@@ -69,7 +70,7 @@ class Mirror:
         self._new_frame.clear()
         try:
             await asyncio.wait_for(self._new_frame.wait(), timeout)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
 
     def _on_frame(self) -> None:
@@ -101,15 +102,20 @@ class Mirror:
             self._close()
             device = self.adb.find(serial)
             if device is None:
-                raise CaptureError("The device isn't connected: plug it in with USB, or turn on Wireless debugging on "
-                                   "it (Developer options), on the same Wi-Fi as this computer.")
-            session = self._session_class(self.adb, device.transport.name, sound, on_frame=self._on_frame,
-                                          on_audio=self._on_audio, log=log)
+                raise CaptureError(
+                    "The device isn't connected: plug it in with USB, or turn on Wireless debugging on "
+                    "it (Developer options), on the same Wi-Fi as this computer."
+                )
+            session = self._session_class(
+                self.adb, device.transport.name, sound, on_frame=self._on_frame, on_audio=self._on_audio, log=log
+            )
             session.start()
             session.device_name = device.model
             self.session = session
-            log(f"Mirroring {session.device_name} over {'USB' if device.transport.usb else 'Wi-Fi'}"
-                f"{', its sound on this computer' if session.play_here else ''}")
+            log(
+                f"Mirroring {session.device_name} over {'USB' if device.transport.usb else 'Wi-Fi'}"
+                f"{', its sound on this computer' if session.play_here else ''}"
+            )
             self._retry_s, self._last_error = RETRY_S, None
             return session.device_name
 
@@ -185,7 +191,7 @@ async def serve() -> None:
         while not stopped.is_set():
             try:
                 await asyncio.wait_for(stopped.wait(), RETRY_S)
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 try:
                     await asyncio.to_thread(mirror.keep)
                 except Exception as exc:  # never the service's end: the capture goes on asking for the device

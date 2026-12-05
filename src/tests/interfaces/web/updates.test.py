@@ -7,10 +7,10 @@ pytest.importorskip("flask")
 
 from miningcat.infrastructure.system import updates
 from miningcat.interfaces.web import app as web_app
+from miningcat.interfaces.web import process
 from miningcat.interfaces.web.blueprints import updates as updates_bp
 from miningcat.interfaces.web.blueprints.updates import UpdateJob
 from miningcat.interfaces.web.jobs import AppState, JobBusyError, UpdateStatus
-from miningcat.interfaces.web import process
 from miningcat.interfaces.web.process import ServerEnd
 
 HEADERS = {"X-MiningCat": "1"}
@@ -70,10 +70,18 @@ def wait_for_the_job(state):
 
 
 def test_the_check_is_kept_a_while(client, state, checks):
-    assert client.get("/api/update").get_json() == {"available": True, "current": "aaaaaaa", "target": "bbbbbbb",
-                                                    "commits": 2, "changes": ["fix: x", "feat: y"], "off": "",
-                                                    "error": "", "release": False, "status": "",
-                                                    "server": state.server_id}
+    assert client.get("/api/update").get_json() == {
+        "available": True,
+        "current": "aaaaaaa",
+        "target": "bbbbbbb",
+        "commits": 2,
+        "changes": ["fix: x", "feat: y"],
+        "off": "",
+        "error": "",
+        "release": False,
+        "status": "",
+        "server": state.server_id,
+    }
     client.get("/api/update")
     assert len(checks[0]) == 1
     state.update_checked_at -= updates_bp.CHECK_TTL_S + 1
@@ -81,8 +89,13 @@ def test_the_check_is_kept_a_while(client, state, checks):
     assert len(checks[0]) == 2
 
 
-@pytest.mark.parametrize("failed", [updates.UpdateCheck(error="GitHub can't be reached: offline"),
-                                    updates.UpdateCheck(off="git isn't installed (or not in the PATH).")])
+@pytest.mark.parametrize(
+    "failed",
+    [
+        updates.UpdateCheck(error="GitHub can't be reached: offline"),
+        updates.UpdateCheck(off="git isn't installed (or not in the PATH)."),
+    ],
+)
 def test_a_failed_check_is_made_again_sooner(client, state, checks, failed):
     checks[1].append(failed)
     assert not client.get("/api/update").get_json()["available"]
@@ -94,6 +107,7 @@ def test_a_failed_check_is_made_again_sooner(client, state, checks, failed):
 def server(monkeypatch):
     """app.main without its server: `run(state)` stands for its serve_forever (until it stops); the timers it starts
     are recorded, not started."""
+
     class Presence:
         available = True
 
@@ -120,8 +134,12 @@ def server(monkeypatch):
 
     monkeypatch.setattr(web_app, "DiscordPresence", Presence)
     monkeypatch.setattr(web_app.LanListener, "apply", lambda self, config: None)
-    monkeypatch.setattr(web_app.threading, "Timer",
-                        lambda delay, function: fake.timers.append(function) or SimpleNamespace(start=lambda: None))
+    monkeypatch.setattr(
+        web_app.threading,
+        "Timer",
+        lambda delay, function: fake.timers.append(function) or SimpleNamespace(start=lambda: None),
+    )
+
     def make_server(host, port, app, threaded):
         if fake.port_taken:
             raise OSError(48, "Address already in use")
@@ -195,14 +213,22 @@ def test_a_new_server_has_another_id():
     assert AppState().server_id != AppState().server_id
 
 
-@pytest.mark.parametrize("error", [updates.UpdateError("The code changed since the check: check again."),
-                                   PermissionError("The code changed since the check: check again.")])
+@pytest.mark.parametrize(
+    "error",
+    [
+        updates.UpdateError("The code changed since the check: check again."),
+        PermissionError("The code changed since the check: check again."),
+    ],
+)
 def test_update_failed(client, state, checks, updated, error):
     updated["result"] = error
     client.post("/api/update", json={}, headers=HEADERS)
     wait_for_the_job(state)
-    assert client.get("/api/update").get_json() == {"status": "failed", "server": state.server_id,
-                                                    "error": "The code changed since the check: check again."}
+    assert client.get("/api/update").get_json() == {
+        "status": "failed",
+        "server": state.server_id,
+        "error": "The code changed since the check: check again.",
+    }
     # Told once, then looked for again; it can be tried again
     assert client.get("/api/update").get_json()["status"] == ""
     assert state.stops == []

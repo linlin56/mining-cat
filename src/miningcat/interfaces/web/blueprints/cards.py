@@ -1,4 +1,5 @@
 """Anki: its setup, the card queue, status sync and .apkg export."""
+
 from flask import Blueprint, jsonify, request, send_file
 
 from miningcat.application import anki
@@ -71,7 +72,9 @@ def api_anki_fields():
     model = request.args.get("model", "")
     language = request.args.get("language")
     fields = anki.model_fields(model)
-    return jsonify(fields=fields, guess=anki.guess_field_templates(fields, study_language(language) if language else ""))
+    return jsonify(
+        fields=fields, guess=anki.guess_field_templates(fields, study_language(language) if language else "")
+    )
 
 
 @bp.get("/api/anki/deck-fields")
@@ -121,16 +124,25 @@ def api_settle_deleted_words():
 @bp.post("/api/cards")
 def api_create_card():
     body = json_body()
-    card = anki.create_card(study_language(body.get("language")), body.get("fields") or {}, body.get("media") or {},
-                            str(body.get("tags") or ""), send=body.get("send", True) is not False,
-                            key_reading=str(body.get("key_reading") or ""))
+    card = anki.create_card(
+        study_language(body.get("language")),
+        body.get("fields") or {},
+        body.get("media") or {},
+        str(body.get("tags") or ""),
+        send=body.get("send", True) is not False,
+        key_reading=str(body.get("key_reading") or ""),
+    )
     return jsonify(card=card)
 
 
 @bp.get("/api/cards")
 def api_cards():
     language = request.args.get("language")
-    return jsonify(cards=anki.list_cards(request.args.get("status") or None, language=study_language(language) if language else None))
+    return jsonify(
+        cards=anki.list_cards(
+            request.args.get("status") or None, language=study_language(language) if language else None
+        )
+    )
 
 
 @bp.post("/api/cards/<int:card_id>/send")

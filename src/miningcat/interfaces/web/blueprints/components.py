@@ -1,5 +1,6 @@
 """Settings › Components: the optional parts of MiningCat (infrastructure/system/components.py), installed or removed
 as a job (its log is the settings'), and the OCR engine (infrastructure/ocr/engine.py)."""
+
 from flask import Blueprint, jsonify, request
 
 from miningcat.application import user_preferences
@@ -37,8 +38,11 @@ def api_components():
     return jsonify(
         components=components.status(),
         pytorch=components.pytorch_status(),
-        ocr={"engines": ocr_engine.engines_status(), "preferred": user_preferences.ocr_engine(),
-             "google_vision_key": ocr_engine.GOOGLE_VISION_CREDENTIALS.exists()},
+        ocr={
+            "engines": ocr_engine.engines_status(),
+            "preferred": user_preferences.ocr_engine(),
+            "google_vision_key": ocr_engine.GOOGLE_VISION_CREDENTIALS.exists(),
+        },
     )
 
 

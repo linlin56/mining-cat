@@ -3,12 +3,14 @@ pronunciation", a word of the list is read this way whatever the dictionaries sa
 
 taiwan_readings.toml: sections grouping the words (days of the week, 期 qi2…), one "word" = "reading" per line, the
 reading in numbered pinyin (tone marks or zhuyin work too), shown in pinyin or zhuyin as the user chose."""
+
 import tomllib
 from functools import cache
 from pathlib import Path
 
-from miningcat.domain.text.chinese_script import to_simplified
 from zhuyin_converter import numbered_pinyin
+
+from miningcat.domain.text.chinese_script import to_simplified
 
 READINGS_FILE = Path(__file__).parent / "taiwan_readings.toml"
 

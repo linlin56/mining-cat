@@ -1,0 +1,7 @@
+# The tests (make test, make coverage) and the linter: not in the release.
+pytest>=8.0
+pytest-cov>=4.0
+# The linter (make lint): the CI's version.
+ruff==0.17.6
+# The linters before each commit (.pre-commit-config.yaml), set up by make install.
+pre-commit>=4.0

@@ -1,0 +1,45 @@
+name: Announce
+
+# Posts a release's notes (its section of CHANGELOG.md) to the Discord channel of the webhook in the secret DISCORD_WEBHOOK_URL.
+# Without the secret, nothing is sent.
+on:
+  # A release published by hand, a draft for instance.
+  # The releases the Release workflow publishes itself don't trigger it (GitHub's token triggers no workflow): it calls this one.
+  release:
+    types: [published]
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+  # To announce a version again, from Actions › Announce › Run workflow.
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version to announce (e.g. 0.4.0)"
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  discord:
+    runs-on: ubuntu-latest
+    env:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+      VERSION: ${{ github.event.release.tag_name || inputs.version }}  # v0.4.0 or 0.4.0
+    steps:
+      - uses: actions/checkout@v4
+        if: env.DISCORD_WEBHOOK_URL != ''
+        with:
+          fetch-depth: 0  # the tags: the notes are read in CHANGELOG.md as the release has it
+
+      - name: Post the notes
+        if: env.DISCORD_WEBHOOK_URL != ''
+        continue-on-error: true  # the release is out: Discord failing only warns
+        run: |
+          version="${VERSION#v}"
+          git checkout "v$version" -- CHANGELOG.md
+          python3 .github/scripts/changelog.py section "$version" > release-changelog.md
+          python3 .github/scripts/discord.py "$version" "https://github.com/${{ github.repository }}/releases/tag/v$version" release-changelog.md

@@ -19,8 +19,12 @@ def text_variants(text: str, language: str) -> list[str]:
     elif language == "nan" and _LATIN.search(text):
         # romanized Taigi: the same words in the other romanization, and with tone numbers (dictionaries use either)
         lower = text.lower()
-        variants += [lower, taigi.respell(lower, "tailo"), taigi.respell(lower, "poj"),
-                     taigi.respell(lower, "tailo", numbers=True)]
+        variants += [
+            lower,
+            taigi.respell(lower, "tailo"),
+            taigi.respell(lower, "poj"),
+            taigi.respell(lower, "tailo", numbers=True),
+        ]
     elif language not in CHINESE_LANGUAGES and language != "ko":
         normalized = text.translate(_APOSTROPHES)
         variants += [normalized, normalized.lower()]

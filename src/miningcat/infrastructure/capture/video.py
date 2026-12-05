@@ -1,8 +1,9 @@
 """The images of a capture source as a live video (the Live view of the video game page)."""
+
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Callable
 
 import cv2
 import numpy as np
@@ -18,7 +19,7 @@ _ERROR_BACKOFF_S = 0.5
 class VideoFrame:
     number: int
     pixels: np.ndarray  # BGR or BGRA, as captured: never written to
-    at: float           # time.time() of its capture
+    at: float  # time.time() of its capture
 
     def image(self) -> Image.Image:
         code = cv2.COLOR_BGRA2RGB if self.pixels.shape[2] == 4 else cv2.COLOR_BGR2RGB

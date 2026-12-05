@@ -254,14 +254,14 @@ class Language(Enum):
         return self.name.lower()
 
     @classmethod
-    def from_id(cls, lang_id: str) -> "Language":
+    def from_id(cls, lang_id: str) -> Language:
         for lang in cls:
             if lang.id == lang_id.lower():
                 return lang
         raise ValueError(f"Unknown language id: {lang_id!r}")
 
     @classmethod
-    def from_label(cls, label: str) -> "Language":
+    def from_label(cls, label: str) -> Language:
         for lang in cls:
             if lang.profile.label == label:
                 return lang
@@ -276,12 +276,12 @@ class Language(Enum):
         return [lang.id for lang in cls]
 
     @classmethod
-    def variants_of(cls, key: str) -> list["Language"]:
+    def variants_of(cls, key: str) -> list[Language]:
         """The variants of a study language: Mandarin is Taiwan or China."""
         return [lang for lang in cls if lang.profile.key == key]
 
     @classmethod
-    def for_tag(cls, tag: str | None) -> "Language | None":
+    def for_tag(cls, tag: str | None) -> Language | None:
         """The variant a text tagged `tag` is written in: zh-Hans is Mandarin in simplified characters."""
         tag = (tag or "").lower()
         variants = cls.variants_of(language_key(tag))

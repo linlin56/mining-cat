@@ -14,8 +14,12 @@ _BGRA_BLUE = bytes([255, 0, 0, 255]) * (W * H)
 
 def _window_info(number, owner, name="", layer=0, pid=123, width=800, height=600, onscreen=True):
     return {
-        "kCGWindowNumber": number, "kCGWindowOwnerName": owner, "kCGWindowName": name,
-        "kCGWindowLayer": layer, "kCGWindowOwnerPID": pid, "kCGWindowIsOnscreen": onscreen or None,
+        "kCGWindowNumber": number,
+        "kCGWindowOwnerName": owner,
+        "kCGWindowName": name,
+        "kCGWindowLayer": layer,
+        "kCGWindowOwnerPID": pid,
+        "kCGWindowIsOnscreen": onscreen or None,
         "kCGWindowBounds": {"X": 0, "Y": 0, "Width": width, "Height": height},
     }
 
@@ -37,7 +41,9 @@ def _fake_sck(window_ids, image=object(), error=None):
     sck = MagicMock()
     content = MagicMock()
     content.windows.return_value = [MagicMock(**{"windowID.return_value": wid}) for wid in window_ids]
-    sck.SCShareableContent.getShareableContentWithCompletionHandler_.side_effect = lambda handler: handler(content, None)
+    sck.SCShareableContent.getShareableContentWithCompletionHandler_.side_effect = lambda handler: handler(
+        content, None
+    )
     sck.SCContentFilter.alloc.return_value.initWithDesktopIndependentWindow_.return_value.pointPixelScale.return_value = 2.0
     sck.SCScreenshotManager.captureImageWithFilter_configuration_completionHandler_.side_effect = (
         lambda _filter, _config, handler: handler(image, error)
@@ -77,10 +83,6 @@ def test_init_without_pyobjc_raises_capture_error():
             macos.MacOSCapture()
 
 
-
-
-
-
 # list_windows
 def test_list_windows_keeps_normal_windows_of_other_apps():
     with _macos_modules(_fake_quartz(WINDOWS)):
@@ -90,7 +92,11 @@ def test_list_windows_keeps_normal_windows_of_other_apps():
 
 # A full screen window has its own Space: it isn't on screen while another app is used.
 def test_list_windows_keeps_the_titled_windows_of_other_spaces_after_those_on_screen():
-    windows = [_window_info(20, "Game", "Full screen", onscreen=False), _window_info(21, "Game", "", onscreen=False), *WINDOWS]
+    windows = [
+        _window_info(20, "Game", "Full screen", onscreen=False),
+        _window_info(21, "Game", "", onscreen=False),
+        *WINDOWS,
+    ]
     with _macos_modules(_fake_quartz(windows)):
         assert [w.id for w in macos.MacOSCapture().list_windows()] == [10, 11, 20]
 
@@ -119,11 +125,14 @@ def test_state_and_label_follow_selected_window():
         assert backend.window_label == "SampleApp - Sample Quest"
 
 
-@pytest.mark.parametrize("state, expected_id", [
-    ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),        # same window id
-    ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),       # app restarted: same app + title
-    ({"id": 999, "owner": "Launcher", "title": "Old title"}, 11),     # title changed: same app
-])
+@pytest.mark.parametrize(
+    "state, expected_id",
+    [
+        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # same window id
+        ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # app restarted: same app + title
+        ({"id": 999, "owner": "Launcher", "title": "Old title"}, 11),  # title changed: same app
+    ],
+)
 def test_restore_finds_the_saved_window(state, expected_id):
     with _macos_modules(_fake_quartz(WINDOWS)):
         backend = macos.MacOSCapture()
@@ -148,10 +157,6 @@ def test_grab_frame_without_window_raises():
     with _macos_modules(_fake_quartz(WINDOWS)):
         with pytest.raises(CaptureError, match="No window selected"):
             macos.MacOSCapture().grab_frame()
-
-
-
-
 
 
 def test_grab_frame_with_screencapturekit_uses_retina_size_and_caches_filter():
@@ -212,6 +217,7 @@ def test_raise_sck_error_other_error_uses_its_description():
 
 def test_wait_timeout_raises():
     import queue
+
     with patch.object(macos, "_TIMEOUT_S", 0.01):
         with pytest.raises(CaptureError, match="timeout"):
             macos.MacOSCapture._wait(queue.Queue())

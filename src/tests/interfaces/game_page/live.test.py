@@ -1,5 +1,6 @@
 import asyncio
 import io
+import json
 from unittest.mock import patch
 
 import numpy as np
@@ -45,13 +46,18 @@ class BrokenBackend(FakeBackend):
 
 
 def _run(check, backend=None, text="你好", live_audio=None):
-    session = GameOcrSession(backend or FakeBackend(), GameOcrSettings(screenshot_region=(0.0, 0.0, 0.8, 1.0)),
-                             Language.MANDARIN_TW, engine=FakeEngine(text))
+    session = GameOcrSession(
+        backend or FakeBackend(),
+        GameOcrSettings(screenshot_region=(0.0, 0.0, 0.8, 1.0)),
+        Language.MANDARIN_TW,
+        engine=FakeEngine(text),
+    )
 
     async def main():
         app = server.create_app(session, Language.MANDARIN_TW, port=7011, live_audio=live_audio)
         async with TestClient(TestServer(app)) as client:
             await check(client, session)
+
     asyncio.run(main())
 
 
@@ -61,10 +67,10 @@ def test_images_are_sent_one_per_answer_cropped_and_scaled_and_the_video_stops_w
         numbers = []
         for _ in range(3):
             data = await _next_image(ws)
-            number, at = live.HEADER.unpack(data[:live.HEADER.size])
+            number, at = live.HEADER.unpack(data[: live.HEADER.size])
             numbers.append(number)
             assert at > 0
-            image = Image.open(io.BytesIO(data[live.HEADER.size:]))
+            image = Image.open(io.BytesIO(data[live.HEADER.size :]))
             assert image.size == (1920, 800)  # 2400 x 1000
             assert image.convert("RGB").getpixel((5, 5))[0] > 180
             await ws.send_str("ok")
@@ -77,6 +83,7 @@ def test_images_are_sent_one_per_answer_cropped_and_scaled_and_the_video_stops_w
                 break
             await asyncio.sleep(0.02)
         assert session._video is None
+
     _run(check)
 
 
@@ -96,6 +103,7 @@ def test_the_text_read_is_sent_where_it_is():
                 assert data["blocks"][0]["box"] == [0.1, 0.1, 0.2, 0.1]
                 return
         raise AssertionError("no text sent")
+
     _run(check)
 
 
@@ -115,12 +123,20 @@ def test_the_page_chooses_the_chinese_characters():
             else:
                 await ws.send_str("ok")
         raise AssertionError(seen)
+
     _run(check, text="头发")
 
 
-@pytest.mark.parametrize("message, choice", [
-    ('{"convert": "simplified"}', "simplified"), ('{"convert": ""}', ""), ('{"convert": "x"}', None), ("[1]", None), ("?", None),
-])
+@pytest.mark.parametrize(
+    "message, choice",
+    [
+        ('{"convert": "simplified"}', "simplified"),
+        ('{"convert": ""}', ""),
+        ('{"convert": "x"}', None),
+        ("[1]", None),
+        ("?", None),
+    ],
+)
 def test_chinese_choice(message, choice):
     assert live.chinese_choice(message) == choice
 
@@ -145,13 +161,14 @@ def test_a_video_that_cannot_start_is_told():
     async def check(client, _session):
         ws = await client.ws_connect("/live")
         assert await ws.receive_json(timeout=3) == {"type": "error", "message": "window gone"}
+
     _run(check, BrokenBackend())
 
 
 def test_a_whole_image_is_read_on_demand():
     async def check(client, _session):
         ws = await client.ws_connect("/live")
-        number, _at = live.HEADER.unpack((await _next_image(ws))[:live.HEADER.size])
+        number, _at = live.HEADER.unpack((await _next_image(ws))[: live.HEADER.size])
         await ws.send_str(f'{{"read": {int(number)}}}')
         await ws.send_str("ok")
         for _ in range(100):
@@ -169,7 +186,9 @@ def test_a_whole_image_is_read_on_demand():
     _run(check)
 
 
-@pytest.mark.parametrize("message, number", [('{"read": 3}', 3), ('{"read": true}', None), ('{"read": "3"}', None), ("?", None)])
+@pytest.mark.parametrize(
+    "message, number", [('{"read": 3}', 3), ('{"read": true}', None), ('{"read": "3"}', None), ("?", None)]
+)
 def test_read_request(message, number):
     assert live.image_number(message, "read") == number
 
@@ -193,6 +212,7 @@ def test_the_voice_of_a_live_line():
             if data.get("type") in (None, "idle"):
                 await ws.send_str("ok")
         raise AssertionError("no line")
+
     _run(check, live_audio=CaptureAudio(ring))
 
 
@@ -207,18 +227,20 @@ def test_live_lines_go_in_the_history_in_the_characters_chosen():
                 data = {} if message.type == WSMsgType.BINARY else message.json()
                 if data.get("type") in (None, "idle"):
                     await ws.send_str("ok")
+
         task = asyncio.create_task(watch())
         data = await history.receive_json(timeout=5)
         assert (data["type"], data["text"], data["live"]) == ("capture", "頭髮", True)
         assert data["id"].startswith("live-")
         task.cancel()
+
     _run(check, text="头发")
 
 
 def test_larger_images_in_full_screen():
     frame = VideoFrame(1, np.zeros((1000, 3000, 3), dtype=np.uint8), 0.0)
     data = live.encode_frame(frame, None, live.FULLSCREEN_DIM)
-    assert Image.open(io.BytesIO(data[live.HEADER.size:])).width == 2560
+    assert Image.open(io.BytesIO(data[live.HEADER.size :])).width == 2560
     assert live.boolean('{"fullscreen": true}', "fullscreen") is True
     assert live.boolean('{"fullscreen": 1}', "fullscreen") is None
     assert live.boolean("ok", "fullscreen") is None
@@ -262,7 +284,10 @@ def test_the_freeze_key_goes_to_the_page_and_back_to_the_game():
         await client.post("/freeze")
         assert raised[2:] in ([], [None])
 
-    with patch.object(live.foreground, "foreground", lambda: front[0]), patch.object(live.foreground, "activate", activate):
+    with (
+        patch.object(live.foreground, "foreground", lambda: front[0]),
+        patch.object(live.foreground, "activate", activate),
+    ):
         _run(check)
 
 
@@ -277,9 +302,13 @@ def test_a_line_that_cannot_be_told_does_not_lose_the_next_ones(capsys):
     async def main():
         session = GameOcrSession(FakeBackend(), GameOcrSettings(), Language.MANDARIN_TW, engine=FakeEngine("你好"))
         video = live.LiveVideo(session, on_line=on_line)
-        lines = [LiveLine(str(i), "你好", [0, 0, 1, 1], 0.0, 0.0, block={"text": "你好"}, screenshot=object()) for i in range(2)]
+        lines = [
+            LiveLine(str(i), "你好", [0, 0, 1, 1], 0.0, 0.0, block={"text": "你好"}, screenshot=object())
+            for i in range(2)
+        ]
         video._tell(lines)
         await video._teller
+
     asyncio.run(main())
     assert told == ["0", "1"]
     assert "tab gone" in capsys.readouterr().out
@@ -292,17 +321,18 @@ def test_the_image_kept_is_read_later_and_a_gone_one_is_not_replaced():
         def read(screenshot, region=None):
             seen.append(region)
             return []
+
         session.read_blocks = read
         ws = await client.ws_connect("/live")
-        first = int(live.HEADER.unpack((await _next_image(ws))[:live.HEADER.size])[0])
-        await ws.send_str('{"hold": %d}' % first)
+        first = int(live.HEADER.unpack((await _next_image(ws))[: live.HEADER.size])[0])
+        await ws.send_str(json.dumps({"hold": first}))
         await ws.send_str("ok")
         for _ in range(10):
             await _next_image(ws)
             await ws.send_str("ok")
         answers = {}
         for number in (first, first + 1):
-            await ws.send_str('{"read": %d}' % number)
+            await ws.send_str(json.dumps({"read": number}))
             for _ in range(300):
                 message = await ws.receive(timeout=3)
                 data = {} if message.type == WSMsgType.BINARY else message.json()
@@ -313,4 +343,5 @@ def test_the_image_kept_is_read_later_and_a_gone_one_is_not_replaced():
                     await ws.send_str("ok")
         assert answers[first] is None
         assert "gone" in answers[first + 1]
+
     _run(check)

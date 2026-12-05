@@ -1,11 +1,10 @@
 import shutil
 
 import pytest
+from shared import MOCK_SRT_CN, MOCK_SRT_TW, redirect_path, skip_if_no_srt_cn, skip_if_no_srt_tw
 
 from miningcat.application.converter.steps import script_conversion as chinese_converter
 from miningcat.domain.text.script_conversion import convert_text
-
-from shared import MOCK_SRT_CN, MOCK_SRT_TW, redirect_path, skip_if_no_srt_cn, skip_if_no_srt_tw
 
 # Expected subtitle text lines after each conversion.
 # Characters: 里 = 裡 (s2tw) vs 裏 (s2t).

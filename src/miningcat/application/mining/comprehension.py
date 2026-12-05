@@ -1,6 +1,6 @@
 import json
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from miningcat.application.mining import segmentation
 from miningcat.application.mining.frequency import Ranker
@@ -19,7 +19,7 @@ def profile(language: str, texts: list[str], whole: bool = False) -> dict:
         tokens = segmentation.segment(language, text)
         spans = [(0, len(text))] if whole else sentence_spans(text)
         k = 0
-        for start, end in spans:
+        for _start, end in spans:
             members: list[int] = []
             while k < len(tokens) and tokens[k][0] < end:
                 headword = tokens[k][2]
@@ -81,7 +81,7 @@ def cached(path: Path, language: str, version, texts: Callable[[], list[str]], w
     key = {"language": language, "signature": signature(language), "version": version, "whole": whole}
     try:
         saved = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         saved = None
     if not isinstance(saved, dict) or saved.get("key") != key:
         saved = {"key": key, "profile": profile(language, texts(), whole)}

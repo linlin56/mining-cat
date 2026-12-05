@@ -1,4 +1,5 @@
 """`python -m miningcat android`: the service, the devices adb reaches, the pairing over the Wi-Fi."""
+
 import pytest
 
 from miningcat.infrastructure.capture.android import adb as adb_module
@@ -6,7 +7,6 @@ from miningcat.infrastructure.capture.android import service
 from miningcat.infrastructure.capture.android.adb import Device, Transport
 from miningcat.infrastructure.capture.base import CaptureError
 from miningcat.interfaces.cli.main import main
-
 
 TABLET = Device("a64776ce", "Xiaomi Pad 7 Pro", Transport("a64776ce", "device", "", usb=True))
 

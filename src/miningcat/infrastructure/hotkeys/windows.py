@@ -1,7 +1,7 @@
 import ctypes
 import threading
+from collections.abc import Callable
 from ctypes import wintypes
-from typing import Callable
 
 from miningcat.infrastructure.hotkeys.base import Hotkey, HotkeyError
 
@@ -11,16 +11,20 @@ _WM_SYSKEYDOWN = 0x0104
 _WM_QUIT = 0x0012
 
 # Virtual key codes (winuser.h's VK_F1...VK_F12)
+# fmt: off
 _WINDOWS_VK_CODES = {
     "F1": 0x70, "F2": 0x71, "F3": 0x72, "F4": 0x73, "F5": 0x74, "F6": 0x75,
     "F7": 0x76, "F8": 0x77, "F9": 0x78, "F10": 0x79, "F11": 0x7A, "F12": 0x7B,
 }
+# fmt: on
 
 
 class _KBDLLHOOKSTRUCT(ctypes.Structure):
     _fields_ = [
-        ("vkCode", wintypes.DWORD), ("scanCode", wintypes.DWORD),
-        ("flags", wintypes.DWORD), ("time", wintypes.DWORD),
+        ("vkCode", wintypes.DWORD),
+        ("scanCode", wintypes.DWORD),
+        ("flags", wintypes.DWORD),
+        ("time", wintypes.DWORD),
         ("dwExtraInfo", ctypes.c_void_p),
     ]
 
@@ -98,4 +102,3 @@ class WindowsHotkey(Hotkey):
 
 
 # Linux (GNOME), tested on Ubuntu 26
-

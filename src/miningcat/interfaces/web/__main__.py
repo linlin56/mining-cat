@@ -2,6 +2,7 @@
 user chose it, then runs the server in a child (serve.py). After an update made from the home page, it installs the
 packages that changed between two servers. It loads none of them, so pip can replace them, even on Windows. Once the
 code moved, it starts again (the new launcher, with the new code) instead of running the new server itself."""
+
 import argparse
 import os
 import signal
@@ -10,7 +11,9 @@ import subprocess
 import sys
 
 from miningcat.application import updates, user_preferences
+from miningcat.config.paths import paths
 from miningcat.config.runtime import SRC_DIR
+from miningcat.infrastructure.system import processes
 from miningcat.infrastructure.system import updates as system_updates
 from miningcat.interfaces.web.process import (
     LAUNCHER_MODULE,
@@ -50,8 +53,10 @@ def update_at_launch() -> tuple[bool, bool]:
     outcome = updates.update_now(say_up_to_date=False)
     if outcome.outcome is updates.Outcome.INSTALL_FAILED:
         sys.exit(updates.START_AGAIN)
-    return (outcome.outcome is updates.Outcome.UPDATED,
-            outcome.outcome in (updates.Outcome.UPDATED, updates.Outcome.UP_TO_DATE))
+    return (
+        outcome.outcome is updates.Outcome.UPDATED,
+        outcome.outcome in (updates.Outcome.UPDATED, updates.Outcome.UP_TO_DATE),
+    )
 
 
 def install_pending() -> None:
@@ -98,8 +103,9 @@ def _on_sigterm(signum, frame) -> None:
 def run_server(args: list[str], up_to_date: bool) -> int:
     """Runs the server's process until it stops. Returns its exit code."""
     env = _env(**({UP_TO_DATE_ENV: "1"} if up_to_date else {}))
-    return _wait(subprocess.Popen([sys.executable, "-m", SERVER_MODULE, *args, WATCH_PARENT], env=env,
-                                  stdin=subprocess.PIPE))
+    return _wait(
+        subprocess.Popen([sys.executable, "-m", SERVER_MODULE, *args, WATCH_PARENT], env=env, stdin=subprocess.PIPE)
+    )
 
 
 def relaunch(args: list[str]) -> None:
@@ -111,6 +117,18 @@ def relaunch(args: list[str]) -> None:
         os.execve(sys.executable, command, env)
     # Windows has no exec: the new launcher runs in a child (light: it loads no package), stopping with this one.
     sys.exit(_wait(subprocess.Popen([*command, WATCH_PARENT], env=env, stdin=subprocess.PIPE)))
+
+
+def move_legacy_data() -> None:
+    """Moves the data of the versions before my-data/ there (see ProjectPaths), unless another process of MiningCat runs: one on the old code would go on writing at the old place.
+    Until then, MiningCat uses the folders where they are.
+    When the system can't list its processes, the check of the port (done first by main) is all there is: no other MiningCat's server runs."""
+    if not paths.legacy_folders():
+        return
+    if processes.others_running():
+        print("Another MiningCat runs: your data moves into my-data/ at the next launch, once it's closed.")
+        return
+    paths.move_legacy_folders()
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -128,8 +146,13 @@ def main(argv: list[str] | None = None) -> None:
         watch_parent(lambda: os.kill(os.getpid(), signal.SIGTERM) if _child is None else _child.terminate())
     if not port_free(args.port):
         sys.exit(port_taken(args.port))
-    launch_args = ["--port", str(args.port), *(["--reader"] if args.reader else []),
-                   *(["--player"] if args.player else [])]
+    launch_args = [
+        "--port",
+        str(args.port),
+        *(["--reader"] if args.reader else []),
+        *(["--player"] if args.player else []),
+    ]
+    move_legacy_data()
     install_pending()
     moved, up_to_date = update_at_launch()
     if moved:

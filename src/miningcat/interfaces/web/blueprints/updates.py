@@ -2,6 +2,7 @@
 update (see infrastructure/system/updates.py). The update is a job (none of the converter's, nor an install, runs
 meanwhile); then the server stops, the packages that changed are installed, and another server starts with the new
 code (__main__.py), the home page asking how it goes until it answers."""
+
 import time
 
 from flask import Blueprint, jsonify
@@ -96,7 +97,8 @@ def api_run_update():
             try:
                 state.start_job(UpdateJob(state))
             except JobBusyError:
-                raise UserError("Busy", "Wait for the job of the converter (or the install) to end before updating.",
-                                409)
+                raise UserError(
+                    "Busy", "Wait for the job of the converter (or the install) to end before updating.", 409
+                )
             state.update_status, state.update_error = UpdateStatus.UPDATING, ""
         return jsonify(status=state.update_status, server=state.server_id)

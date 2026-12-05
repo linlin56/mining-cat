@@ -1,4 +1,5 @@
 """The sentence of a card, with the readings of its words in brackets: 你[ni3]<b>好[hao3]</b>."""
+
 import html
 import re
 
@@ -16,7 +17,7 @@ def plain_sentence(sentence_html: str) -> tuple[str, tuple[int, int] | None]:
     length, pos = 0, 0
     bold_start = bold_end = None
     for m in _TAG.finditer(sentence_html):
-        chunk = html.unescape(sentence_html[pos:m.start()])
+        chunk = html.unescape(sentence_html[pos : m.start()])
         parts.append(chunk)
         length += len(chunk)
         pos = m.end()
@@ -65,8 +66,8 @@ def han_readings(text: str, pinyin: str) -> list[tuple[str, str]]:
     parts = []
     for run in runs:
         if _HAN_CHAR.match(run):
-            parts.append((run, " ".join(syllables[:len(run)])))
-            syllables = syllables[len(run):]
+            parts.append((run, " ".join(syllables[: len(run)])))
+            syllables = syllables[len(run) :]
         else:
             parts.append((run, ""))
     return parts
@@ -77,7 +78,7 @@ def bracketed(text: str, tokens: list[dict]) -> str:
     out: list[str] = []
     pos = 0
     for token in tokens:
-        out.append(_escape(text[pos:token["start"]]))
+        out.append(_escape(text[pos : token["start"]]))
         word = _escape(token["text"]) + (f"[{token['pinyin']}]" if token.get("pinyin") else "")
         out.append(f"<b>{word}</b>" if token.get("target") else word)
         pos = token["end"]
@@ -87,4 +88,6 @@ def bracketed(text: str, tokens: list[dict]) -> str:
 
 def word_field(word: str, reading: str) -> str:
     """The card's word with its reading in brackets: 繁體字[fan2 ti3 zi4], AA制 -> AA制[zhi4], A -> A."""
-    return "".join(f"{part}[{pinyin}]" if pinyin else part for part, pinyin in han_readings(word, numbered_pinyin(reading)))
+    return "".join(
+        f"{part}[{pinyin}]" if pinyin else part for part, pinyin in han_readings(word, numbered_pinyin(reading))
+    )

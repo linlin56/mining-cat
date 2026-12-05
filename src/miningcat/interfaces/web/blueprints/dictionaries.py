@@ -1,4 +1,5 @@
 """Dictionaries: lookups, imports and settings, and the frequency lists of each language."""
+
 import tempfile
 from pathlib import Path
 
@@ -46,8 +47,13 @@ def api_lookup():
 def api_frequency_lists():
     language = study_language(request.args.get("language"))
     chosen = [ref["id"] for ref in frequency.references(language)]
-    return jsonify(lists=frequency.lists(language), chosen=chosen, frontier=frequency.frontier(language),
-                   limit_base=frequency.LIMIT_BASE, limit_per_known_word=frequency.LIMIT_PER_KNOWN_WORD)
+    return jsonify(
+        lists=frequency.lists(language),
+        chosen=chosen,
+        frontier=frequency.frontier(language),
+        limit_base=frequency.LIMIT_BASE,
+        limit_per_known_word=frequency.LIMIT_PER_KNOWN_WORD,
+    )
 
 
 @bp.get("/api/frequency/next")
@@ -77,8 +83,7 @@ def api_choose_frequency_list():
 def api_dictionaries():
     listed = dictionaries.list_dictionaries()
     shown = dictionaries.displays([d["id"] for d in listed])
-    return jsonify(dictionaries=[{**d, "display": shown[d["id"]]} for d in listed],
-                   parts=dictionaries.PARTS)
+    return jsonify(dictionaries=[{**d, "display": shown[d["id"]]} for d in listed], parts=dictionaries.PARTS)
 
 
 # What the popup shows of a dictionary's definitions, and what the card creator puts in the card by default.
@@ -109,11 +114,17 @@ def api_import_dictionary():
     if language and info["language"] and not same_family(info["language"], language):
         tmp.unlink(missing_ok=True)
         found = LANGUAGES.get(info["language"], info["language"])
-        raise UserError("Wrong language", f"“{info['title']}” looks like a {found} dictionary, not a {LANGUAGES[language]} "
-                        f"one. To import it, choose {found} on the home page first.")
+        raise UserError(
+            "Wrong language",
+            f"“{info['title']}” looks like a {found} dictionary, not a {LANGUAGES[language]} "
+            f"one. To import it, choose {found} on the home page first.",
+        )
     if not language and not info["language"]:
         tmp.unlink(missing_ok=True)
-        raise UserError("Error", f"Couldn't tell which language “{info['title']}” is for: choose it in the list and import it again.")
+        raise UserError(
+            "Error",
+            f"Couldn't tell which language “{info['title']}” is for: choose it in the list and import it again.",
+        )
     job = dictionaries.start_import(tmp, language, upload.filename)
     return jsonify(job=job, title=info["title"], language=language or info["language"])
 
@@ -129,9 +140,13 @@ def api_import_status(job_id: str):
 @bp.post("/api/dict/<int:dict_id>")
 def api_update_dictionary(dict_id: int):
     body = json_body()
-    return jsonify(dictionaries.update_dictionary(
-        dict_id, enabled=body.get("enabled") if "enabled" in body else None,
-        language=body.get("language") if "language" in body else None))
+    return jsonify(
+        dictionaries.update_dictionary(
+            dict_id,
+            enabled=body.get("enabled") if "enabled" in body else None,
+            language=body.get("language") if "language" in body else None,
+        )
+    )
 
 
 @bp.post("/api/dict/reorder")
@@ -152,5 +167,3 @@ def api_delete_dictionary(dict_id: int):
 @bp.get("/api/dict/<int:dict_id>/media/<path:ref>")
 def api_dictionary_media(dict_id: int, ref: str):
     return send_file(dictionaries.media_path(dict_id, ref), max_age=86400)
-
-

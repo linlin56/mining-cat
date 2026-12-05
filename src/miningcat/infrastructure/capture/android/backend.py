@@ -1,6 +1,7 @@
 """The "Android (via USB or Wi-Fi)" capture source: the screen and sound of a phone or tablet, asked for to the Android
 service (service.py), which this starts if it isn't running yet. The devices are listed with adb, here; the service
 mirrors the one selected, found again by its serial number over USB or the Wi-Fi."""
+
 import time
 import zlib
 
@@ -9,8 +10,10 @@ from miningcat.infrastructure.capture.android.adb import Adb, Device
 from miningcat.infrastructure.capture.base import CaptureBackend, CaptureError, WindowInfo
 from miningcat.infrastructure.capture.mirroring.client import LocalService, RemoteAudioRecorder, RemoteVideoStream
 
-NOT_MIRRORING = ("MiningCat isn't connected to the device: plug it in with USB, or turn on Wireless debugging on it "
-                 "(Developer options), on the same Wi-Fi as this computer.")
+NOT_MIRRORING = (
+    "MiningCat isn't connected to the device: plug it in with USB, or turn on Wireless debugging on it "
+    "(Developer options), on the same Wi-Fi as this computer."
+)
 STOPPED = "The Android service stopped: select the source again."
 # The first image of a new session (scrcpy's server starting on the device, its encoder's first frame).
 FIRST_FRAME_S = 8
@@ -23,8 +26,10 @@ def _check_installed() -> None:
     from miningcat.infrastructure.system import components
 
     if not components.installed(components.ANDROID):
-        raise CaptureError("The Android component isn't installed: install it from Settings › Components "
-                           "(or with `make install-android`).")
+        raise CaptureError(
+            "The Android component isn't installed: install it from Settings › Components "
+            "(or with `make install-android`)."
+        )
 
 
 # The service, kept for this process's lifetime: it stops when this process ends.
@@ -42,6 +47,7 @@ def window_id(serial: str) -> int:
 
 class AndroidCapture(CaptureBackend):
     """Each device adb reaches is a "window": its owner the model, its title how it's reached."""
+
     has_system_picker = False
 
     def __init__(self, adb: Adb | None = None):

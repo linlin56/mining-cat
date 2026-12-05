@@ -5,7 +5,7 @@ from pathlib import Path
 def read_json(path: Path, default):
     try:
         return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return default
 
 

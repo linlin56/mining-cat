@@ -8,13 +8,14 @@ has the focus. {"fullscreen": true or false} asks for larger images or not.
 {"hold": number} keeps an image it was sent: the one it stays on, as the next ones come.
 {"read": number}, for one of the last images or the one kept, reads the whole image: {"type": "read", "number",
 "blocks", "error"}. Asked again meanwhile, only the last one asked is read next."""
+
 import asyncio
 import json
 import struct
 import time
 from collections import deque
+from collections.abc import Awaitable, Callable
 from concurrent.futures import Executor
-from typing import Awaitable, Callable
 
 import cv2
 from aiohttp import WSMsgType, web
@@ -50,7 +51,7 @@ _BOX_TOLERANCE = 0.005
 def encode_frame(frame: VideoFrame, region: Region | None, max_dim: int = MAX_DIM) -> bytes:
     pixels = frame.pixels
     x, y, w, h = region_to_pixels(region or FULL_REGION, pixels.shape[1], pixels.shape[0])
-    pixels = pixels[y:y + h, x:x + w]
+    pixels = pixels[y : y + h, x : x + w]
     scale = max_dim / max(w, h)
     if scale < 1:
         pixels = cv2.resize(pixels, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
@@ -61,8 +62,11 @@ def encode_frame(frame: VideoFrame, region: Region | None, max_dim: int = MAX_DI
 def same_blocks(a: list[dict], b: list[dict]) -> bool:
     """Whether two readings are the same text in the same place."""
     return len(a) == len(b) and all(
-        x["text"] == y["text"] and len(x["lines"]) == len(y["lines"])
-        and all(abs(p - q) <= _BOX_TOLERANCE for p, q in zip(x["box"], y["box"])) for x, y in zip(a, b))
+        x["text"] == y["text"]
+        and len(x["lines"]) == len(y["lines"])
+        and all(abs(p - q) <= _BOX_TOLERANCE for p, q in zip(x["box"], y["box"]))
+        for x, y in zip(a, b)
+    )
 
 
 def text_changed(crop: Image.Image, last_crop: Image.Image, boxes: list[tuple[int, int, int, int]]) -> bool:
@@ -77,8 +81,14 @@ class LiveVideo:
     """The session's video and the text read on it, running while at least one page watches.
     `executor`: the captures' single thread (the OCR engine isn't thread-safe)."""
 
-    def __init__(self, session: GameOcrSession, executor: Executor | None = None, fps: int = FPS,
-                 audio: CaptureAudio | None = None, on_line: Callable[[CaptureResult, str], Awaitable[None]] | None = None):
+    def __init__(
+        self,
+        session: GameOcrSession,
+        executor: Executor | None = None,
+        fps: int = FPS,
+        audio: CaptureAudio | None = None,
+        on_line: Callable[[CaptureResult, str], Awaitable[None]] | None = None,
+    ):
         self._session, self._executor, self._fps = session, executor, fps
         self.audio, self._lines = audio, LiveLines()
         # Called with each line to add to the history, and its id (None: the history isn't filled by the live text).
@@ -86,9 +96,9 @@ class LiveVideo:
         self.target: str | None = None  # the history's Chinese characters: the last ones chosen in a page
         self._told: deque[tuple[LiveLine, list[LiveLine]]] = deque()
         self._teller: asyncio.Task | None = None
-        self.frozen = False          # the image is, in the pages (the freeze key)
-        self._browser = None         # the pages' window, the last time one had the focus
-        self._game = None            # what had it when the freeze key was pressed
+        self.frozen = False  # the image is, in the pages (the freeze key)
+        self._browser = None  # the pages' window, the last time one had the focus
+        self._game = None  # what had it when the freeze key was pressed
         self._reader: asyncio.Task | None = None
         self.blocks: list[dict] = []
         self.version = 0  # of `blocks`
@@ -129,9 +139,19 @@ class LiveVideo:
         while self._told:
             longest, group = self._told.popleft()
             try:
-                blocks = await asyncio.to_thread(self._session.convert_blocks, [line.block for line in group], self.target)
-                await self._on_line(CaptureResult(text="\n".join(block["text"] for block in blocks), ms=0,
-                                                  screenshot=longest.screenshot, at=longest.at, appeared=True), longest.id)
+                blocks = await asyncio.to_thread(
+                    self._session.convert_blocks, [line.block for line in group], self.target
+                )
+                await self._on_line(
+                    CaptureResult(
+                        text="\n".join(block["text"] for block in blocks),
+                        ms=0,
+                        screenshot=longest.screenshot,
+                        at=longest.at,
+                        appeared=True,
+                    ),
+                    longest.id,
+                )
             except Exception as exc:  # the next ones are told anyway
                 print(f"[live history] failed: {exc}", flush=True)
 
@@ -157,7 +177,8 @@ class LiveVideo:
         """The text of a whole image, out of the text area too."""
         screenshot, _crop = await asyncio.to_thread(self._session.crop, frame)
         return await asyncio.get_running_loop().run_in_executor(
-            self._executor, self._session.read_blocks, screenshot, FULL_REGION)
+            self._executor, self._session.read_blocks, screenshot, FULL_REGION
+        )
 
     @property
     def session(self) -> GameOcrSession:
@@ -206,8 +227,11 @@ class LiveVideo:
                     continue
                 number = frame.number
                 screenshot, crop = await asyncio.to_thread(self._session.crop, frame)
-                if (last_crop is not None and time.monotonic() - read_at < _READ_AGAIN_S
-                        and not await asyncio.to_thread(text_changed, crop, last_crop, boxes)):
+                if (
+                    last_crop is not None
+                    and time.monotonic() - read_at < _READ_AGAIN_S
+                    and not await asyncio.to_thread(text_changed, crop, last_crop, boxes)
+                ):
                     # a change too small to be read now still is in a moment, even if no other image comes
                     number -= 1
                     await asyncio.sleep(_READ_PAUSE_S)
@@ -243,7 +267,7 @@ async def handle_live(request: web.Request) -> web.StreamResponse:
         return ws
     try:
         await _send_video(ws, stream, live)
-    except (ConnectionResetError, asyncio.TimeoutError):
+    except TimeoutError, ConnectionResetError:
         pass
     finally:
         await asyncio.shield(live.leave())
@@ -254,7 +278,7 @@ def chinese_choice(message: str) -> str | None:
     """The characters a page asks for ("": as read), None when the message isn't about them."""
     try:
         choice = json.loads(message).get("convert")
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return choice if choice in ("", "traditional", "simplified") else None
 
@@ -263,7 +287,7 @@ def boolean(message: str, key: str) -> bool | None:
     """A choice told by a page, None when the message isn't about it."""
     try:
         choice = json.loads(message).get(key)
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return choice if isinstance(choice, bool) else None
 
@@ -272,7 +296,7 @@ def image_number(message: str, key: str) -> int | None:
     """The number of the image a page wants read ("read") or kept ("hold")."""
     try:
         number = json.loads(message).get(key)
-    except (ValueError, AttributeError):
+    except ValueError, AttributeError:
         return None
     return number if isinstance(number, int) and not isinstance(number, bool) else None
 
@@ -301,7 +325,9 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             await ws.send_json({"type": "freeze", "on": frozen})
         if live.version != text:
             text = live.version
-            await ws.send_json({"type": "text", "blocks": await asyncio.to_thread(live.session.convert_blocks, live.blocks, target)})
+            await ws.send_json(
+                {"type": "text", "blocks": await asyncio.to_thread(live.session.convert_blocks, live.blocks, target)}
+            )
         if reading is not None and reading[1].done():
             (asked, task), reading = reading, None
             blocks, error = [], None
@@ -347,5 +373,6 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             if asked is not None:
                 asked_next = next((f for f in (*sent, held) if f is not None and f.number == asked), None)
                 if asked_next is None:
-                    await ws.send_json({"type": "read", "number": asked, "blocks": [],
-                                        "error": "This image is gone: try again."})
+                    await ws.send_json(
+                        {"type": "read", "number": asked, "blocks": [], "error": "This image is gone: try again."}
+                    )

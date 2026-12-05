@@ -1,6 +1,7 @@
 """Secrets kept in the database (the user's API keys), encrypted with Fernet (AES, from the cryptography package) and
 a key of their own: user/secret.key, made the first time, readable by the user only. The database alone (a backup,
 library/ shared or copied) doesn't give them. It isn't a safe: whoever can read both files can read the secrets."""
+
 import os
 
 from miningcat.config.paths import paths
@@ -14,6 +15,7 @@ class SecretError(RuntimeError):
 
 def _fernet(create: bool):
     from cryptography.fernet import Fernet
+
     path = paths.secret_key
     if not path.exists():
         if not create:
@@ -41,10 +43,11 @@ def decrypt(value: str) -> str:
     if not is_encrypted(value):
         return value
     from cryptography.fernet import InvalidToken
+
     fernet = _fernet(create=False)
     if fernet is None:
         raise SecretError(f"{paths.secret_key} is missing: the saved key can't be read.")
     try:
-        return fernet.decrypt(value[len(PREFIX):].encode()).decode()
+        return fernet.decrypt(value[len(PREFIX) :].encode()).decode()
     except (InvalidToken, ValueError) as exc:
         raise SecretError(f"The saved key can't be read with {paths.secret_key}.") from exc

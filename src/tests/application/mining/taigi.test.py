@@ -54,7 +54,14 @@ def test_card_fields():
     assert fields["tailo"] == "tsia̍h-pn̄g" and fields["poj"] == "chia̍h-pn̄g"
     assert fields["word_readings"] == "食飯[tsia̍h-pn̄g]"
     assert fields["sentence_readings"].startswith("<b>")
-    kept = {"word": "x", "reading": "", "tailo": "kept", "poj": "kept", "word_readings": "kept", "sentence_readings": "kept"}
+    kept = {
+        "word": "x",
+        "reading": "",
+        "tailo": "kept",
+        "poj": "kept",
+        "word_readings": "kept",
+        "sentence_readings": "kept",
+    }
     assert derived_fields("nan", kept) == {}
     assert derived_fields("fr", {"word": "chat"}) == {}
 
@@ -112,7 +119,7 @@ def test_colouring_romanized_and_hanji_text(nan_dict):
     result = segmentation.colour("nan", text)
     assert [w["headword"] for w in result["words"]] == ["我", "欲", "食飯"]
     assert {w["headword"]: w["status"] for w in result["words"]}["食飯"] == "known"
-    assert [text[s:s + n] for s, n, _ in result["tokens"]] == ["Góa", "beh", "chia̍h-pn̄g", "我", "欲", "食飯", "xyz"]
+    assert [text[s : s + n] for s, n, _ in result["tokens"]] == ["Góa", "beh", "chia̍h-pn̄g", "我", "欲", "食飯", "xyz"]
 
 
 @pytest.fixture
@@ -120,6 +127,7 @@ def client():
     pytest.importorskip("flask")
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
+
     app = web_app.create_app(AppState())
     app.testing = True
     return app.test_client()
@@ -128,14 +136,22 @@ def client():
 def test_convert_api(client):
     res = client.post("/api/taigi/convert", json={"text": "chia̍h-pn̄g", "target": "tailo"}, headers=HEADERS)
     assert res.get_json() == {"text": "tsia̍h-pn̄g"}
-    res = client.post("/api/taigi/convert", json={"text": "tsia̍h-pn̄g", "target": "tailo", "numbers": True}, headers=HEADERS)
+    res = client.post(
+        "/api/taigi/convert", json={"text": "tsia̍h-pn̄g", "target": "tailo", "numbers": True}, headers=HEADERS
+    )
     assert res.get_json() == {"text": "tsiah8-png7"}
     assert client.post("/api/taigi/convert", json={"text": "x", "target": "nope"}, headers=HEADERS).status_code == 400
-    assert client.post("/api/taigi/convert", json={"text": "a" * 200_001, "target": "poj"}, headers=HEADERS).status_code == 400
+    assert (
+        client.post("/api/taigi/convert", json={"text": "a" * 200_001, "target": "poj"}, headers=HEADERS).status_code
+        == 400
+    )
 
 
 def test_reading_setting_api(client):
-    assert client.post("/api/mining/reading", json={"language": "nan", "system": "poj"}, headers=HEADERS).status_code == 200
+    assert (
+        client.post("/api/mining/reading", json={"language": "nan", "system": "poj"}, headers=HEADERS).status_code
+        == 200
+    )
     assert client.get("/api/mining/languages").get_json()["readings"]["nan"] == "poj"
 
 

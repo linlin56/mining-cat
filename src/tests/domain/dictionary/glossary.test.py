@@ -8,7 +8,9 @@ def test_plain_gloss_is_kept():
 
 
 def test_numbered_senses_and_translated_examples():
-    item = split_senses("1。only if\n2。only when \n例: 这家公司要破产了，除非业务好转。\nThe firm will go under. ", "除非")
+    item = split_senses(
+        "1。only if\n2。only when \n例: 这家公司要破产了，除非业务好转。\nThe firm will go under. ", "除非"
+    )
     assert [s["text"] for s in item["senses"]] == ["only if", "only when"]
     assert item["examples"] == [{"text": "这家公司要破产了，除非业务好转。", "translation": "The firm will go under."}]
 
@@ -16,7 +18,12 @@ def test_numbered_senses_and_translated_examples():
 def test_header_parts_of_speech_inline_examples_and_sub_senses():
     item = split_senses("【好】 [11] 1.連詞。容易。[例]這事～辦│～看。\n2.▲〈書〉嘆詞：\n(1)表示稱賞。[例]～！", "好")
     first, second = item["senses"]
-    assert first == {"text": "容易。", "tags": ["連詞"], "examples": [{"text": "這事好辦"}, {"text": "好看"}], "subs": []}
+    assert first == {
+        "text": "容易。",
+        "tags": ["連詞"],
+        "examples": [{"text": "這事好辦"}, {"text": "好看"}],
+        "subs": [],
+    }
     assert second["tags"] == ["Taiwan", "書", "嘆詞"]
     assert second["subs"][0]["examples"] == [{"text": "好！"}]
 
@@ -40,8 +47,15 @@ def test_senses_already_given_are_dropped():
 
 
 def test_structured_content_headword_line_is_removed():
-    content = [{"tag": "div", "content": [{"tag": "div", "content": ["【", [{"tag": "span", "content": "除非"}], "】"]},
-                                          {"tag": "ul", "content": [{"tag": "li", "content": "unless"}]}]}]
+    content = [
+        {
+            "tag": "div",
+            "content": [
+                {"tag": "div", "content": ["【", [{"tag": "span", "content": "除非"}], "】"]},
+                {"tag": "ul", "content": [{"tag": "li", "content": "unless"}]},
+            ],
+        }
+    ]
     [item] = structure([{"type": "structured-content", "content": content}], "除非")
     assert item["content"][0]["content"] == [{"tag": "ul", "content": [{"tag": "li", "content": "unless"}]}]
 
@@ -53,36 +67,86 @@ def ruby(text, reading):
 # words.hk: the headword with its reading, then the senses, each with its box of examples (例句 header, then examples:
 # the Cantonese sentence with its jyutping, then its English translation)
 def test_words_hk_examples_go_to_the_examples():
-    example = {"tag": "li", "data": {"wordshk": "example"}, "content": [
-        {"tag": "ul", "content": {"tag": "li", "lang": "yue", "content": [[ruby("你", "nei5"), ruby("好", "hou2"), ruby("。", "")]]}},
-        {"tag": "ul", "content": {"tag": "li", "lang": "en", "content": ["Hi."]}}]}
-    phrase = {"tag": "li", "data": {"wordshk": "example"}, "content": {"tag": "ul", "content": {"tag": "li", "lang": "yue", "content": "你好嗎"}}}
-    sense = {"tag": "li", "data": {"wordshk": "sense"}, "content": [
-        {"tag": "div", "data": {"wordshk": "explanation"}, "content": "打招呼"},
-        {"tag": "div", "data": {"wordshk": "examples"}, "content": [
-            {"tag": "li", "data": {"wordshk": "example-type-header"}, "content": "例句"}, example, phrase]}]}
-    content = [{"tag": "div", "data": {"wordshk": "headword"}, "content": ["【", ruby("你好", "nei5 hou2"), "】"]},
-               {"tag": "ul", "content": [sense]}]
+    example = {
+        "tag": "li",
+        "data": {"wordshk": "example"},
+        "content": [
+            {
+                "tag": "ul",
+                "content": {
+                    "tag": "li",
+                    "lang": "yue",
+                    "content": [[ruby("你", "nei5"), ruby("好", "hou2"), ruby("。", "")]],
+                },
+            },
+            {"tag": "ul", "content": {"tag": "li", "lang": "en", "content": ["Hi."]}},
+        ],
+    }
+    phrase = {
+        "tag": "li",
+        "data": {"wordshk": "example"},
+        "content": {"tag": "ul", "content": {"tag": "li", "lang": "yue", "content": "你好嗎"}},
+    }
+    sense = {
+        "tag": "li",
+        "data": {"wordshk": "sense"},
+        "content": [
+            {"tag": "div", "data": {"wordshk": "explanation"}, "content": "打招呼"},
+            {
+                "tag": "div",
+                "data": {"wordshk": "examples"},
+                "content": [
+                    {"tag": "li", "data": {"wordshk": "example-type-header"}, "content": "例句"},
+                    example,
+                    phrase,
+                ],
+            },
+        ],
+    }
+    content = [
+        {"tag": "div", "data": {"wordshk": "headword"}, "content": ["【", ruby("你好", "nei5 hou2"), "】"]},
+        {"tag": "ul", "content": [sense]},
+    ]
     item, examples = structure([{"type": "structured-content", "content": content}], "你好")
     assert item["content"] == [{"tag": "ul", "content": [{**sense, "content": [sense["content"][0]]}]}]
-    assert examples == {"type": "senses", "senses": [], "examples": [{"text": "你好。", "translation": "Hi."}, {"text": "你好嗎"}]}
+    assert examples == {
+        "type": "senses",
+        "senses": [],
+        "examples": [{"text": "你好。", "translation": "Hi."}, {"text": "你好嗎"}],
+    }
 
 
 def test_example_sentences_of_jitendex_and_kaikki():
-    example = {"tag": "div", "data": {"content": "example-sentence"}, "content": [
-        {"tag": "div", "data": {"content": "example-sentence-a"}, "content": [ruby("猫", "ねこ"), "がいる。"]},
-        {"tag": "div", "data": {"content": "example-sentence-b"}, "content": "There's a cat."}]}
+    example = {
+        "tag": "div",
+        "data": {"content": "example-sentence"},
+        "content": [
+            {"tag": "div", "data": {"content": "example-sentence-a"}, "content": [ruby("猫", "ねこ"), "がいる。"]},
+            {"tag": "div", "data": {"content": "example-sentence-b"}, "content": "There's a cat."},
+        ],
+    }
     item, examples = structure([{"type": "structured-content", "content": ["cat", example]}], "猫")
     assert item["content"] == ["cat"]
     assert examples["examples"] == [{"text": "猫がいる。", "translation": "There's a cat."}]
-    assert structure([{"type": "structured-content", "content": ["cat"]}], "猫") == [{"type": "structured-content", "content": ["cat"]}]
+    assert structure([{"type": "structured-content", "content": ["cat"]}], "猫") == [
+        {"type": "structured-content", "content": ["cat"]}
+    ]
 
 
 # words.hk: a Cantonese explanation and its English translation in each sense, and the link to the entry
 def test_parts_in_different_languages_and_the_source_are_split():
-    sense = {"tag": "li", "content": [{"tag": "ul", "content": {"tag": "li", "lang": "yue", "content": "打招呼"}},
-                                      {"tag": "ul", "content": {"tag": "li", "lang": "en", "content": "hello"}}]}
-    link = {"tag": "div", "data": {"wordshk": "attribution"}, "content": {"tag": "a", "href": "https://words.hk/", "content": "粵典"}}
+    sense = {
+        "tag": "li",
+        "content": [
+            {"tag": "ul", "content": {"tag": "li", "lang": "yue", "content": "打招呼"}},
+            {"tag": "ul", "content": {"tag": "li", "lang": "en", "content": "hello"}},
+        ],
+    }
+    link = {
+        "tag": "div",
+        "data": {"wordshk": "attribution"},
+        "content": {"tag": "a", "href": "https://words.hk/", "content": "粵典"},
+    }
     content = [{"tag": "div", "lang": "yue", "content": [{"tag": "ul", "content": [sense, " "]}, link]}]
     cantonese, english, source = structure([{"type": "structured-content", "content": content}], "你好")
     assert cantonese["lang"] == "yue" and plain_text(cantonese["content"]).strip() == "打招呼"
@@ -93,19 +157,30 @@ def test_parts_in_different_languages_and_the_source_are_split():
 def test_a_language_over_a_whole_entry_isnt_trusted():
     # CC-CEDICT: a "zh" over the whole entry, its English definitions included
     content = {"tag": "div", "lang": "zh", "content": [{"tag": "span", "lang": "zh-Hant", "content": "你好"}, "hello"]}
-    assert structure([{"type": "structured-content", "content": content}], "您好") == [{"type": "structured-content", "content": content}]
+    assert structure([{"type": "structured-content", "content": content}], "您好") == [
+        {"type": "structured-content", "content": content}
+    ]
 
 
 def test_an_item_that_is_only_notes_leaves_no_empty_definition():
     etymology = {"tag": "div", "data": {"content": "details-entry-Etymology"}, "content": "From Latin."}
     assert structure([{"type": "structured-content", "content": etymology}], "a") == [
-        {"type": "structured-content", "content": [etymology], "role": "notes"}]
+        {"type": "structured-content", "content": [etymology], "role": "notes"}
+    ]
 
 
 def test_wrappers_emptied_of_their_notes_are_dropped():
     # kaikki: the preamble holds the grammar; without it, the list of senses is the whole definition
-    preamble = {"tag": "div", "content": [{"tag": "div", "data": {"content": "preamble"}, "content": [
-        {"tag": "details", "data": {"content": "details-entry-Grammar"}, "content": "chat m"}]}]}
+    preamble = {
+        "tag": "div",
+        "content": [
+            {
+                "tag": "div",
+                "data": {"content": "preamble"},
+                "content": [{"tag": "details", "data": {"content": "details-entry-Grammar"}, "content": "chat m"}],
+            }
+        ],
+    }
     senses = {"tag": "ol", "content": [{"tag": "li", "content": "cat"}]}
     definition, notes = structure([{"type": "structured-content", "content": [preamble, senses]}], "chat")
     assert definition["content"] == [senses] and notes["role"] == "notes"
@@ -113,7 +188,11 @@ def test_wrappers_emptied_of_their_notes_are_dropped():
 
 def test_images_and_line_breaks_stay_with_their_language():
     image = {"tag": "img", "path": "cat.png"}
-    content = [{"tag": "div", "lang": "yue", "content": ["貓", image]}, {"tag": "br"}, {"tag": "div", "lang": "en", "content": "cat"}]
+    content = [
+        {"tag": "div", "lang": "yue", "content": ["貓", image]},
+        {"tag": "br"},
+        {"tag": "div", "lang": "en", "content": "cat"},
+    ]
     cantonese, english = structure([{"type": "structured-content", "content": content}], "貓")
     assert cantonese["content"] == [{"tag": "div", "lang": "yue", "content": ["貓", image]}, {"tag": "br"}]
     assert english["content"] == [{"tag": "div", "lang": "en", "content": "cat"}]
@@ -121,8 +200,16 @@ def test_images_and_line_breaks_stay_with_their_language():
 
 def test_a_sense_naming_another_spelling_goes_and_leaves_nothing_to_show():
     # the Japanese Wiktionary's 食べる: "the kanji spelling of たべる", and its link
-    pointer = {"tag": "ol", "data": {"content": "glosses"}, "content": [{"tag": "li", "content": [{"tag": "div", "content": ["たべるの漢字表記。"]}]}]}
-    link = {"tag": "div", "data": {"content": "backlink"}, "content": [{"tag": "a", "href": "https://ja.wiktionary.org/", "content": "Wiktionary"}]}
+    pointer = {
+        "tag": "ol",
+        "data": {"content": "glosses"},
+        "content": [{"tag": "li", "content": [{"tag": "div", "content": ["たべるの漢字表記。"]}]}],
+    }
+    link = {
+        "tag": "div",
+        "data": {"content": "backlink"},
+        "content": [{"tag": "a", "href": "https://ja.wiktionary.org/", "content": "Wiktionary"}],
+    }
     glossary = structure([{"type": "structured-content", "content": [pointer, link]}], "食べる")
     assert [item.get("role") for item in glossary] == ["source"]
     assert not has_content(glossary)

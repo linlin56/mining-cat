@@ -3,6 +3,7 @@ phone stays connected while the areas are picked and the capture is started and 
 for the screen and the sound on 127.0.0.1 (see backend.py), with the API of mirroring/server.py.
 
 It stops when its standard input closes: the process that started it ended (see backend.ensure_service())."""
+
 import asyncio
 import sys
 import threading
@@ -42,8 +43,14 @@ async def serve() -> None:
     def on_volume(gain: float) -> None:
         player.gain = gain
 
-    receiver = Receiver(Identity.load(paths.airplay_identity), NAME, on_audio=on_audio, on_volume=on_volume, log=log,
-                        ports=StreamPorts.after(RECEIVER_PORT))
+    receiver = Receiver(
+        Identity.load(paths.airplay_identity),
+        NAME,
+        on_audio=on_audio,
+        on_volume=on_volume,
+        log=log,
+        ports=StreamPorts.after(RECEIVER_PORT),
+    )
     try:
         port = await receiver.start(RECEIVER_PORT)
     except OSError:

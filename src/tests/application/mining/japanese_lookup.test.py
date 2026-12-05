@@ -16,8 +16,15 @@ def term(expression, reading, glossary, tags=""):
 
 
 def senses(*texts):
-    return [{"type": "structured-content", "content": [{"tag": "ol", "content": [{"tag": "li", "content": t} for t in texts]},
-                                                       {"tag": "div", "data": {"content": "backlink"}, "content": "Wiktionary"}]}]
+    return [
+        {
+            "type": "structured-content",
+            "content": [
+                {"tag": "ol", "content": [{"tag": "li", "content": t} for t in texts]},
+                {"tag": "div", "data": {"content": "backlink"}, "content": "Wiktionary"},
+            ],
+        }
+    ]
 
 
 def found(text):
@@ -62,6 +69,13 @@ def test_a_single_character_isnt_looked_up_by_its_reading(tmp_path):
 
 def test_an_entry_linking_to_a_word_not_shown_stays(tmp_path):
     # no Italian deinflection: the link of the inflected form is the way to its lemma
-    make_dictionary(tmp_path / "it.zip", "Wiktionary", [term("parlo", "", [["parlare", ["first-person singular present"]]], "non-lemma")], "it")
+    make_dictionary(
+        tmp_path / "it.zip",
+        "Wiktionary",
+        [term("parlo", "", [["parlare", ["first-person singular present"]]], "non-lemma")],
+        "it",
+    )
     entries = lookup.lookup("it", "parlo")["entries"]
-    assert [(e["expression"], e["definitions"][0]["glossary"]) for e in entries] == [("parlo", [["parlare", ["first-person singular present"]]])]
+    assert [(e["expression"], e["definitions"][0]["glossary"]) for e in entries] == [
+        ("parlo", [["parlare", ["first-person singular present"]]])
+    ]

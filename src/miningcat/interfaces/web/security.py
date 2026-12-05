@@ -1,5 +1,6 @@
 """What every request goes through: the server only answers to this computer, and other websites open in the browser
 can't drive its API. The e-reader's door (lan.py) only opens the e-reader's routes, with its token."""
+
 from urllib.parse import urlparse
 
 from flask import jsonify, redirect, request
@@ -37,7 +38,11 @@ def guard():
         return jsonify(error="MiningCat only answers on localhost."), 403
     if request.method not in ("GET", "HEAD", "OPTIONS") and request.headers.get(CSRF_HEADER) != "1":
         return jsonify(error="Missing MiningCat header."), 403
-    if request.method == "GET" and request.path.startswith(LANGUAGE_PAGES) and "/api/" not in request.path:
-        if study_language.current() is None:
-            return redirect(f"/?next={request.path}")
+    if (
+        request.method == "GET"
+        and request.path.startswith(LANGUAGE_PAGES)
+        and "/api/" not in request.path
+        and study_language.current() is None
+    ):
+        return redirect(f"/?next={request.path}")
     return None

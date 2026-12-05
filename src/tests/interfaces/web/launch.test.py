@@ -1,5 +1,6 @@
 """The web GUI's launcher (__main__.py): the update at launch, the server's process, and the launcher started again
 with the new code after an update."""
+
 import os
 import signal
 import socket
@@ -45,10 +46,15 @@ def test_no_update_at_launch_by_default(outcome):
     assert web_main.update_at_launch() == (False, False) and outcome.made == []
 
 
-@pytest.mark.parametrize("result, expected", [
-    (app_updates.Outcome.UPDATED, (True, True)), (app_updates.Outcome.UP_TO_DATE, (False, True)),
-    (app_updates.Outcome.OFF, (False, False)), (app_updates.Outcome.FAILED, (False, False)),  # the page looks again
-])
+@pytest.mark.parametrize(
+    "result, expected",
+    [
+        (app_updates.Outcome.UPDATED, (True, True)),
+        (app_updates.Outcome.UP_TO_DATE, (False, True)),
+        (app_updates.Outcome.OFF, (False, False)),
+        (app_updates.Outcome.FAILED, (False, False)),  # the page looks again
+    ],
+)
 def test_update_at_launch(outcome, result, expected):
     user_preferences.save_preferences({"updates": "launch"})
     outcome.outcome = app_updates.UpdateOutcome(result, AVAILABLE)
@@ -86,11 +92,15 @@ def launch(monkeypatch, outcome):
     """main() with fake servers: each run returns the next of `codes`; the installs return `installs`."""
     fake = SimpleNamespace(codes=[], runs=[], installs=[], installed=[], port_free=True)
     monkeypatch.setattr(web_main, "port_free", lambda port: fake.port_free)
-    monkeypatch.setattr(web_main, "run_server", lambda args, up_to_date: fake.runs.append((args, up_to_date))
-                        or fake.codes.pop(0))
+    monkeypatch.setattr(
+        web_main, "run_server", lambda args, up_to_date: fake.runs.append((args, up_to_date)) or fake.codes.pop(0)
+    )
     monkeypatch.setattr(updates, "head", lambda: "a" * 40)
-    monkeypatch.setattr(updates, "install_packages",
-                        lambda old: fake.installed.append(old) or (fake.installs.pop(0) if fake.installs else 0))
+    monkeypatch.setattr(
+        updates,
+        "install_packages",
+        lambda old: fake.installed.append(old) or (fake.installs.pop(0) if fake.installs else 0),
+    )
 
     def relaunch(args):
         raise Relaunched(args)
@@ -178,8 +188,7 @@ def test_run_server(monkeypatch):
     monkeypatch.setenv(UP_TO_DATE_ENV, "1")
     assert web_main.run_server(["--port", "8080"], up_to_date=False) == 0
     command, env = child.started
-    assert command == [web_main.sys.executable, "-m", "miningcat.interfaces.web.serve", "--port", "8080",
-                       WATCH_PARENT]
+    assert command == [web_main.sys.executable, "-m", "miningcat.interfaces.web.serve", "--port", "8080", WATCH_PARENT]
     assert UP_TO_DATE_ENV not in env and str(web_main.SRC_DIR) in env["PYTHONPATH"]
     child = Child(0)
     monkeypatch.setattr(web_main.subprocess, "Popen", child)
@@ -247,8 +256,9 @@ def test_the_server_process(monkeypatch):
     monkeypatch.setattr(serve, "run_server", lambda **kwargs: calls.append(kwargs) or ServerEnd.RESTART)
     monkeypatch.delenv(UP_TO_DATE_ENV, raising=False)
     assert serve.main(["--port", "8080", "--page", "player/", "--no-browser", WATCH_PARENT]) == 3
-    assert calls == [{"port": 8080, "open_browser": False, "page": "player/", "update_check": None,
-                      "with_parent": True}]
+    assert calls == [
+        {"port": 8080, "open_browser": False, "page": "player/", "update_check": None, "with_parent": True}
+    ]
     monkeypatch.setenv(UP_TO_DATE_ENV, "1")
     serve.main(["--port", "8080"])
     assert not calls[1]["update_check"].available and not calls[1]["with_parent"]

@@ -1,5 +1,6 @@
 """Files picked in the browser: a browser can't give a file's path, so they're uploaded to sources/.staging/, then the
 pipeline copies them where it needs them. The page refers to files by their path under the project's root."""
+
 import shutil
 from pathlib import Path
 
@@ -36,7 +37,7 @@ def resolve_ref(ref: str, base: Path | None = None, must_exist: bool = True) -> 
     base = base or paths.sources
     if not isinstance(ref, str) or not ref:
         raise InvalidPathError("Missing file path.")
-    path = (paths.root / ref).resolve()
+    path = paths.from_ref(ref).resolve()
     if not path.is_relative_to(base.resolve()):
         raise InvalidPathError(f"Path outside of {base.name}/: {ref}")
     if must_exist and not path.is_file():

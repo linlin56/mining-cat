@@ -4,22 +4,24 @@
 const $ = (id) => document.getElementById(id);
 
 const MODE_HELP = {
-  "Standard": "Audio files + book: one MP4 per chapter, with subtitles aligned on the book's text.",
-  "Generate subtitles": "Audio files only: subtitles are transcribed by Whisper or Qwen3-ASR (less accurate than with the book).",
+  Standard: "Audio files + book: one MP4 per chapter, with subtitles aligned on the book's text.",
+  "Generate subtitles":
+    "Audio files only: subtitles are transcribed by Whisper or Qwen3-ASR (less accurate than with the book).",
   "Generate audio": "Book only: audio is generated with a text-to-speech voice, with matching subtitles.",
 };
 
 const S = {
   opts: null,
-  lang: null,                 // language options object from /api/options
+  lang: null, // language options object from /api/options
   source: "Audiobook / Ebook",
   precision: "Base (default)",
-  audio: [],                  // [{path, name}]
-  ebook: [],                  // [{path, name}]
-  chapters: [],               // [{index, title}]
+  audio: [], // [{path, name}]
+  ebook: [], // [{path, name}]
+  chapters: [], // [{index, title}]
   selected: new Set(),
   chaptersLoading: false,
   uploads: 0,
+  // biome-ignore format: the fields grouped by line, kept as written
   video: {
     mode: "From web", website: "Instagram", url: "",
     file: null, tracks: [], track: null,
@@ -28,21 +30,29 @@ const S = {
     second: false, secondFrom: "main",
   },
   running: false,
-  jobKind: null,              // kind of the running job ("audiobook", "video" or "game")
+  jobKind: null, // kind of the running job ("audiobook", "video" or "game")
   lastVideoSrt: null,
-  replayUntil: 0,             // events up to this id are a replay (page reload): no dialogs
+  replayUntil: 0, // events up to this id are a replay (page reload): no dialogs
 };
 
 // ---------------------------------------------------------------- API
 
 class ApiError extends Error {
-  constructor(title, message) { super(message); this.title = title; }
+  constructor(title, message) {
+    super(message);
+    this.title = title;
+  }
 }
 
 async function api(path, body) {
-  const init = body === undefined
-    ? {}
-    : { method: "POST", headers: { "Content-Type": "application/json", "X-MiningCat": "1" }, body: JSON.stringify(body) };
+  const init =
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+          body: JSON.stringify(body),
+        };
   let res;
   try {
     res = await fetch(path, init);
@@ -69,7 +79,11 @@ function upload(kind, fileList, statusEl) {
     };
     xhr.onload = () => {
       let data = {};
-      try { data = JSON.parse(xhr.responseText); } catch { /* keep {} */ }
+      try {
+        data = JSON.parse(xhr.responseText);
+      } catch {
+        /* keep {} */
+      }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
       else reject(new ApiError(data.title || "Upload failed", data.error || `Upload failed (${xhr.status})`));
     };
@@ -93,44 +107,65 @@ function showDialog(title, message, buttons) {
 const chooseDialog = (title, message, buttons) => MiningCatUI.dialog(title, message, buttons);
 
 const alertBox = (title, message) => showDialog(title, message);
-const askYesNo = (title, message) => showDialog(title, message, [
-  { label: "No", value: false },
-  { label: "Yes", value: true, primary: true },
-]);
+const askYesNo = (title, message) =>
+  showDialog(title, message, [
+    { label: "No", value: false },
+    { label: "Yes", value: true, primary: true },
+  ]);
 const showError = (err) => alertBox(err.title || "Error", err.message || String(err));
 
 async function offerOpenFolder(title, message, which) {
   if (await askYesNo(title, `${message}\n\nOpen the output folder?`)) {
-    try { await api("/api/open-folder", { which }); } catch (err) { showError(err); }
+    try {
+      await api("/api/open-folder", { which });
+    } catch (err) {
+      showError(err);
+    }
   }
 }
 
 // A converted book can be read in the reader, with each sentence's audio at hand.
 async function offerReader() {
-  const choice = await chooseDialog("Done",
+  const choice = await chooseDialog(
+    "Done",
     "Processing complete!\n\nRead the book in MiningCat's reader, with its audio? Click a word to hear its sentence, and get the sentence's audio on your cards.",
-    [{ label: "Close", value: "" }, { label: "Open output folder", value: "folder" }, { label: "Read with audio", value: "reader", primary: true }]);
+    [
+      { label: "Close", value: "" },
+      { label: "Open output folder", value: "folder" },
+      { label: "Read with audio", value: "reader", primary: true },
+    ],
+  );
   try {
     if (choice === "folder") await api("/api/open-folder", { which: "final" });
     if (choice === "reader") {
       const { id } = await api("/api/reader/from-output", { ebook: S.ebook.map((f) => f.path) });
       location.href = `/reader/${id}`;
     }
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // A converted video can be watched in the player, with its subtitles to mine from.
 async function offerPlayer() {
-  const choice = await chooseDialog("Done",
+  const choice = await chooseDialog(
+    "Done",
     "Video processing complete!\n\nWatch it in MiningCat's player? Click a word in the subtitles to look it up, and make cards with the screenshot and the line's audio.",
-    [{ label: "Close", value: "" }, { label: "Open output folder", value: "folder" }, { label: "Watch in the player", value: "player", primary: true }]);
+    [
+      { label: "Close", value: "" },
+      { label: "Open output folder", value: "folder" },
+      { label: "Watch in the player", value: "player", primary: true },
+    ],
+  );
   try {
     if (choice === "folder") await api("/api/open-folder", { which: "final" });
     if (choice === "player") {
       const { id } = await api("/api/player/from-output", { language: $("language").value });
       location.href = `/player/${id}`;
     }
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // ---------------------------------------------------------------- helpers
@@ -170,7 +205,9 @@ async function offerInstall() {
   if (!install) return;
   try {
     await api("/api/install-engines", { engines: S.lang.needs_install });
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // What each install brings (see engine_install.py).
@@ -179,13 +216,17 @@ const INSTALL_ENGINES = {
   taigi: "transcribed with Qwen3-ASR, and read and aligned with Meta's MMS, which aren't installed yet",
 };
 
-const askInstall = () => showDialog("Install the speech engines?",
-  `${S.lang.label} is ${INSTALL_ENGINES[S.lang.needs_install]}. ` +
-  "The install is large (several GB with the models, a few minutes) and runs on your computer.\n\n" +
-  `Install them now? You can also run \`make install-${S.lang.needs_install}\`.`, [
-    { label: "Not now", value: false },
-    { label: "Install", value: true, primary: true },
-  ]);
+const askInstall = () =>
+  showDialog(
+    "Install the speech engines?",
+    `${S.lang.label} is ${INSTALL_ENGINES[S.lang.needs_install]}. ` +
+      "The install is large (several GB with the models, a few minutes) and runs on your computer.\n\n" +
+      `Install them now? You can also run \`make install-${S.lang.needs_install}\`.`,
+    [
+      { label: "Not now", value: false },
+      { label: "Install", value: true, primary: true },
+    ],
+  );
 
 // Qwen3-ASR's models only transcribe: they aren't offered to align a book (the Standard mode)
 function fillPrecision() {
@@ -229,23 +270,25 @@ function renderMode() {
 
 function renderAudio() {
   const list = $("audio-list");
-  list.replaceChildren(...S.audio.map((f) => {
-    const item = document.createElement("div");
-    item.className = "list-group-item d-flex align-items-center gap-2 py-1";
-    const name = document.createElement("span");
-    name.className = "text-truncate flex-grow-1";
-    name.textContent = f.name;
-    name.title = f.name;
-    const rm = document.createElement("button");
-    rm.type = "button";
-    rm.className = "btn btn-sm btn-link link-secondary";
-    rm.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-    rm.title = `Remove ${f.name}`;
-    rm.setAttribute("aria-label", `Remove ${f.name}`);
-    rm.addEventListener("click", () => removeAudio(f));
-    item.append(name, rm);
-    return item;
-  }));
+  list.replaceChildren(
+    ...S.audio.map((f) => {
+      const item = document.createElement("div");
+      item.className = "list-group-item d-flex align-items-center gap-2 py-1";
+      const name = document.createElement("span");
+      name.className = "text-truncate flex-grow-1";
+      name.textContent = f.name;
+      name.title = f.name;
+      const rm = document.createElement("button");
+      rm.type = "button";
+      rm.className = "btn btn-sm btn-link link-secondary";
+      rm.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+      rm.title = `Remove ${f.name}`;
+      rm.setAttribute("aria-label", `Remove ${f.name}`);
+      rm.addEventListener("click", () => removeAudio(f));
+      item.append(name, rm);
+      return item;
+    }),
+  );
   list.hidden = S.audio.length === 0;
   $("audio-empty").hidden = S.audio.length > 0;
 }
@@ -257,21 +300,30 @@ async function addAudio(fileList) {
     for (const f of files) if (!S.audio.some((a) => a.path === f.path)) S.audio.push(f);
     renderAudio();
     if (rejected.length) alertBox("Unsupported files", `These files were skipped:\n${rejected.join("\n")}`);
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 async function removeAudio(file) {
   S.audio = S.audio.filter((f) => f !== file);
   renderAudio();
-  try { await api("/api/discard", { path: file.path }); } catch { /* the list is what matters */ }
+  try {
+    await api("/api/discard", { path: file.path });
+  } catch {
+    /* the list is what matters */
+  }
 }
 
 // ---------------------------------------------------------------- ebook & chapters
 
 function renderEbook() {
   const label = $("ebook-label");
-  label.textContent = !S.ebook.length ? "No file selected"
-    : S.ebook.length === 1 ? S.ebook[0].name : `${S.ebook.length} TXT files selected`;
+  label.textContent = !S.ebook.length
+    ? "No file selected"
+    : S.ebook.length === 1
+      ? S.ebook[0].name
+      : `${S.ebook.length} TXT files selected`;
   setSelected(label, S.ebook.length > 0);
   label.title = S.ebook.map((f) => f.name).join("\n");
 
@@ -282,27 +334,29 @@ function renderEbook() {
     item.textContent = "Loading chapters…";
     list.replaceChildren(item);
   } else {
-    list.replaceChildren(...S.chapters.map((ch) => {
-      const lab = document.createElement("label");
-      lab.className = "list-group-item d-flex align-items-center gap-2 py-1";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.className = "form-check-input flex-shrink-0 m-0";
-      box.checked = S.selected.has(ch.index);
-      box.addEventListener("change", () => {
-        box.checked ? S.selected.add(ch.index) : S.selected.delete(ch.index);
-        renderChapterCount();
-      });
-      const num = document.createElement("span");
-      num.className = "text-body-secondary font-monospace small flex-shrink-0";
-      num.textContent = `Ch.${String(ch.index + 1).padStart(3, "0")}`;
-      const title = document.createElement("span");
-      title.className = "text-truncate";
-      title.textContent = ch.title;
-      title.title = ch.title;
-      lab.append(box, num, title);
-      return lab;
-    }));
+    list.replaceChildren(
+      ...S.chapters.map((ch) => {
+        const lab = document.createElement("label");
+        lab.className = "list-group-item d-flex align-items-center gap-2 py-1";
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.className = "form-check-input flex-shrink-0 m-0";
+        box.checked = S.selected.has(ch.index);
+        box.addEventListener("change", () => {
+          box.checked ? S.selected.add(ch.index) : S.selected.delete(ch.index);
+          renderChapterCount();
+        });
+        const num = document.createElement("span");
+        num.className = "text-body-secondary font-monospace small flex-shrink-0";
+        num.textContent = `Ch.${String(ch.index + 1).padStart(3, "0")}`;
+        const title = document.createElement("span");
+        title.className = "text-truncate";
+        title.textContent = ch.title;
+        title.title = ch.title;
+        lab.append(box, num, title);
+        return lab;
+      }),
+    );
   }
   list.hidden = !S.chaptersLoading && !S.chapters.length;
   renderChapterCount();
@@ -349,7 +403,9 @@ async function selectEbook(fileList) {
     S.ebook = files;
     for (const old of previous) api("/api/discard", { path: old.path }).catch(() => {});
     await loadChapters();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // ---------------------------------------------------------------- video
@@ -399,10 +455,22 @@ function renderSecondSubtitles() {
   box.checked = v.second;
   const hint = $("second-subs-hint");
   hint.hidden = !v.second && !box.disabled;
-  if (!target) hint.replaceChildren("Choose the language sentences are translated to in ", Object.assign(document.createElement("a"), { href: "/settings/#translation", textContent: "Settings › Translation" }), " to generate second subtitles.");
+  if (!target)
+    hint.replaceChildren(
+      "Choose the language sentences are translated to in ",
+      Object.assign(document.createElement("a"), {
+        href: "/settings/#translation",
+        textContent: "Settings › Translation",
+      }),
+      " to generate second subtitles.",
+    );
   else if (!S.lang.translatable) hint.textContent = `${S.lang.label} subtitles can't be translated to ${target.name}.`;
-  else hint.replaceChildren(`Second subtitles will be generated in ${target.name} with ${target.model} (`,
-    Object.assign(document.createElement("a"), { href: "/settings/#translation", textContent: "change" }), ")");
+  else
+    hint.replaceChildren(
+      `Second subtitles will be generated in ${target.name} with ${target.model} (`,
+      Object.assign(document.createElement("a"), { href: "/settings/#translation", textContent: "change" }),
+      ")",
+    );
 
   const tracks = v.mode === "Local file" ? v.subtitles : [];
   const values = [...tracks.map((t) => String(t.index)), "main"];
@@ -445,7 +513,9 @@ async function selectVideo(fileList) {
       sel.value = String(tracks[0].index);
     }
     renderVideo();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // ---------------------------------------------------------------- OCR region picker
@@ -456,7 +526,10 @@ const ocr = { frames: [], index: 0, region: null, drag: null, token: 0, onOk: nu
 function drawOcrRect(region) {
   const [x, y, w, h] = region;
   Object.assign($("ocr-rect").style, {
-    left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%`,
+    left: `${x * 100}%`,
+    top: `${y * 100}%`,
+    width: `${w * 100}%`,
+    height: `${h * 100}%`,
   });
 }
 
@@ -505,7 +578,10 @@ function openOcrDialog() {
     loading: local ? "Loading preview frames…" : "Downloading the video for preview, please wait…",
     region: S.video.region || S.opts.ocr.default_region,
     load: () => api("/api/ocr/preview", local ? { path: S.video.file.path } : { url: S.video.url }),
-    onOk: (region) => { S.video.region = region; renderVideo(); },
+    onOk: (region) => {
+      S.video.region = region;
+      renderVideo();
+    },
   });
 }
 
@@ -522,9 +598,14 @@ function ocrPoint(e) {
 function ocrDragRegion(e) {
   const end = ocrPoint(e);
   const s = ocr.drag;
-  const left = Math.min(s.x, end.x), right = Math.max(s.x, end.x);
-  const top = Math.min(s.y, end.y), bottom = Math.max(s.y, end.y);
-  return { px: [right - left, bottom - top], region: [left / s.w, top / s.h, (right - left) / s.w, (bottom - top) / s.h] };
+  const left = Math.min(s.x, end.x),
+    right = Math.max(s.x, end.x);
+  const top = Math.min(s.y, end.y),
+    bottom = Math.max(s.y, end.y);
+  return {
+    px: [right - left, bottom - top],
+    region: [left / s.w, top / s.h, (right - left) / s.w, (bottom - top) / s.h],
+  };
 }
 
 function setupOcrDialog() {
@@ -548,7 +629,10 @@ function setupOcrDialog() {
     drawOcrRect(ocr.region);
   };
   stage.addEventListener("pointerup", endDrag);
-  stage.addEventListener("pointercancel", () => { ocr.drag = null; drawOcrRect(ocr.region); });
+  stage.addEventListener("pointercancel", () => {
+    ocr.drag = null;
+    drawOcrRect(ocr.region);
+  });
 
   $("ocr-prev").addEventListener("click", () => {
     ocr.index = (ocr.index - 1 + ocr.frames.length) % ocr.frames.length;
@@ -558,15 +642,23 @@ function setupOcrDialog() {
     ocr.index = (ocr.index + 1) % ocr.frames.length;
     showOcrFrame();
   });
-  $("ocr-bottom").addEventListener("click", () => { ocr.region = S.opts.ocr.default_region; drawOcrRect(ocr.region); });
-  $("ocr-full").addEventListener("click", () => { ocr.region = [0, 0, 1, 1]; drawOcrRect(ocr.region); });
+  $("ocr-bottom").addEventListener("click", () => {
+    ocr.region = S.opts.ocr.default_region;
+    drawOcrRect(ocr.region);
+  });
+  $("ocr-full").addEventListener("click", () => {
+    ocr.region = [0, 0, 1, 1];
+    drawOcrRect(ocr.region);
+  });
   $("ocr-ok").addEventListener("click", () => {
     const { onOk, region, frames } = ocr;
     MiningCatUI.hideModal($("ocr-dialog"));
     if (frames.length && onOk) onOk(region);
   });
   // closed (OK, Cancel, Esc): frames still loading are dropped
-  $("ocr-dialog").addEventListener("hide.bs.modal", () => { ocr.token++; });
+  $("ocr-dialog").addEventListener("hide.bs.modal", () => {
+    ocr.token++;
+  });
 }
 
 // ---------------------------------------------------------------- video game / screen share
@@ -589,20 +681,41 @@ const G = { info: null, busy: false, windows: [], source: null };
 
 // What the panel's picker selects, by source kind.
 const SOURCE_KINDS = {
-  window: { button: "Select window…", icon: "bi-window", none: "No window selected", title: "Select the game window",
-    hint: "Pick the window to capture (it must be open, and not minimized):" },
-  webcam: { button: "Select camera…", icon: "bi-camera-video", none: "No camera selected", title: "Select the camera",
-    hint: "Pick the webcam or capture card to capture (it must be plugged in):" },
-  airplay: { button: "Select device…", icon: "bi-phone", none: "No device selected", title: "Select the phone or tablet",
-    hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:" },
-  android: { button: "Select device…", icon: "bi-android2", none: "No device selected", title: "Select the Android phone or tablet",
-    hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:" },
+  window: {
+    button: "Select window…",
+    icon: "bi-window",
+    none: "No window selected",
+    title: "Select the game window",
+    hint: "Pick the window to capture (it must be open, and not minimized):",
+  },
+  webcam: {
+    button: "Select camera…",
+    icon: "bi-camera-video",
+    none: "No camera selected",
+    title: "Select the camera",
+    hint: "Pick the webcam or capture card to capture (it must be plugged in):",
+  },
+  airplay: {
+    button: "Select device…",
+    icon: "bi-phone",
+    none: "No device selected",
+    title: "Select the phone or tablet",
+    hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:",
+  },
+  android: {
+    button: "Select device…",
+    icon: "bi-android2",
+    none: "No device selected",
+    title: "Select the Android phone or tablet",
+    hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:",
+  },
 };
 
 // The "Record the sound" checkbox, by source kind: a camera's sound comes from the audio input chosen with it.
 function audioLabel(kind, settings, selected) {
   const why = " (the lines' voice on the cards)";
-  if (kind === SOURCE_KINDS.airplay || kind === SOURCE_KINDS.android) return `Record the sound of the phone or tablet${why}`;
+  if (kind === SOURCE_KINDS.airplay || kind === SOURCE_KINDS.android)
+    return `Record the sound of the phone or tablet${why}`;
   if (kind !== SOURCE_KINDS.webcam) return `Record the sound of the window${why}`;
   if (selected && settings.audio_input) return `Record the sound of “${settings.audio_input}”${why}`;
   return "Record the sound: no sound input chosen with the camera (Select camera… to pick one)";
@@ -639,7 +752,11 @@ function renderGame() {
   const selected = s.has_window && s.source === G.source;
   const none = kind.none;
   setLabel($("game-window-label"), selected ? s.window_label || none : none, selected);
-  setLabel($("game-screenshot-label"), selected && s.screenshot_region ? "Selected" : (selected ? "Whole capture" : "Not selected"), selected && !!s.screenshot_region);
+  setLabel(
+    $("game-screenshot-label"),
+    selected && s.screenshot_region ? "Selected" : selected ? "Whole capture" : "Not selected",
+    selected && !!s.screenshot_region,
+  );
   setLabel($("game-text-label"), selected && s.text_region ? "Selected" : "Not selected", selected && !!s.text_region);
   const idle = info.supported && !G.busy;
   source.disabled = !idle;
@@ -668,7 +785,7 @@ function renderGame() {
   const running = S.running && S.jobKind === "game";
   const start = $("game-start");
   start.textContent = running ? "Stop" : "Start";
-  start.disabled = running ? false : (S.running || G.busy || !(info.supported && selected && s.is_ready));
+  start.disabled = running ? false : S.running || G.busy || !(info.supported && selected && s.is_ready);
   $("game-page").disabled = !running;
 }
 
@@ -684,7 +801,9 @@ function renderProfiles() {
   $("game-profile-rename").hidden = $("game-profile-delete").hidden = !known;
   $("game-profile-rename").disabled = G.busy;
   $("game-profile-delete").disabled = locked;
-  $("game-profile-hint").textContent = known ? "Follows the changes made below." : "Keeps what's below (and the language), for each game.";
+  $("game-profile-hint").textContent = known
+    ? "Follows the changes made below."
+    : "Keeps what's below (and the language), for each game.";
 }
 
 async function profileRequest(path, body) {
@@ -704,15 +823,22 @@ async function selectProfile(id) {
   }
   if (!id) return;
   const s = G.info.settings;
-  G.source = null;  // the profile's
+  G.source = null; // the profile's
   renderGame();
   if (s.language) showProfileLanguage(s);
-  try { await phoneReady(); } catch (err) { showError(err); }
+  try {
+    await phoneReady();
+  } catch (err) {
+    showError(err);
+  }
 }
 
 function showProfileLanguage(s) {
   if (!S.opts.languages.some((l) => l.id === s.language)) {
-    MiningCatUI.toast("This profile's language isn't a variant of the one you study: change it on the home page.", "warning");
+    MiningCatUI.toast(
+      "This profile's language isn't a variant of the one you study: change it on the home page.",
+      "warning",
+    );
     return;
   }
   if ($("language").value !== s.language) {
@@ -724,7 +850,8 @@ function showProfileLanguage(s) {
 
 // Asks for a profile's name: `submit(name)` makes or renames it, its error is shown in the dialog.
 function askProfileName(title, name, submit) {
-  const box = $("profile-dialog"), input = $("profile-name");
+  const box = $("profile-dialog"),
+    input = $("profile-name");
   $("profile-title").textContent = title;
   $("profile-error").textContent = "";
   input.value = name;
@@ -733,7 +860,9 @@ function askProfileName(title, name, submit) {
     try {
       await submit(input.value);
       MiningCatUI.hideModal(box);
-    } catch (err) { $("profile-error").textContent = err.message; }
+    } catch (err) {
+      $("profile-error").textContent = err.message;
+    }
   };
   box.addEventListener("shown.bs.modal", () => input.select(), { once: true });
   MiningCatUI.showModal(box);
@@ -749,17 +878,27 @@ function newProfile() {
 
 function renameProfile() {
   const id = G.info.settings.profile;
-  askProfileName("Rename the profile", profileName(), (name) => profileRequest("/api/game/profiles/rename", { id, name }));
+  askProfileName("Rename the profile", profileName(), (name) =>
+    profileRequest("/api/game/profiles/rename", { id, name }),
+  );
 }
 
 async function deleteProfile() {
   const id = G.info.settings.profile;
-  const value = await chooseDialog("Delete the profile?", `“${profileName()}” is deleted. What it captures stays selected.`, [
-    { label: "Cancel", value: "" },
-    { label: "Delete", value: "delete", primary: true },
-  ]);
+  const value = await chooseDialog(
+    "Delete the profile?",
+    `“${profileName()}” is deleted. What it captures stays selected.`,
+    [
+      { label: "Cancel", value: "" },
+      { label: "Delete", value: "delete", primary: true },
+    ],
+  );
   if (value !== "delete") return;
-  try { await profileRequest("/api/game/profiles/delete", { id }); } catch (err) { showError(err); }
+  try {
+    await profileRequest("/api/game/profiles/delete", { id });
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // Another window is picked with a profile in use: it would replace its window, and reset its areas. Whether to go on.
@@ -767,14 +906,17 @@ async function windowForProfile() {
   G.leaveProfile = false;
   const name = profileName();
   if (!name || !G.info.settings.has_window) return true;
-  const value = await chooseDialog(`Change “${name}”?`,
-    "The window picked replaces the one of this profile, and its areas are selected again. For another game, leave the "
-    + "profile first: you can make a new one afterwards.", [
+  const value = await chooseDialog(
+    `Change “${name}”?`,
+    "The window picked replaces the one of this profile, and its areas are selected again. For another game, leave the " +
+      "profile first: you can make a new one afterwards.",
+    [
       { label: "Cancel", value: "" },
       { label: "Another game", value: "leave" },
       { label: "Change the profile", value: "change", primary: true },
-    ]);
-  G.leaveProfile = value === "leave";  // once a window is picked
+    ],
+  );
+  G.leaveProfile = value === "leave"; // once a window is picked
   return Boolean(value);
 }
 
@@ -782,7 +924,9 @@ async function refreshGame() {
   try {
     G.info = await api("/api/game/state");
     renderGame();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // Runs a request with the selection buttons disabled (portal dialogs and captures can take a while).
@@ -800,7 +944,9 @@ async function gameRequest(path, body) {
 }
 
 async function loadWindowList() {
-  const { system_picker, windows, audio_inputs, sound, error } = await api(`/api/game/windows?source=${encodeURIComponent(G.source || "")}`);
+  const { system_picker, windows, audio_inputs, sound, error } = await api(
+    `/api/game/windows?source=${encodeURIComponent(G.source || "")}`,
+  );
   G.windows = windows;
   // Android devices: where their sound plays, and the pairing over the Wi-Fi (even when adb couldn't list them).
   $("window-sound-row").hidden = $("window-pair").hidden = !sound;
@@ -810,7 +956,10 @@ async function loadWindowList() {
   $("window-list").replaceChildren(...windows.map((w) => new Option(w.label, String(w.id))));
   // Cameras: the audio input of their sound, the capture card's own picked when a camera is.
   $("window-audio-row").hidden = !audio_inputs;
-  $("window-audio").replaceChildren(new Option("No sound", ""), ...(audio_inputs || []).map((i) => new Option(i.label, i.id)));
+  $("window-audio").replaceChildren(
+    new Option("No sound", ""),
+    ...(audio_inputs || []).map((i) => new Option(i.label, i.id)),
+  );
   return system_picker;
 }
 
@@ -821,12 +970,18 @@ function suggestWindowAudio() {
 
 // The components of the sources mirroring a phone, which the downloaded MiningCat doesn't have.
 const SOURCE_COMPONENTS = {
-  airplay: { title: "Install the AirPlay receiver?",
-    text: "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
-      "yet (about 45 MB; you can also install it from Settings › Components)." },
-  android: { title: "Install Android mirroring?",
-    text: "MiningCat mirrors an Android phone or tablet with Google's adb and scrcpy, which aren't installed yet " +
-      "(about 60 MB; you can also install them from Settings › Components)." },
+  airplay: {
+    title: "Install the AirPlay receiver?",
+    text:
+      "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
+      "yet (about 45 MB; you can also install it from Settings › Components).",
+  },
+  android: {
+    title: "Install Android mirroring?",
+    text:
+      "MiningCat mirrors an Android phone or tablet with Google's adb and scrcpy, which aren't installed yet " +
+      "(about 60 MB; you can also install them from Settings › Components).",
+  },
 };
 
 // A source's component, offered before its device is picked. Whether it's installed.
@@ -839,7 +994,11 @@ async function componentReady(id = G.source) {
     { label: "Install", value: "install", primary: true },
   ]);
   if (value === "install") {
-    try { await api("/api/install-engines", { engines: source.id }); } catch (err) { showError(err); }
+    try {
+      await api("/api/install-engines", { engines: source.id });
+    } catch (err) {
+      showError(err);
+    }
   }
   return false;
 }
@@ -853,14 +1012,17 @@ async function phoneReady({ start = false } = {}) {
   if (!(await componentReady(source.id))) return false;
   let state = await api("/api/game/phone", {});
   if (state.ready) return true;
-  const box = $("phone-dialog"), button = $("phone-start");
+  const box = $("phone-dialog"),
+    button = $("phone-start");
   $("phone-name").textContent = s.window_label || "the phone or tablet";
   $("phone-receiver").textContent = state.receiver;
   $("phone-status").textContent = "Waiting for it…";
   button.hidden = !start;
   button.disabled = true;
   return new Promise((resolve) => {
-    let timer = null, open = true, ready = false;
+    let timer = null,
+      open = true,
+      ready = false;
     const poll = async () => {
       try {
         state = await api("/api/game/phone", {});
@@ -868,7 +1030,10 @@ async function phoneReady({ start = false } = {}) {
         ready = state.ready;
         button.disabled = !ready;
         $("phone-status").textContent = ready ? `${state.device} is connected.` : "Waiting for it…";
-        if (ready && !start) { MiningCatUI.hideModal(box); return; }
+        if (ready && !start) {
+          MiningCatUI.hideModal(box);
+          return;
+        }
       } catch (err) {
         if (!open) return;
         ready = false;
@@ -881,13 +1046,17 @@ async function phoneReady({ start = false } = {}) {
     button.onclick = () => {
       started = true;
       MiningCatUI.hideModal(box);
-      resolve(true);  // within the click
+      resolve(true); // within the click
     };
-    box.addEventListener("hide.bs.modal", () => {
-      open = false;
-      clearTimeout(timer);
-      if (!started) resolve(!start && ready);
-    }, { once: true });
+    box.addEventListener(
+      "hide.bs.modal",
+      () => {
+        open = false;
+        clearTimeout(timer);
+        if (!started) resolve(!start && ready);
+      },
+      { once: true },
+    );
     MiningCatUI.showModal(box);
     timer = setTimeout(poll, 1000);
   });
@@ -898,8 +1067,11 @@ async function selectGameWindow() {
   try {
     if (!(await windowForProfile())) return;
     // Wayland: the OS shows its own dialog, which this request waits for.
-    if (await loadWindowList()) return await gameRequest("/api/game/window", { source: G.source, leave_profile: G.leaveProfile });
-  } catch (err) { return showError(err); }
+    if (await loadWindowList())
+      return await gameRequest("/api/game/window", { source: G.source, leave_profile: G.leaveProfile });
+  } catch (err) {
+    return showError(err);
+  }
   const kind = sourceKind();
   $("window-title").textContent = kind.title;
   $("window-hint").textContent = kind.hint;
@@ -930,11 +1102,19 @@ async function confirmGameWindow() {
   const body = { source: G.source, id: Number(value), leave_profile: G.leaveProfile };
   if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
   if (!$("window-sound-row").hidden) body.sound = $("window-sound").value;
-  try { await gameRequest("/api/game/window", body); } catch (err) { showError(err); }
+  try {
+    await gameRequest("/api/game/window", body);
+  } catch (err) {
+    showError(err);
+  }
 }
 
 async function selectGameArea(area) {
-  try { if (!(await phoneReady())) return; } catch (err) { return showError(err); }
+  try {
+    if (!(await phoneReady())) return;
+  } catch (err) {
+    return showError(err);
+  }
   openRegionDialog({
     ...GAME_AREAS[area],
     loading: "Capturing…",
@@ -944,29 +1124,50 @@ async function selectGameArea(area) {
       return { frames: [data.frame], region: data.region };
     },
     onOk: async (region) => {
-      try { await gameRequest("/api/game/area", { area, region }); } catch (err) { showError(err); }
+      try {
+        await gameRequest("/api/game/area", { area, region });
+      } catch (err) {
+        showError(err);
+      }
     },
   });
 }
 
 async function setGameTrigger(change) {
-  try { await gameRequest("/api/game/trigger", change); } catch (err) { showError(err); renderGame(); }
+  try {
+    await gameRequest("/api/game/trigger", change);
+  } catch (err) {
+    showError(err);
+    renderGame();
+  }
 }
 
 async function toggleGame() {
   if (S.running && S.jobKind === "game") {
     $("game-start").disabled = true;
     setStatus("Stopping…", 100);
-    try { await api("/api/game/stop", {}); } catch (err) { showError(err); }
+    try {
+      await api("/api/game/stop", {});
+    } catch (err) {
+      showError(err);
+    }
     return;
   }
-  if (G.starting) return;  // a double click
+  if (G.starting) return; // a double click
   G.starting = true;
-  try { await startGame(); } finally { G.starting = false; }
+  try {
+    await startGame();
+  } finally {
+    G.starting = false;
+  }
 }
 
 async function startGame() {
-  try { if (!(await phoneReady({ start: true }))) return; } catch (err) { return showError(err); }
+  try {
+    if (!(await phoneReady({ start: true }))) return;
+  } catch (err) {
+    return showError(err);
+  }
   // Opened right away: a tab opened after waiting for the server would be blocked as a pop-up.
   const tab = window.open("/game/", "miningcat-game");
   try {
@@ -983,12 +1184,17 @@ async function setGameSourceName(e) {
   try {
     const data = await api("/api/game/source-name", { source_name: e.target.value });
     G.info.settings = data.settings;
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
   renderGame();
 }
 
 function setupGame() {
-  $("game-source").addEventListener("change", (e) => { G.source = e.target.value; renderGame(); });
+  $("game-source").addEventListener("change", (e) => {
+    G.source = e.target.value;
+    renderGame();
+  });
   $("game-profile").addEventListener("change", (e) => selectProfile(e.target.value));
   $("game-profile-new").addEventListener("click", newProfile);
   $("game-profile-rename").addEventListener("click", renameProfile);
@@ -1045,7 +1251,7 @@ function refreshBusy() {
   $("start").disabled = blocked;
   $("video-start").disabled = blocked;
   renderGame();
-  renderCsvActions();  // csv_cards.js
+  renderCsvActions(); // csv_cards.js
 }
 
 function setRunning(running, kind = null) {
@@ -1062,15 +1268,22 @@ function common() {
 // whether the run goes on.
 async function speechReady(why, optional = false) {
   if (S.opts.speech_installed) return true;
-  const value = await chooseDialog("Install Whisper?",
+  const value = await chooseDialog(
+    "Install Whisper?",
     `${why} Whisper (transcription & alignment) isn't installed yet. It runs on this computer: a large install ` +
-    "(PyTorch with it, a few minutes; you can also install it from Settings › Components).", [
+      "(PyTorch with it, a few minutes; you can also install it from Settings › Components).",
+    [
       { label: "Not now", value: "" },
       ...(optional ? [{ label: "Run without it", value: "run" }] : []),
       { label: "Install", value: "install", primary: true },
-    ]);
+    ],
+  );
   if (value === "install") {
-    try { await api("/api/install-engines", { engines: "speech" }); } catch (err) { showError(err); }
+    try {
+      await api("/api/install-engines", { engines: "speech" });
+    } catch (err) {
+      showError(err);
+    }
     return false;
   }
   return value === "run";
@@ -1078,8 +1291,13 @@ async function speechReady(why, optional = false) {
 
 async function startAudiobook() {
   const mode = $("mode").value;
-  if (mode !== "Generate audio" && !(await speechReady(
-    mode === "Standard" ? "The book is aligned on its audio by Whisper." : "The audio is transcribed by Whisper."))) return;
+  if (
+    mode !== "Generate audio" &&
+    !(await speechReady(
+      mode === "Standard" ? "The book is aligned on its audio by Whisper." : "The audio is transcribed by Whisper.",
+    ))
+  )
+    return;
   const body = {
     ...common(),
     mode: $("mode").value,
@@ -1105,7 +1323,9 @@ async function startVideo() {
     try {
       const { error } = await api("/api/video/validate", { url: v.url, website: v.website });
       if (error) return alertBox("URL mismatch", error);
-    } catch (err) { return showError(err); }
+    } catch (err) {
+      return showError(err);
+    }
   }
   const body = {
     ...common(),
@@ -1136,7 +1356,9 @@ async function clearOutput() {
     await api("/api/clear-output", {});
     S.lastVideoSrt = null;
     updateFreqButtons();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 // ---------------------------------------------------------------- progress & log (Server-Sent Events)
@@ -1164,8 +1386,13 @@ async function reloadOptions() {
     const id = $("language").value;
     S.lang = S.opts.languages.find((l) => l.id === id);
     onLanguageChange();
-    await alertBox("Done", "The speech engines are installed. Their models are downloaded the first time they're used.");
-  } catch (err) { showError(err); }
+    await alertBox(
+      "Done",
+      "The speech engines are installed. Their models are downloaded the first time they're used.",
+    );
+  } catch (err) {
+    showError(err);
+  }
 }
 
 function handleEvent(id, ev) {
@@ -1185,7 +1412,10 @@ function handleEvent(id, ev) {
       break;
     case "done":
       if (ev.kind === "install") {
-        if (!replay) { reloadOptions(); refreshGame(); }
+        if (!replay) {
+          reloadOptions();
+          refreshGame();
+        }
         break;
       }
       // On a replay, /api/state already gave the current subtitles (the output may have been cleared since).
@@ -1212,11 +1442,19 @@ function handleEvent(id, ev) {
 function connectEvents() {
   const conn = $("connection");
   const source = new EventSource("/api/events?last=0");
-  source.onopen = () => { conn.textContent = ""; };
-  source.onerror = () => { conn.textContent = "Connection lost, retrying…"; };
+  source.onopen = () => {
+    conn.textContent = "";
+  };
+  source.onerror = () => {
+    conn.textContent = "Connection lost, retrying…";
+  };
   source.onmessage = (e) => {
     let ev;
-    try { ev = JSON.parse(e.data); } catch { return; }
+    try {
+      ev = JSON.parse(e.data);
+    } catch {
+      return;
+    }
     handleEvent(Number(e.lastEventId) || 0, ev);
   };
 }
@@ -1272,16 +1510,21 @@ function wire() {
   $("language-field").hidden = o.languages.length <= 1;
 
   const src = $("source");
-  src.replaceChildren(...o.sources.map((s) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "btn btn-outline-primary";
-    b.role = "radio";
-    b.dataset.value = s;
-    b.textContent = s;
-    b.addEventListener("click", () => { S.source = s; renderSource(); });
-    return b;
-  }));
+  src.replaceChildren(
+    ...o.sources.map((s) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn btn-outline-primary";
+      b.role = "radio";
+      b.dataset.value = s;
+      b.textContent = s;
+      b.addEventListener("click", () => {
+        S.source = s;
+        renderSource();
+      });
+      return b;
+    }),
+  );
 
   for (const sel of document.querySelectorAll(".precision-select")) {
     sel.addEventListener("change", () => {
@@ -1301,16 +1544,25 @@ function wire() {
     S.selected = new Set(S.chapters.map((c) => c.index));
     renderEbook();
   });
-  $("chapters-none").addEventListener("click", () => { S.selected = new Set(); renderEbook(); });
+  $("chapters-none").addEventListener("click", () => {
+    S.selected = new Set();
+    renderEbook();
+  });
   $("word-freq").addEventListener("click", (e) => runFrequency("word", "book", e.currentTarget));
   $("char-freq").addEventListener("click", (e) => runFrequency("char", "book", e.currentTarget));
   $("start").addEventListener("click", startAudiobook);
 
   // video screen
   fillSelect($("video-input-mode"), o.input_modes, S.video.mode);
-  $("video-input-mode").addEventListener("change", (e) => { S.video.mode = e.target.value; renderVideo(); });
+  $("video-input-mode").addEventListener("change", (e) => {
+    S.video.mode = e.target.value;
+    renderVideo();
+  });
   fillSelect($("video-website"), o.websites, S.video.website);
-  $("video-website").addEventListener("change", (e) => { S.video.website = e.target.value; renderVideo(); });
+  $("video-website").addEventListener("change", (e) => {
+    S.video.website = e.target.value;
+    renderVideo();
+  });
   $("video-url").addEventListener("input", (e) => {
     const url = e.target.value.trim();
     if (url === S.video.url) return;
@@ -1319,21 +1571,35 @@ function wire() {
     resetOcrRegion();
   });
   filePicker("video-select", "video-input", o.video_extensions.map((e) => `.${e}`).join(","), selectVideo);
-  $("audio-track").addEventListener("change", (e) => { S.video.track = Number(e.target.value); });
-  $("use-ocr").addEventListener("change", (e) => { S.video.ocr = e.target.checked; renderVideo(); });
-  $("second-subs").addEventListener("change", (e) => { S.video.second = e.target.checked; renderVideo(); });
-  $("second-subs-from").addEventListener("change", (e) => { S.video.secondFrom = e.target.value; });
+  $("audio-track").addEventListener("change", (e) => {
+    S.video.track = Number(e.target.value);
+  });
+  $("use-ocr").addEventListener("change", (e) => {
+    S.video.ocr = e.target.checked;
+    renderVideo();
+  });
+  $("second-subs").addEventListener("change", (e) => {
+    S.video.second = e.target.checked;
+    renderVideo();
+  });
+  $("second-subs-from").addEventListener("change", (e) => {
+    S.video.secondFrom = e.target.value;
+  });
   const fps = $("ocr-fps");
   fps.min = o.ocr.fps_min;
   fps.max = o.ocr.fps_max;
   fps.value = S.video.fps = o.ocr.fps_default;
-  fps.addEventListener("input", () => { S.video.fps = Number(fps.value); renderVideo(); });
+  fps.addEventListener("input", () => {
+    S.video.fps = Number(fps.value);
+    renderVideo();
+  });
   $("ocr-region-btn").addEventListener("click", openOcrDialog);
   $("video-word-freq").addEventListener("click", (e) => runFrequency("word", "video", e.currentTarget));
   $("video-char-freq").addEventListener("click", (e) => runFrequency("char", "video", e.currentTarget));
   $("video-start").addEventListener("click", startVideo);
 
-  for (const btn of document.querySelectorAll('[data-action="clear-output"]')) btn.addEventListener("click", clearOutput);
+  for (const btn of document.querySelectorAll('[data-action="clear-output"]'))
+    btn.addEventListener("click", clearOutput);
 
   setupOcrDialog();
   setupGame();

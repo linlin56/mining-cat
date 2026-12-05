@@ -2,6 +2,7 @@
 Edge's when the settings use edge-tts (faster, online), the local voices of the languages Edge lacks (Taigi's MMS),
 and ElevenLabs' when the user set it up with their own account (online, paid). The first one is the default:
 ElevenLabs is only first when it's the main voice (application/elevenlabs.py)."""
+
 from miningcat.application import elevenlabs
 from miningcat.application.anki.config import get_config
 from miningcat.domain.languages import Language, Voice

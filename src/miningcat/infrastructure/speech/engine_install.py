@@ -5,6 +5,7 @@ local voice of every language, gets its own environment (.venv-omnivoice, see om
 
 Qwen3-ASR and Taigi's run with the PyTorch and faster-whisper of the speech component: install them with
 components.install (which installs it first), not with commands() alone."""
+
 import importlib.util
 
 from miningcat.config.paths import PROJECT_ROOT
@@ -31,10 +32,13 @@ def _omnivoice_commands() -> list[list[str]]:
     return [
         [PYTHON, "-m", "venv", str(omnivoice_tts.VENV)],
         pytorch,
-        pip.install("-r", str(PROJECT_ROOT / "requirements-omnivoice.txt"), python=python),
+        pip.install("-r", str(PROJECT_ROOT / "requirements/omnivoice.txt"), python=python),
         pip.install("--no-deps", OMNIVOICE_REQUIREMENT, python=python),
-        [str(omnivoice_tts.PYTHON), "-c",
-         f"from huggingface_hub import snapshot_download; snapshot_download({OMNIVOICE_MODEL!r})"],
+        [
+            str(omnivoice_tts.PYTHON),
+            "-c",
+            f"from huggingface_hub import snapshot_download; snapshot_download({OMNIVOICE_MODEL!r})",
+        ],
     ]
 
 
@@ -42,11 +46,14 @@ def commands(engines: str) -> list[list[str]]:
     """The commands installing `engines` (QWEN, TAIGI or OMNIVOICE): Taigi's start with Qwen3-ASR's."""
     if engines == OMNIVOICE:
         return _omnivoice_commands()
-    qwen = [pip.install("-r", str(PROJECT_ROOT / "requirements-qwen.txt")), pip.install("--no-deps", QWEN_ASR_REQUIREMENT)]
+    qwen = [
+        pip.install("-r", str(PROJECT_ROOT / "requirements/qwen.txt")),
+        pip.install("--no-deps", QWEN_ASR_REQUIREMENT),
+    ]
     if engines == QWEN:
         return qwen
     if engines == TAIGI:
-        return qwen + [pip.install("-r", str(PROJECT_ROOT / "requirements-taigi.txt"))]
+        return qwen + [pip.install("-r", str(PROJECT_ROOT / "requirements/taigi.txt"))]
     raise ValueError(f"Unknown engines: {engines!r}")
 
 

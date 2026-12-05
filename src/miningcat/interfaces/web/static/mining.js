@@ -19,9 +19,14 @@
 "use strict";
 
 (() => {
-  const STATUSES = [["new", "New"], ["learning", "Learning"], ["known", "Known"], ["ignored", "Ignored"]];
+  const STATUSES = [
+    ["new", "New"],
+    ["learning", "Learning"],
+    ["known", "Known"],
+    ["ignored", "Ignored"],
+  ];
   const SCAN_CHARS = 40;
-  const SELECTION_CHARS = 100;  // the longest selection looked up (with Shift)
+  const SELECTION_CHARS = 100; // the longest selection looked up (with Shift)
   const CJK = /^(ja|zh|yue|nan)/;
   // A sentence ends at a line break, or at final punctuation followed by its closing quotes or brackets (a period
   // only before a space or the end: 3.5 isn't one), as in domain/text/sentences.py.
@@ -29,21 +34,28 @@
 
   let options = null;
   let popup = null;
-  let current = null;       // {language, entries, sentence, highlight}
+  let current = null; // {language, entries, sentence, highlight}
   let lookupToken = 0;
   let hoverTimer = null;
 
   // ------------------------------------------------------------ helpers
 
   async function api(path, body) {
-    const init = body === undefined ? {} : {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
-      body: JSON.stringify(body),
-    };
+    const init =
+      body === undefined
+        ? {}
+        : {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+            body: JSON.stringify(body),
+          };
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error", unavailable: data.unavailable });
+    if (!res.ok)
+      throw Object.assign(new Error(data.error || `Request failed (${res.status})`), {
+        title: data.title || "Error",
+        unavailable: data.unavailable,
+      });
     return data;
   }
 
@@ -101,7 +113,9 @@
   function blockText(block) {
     const chars = [];
     const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT, {
-      acceptNode(n) { return n.parentElement.closest("rt, rp") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; },
+      acceptNode(n) {
+        return n.parentElement.closest("rt, rp") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT;
+      },
     });
     let text = "";
     while (walker.nextNode()) {
@@ -133,7 +147,9 @@
 
   function sentenceAround(text, start, length) {
     if (options.blockSentence) {
-      const before = text.slice(0, start), word = text.slice(start, start + length), after = text.slice(start + length);
+      const before = text.slice(0, start),
+        word = text.slice(start, start + length),
+        after = text.slice(start + length);
       return { text: text.trim(), before: before.replace(/^\s+/, ""), word, after: after.trimEnd() };
     }
     const all = sentenceSpans(text);
@@ -142,7 +158,9 @@
     if (!spans.length && all.length) spans = [all.find(([a]) => a >= start) || all[all.length - 1]];
     const from = spans.length ? Math.min(spans[0][0], start) : start;
     const to = spans.length ? Math.max(spans[spans.length - 1][1], start + length) : start + length;
-    const before = text.slice(from, start), word = text.slice(start, start + length), after = text.slice(start + length, to);
+    const before = text.slice(from, start),
+      word = text.slice(start, start + length),
+      after = text.slice(start + length, to);
     const trim = (s) => s.replace(/^\s+/, "");
     return { text: trim(before + word + after).trim(), before: trim(before), word, after: after.trimEnd() };
   }
@@ -158,7 +176,7 @@
     let start = chars.findIndex((c) => c.node === caret.node && c.offset === offset);
     if (start < 0) return null;
     const language = options.getLanguage();
-    if (!/\S/.test(text[start]) || /[\s\p{P}]/u.test(text[start]) && !/[ー〜]/.test(text[start])) return null;
+    if (!/\S/.test(text[start]) || (/[\s\p{P}]/u.test(text[start]) && !/[ー〜]/.test(text[start]))) return null;
     if (!CJK.test(language)) {
       while (start > 0 && /[\p{L}\p{M}'’-]/u.test(text[start - 1])) start--;
     }
@@ -170,7 +188,8 @@
     const selection = window.getSelection();
     if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
     const range = selection.getRangeAt(0);
-    const startNode = range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : range.startContainer;
+    const startNode =
+      range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : range.startContainer;
     if (!container.contains(startNode) || startNode.closest("[data-mc-ignore]")) return null;
     const { text, chars } = blockText(startNode.closest(BLOCK) || container);
     const inside = (c) => range.comparePoint(c.node, c.offset) === 0 && range.comparePoint(c.node, c.offset + 1) === 0;
@@ -181,20 +200,24 @@
     while (start < end && /\s/.test(text[start])) start++;
     while (end > start && /\s/.test(text[end - 1])) end--;
     if (start === end) return null;
-    return { scan: { text, chars, start, language: options.getLanguage() }, length: Math.min(end - start, SELECTION_CHARS) };
+    return {
+      scan: { text, chars, start, language: options.getLanguage() },
+      length: Math.min(end - start, SELECTION_CHARS),
+    };
   }
 
   // ------------------------------------------------------------ highlight
 
   function highlight(scan, length) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
-    const a = scan.chars[scan.start], b = scan.chars[Math.min(scan.start + length, scan.chars.length) - 1];
+    const a = scan.chars[scan.start],
+      b = scan.chars[Math.min(scan.start + length, scan.chars.length) - 1];
     if (!a || !b) return;
     const range = document.createRange();
     range.setStart(a.node, a.offset);
     range.setEnd(b.node, b.offset + 1);
     const lookup = new Highlight(range);
-    lookup.priority = 10;  // above the status colours
+    lookup.priority = 10; // above the status colours
     CSS.highlights.set("mc-lookup", lookup);
     return range;
   }
@@ -214,16 +237,22 @@
   // key -> {language, words: [{headword, form, status}], tokens: [{index, start, end, range}], sentences: [[start, end]],
   //         seg, paint}
   const colourSets = new Map();
-  const analysisListeners = [];  // fn(key): the words of a set, or their statuses, changed (see analyse())
-  const colourTokens = new Map();  // key -> number of the latest request
+  const analysisListeners = []; // fn(key): the words of a set, or their statuses, changed (see analyse())
+  const colourTokens = new Map(); // key -> number of the latest request
 
   // Text of `root` sent for segmentation: its text nodes (ruby annotations excluded), with a line break
   // between blocks so that no word spans two paragraphs. `starts[k]` is where node k begins in `text`.
   function segmentText(root) {
-    const nodes = [], starts = [];
-    let text = "", lastBlock = null;
+    const nodes = [],
+      starts = [];
+    let text = "",
+      lastBlock = null;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
-      acceptNode(n) { return n.parentElement.closest("rt, rp, [data-mc-ignore]") ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT; },
+      acceptNode(n) {
+        return n.parentElement.closest("rt, rp, [data-mc-ignore]")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT;
+      },
     });
     while (walker.nextNode()) {
       const node = walker.currentNode;
@@ -238,10 +267,12 @@
   }
 
   function nodeAt(seg, offset) {
-    let lo = 0, hi = seg.nodes.length - 1;
+    let lo = 0,
+      hi = seg.nodes.length - 1;
     while (lo < hi) {
       const mid = (lo + hi + 1) >> 1;
-      if (seg.starts[mid] <= offset) lo = mid; else hi = mid - 1;
+      if (seg.starts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
     }
     const node = seg.nodes[lo];
     return { node, at: Math.min(offset - seg.starts[lo], node.data.length) };
@@ -252,10 +283,13 @@
     const groups = Object.fromEntries(COLOUR_HIGHLIGHTS.map((name) => [name, []]));
     for (const colours of colourSets.values()) {
       if (!colours.paint) continue;
-      let previous = null;  // {status, end, alt} of the last coloured word
+      let previous = null; // {status, end, alt} of the last coloured word
       for (const token of colours.tokens) {
         const status = colours.words[token.index].status;
-        if (!COLOURED.includes(status)) { previous = null; continue; }
+        if (!COLOURED.includes(status)) {
+          previous = null;
+          continue;
+        }
         const alt = Boolean(previous && previous.status === status && previous.end === token.start && !previous.alt);
         groups[`mc-${status}${alt ? "-alt" : ""}`].push(token.range);
         previous = { status, end: token.end, alt };
@@ -277,7 +311,11 @@
 
   function notifyAnalysis(key) {
     for (const fn of analysisListeners) {
-      try { fn(key); } catch (err) { console.error(err); }
+      try {
+        fn(key);
+      } catch (err) {
+        console.error(err);
+      }
     }
   }
 
@@ -294,20 +332,28 @@
     try {
       data = await api("/api/words/segment", { language, text: seg.text });
     } catch {
-      return;  // e.g. no dictionary language: the text simply stays uncoloured
+      return; // e.g. no dictionary language: the text simply stays uncoloured
     }
     if (token !== colourTokens.get(key)) return;
     const tokens = [];
     for (const [start, length, index] of data.tokens) {
       if (index < 0) continue;
-      const a = nodeAt(seg, start), b = nodeAt(seg, start + length);
+      const a = nodeAt(seg, start),
+        b = nodeAt(seg, start + length);
       const range = document.createRange();
       range.setStart(a.node, a.at);
       range.setEnd(b.node, b.at);
       tokens.push({ index, start, end: start + length, range });
     }
-    colourSets.set(key, { language: data.language, words: data.words, tokens, sentences: data.sentences || [], seg, paint,
-      frequency: data.frequency || null });
+    colourSets.set(key, {
+      language: data.language,
+      words: data.words,
+      tokens,
+      sentences: data.sentences || [],
+      seg,
+      paint,
+      frequency: data.frequency || null,
+    });
     paintColours();
     notifyAnalysis(key);
   }
@@ -346,7 +392,8 @@
           k++;
         }
         if (!unit.tokens.length) continue;
-        const a = nodeAt(colours.seg, start), b = nodeAt(colours.seg, end);
+        const a = nodeAt(colours.seg, start),
+          b = nodeAt(colours.seg, end);
         unit.range = document.createRange();
         unit.range.setStart(a.node, a.at);
         unit.range.setEnd(b.node, b.at);
@@ -361,22 +408,32 @@
       const missing = new Map();
       for (const token of unit.tokens) {
         const word = colours.words[token.index];
-        if ((word.status === "new" || word.status === "learning") && !missing.has(word.form)) missing.set(word.form, { word, token });
+        if ((word.status === "new" || word.status === "learning") && !missing.has(word.form))
+          missing.set(word.form, { word, token });
       }
       const only = missing.size === 1 ? [...missing.values()][0].word : null;
       unit.target = only;
       unit.targetRange = only ? [...missing.values()][0].token.range : null;
       unit.i1 = Boolean(only && only.status === "new");
       const limit = colours.frequency ? colours.frequency.limit : null;
-      unit.recommended = unit.i1 && (limit === null || (only.rank !== null && only.rank !== undefined && only.rank <= limit));
+      unit.recommended =
+        unit.i1 && (limit === null || (only.rank !== null && only.rank !== undefined && only.rank <= limit));
       delete unit.tokens;
     }
     const total = totals.known + totals.learning + totals.new;
-    return { ...totals, total, percent: total ? (100 * totals.known) / total : null, units, language: colours.language,
-      frequency: colours.frequency || null };
+    return {
+      ...totals,
+      total,
+      percent: total ? (100 * totals.known) / total : null,
+      units,
+      language: colours.language,
+      frequency: colours.frequency || null,
+    };
   }
 
-  function onAnalysis(fn) { analysisListeners.push(fn); }
+  function onAnalysis(fn) {
+    analysisListeners.push(fn);
+  }
 
   // A status changed in the popup or through a new card: recolour that word everywhere in the text.
   function updateColour(form, status) {
@@ -395,8 +452,10 @@
 
   // ------------------------------------------------------------ dictionary content
 
+  // biome-ignore format: a table, kept dense
   const SC_TAGS = new Set(["br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "span",
     "div", "ol", "ul", "li", "details", "summary", "a", "img", "b", "i", "em", "strong", "sub", "sup"]);
+  // biome-ignore format: a table, kept dense
   const SC_STYLES = ["fontStyle", "fontWeight", "fontSize", "color", "backgroundColor", "textDecorationLine",
     "textDecorationStyle", "textDecorationColor", "verticalAlign", "textAlign", "textEmphasis", "textShadow",
     "marginTop", "marginLeft", "marginRight", "marginBottom", "paddingTop", "paddingLeft", "paddingRight", "paddingBottom",
@@ -406,7 +465,10 @@
   function imageNode(spec, dictId) {
     const img = el("img", {
       src: `/api/dict/${dictId}/media/${spec.path.split("/").map(encodeURIComponent).join("/")}`,
-      alt: spec.alt || spec.description || "", title: spec.title || undefined, loading: "lazy", class: "mc-gloss-img",
+      alt: spec.alt || spec.description || "",
+      title: spec.title || undefined,
+      loading: "lazy",
+      class: "mc-gloss-img",
     });
     if (spec.width) img.style.maxWidth = `${Math.min(spec.width, 260)}${spec.sizeUnits === "em" ? "em" : "px"}`;
     return img;
@@ -425,9 +487,12 @@
     const tag = SC_TAGS.has(node.tag) ? node.tag : "span";
     const out = document.createElement(tag);
     if (node.style && typeof node.style === "object") {
-      for (const key of SC_STYLES) if (typeof node.style[key] === "string" || typeof node.style[key] === "number") out.style[key] = node.style[key];
+      for (const key of SC_STYLES)
+        if (typeof node.style[key] === "string" || typeof node.style[key] === "number")
+          out.style[key] = node.style[key];
       // a list marker of its own ("①", Jitendex's senses): none, the lists already have theirs
-      if (typeof node.style.listStyleType === "string" && /^["']/.test(node.style.listStyleType.trim())) out.style.listStyleType = "none";
+      if (typeof node.style.listStyleType === "string" && /^["']/.test(node.style.listStyleType.trim()))
+        out.style.listStyleType = "none";
     }
     if (node.data && typeof node.data === "object") {
       for (const [k, v] of Object.entries(node.data)) {
@@ -471,13 +536,22 @@
     for (const x of examples) {
       if (!x.translation && x.text.length <= 12) {
         if (run) run.append(" · ");
-        else { run = el("li", { class: "mc-inline" }); list.append(run); }
+        else {
+          run = el("li", { class: "mc-inline" });
+          list.append(run);
+        }
         run.append(el("span", { class: "mc-example", text: x.text }));
         continue;
       }
       run = null;
-      list.append(el("li", {}, el("span", { class: "mc-example", text: x.text }),
-        x.translation ? el("span", { class: "mc-example-tr", text: x.translation }) : null));
+      list.append(
+        el(
+          "li",
+          {},
+          el("span", { class: "mc-example", text: x.text }),
+          x.translation ? el("span", { class: "mc-example-tr", text: x.translation }) : null,
+        ),
+      );
     }
     return list;
   }
@@ -488,11 +562,27 @@
   // links to the entries on the dictionaries' sites). A block is a list of senses {tags, text | sc | items, dictId, subs} and of
   // {reading} (the senses after it are of that pronunciation). Each dictionary says which blocks the popup shows and
   // which ones its cards take (definition.display, Settings › Dictionaries).
-  const BLOCKS = [["translations", "Translations"], ["monolingual", "Definitions"], ["examples", "Examples"], ["forms", "Forms of other words"], ["notes", "Notes"], ["source", "Source"]];
+  const BLOCKS = [
+    ["translations", "Translations"],
+    ["monolingual", "Definitions"],
+    ["examples", "Examples"],
+    ["forms", "Forms of other words"],
+    ["notes", "Notes"],
+    ["source", "Source"],
+  ];
   const ALL_BLOCKS = BLOCKS.map(([key]) => key);
-  const MONOLINGUAL = { zh: "Chinese definitions", yue: "Cantonese definitions", ja: "Japanese definitions", ko: "Korean definitions" };
-  const SCRIPTS = { zh: /[\u3400-\u9fff\uf900-\ufaff]/gu, yue: /[\u3400-\u9fff\uf900-\ufaff]/gu,
-    ja: /[\u3040-\u30ff\u3400-\u9fff]/gu, ko: /[\uac00-\ud7af]/gu };
+  const MONOLINGUAL = {
+    zh: "Chinese definitions",
+    yue: "Cantonese definitions",
+    ja: "Japanese definitions",
+    ko: "Korean definitions",
+  };
+  const SCRIPTS = {
+    zh: /[\u3400-\u9fff\uf900-\ufaff]/gu,
+    yue: /[\u3400-\u9fff\uf900-\ufaff]/gu,
+    ja: /[\u3040-\u30ff\u3400-\u9fff]/gu,
+    ko: /[\uac00-\ud7af]/gu,
+  };
 
   // Tags about how common the word is, not about a sense (JMdict's ⭐ ichi news13k): the popup gives its frequency rank.
   const WORD_TAG_CATEGORIES = new Set(["popular", "frequent", "frequency"]);
@@ -545,9 +635,11 @@
 
   function definitionBlocks(entry, language) {
     const blocks = { translations: [], monolingual: [], examples: [], forms: [], notes: [], source: [] };
-    blocks.display = {};  // dictionary id -> {popup, card}
-    const add = (piece, text, lang) => blocks[(lang ? sameLanguage(lang, language) : isMonolingual(text, language))
-      ? "monolingual" : "translations"].push(piece);
+    blocks.display = {}; // dictionary id -> {popup, card}
+    const add = (piece, text, lang) =>
+      blocks[
+        (lang ? sameLanguage(lang, language) : isMonolingual(text, language)) ? "monolingual" : "translations"
+      ].push(piece);
     for (const d of entry.definitions) {
       blocks.display[d.dict_id] = d.display || { popup: ALL_BLOCKS, card: null };
       const example = (x) => ({ ...x, dictId: d.dict_id });
@@ -555,12 +647,18 @@
         blocks.examples.push(...sense.examples.map(example));
         return { ...sense, examples: [], subs: sense.subs.map(stripExamples) };
       };
-      const tags = [...new Set([...d.tags, ...d.term_tags])].filter((t) => !/^\d+$/.test(t))
+      const tags = [...new Set([...d.tags, ...d.term_tags])]
+        .filter((t) => !/^\d+$/.test(t))
         .filter((t) => !WORD_TAG_CATEGORIES.has((d.tag_info[t] || {}).category))
         .map((t) => ({ name: t, title: (d.tag_info[t] && d.tag_info[t].notes) || undefined }));
       // only links to other words ("→ casar"): the forms of other words, without their "non-lemma" tag
       if (d.glossary.length && d.glossary.every(Array.isArray)) {
-        blocks.forms.push({ items: d.glossary, dictId: d.dict_id, tags: tags.filter((t) => t.name !== "non-lemma"), subs: [] });
+        blocks.forms.push({
+          items: d.glossary,
+          dictId: d.dict_id,
+          tags: tags.filter((t) => t.name !== "non-lemma"),
+          subs: [],
+        });
         continue;
       }
       const rest = [];
@@ -568,17 +666,24 @@
         if (item && item.type === "senses") {
           let reading = null;
           for (const sense of item.senses) {
-            if (sense.reading) { reading = sense.reading; continue; }
+            if (sense.reading) {
+              reading = sense.reading;
+              continue;
+            }
             const piece = { ...stripExamples(sense), tags: sense.tags.map((t) => ({ name: t })), dictId: d.dict_id };
             const text = senseAllText(sense);
-            if (reading) { add({ reading }, text); reading = null; }
+            if (reading) {
+              add({ reading }, text);
+              reading = null;
+            }
             add(piece, text);
           }
           blocks.examples.push(...item.examples.map(example));
         } else if (item && item.type === "structured-content" && (item.role === "source" || item.role === "notes")) {
           blocks[item.role].push({ items: [item], dictId: d.dict_id, tags: [], subs: [] });
         } else if (item && item.type === "structured-content" && scListItems(item.content)) {
-          for (const node of scListItems(item.content)) add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node), item.lang);
+          for (const node of scListItems(item.content))
+            add({ sc: node, dictId: d.dict_id, tags, subs: [] }, scText(node), item.lang);
         } else if (item && item.type === "structured-content" && item.lang) {
           add({ items: [item], dictId: d.dict_id, tags, subs: [] }, scText(item.content), item.lang);
         } else {
@@ -600,7 +705,8 @@
     return out;
   }
 
-  const shownInPopup = (blocks) => keepPieces(blocks, (key, piece) => (blocks.display[piece.dictId] || { popup: ALL_BLOCKS }).popup.includes(key));
+  const shownInPopup = (blocks) =>
+    keepPieces(blocks, (key, piece) => (blocks.display[piece.dictId] || { popup: ALL_BLOCKS }).popup.includes(key));
 
   // What the card creator takes of each block at first: the parts each dictionary's cards take (the translations when
   // not chosen). When they take nothing of this entry (a word only in a monolingual dictionary), its first block: a
@@ -617,11 +723,14 @@
     if (sense.text) content = senseText(sense.text);
     else if (sense.sc !== undefined) content = renderSC(sense.sc, sense.dictId);
     else if (sense.items) content = renderGlossary(sense.items, sense.dictId);
-    return el("li", { "data-dict": sense.dictId },
+    return el(
+      "li",
+      { "data-dict": sense.dictId },
       ...sense.tags.flatMap((t) => [el("span", { class: TAG, text: t.name, title: t.title }), " "]),
       content,
       sense.examples && sense.examples.length ? examplesList(sense.examples) : null,
-      sense.subs.length ? el("ol", { class: "mc-subsenses" }, ...sense.subs.map(senseNode)) : null);
+      sense.subs.length ? el("ol", { class: "mc-subsenses" }, ...sense.subs.map(senseNode)) : null,
+    );
   }
 
   // Numbered senses, each pronunciation's in its own list.
@@ -629,8 +738,15 @@
     const box = el("div", { class: "mc-sense-block" });
     let list = null;
     for (const sense of senses) {
-      if (sense.reading) { box.append(el("div", { class: "mc-sense-reading", text: sense.reading })); list = null; continue; }
-      if (!list) { list = el("ol", { class: "mc-numbered" }); box.append(list); }
+      if (sense.reading) {
+        box.append(el("div", { class: "mc-sense-reading", text: sense.reading }));
+        list = null;
+        continue;
+      }
+      if (!list) {
+        list = el("ol", { class: "mc-numbered" });
+        box.append(list);
+      }
       list.append(senseNode(sense));
     }
     for (const ol of box.querySelectorAll("ol.mc-numbered")) if (ol.children.length === 1) ol.classList.add("mc-one");
@@ -643,7 +759,9 @@
 
   // A definition split into senses by the server (glossary.py), shown on its own (outside the blocks of an entry).
   function renderSenses(item) {
-    const box = senseList(item.senses.map((s) => s.reading ? s : { ...s, subs: s.subs || [], tags: s.tags.map((t) => ({ name: t })) }));
+    const box = senseList(
+      item.senses.map((s) => (s.reading ? s : { ...s, subs: s.subs || [], tags: s.tags.map((t) => ({ name: t })) })),
+    );
     if (item.examples.length) box.append(examplesList(item.examples));
     return box;
   }
@@ -672,12 +790,20 @@
   async function playSentence(text, node, button) {
     if (button) button.disabled = true;
     try {
-      if (options.playSentence) { await options.playSentence(text, node); return; }
+      if (options.playSentence) {
+        await options.playSentence(text, node);
+        return;
+      }
       const span = await options.sentenceAudio(text, node);
-      if (!span) { toast("This sentence wasn't found in the book's audio.", "info"); return; }
+      if (!span) {
+        toast("This sentence wasn't found in the book's audio.", "info");
+        return;
+      }
       if (!player) {
         player = new Audio();
-        player.addEventListener("timeupdate", () => { if (player.currentTime >= playerEnd) player.pause(); });
+        player.addEventListener("timeupdate", () => {
+          if (player.currentTime >= playerEnd) player.pause();
+        });
       }
       if (!player.src.endsWith(span.url)) player.src = span.url;
       playerEnd = span.end;
@@ -700,7 +826,15 @@
     const key = `${language}|${entry.expression}|${entry.reading}`;
     if (!wordAudioCache.has(key)) {
       const query = new URLSearchParams({ language, expression: entry.expression, reading: entry.reading || "" });
-      wordAudioCache.set(key, api(`/api/dict/audio?${query}`).then((d) => d.sources).catch((err) => { wordAudioCache.delete(key); throw err; }));
+      wordAudioCache.set(
+        key,
+        api(`/api/dict/audio?${query}`)
+          .then((d) => d.sources)
+          .catch((err) => {
+            wordAudioCache.delete(key);
+            throw err;
+          }),
+      );
     }
     return wordAudioCache.get(key);
   }
@@ -740,13 +874,18 @@
     button.disabled = true;
     try {
       const sources = await wordAudio(entry, language);
-      if (!sources.length) { toast("No recording found for this word.", "info"); return; }
+      if (!sources.length) {
+        toast("No recording found for this word.", "info");
+        return;
+      }
       const index = (Number(button.dataset.next) || 0) % sources.length;
       button.dataset.next = String(index + 1);
       button.title = `${sources[index].name}${sources.length > 1 ? ` (${index + 1}/${sources.length}, click for the next one)` : ""}`;
       if (!player) {
         player = new Audio();
-        player.addEventListener("timeupdate", () => { if (player.currentTime >= playerEnd) player.pause(); });
+        player.addEventListener("timeupdate", () => {
+          if (player.currentTime >= playerEnd) player.pause();
+        });
       }
       playerEnd = Infinity;
       player.src = sources[index].url;
@@ -762,7 +901,13 @@
 
   function ensurePopup() {
     if (popup) return popup;
-    popup = el("div", { class: "mc-popup bg-body border rounded-3 shadow-lg p-3", id: "mc-popup", role: "dialog", "aria-label": "Dictionary", hidden: true });
+    popup = el("div", {
+      class: "mc-popup bg-body border rounded-3 shadow-lg p-3",
+      id: "mc-popup",
+      role: "dialog",
+      "aria-label": "Dictionary",
+      hidden: true,
+    });
     popup.addEventListener("click", (e) => {
       const query = e.target.closest("a[data-query]");
       if (query) {
@@ -787,8 +932,10 @@
     popup.style.left = "0px";
     popup.style.top = "0px";
     popup.hidden = false;
-    const w = popup.offsetWidth, h = popup.offsetHeight;
-    const vw = window.innerWidth, vh = window.innerHeight;
+    const w = popup.offsetWidth,
+      h = popup.offsetHeight;
+    const vw = window.innerWidth,
+      vh = window.innerHeight;
     let left, top;
     if (options.isVertical && options.isVertical()) {
       // beside the vertical line, on the left if possible (the reading direction)
@@ -805,7 +952,11 @@
   const STATUS_COLOURS = { new: "secondary", learning: "warning", known: "success", ignored: "secondary" };
 
   function statusControl(entry, language) {
-    const group = el("div", { class: "btn-group btn-group-sm d-flex my-2", role: "radiogroup", "aria-label": "Word status" });
+    const group = el("div", {
+      class: "btn-group btn-group-sm d-flex my-2",
+      role: "radiogroup",
+      "aria-label": "Word status",
+    });
     const render = () => {
       for (const b of group.children) {
         b.setAttribute("aria-checked", String(b.dataset.value === entry.status.status));
@@ -813,20 +964,33 @@
       }
     };
     for (const [value, text] of STATUSES) {
-      group.append(el("button", {
-        type: "button", role: "radio", "data-value": value, class: `btn btn-outline-${STATUS_COLOURS[value]} mc-status-${value}`, text,
-        onclick: async () => {
-          try {
-            // a word saved under the dictionary's reading before its Taiwan one was forced keeps it (status_reading)
-            await api("/api/words/status", { language, expression: entry.form, reading: entry.status_reading || entry.reading, status: value });
-            if (value === "new") delete entry.status_reading;  // that record is gone: the next status takes the reading shown
-            entry.status.status = value;
-            render();
-            updateColour(entry.form, value);
-            if (options.onStatusChange) options.onStatusChange(entry.form, value);
-          } catch (err) { toast(err.message, "error"); }
-        },
-      }));
+      group.append(
+        el("button", {
+          type: "button",
+          role: "radio",
+          "data-value": value,
+          class: `btn btn-outline-${STATUS_COLOURS[value]} mc-status-${value}`,
+          text,
+          onclick: async () => {
+            try {
+              // a word saved under the dictionary's reading before its Taiwan one was forced keeps it (status_reading)
+              await api("/api/words/status", {
+                language,
+                expression: entry.form,
+                reading: entry.status_reading || entry.reading,
+                status: value,
+              });
+              if (value === "new") delete entry.status_reading; // that record is gone: the next status takes the reading shown
+              entry.status.status = value;
+              render();
+              updateColour(entry.form, value);
+              if (options.onStatusChange) options.onStatusChange(entry.form, value);
+            } catch (err) {
+              toast(err.message, "error");
+            }
+          },
+        }),
+      );
     }
     render();
     return group;
@@ -847,13 +1011,16 @@
     const runs = expression.match(KANA_RUN) || [expression];
     const whole = [el("ruby", {}, expression, el("rt", { text: reading }))];
     if (!runs.some(isKana)) return whole;
-    const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // matched in hiragana, shown as the reading writes it (ＣＤ: シーディー): hiragana and katakana have the same
     // length, so each part of the match is at the same place in the reading
-    const pattern = new RegExp(`^${runs.map((run) => (isKana(run) ? escape(toHiragana(run)) : "(.+?)")).join("")}$`);
+    const pattern = new RegExp(
+      `^${runs.map((run) => (isKana(run) ? escapeRegExp(toHiragana(run)) : "(.+?)")).join("")}$`,
+    );
     const match = toHiragana(reading).match(pattern);
     if (!match) return whole;
-    let group = 1, at = 0;
+    let group = 1,
+      at = 0;
     return runs.map((run) => {
       const length = isKana(run) ? run.length : match[group++].length;
       const part = reading.slice(at, at + length);
@@ -875,8 +1042,21 @@
     if (language !== "ja" && entry.reading && entry.reading !== entry.expression) {
       const taiwan = entry.taiwan_reading;
       // a reading forced by "Force Taiwanese pronunciation": coloured, the dictionaries' one struck through after it
-      parts.push(el("span", { class: `fs-6 ${taiwan ? "mc-tw-reading" : "text-body-secondary"}`, lang: `${language}-Latn`, text: entry.display_reading || entry.reading }));
-      if (taiwan && taiwan.replaced) parts.push(el("s", { class: "mc-tw-replaced", lang: `${language}-Latn`, text: taiwan.display_replaced || taiwan.replaced }));
+      parts.push(
+        el("span", {
+          class: `fs-6 ${taiwan ? "mc-tw-reading" : "text-body-secondary"}`,
+          lang: `${language}-Latn`,
+          text: entry.display_reading || entry.reading,
+        }),
+      );
+      if (taiwan && taiwan.replaced)
+        parts.push(
+          el("s", {
+            class: "mc-tw-replaced",
+            lang: `${language}-Latn`,
+            text: taiwan.display_replaced || taiwan.replaced,
+          }),
+        );
     }
     return el("div", { class: "d-flex flex-wrap align-items-baseline column-gap-2" }, ...parts);
   }
@@ -885,13 +1065,16 @@
   function frequencyText(entry) {
     const list = entry.frequency_list;
     if (!list) return null;
-    if (!entry.frequency_rank) return { text: "Not in your frequency list", frequent: false, title: `Not in “${list.title}”: a rare word` };
+    if (!entry.frequency_rank)
+      return { text: "Not in your frequency list", frequent: false, title: `Not in “${list.title}”: a rare word` };
     const frequent = entry.frequency_rank <= list.limit;
     return {
-      text: `#${entry.frequency_rank.toLocaleString(UI_LOCALE)}`, frequent,
-      title: `Rank in “${list.title}” (1 = most frequent). You know ${list.known.toLocaleString(UI_LOCALE)} of their words: `
-        + `sentences are recommended for words up to #${list.limit.toLocaleString(UI_LOCALE)}`
-        + (frequent ? ", like this one." : ", this one is further down the list."),
+      text: `#${entry.frequency_rank.toLocaleString(UI_LOCALE)}`,
+      frequent,
+      title:
+        `Rank in “${list.title}” (1 = most frequent). You know ${list.known.toLocaleString(UI_LOCALE)} of their words: ` +
+        `sentences are recommended for words up to #${list.limit.toLocaleString(UI_LOCALE)}` +
+        (frequent ? ", like this one." : ", this one is further down the list."),
     };
   }
 
@@ -902,7 +1085,11 @@
     const f = frequencyText(entry);
     if (!f) return null;
     return f.frequent
-      ? el("span", { class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`, title: f.title }, ...withIcon("star-fill", f.text))
+      ? el(
+          "span",
+          { class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`, title: f.title },
+          ...withIcon("star-fill", f.text),
+        )
       : el("span", { class: `${CHIP} bg-body-secondary text-body`, title: f.title, text: f.text });
   }
 
@@ -911,29 +1098,64 @@
     const taiwan = entry.taiwan_reading;
     if (!taiwan) return null;
     const tip = taiwan.replaced
-      ? ["Taiwanese pronunciation forced. The struck one is your dictionaries' reading.", el("br"), "Settings → Words to turn it off."]
+      ? [
+          "Taiwanese pronunciation forced. The struck one is your dictionaries' reading.",
+          el("br"),
+          "Settings → Words to turn it off.",
+        ]
       : ["Taiwanese pronunciation forced.", el("br"), "Settings → Words to turn it off."];
-    return el("span", { class: `${CHIP} mc-tw-chip` }, "TW reading ",
-      el("span", { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": "Taiwanese pronunciation forced" }, "?",
-        el("span", { class: "mc-tw-tip" }, ...tip)));
+    return el(
+      "span",
+      { class: `${CHIP} mc-tw-chip` },
+      "TW reading ",
+      el(
+        "span",
+        { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": "Taiwanese pronunciation forced" },
+        "?",
+        el("span", { class: "mc-tw-tip" }, ...tip),
+      ),
+    );
   }
 
   // The badge of an entry found by the kana reading of the word (たべる for 食べる): how the word is written, its "?"
   // explaining it on hover, like the "TW reading" one.
   function writtenChip(entry) {
     if (!entry.written || entry.written === entry.expression) return null;
-    return el("span", { class: `${CHIP} mc-tw-chip mc-written-chip align-self-center`, lang: "ja" }, entry.written, " ",
-      el("span", { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": `Written ${entry.written}` }, "?",
-        el("span", { class: "mc-tw-tip", lang: "en" }, `The word as written in the text. Your dictionary defines it under its kana reading, ${entry.expression}.`)));
+    return el(
+      "span",
+      { class: `${CHIP} mc-tw-chip mc-written-chip align-self-center`, lang: "ja" },
+      entry.written,
+      " ",
+      el(
+        "span",
+        { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": `Written ${entry.written}` },
+        "?",
+        el(
+          "span",
+          { class: "mc-tw-tip", lang: "en" },
+          `The word as written in the text. Your dictionary defines it under its kana reading, ${entry.expression}.`,
+        ),
+      ),
+    );
   }
 
   function renderEntries(data, language) {
     const box = ensurePopup();
     box.replaceChildren();
-    const close = el("button", { type: "button", class: "btn-close float-end position-sticky top-0 ms-2", "aria-label": "Close", onclick: hidePopup });
-    const noDictionary = () => el("p", { class: "text-body-secondary my-1" },
-      "No dictionary for this language yet. ",
-      el("a", { href: "/settings/#dictionaries", target: "_blank", text: "Import one in Settings" }), ".");
+    const close = el("button", {
+      type: "button",
+      class: "btn-close float-end position-sticky top-0 ms-2",
+      "aria-label": "Close",
+      onclick: hidePopup,
+    });
+    const noDictionary = () =>
+      el(
+        "p",
+        { class: "text-body-secondary my-1" },
+        "No dictionary for this language yet. ",
+        el("a", { href: "/settings/#dictionaries", target: "_blank", text: "Import one in Settings" }),
+        ".",
+      );
     if (!data.dictionaries && !data.entries.length) {
       box.append(close, noDictionary());
       return;
@@ -945,7 +1167,11 @@
     box.append(close);
     const sentence = current && current.sentence && current.sentence.text;
     if (sentence && (options.sentenceAudio || options.playSentence) && options.hasAudio && options.hasAudio()) {
-      const play = el("button", { type: "button", class: "btn btn-sm btn-outline-primary mb-2 mc-play", title: "Play the sentence" }, ...withIcon("play-fill", "Sentence"));
+      const play = el(
+        "button",
+        { type: "button", class: "btn btn-sm btn-outline-primary mb-2 mc-play", title: "Play the sentence" },
+        ...withIcon("play-fill", "Sentence"),
+      );
       const node = current.node;
       play.addEventListener("click", () => playSentence(sentence, node, play));
       box.append(play);
@@ -953,8 +1179,16 @@
     for (const [i, entry] of data.entries.entries()) {
       const meta = el("div", { class: "d-flex flex-wrap align-items-center gap-1 my-1 small" });
       if (entry.inflections.length) {
-        meta.append(el("span", { class: "text-body-secondary", title: entry.inflections.map((i) => `${i.name}: ${i.description || ""}`).join("\n") },
-          `« ${entry.inflections.map((i) => i.name).join(" « ")}`));
+        meta.append(
+          el(
+            "span",
+            {
+              class: "text-body-secondary",
+              title: entry.inflections.map((i) => `${i.name}: ${i.description || ""}`).join("\n"),
+            },
+            `« ${entry.inflections.map((i) => i.name).join(" « ")}`,
+          ),
+        );
       }
       // The rank in the language's frequency list first (see frequency.py), then the other frequency dictionaries.
       entry.frequency_list = data.frequency || null;
@@ -966,39 +1200,95 @@
       // (a single list's rank is the chip: the lists combined still show their own ranks)
       const used = data.frequency && data.frequency.dictionaries.length === 1 ? data.frequency.title : null;
       const others = entry.frequencies.filter((f) => f.dictionary !== used);
-      for (const f of others.slice(0, 3)) meta.append(el("span", { class: `${CHIP} bg-body-secondary text-body`, title: f.dictionary, text: `${f.dictionary.split(/[\s[(]/)[0]} ${f.display}` }));
+      for (const f of others.slice(0, 3))
+        meta.append(
+          el("span", {
+            class: `${CHIP} bg-body-secondary text-body`,
+            title: f.dictionary,
+            text: `${f.dictionary.split(/[\s[(]/)[0]} ${f.display}`,
+          }),
+        );
       if (others.length > 3) {
         const rest = others.slice(3);
-        meta.append(el("span", { class: `${CHIP} bg-body-secondary text-body`, title: rest.map((f) => `${f.dictionary}: ${f.display}`).join("\n"), text: `+${rest.length}` }));
+        meta.append(
+          el("span", {
+            class: `${CHIP} bg-body-secondary text-body`,
+            title: rest.map((f) => `${f.dictionary}: ${f.display}`).join("\n"),
+            text: `+${rest.length}`,
+          }),
+        );
       }
-      for (const p of entry.pronunciations || []) meta.append(pronunciation(p, entry, language));
+      for (const p of entry.pronunciations || []) meta.append(pronunciation(p, entry));
 
       const notes = [];
       // selected text no dictionary has (looked up with Shift): a card can still be made of it
-      if (entry.free) notes.push(data.dictionaries ? el("p", { class: "text-body-secondary my-1", text: "Not in your dictionaries." }) : noDictionary());
-      if (entry.form !== entry.expression) notes.push(el("p", { class: "small text-body-secondary my-1" }, "Saved as ", el("strong", { lang: displayLang(language), text: entry.form }), " (the script you learn)."));
+      if (entry.free)
+        notes.push(
+          data.dictionaries
+            ? el("p", { class: "text-body-secondary my-1", text: "Not in your dictionaries." })
+            : noDictionary(),
+        );
+      if (entry.form !== entry.expression)
+        notes.push(
+          el(
+            "p",
+            { class: "small text-body-secondary my-1" },
+            "Saved as ",
+            el("strong", { lang: displayLang(language), text: entry.form }),
+            " (the script you learn).",
+          ),
+        );
       if (entry.status.linked) {
         const s = entry.status.linked;
-        notes.push(el("p", { class: "small bg-body-tertiary rounded px-2 py-1 my-1" },
-          `You ${s.status === "known" ? "know" : "are learning"} this word in ${s.script === "traditional" ? "Traditional" : "Simplified"}: `,
-          el("strong", { lang: displayLang(language), text: s.expression })));
+        notes.push(
+          el(
+            "p",
+            { class: "small bg-body-tertiary rounded px-2 py-1 my-1" },
+            `You ${s.status === "known" ? "know" : "are learning"} this word in ${s.script === "traditional" ? "Traditional" : "Simplified"}: `,
+            el("strong", { lang: displayLang(language), text: s.expression }),
+          ),
+        );
       }
 
       const defs = el("div", { class: "vstack gap-2 mt-1" });
       const blocks = shownInPopup(definitionBlocks(entry, language));
-      for (const [key] of BLOCKS) if (blocks[key].length) defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
+      for (const [key] of BLOCKS)
+        if (blocks[key].length)
+          defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
 
       const chars = characterSection(entry, language);
-      const add = el("button", { type: "button", class: "btn btn-sm btn-primary flex-shrink-0 mc-add", onclick: () => openCreator(entry, language) }, ...withIcon("plus-lg", "Card"));
-      const listen = el("button", { type: "button", class: "btn btn-sm btn-link link-body-emphasis ms-auto mc-listen", title: "Play the word (online recordings)", "aria-label": "Play the word" }, icon("volume-up"));
+      const add = el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-sm btn-primary flex-shrink-0 mc-add",
+          onclick: () => openCreator(entry, language),
+        },
+        ...withIcon("plus-lg", "Card"),
+      );
+      const listen = el(
+        "button",
+        {
+          type: "button",
+          class: "btn btn-sm btn-link link-body-emphasis ms-auto mc-listen",
+          title: "Play the word (online recordings)",
+          "aria-label": "Play the word",
+        },
+        icon("volume-up"),
+      );
       listen.addEventListener("click", () => playWord(entry, language, listen));
-      box.append(el("article", { class: `mc-entry${i ? " border-top pt-3 mt-3" : ""}` },
-        el("div", { class: "d-flex align-items-start gap-2" }, headword(entry, language), listen, add),
-        meta.childNodes.length ? meta : null,
-        ...notes,
-        statusControl(entry, language),
-        defs,
-        chars));
+      box.append(
+        el(
+          "article",
+          { class: `mc-entry${i ? " border-top pt-3 mt-3" : ""}` },
+          el("div", { class: "d-flex align-items-start gap-2" }, headword(entry, language), listen, add),
+          meta.childNodes.length ? meta : null,
+          ...notes,
+          statusControl(entry, language),
+          defs,
+          chars,
+        ),
+      );
     }
   }
 
@@ -1006,19 +1296,43 @@
   function characterSection(entry, language) {
     if (!entry.characters || !entry.characters.length) return null;
     const lang = displayLang(language);
-    const box = el("details", { class: "mt-2 small" }, el("summary", { class: "text-body-secondary", text: `Characters (${entry.characters.map((c) => c.character).join("")})` }));
+    const box = el(
+      "details",
+      { class: "mt-2 small" },
+      el("summary", {
+        class: "text-body-secondary",
+        text: `Characters (${entry.characters.map((c) => c.character).join("")})`,
+      }),
+    );
     for (const { character, entries } of entry.characters) {
       const body = el("div", { class: "flex-grow-1" });
       for (const [i, k] of entries.entries()) {
         const readings = [k.onyomi.join("、"), k.kunyomi.join("、")].filter(Boolean).join(" · ");
-        const stats = [k.stats.strokes && `${k.stats.strokes} strokes`, k.stats.grade && `grade ${k.stats.grade}`,
-          k.stats.jlpt && `JLPT N${k.stats.jlpt}`, k.stats.freq && `#${k.stats.freq}`, ...k.frequencies].filter(Boolean);
-        body.append(el("div", { class: i ? "border-top pt-1 mt-1" : null },
-          readings ? el("div", { class: "fw-semibold", lang, text: readings }) : null,
-          el("div", { text: k.meanings.join("; ") }),
-          stats.length ? el("div", { class: "opacity-75", text: stats.join(" · ") }) : null));
+        const stats = [
+          k.stats.strokes && `${k.stats.strokes} strokes`,
+          k.stats.grade && `grade ${k.stats.grade}`,
+          k.stats.jlpt && `JLPT N${k.stats.jlpt}`,
+          k.stats.freq && `#${k.stats.freq}`,
+          ...k.frequencies,
+        ].filter(Boolean);
+        body.append(
+          el(
+            "div",
+            { class: i ? "border-top pt-1 mt-1" : null },
+            readings ? el("div", { class: "fw-semibold", lang, text: readings }) : null,
+            el("div", { text: k.meanings.join("; ") }),
+            stats.length ? el("div", { class: "opacity-75", text: stats.join(" · ") }) : null,
+          ),
+        );
       }
-      box.append(el("div", { class: "d-flex align-items-start gap-2 mt-2" }, el("span", { class: "fs-2 lh-1", lang, text: character }), body));
+      box.append(
+        el(
+          "div",
+          { class: "d-flex align-items-start gap-2 mt-2" },
+          el("span", { class: "fs-2 lh-1", lang, text: character }),
+          body,
+        ),
+      );
     }
     return box;
   }
@@ -1047,7 +1361,7 @@
     return box;
   }
 
-  function pronunciation(p, entry, language) {
+  function pronunciation(p, entry) {
     const reading = p.reading || (entry.reading !== entry.expression ? entry.reading : entry.expression);
     const wrap = el("span", { class: "d-inline-flex align-items-baseline gap-2", title: p.dictionary });
     if (p.pitches) for (const position of p.pitches) wrap.append(pitchGraph(reading, position));
@@ -1061,7 +1375,11 @@
     const query = scan.text.slice(scan.start, scan.start + (selected || SCAN_CHARS));
     let data;
     try {
-      data = await api("/api/dict/lookup", { language: scan.language, text: query, ...(selected ? { exact: true } : {}) });
+      data = await api("/api/dict/lookup", {
+        language: scan.language,
+        text: query,
+        ...(selected ? { exact: true } : {}),
+      });
     } catch (err) {
       toast(err.message, "error");
       return;
@@ -1071,7 +1389,9 @@
     const range = highlight(scan, length);
     const rect = range ? range.getBoundingClientRect() : anchorRect;
     current = {
-      language: data.language, entries: data.entries, anchorRect: rect,
+      language: data.language,
+      entries: data.entries,
+      anchorRect: rect,
       sentence: sentenceAround(scan.text, scan.start, length),
       node: scan.chars[scan.start].node,
     };
@@ -1088,9 +1408,18 @@
     const language = current ? current.language : options.getLanguage();
     const sentence = current ? current.sentence : { text: "", before: "", word: text, after: "" };
     const token = ++lookupToken;
-    const data = await api("/api/dict/lookup", { language, text }).catch((err) => { toast(err.message, "error"); return null; });
+    const data = await api("/api/dict/lookup", { language, text }).catch((err) => {
+      toast(err.message, "error");
+      return null;
+    });
     if (!data || token !== lookupToken) return;
-    current = { language: data.language, entries: data.entries, anchorRect, sentence, node: current ? current.node : null };
+    current = {
+      language: data.language,
+      entries: data.entries,
+      anchorRect,
+      sentence,
+      node: current ? current.node : null,
+    };
     renderEntries(data, data.language);
     placePopup(anchorRect);
   }
@@ -1111,7 +1440,11 @@
         const tags = [...item.children].filter((node) => node.matches(".badge"));
         // the same tags from another dictionary are its own: compared within a dictionary
         const names = tags.length ? `${item.dataset.dict} ${tags.map((tag) => tag.textContent).join(" ")}` : "";
-        if (names && names === before) for (const tag of tags) { tag.nextSibling?.nodeType === Node.TEXT_NODE && tag.nextSibling.remove(); tag.remove(); }
+        if (names && names === before)
+          for (const tag of tags) {
+            tag.nextSibling?.nodeType === Node.TEXT_NODE && tag.nextSibling.remove();
+            tag.remove();
+          }
         before = names;
       }
     }
@@ -1119,7 +1452,10 @@
     // a tag's name rather than its code, which the popup explains on hover: "Ichidan verb" for v1, "noun" for n
     for (const tag of box.querySelectorAll(".badge[title]")) if (tag.title.length <= 40) tag.textContent = tag.title;
     for (const img of box.querySelectorAll("img")) img.remove();
-    for (const node of box.querySelectorAll("[data-query]")) { node.removeAttribute("href"); node.removeAttribute("data-query"); }
+    for (const node of box.querySelectorAll("[data-query]")) {
+      node.removeAttribute("href");
+      node.removeAttribute("data-query");
+    }
     for (const node of box.querySelectorAll("[class]")) node.removeAttribute("class");
     return box.innerHTML;
   }
@@ -1147,16 +1483,39 @@
     const state = { value: null };
     const preview = el("div", { class: "mc-media-preview d-flex flex-column gap-2 align-items-start" });
     const input = el("input", { type: "file", accept, hidden: true });
-    const url = el("input", { type: "url", placeholder: "or paste a link (https://…)", class: "form-control form-control-sm", "aria-label": `${label}: link` });
+    const url = el("input", {
+      type: "url",
+      placeholder: "or paste a link (https://…)",
+      class: "form-control form-control-sm",
+      "aria-label": `${label}: link`,
+    });
     const render = () => {
       preview.replaceChildren();
       if (!state.value) return;
       const src = state.value.data || state.value.url;
       // A recording found online: where it comes from (gone with it when it's removed or replaced)
-      if (state.value.source) preview.append(el("span", { class: "form-text m-0", text: `Found audio from ${state.value.source}` }));
-      preview.append(state.value.wave ? el("span", { class: "form-text m-0", text: "The span chosen on the waveform." })
-        : kind === "image" ? el("img", { src, alt: "", class: "img-fluid rounded" }) : el("audio", { src, controls: true, class: "w-100" }),
-        el("button", { type: "button", class: "btn btn-sm btn-link link-danger p-0", onclick: () => { state.value = null; url.value = ""; render(); } }, ...withIcon("x-lg", "Remove")));
+      if (state.value.source)
+        preview.append(el("span", { class: "form-text m-0", text: `Found audio from ${state.value.source}` }));
+      preview.append(
+        state.value.wave
+          ? el("span", { class: "form-text m-0", text: "The span chosen on the waveform." })
+          : kind === "image"
+            ? el("img", { src, alt: "", class: "img-fluid rounded" })
+            : el("audio", { src, controls: true, class: "w-100" }),
+        el(
+          "button",
+          {
+            type: "button",
+            class: "btn btn-sm btn-link link-danger p-0",
+            onclick: () => {
+              state.value = null;
+              url.value = "";
+              render();
+            },
+          },
+          ...withIcon("x-lg", "Remove"),
+        ),
+      );
     };
     const set = async (file) => {
       if (!file) return;
@@ -1164,20 +1523,40 @@
       state.value = await readFile(file);
       render();
     };
-    input.addEventListener("change", () => { set(input.files[0]); input.value = ""; });
-    const setValue = (value) => { state.value = value; render(); };
+    input.addEventListener("change", () => {
+      set(input.files[0]);
+      input.value = "";
+    });
+    const setValue = (value) => {
+      state.value = value;
+      render();
+    };
     url.addEventListener("change", () => {
       const value = url.value.trim();
       state.value = /^https?:\/\//.test(value) ? { url: value } : null;
       render();
     });
-    const zone = el("div", { class: "mc-media border border-2 rounded p-2 d-flex flex-column gap-2", "data-kind": kind },
-      el("div", { class: "d-flex align-items-center justify-content-between gap-2" },
+    const zone = el(
+      "div",
+      { class: "mc-media border border-2 rounded p-2 d-flex flex-column gap-2", "data-kind": kind },
+      el(
+        "div",
+        { class: "d-flex align-items-center justify-content-between gap-2" },
         el("span", { class: LABEL, text: label }),
-        el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", onclick: () => input.click() }, ...withIcon("folder2-open", "Choose a file…")),
-        input),
-      url, preview);
-    zone.addEventListener("dragover", (e) => { e.preventDefault(); zone.classList.add(...DRAG_OVER); });
+        el(
+          "button",
+          { type: "button", class: "btn btn-sm btn-outline-secondary", onclick: () => input.click() },
+          ...withIcon("folder2-open", "Choose a file…"),
+        ),
+        input,
+      ),
+      url,
+      preview,
+    );
+    zone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      zone.classList.add(...DRAG_OVER);
+    });
     zone.addEventListener("dragleave", () => zone.classList.remove(...DRAG_OVER));
     zone.addEventListener("drop", (e) => {
       e.preventDefault();
@@ -1186,7 +1565,10 @@
       if (file) set(file);
       else {
         const link = e.dataTransfer.getData("text/uri-list") || e.dataTransfer.getData("text/plain");
-        if (/^https?:\/\//.test(link)) { url.value = link.trim(); url.dispatchEvent(new Event("change")); }
+        if (/^https?:\/\//.test(link)) {
+          url.value = link.trim();
+          url.dispatchEvent(new Event("change"));
+        }
       }
     });
     return { zone, state, set, setValue, preview };
@@ -1196,17 +1578,36 @@
   // The voice set in the settings is picked first; ready resolves to it ("" when sentences aren't read automatically).
   function ttsRow(language, getText, slot) {
     const select = el("select", { class: "form-select form-select-sm", "aria-label": "Voice", disabled: true });
-    const button = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary text-nowrap", text: "Generate", disabled: true });
-    const row = el("div", { class: "d-flex align-items-center gap-2" }, el("span", { class: `${LABEL} text-nowrap`, text: "Read by" }), select, button);
+    const button = el("button", {
+      type: "button",
+      class: "btn btn-sm btn-outline-secondary text-nowrap",
+      text: "Generate",
+      disabled: true,
+    });
+    const row = el(
+      "div",
+      { class: "d-flex align-items-center gap-2" },
+      el("span", { class: `${LABEL} text-nowrap`, text: "Read by" }),
+      select,
+      button,
+    );
     let available = false;
-    const ready = api(`/api/tts/voices?language=${encodeURIComponent(language)}`).then(({ voices, default: fallback, chosen }) => {
-      if (!voices.length) { row.hidden = true; return ""; }
-      available = true;
-      for (const v of voices) select.append(el("option", { value: v.id, text: v.label }));
-      select.value = chosen || fallback;
-      select.disabled = button.disabled = false;
-      return chosen;
-    }).catch(() => { row.hidden = true; return ""; });
+    const ready = api(`/api/tts/voices?language=${encodeURIComponent(language)}`)
+      .then(({ voices, default: fallback, chosen }) => {
+        if (!voices.length) {
+          row.hidden = true;
+          return "";
+        }
+        available = true;
+        for (const v of voices) select.append(el("option", { value: v.id, text: v.label }));
+        select.value = chosen || fallback;
+        select.disabled = button.disabled = false;
+        return chosen;
+      })
+      .catch(() => {
+        row.hidden = true;
+        return "";
+      });
     const generate = async () => {
       const text = getText().trim();
       if (!text) return toast("There's nothing to read.", "info");
@@ -1239,7 +1640,11 @@
 
   function waveSpans(range) {
     const initial = { start: Math.max(0, range.start - range.before), end: range.end + range.after };
-    return { initial, win: { start: Math.max(0, initial.start - WAVE_CONTEXT_S), end: initial.end + WAVE_CONTEXT_S }, key: range.key || "" };
+    return {
+      initial,
+      win: { start: Math.max(0, initial.start - WAVE_CONTEXT_S), end: initial.end + WAVE_CONTEXT_S },
+      key: range.key || "",
+    };
   }
 
   // The audio of a span, fetched once: from the lookup on, so that it's ready when the card creator opens.
@@ -1249,9 +1654,14 @@
     const key = `${recording}@${start.toFixed(3)}-${end.toFixed(3)}`;
     if (!waveCache.has(key)) {
       if (waveCache.size >= 6) waveCache.delete(waveCache.keys().next().value);
-      const decoded = options.audioSpan(start, end, "wav")
-        .then((wav) => fetch(wav.data)).then((res) => res.blob())
-        .then(async (blob) => ({ blob, buffer: await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer()) }));
+      const decoded = options
+        .audioSpan(start, end, "wav")
+        .then((wav) => fetch(wav.data))
+        .then((res) => res.blob())
+        .then(async (blob) => ({
+          blob,
+          buffer: await new OfflineAudioContext(1, 1, 16000).decodeAudioData(await blob.arrayBuffer()),
+        }));
       decoded.catch(() => waveCache.delete(key));
       waveCache.set(key, decoded);
     }
@@ -1259,7 +1669,13 @@
   }
 
   function hasWave() {
-    return Boolean(options.sentenceRange && options.audioSpan && options.hasAudio && options.hasAudio() && window.OfflineAudioContext);
+    return Boolean(
+      options.sentenceRange &&
+        options.audioSpan &&
+        options.hasAudio &&
+        options.hasAudio() &&
+        window.OfflineAudioContext,
+    );
   }
 
   function prefetchWave(sentence, node) {
@@ -1273,26 +1689,60 @@
   function waveEditor(range, slot) {
     const { initial, win, key } = waveSpans(range);
     const sel = { ...initial };
-    let buffer = null, layers = null, colors = null, playing = null, keyTimer = null, frame = 0;
+    let buffer = null,
+      layers = null,
+      colors = null,
+      playing = null,
+      keyTimer = null,
+      frame = 0;
     // Played by an <audio>, as the video is: Safari's Web Audio takes seconds to start.
     let media = null;
 
     const canvas = el("canvas", { class: "mc-wave-canvas", "aria-hidden": "true" });
-    const handle = (label) => el("div", { class: "mc-wave-handle", role: "slider", tabindex: "0", "aria-label": label });
+    const handle = (label) =>
+      el("div", { class: "mc-wave-handle", role: "slider", tabindex: "0", "aria-label": label });
     const startHandle = handle("Start of the sentence's audio");
     const endHandle = handle("End of the sentence's audio");
-    const box = el("div", { class: "mc-wave-box loading", title: "Drag the edges, or drag a new span. A click plays from there." },
-      canvas, startHandle, endHandle);
+    const box = el(
+      "div",
+      { class: "mc-wave-box loading", title: "Drag the edges, or drag a new span. A click plays from there." },
+      canvas,
+      startHandle,
+      endHandle,
+    );
     const message = el("p", { class: "form-text m-0", text: "Loading the waveform…" });
-    const play = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", disabled: true }, ...withIcon("play-fill", "Play"));
+    const play = el(
+      "button",
+      { type: "button", class: "btn btn-sm btn-outline-secondary", disabled: true },
+      ...withIcon("play-fill", "Play"),
+    );
     const info = el("span", { class: "small text-body-secondary flex-grow-1 font-monospace" });
-    const reset = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", text: "Reset", disabled: true, title: "The subtitles' span with the settings' margins" });
-    const wider = el("button", { type: "button", class: "btn btn-sm btn-outline-secondary", text: "More context", disabled: true, title: `${WAVE_CONTEXT_S} s more on each side` });
-    const root = el("div", { class: "d-flex flex-column gap-2" }, box, message, el("div", { class: "d-flex flex-wrap align-items-center gap-2" }, play, info, reset, wider));
+    const reset = el("button", {
+      type: "button",
+      class: "btn btn-sm btn-outline-secondary",
+      text: "Reset",
+      disabled: true,
+      title: "The subtitles' span with the settings' margins",
+    });
+    const wider = el("button", {
+      type: "button",
+      class: "btn btn-sm btn-outline-secondary",
+      text: "More context",
+      disabled: true,
+      title: `${WAVE_CONTEXT_S} s more on each side`,
+    });
+    const root = el(
+      "div",
+      { class: "d-flex flex-column gap-2" },
+      box,
+      message,
+      el("div", { class: "d-flex flex-wrap align-items-center gap-2" }, play, info, reset, wider),
+    );
 
     const duration = () => (buffer ? buffer.duration : win.end - win.start);
     const share = (t) => (t - win.start) / duration();
-    const timeAt = (clientX, rect) => win.start + Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration();
+    const timeAt = (clientX, rect) =>
+      win.start + Math.min(1, Math.max(0, (clientX - rect.left) / rect.width)) * duration();
     const clock = (t) => `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, "0")}`;
 
     // The waveform drawn once in each colour (on resize); a frame only copies them, the chosen span from the bright one.
@@ -1310,13 +1760,17 @@
       const peaks = new Float32Array(width);
       let top = 0;
       for (let x = 0; x < width; x++) {
-        const from = Math.floor((x * data.length) / width), to = Math.floor(((x + 1) * data.length) / width);
+        const from = Math.floor((x * data.length) / width),
+          to = Math.floor(((x + 1) * data.length) / width);
         let peak = 0;
-        for (let i = from; i < to; i++) { const v = data[i] < 0 ? -data[i] : data[i]; if (v > peak) peak = v; }
+        for (let i = from; i < to; i++) {
+          const v = data[i] < 0 ? -data[i] : data[i];
+          if (v > peak) peak = v;
+        }
         peaks[x] = peak;
         if (peak > top) top = peak;
       }
-      const scale = top > 0 ? (height / 2 - 2) / top : 0;  // quiet audio fills the height too
+      const scale = top > 0 ? (height / 2 - 2) / top : 0; // quiet audio fills the height too
       layers = {};
       for (const name of ["dim", "accent"]) {
         const layer = document.createElement("canvas");
@@ -1339,7 +1793,8 @@
       const { width, height } = canvas;
       g.clearRect(0, 0, width, height);
       if (layers) {
-        const x0 = share(sel.start) * width, x1 = share(sel.end) * width;
+        const x0 = share(sel.start) * width,
+          x1 = share(sel.end) * width;
         g.globalAlpha = 0.14;
         g.fillStyle = colors.accent;
         g.fillRect(x0, 0, x1 - x0, height);
@@ -1373,7 +1828,10 @@
       }
       startHandle.style.left = `${share(sel.start) * 100}%`;
       endHandle.style.left = `${share(sel.end) * 100}%`;
-      for (const [h, t] of [[startHandle, sel.start], [endHandle, sel.end]]) {
+      for (const [h, t] of [
+        [startHandle, sel.start],
+        [endHandle, sel.end],
+      ]) {
         h.setAttribute("aria-valuenow", t.toFixed(2));
         h.setAttribute("aria-valuetext", clock(t));
       }
@@ -1382,8 +1840,11 @@
 
     // At most one frame per screen refresh while dragging.
     function redraw() {
-      if (frame || playing) return;  // while playing, the playhead's loop draws
-      frame = requestAnimationFrame(() => { frame = 0; draw(); });
+      if (frame || playing) return; // while playing, the playhead's loop draws
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        draw();
+      });
     }
 
     function resize() {
@@ -1414,7 +1875,9 @@
       playing = run;
       play.replaceChildren(...withIcon("stop-fill", "Stop"));
       media.currentTime = from - zero;
-      media.play().catch(() => { if (playing === run) stop(); });
+      media.play().catch(() => {
+        if (playing === run) stop();
+      });
       const tick = () => {
         if (playing !== run) return;
         if (!root.isConnected) return stop();
@@ -1470,7 +1933,7 @@
       const edge = e.target === startHandle ? "start" : e.target === endHandle ? "end" : edgeNear(e.clientX, rect);
       if (edge) {
         stop();
-        (edge === "start" ? startHandle : endHandle).focus();  // then ← → fine-tune it
+        (edge === "start" ? startHandle : endHandle).focus(); // then ← → fine-tune it
       }
       let moved = false;
       box.setPointerCapture(e.pointerId);
@@ -1499,7 +1962,10 @@
     });
 
     // Keyboard on an edge: ← → move it by 50 ms (Shift: 250 ms), Space or Enter plays the span.
-    for (const [h, edge] of [[startHandle, "start"], [endHandle, "end"]]) {
+    for (const [h, edge] of [
+      [startHandle, "start"],
+      [endHandle, "end"],
+    ]) {
       h.addEventListener("keydown", (e) => {
         if (!buffer) return;
         const step = e.shiftKey ? 0.25 : 0.05;
@@ -1510,7 +1976,8 @@
           clearTimeout(keyTimer);
           keyTimer = setTimeout(() => changed(edge), 350);
         } else if (e.key === " " || e.key === "Enter") {
-          if (playing) stop(); else playSpan(sel.start, sel.end);
+          if (playing) stop();
+          else playSpan(sel.start, sel.end);
         } else return;
         e.preventDefault();
         e.stopPropagation();
@@ -1518,7 +1985,11 @@
     }
 
     play.addEventListener("click", () => (playing ? stop() : playSpan(sel.start, sel.end)));
-    reset.addEventListener("click", () => { Object.assign(sel, initial); draw(); changed(null); });
+    reset.addEventListener("click", () => {
+      Object.assign(sel, initial);
+      draw();
+      changed(null);
+    });
 
     // The waveform: the picture already there stays until the wider one is decoded.
     async function load() {
@@ -1570,9 +2041,16 @@
   // A click on a word the dictionaries read several ways picks its next reading. field() is the sentence with
   // the reading of every word in brackets (你[ni3]<b>好[hao3]</b>), "" while the sentence was edited and its readings aren't back yet.
   function sentenceReadings(language, sentenceBox, getReading) {
-    const box = el("div", { class: "form-control mc-readings", lang: displayLang(language), "data-empty": "Reading the sentence…" });
-    const picked = new Map();  // "start:text" -> reading picked by the user
-    let data = null, timer = 0, request = 0, stale = true;
+    const box = el("div", {
+      class: "form-control mc-readings",
+      lang: displayLang(language),
+      "data-empty": "Reading the sentence…",
+    });
+    const picked = new Map(); // "start:text" -> reading picked by the user
+    let data = null,
+      timer = 0,
+      request = 0,
+      stale = true;
     const key = (t) => `${t.start}:${t.text}`;
     const pinyinOf = (t) => picked.get(key(t)) || t.pinyin;
 
@@ -1586,12 +2064,20 @@
         const choice = t.choices.find((c) => c.pinyin === pinyin);
         let node = el("ruby", {}, t.text, el("rt", { text: choice ? choice.display : pinyin }));
         if (t.choices.length > 1) {
-          node = el("button", { type: "button", class: picked.has(key(t)) ? "mc-changed" : null,
-            title: `${t.choices.map((c) => c.display).join(" · ")}: click for the next reading` }, node);
+          node = el(
+            "button",
+            {
+              type: "button",
+              class: picked.has(key(t)) ? "mc-changed" : null,
+              title: `${t.choices.map((c) => c.display).join(" · ")}: click for the next reading`,
+            },
+            node,
+          );
           node.addEventListener("click", () => {
             const i = t.choices.findIndex((c) => c.pinyin === pinyin);
             const next = t.choices[(i + 1) % t.choices.length].pinyin;
-            if (next === t.pinyin) picked.delete(key(t)); else picked.set(key(t), next);
+            if (next === t.pinyin) picked.delete(key(t));
+            else picked.set(key(t), next);
             render();
           });
         }
@@ -1604,7 +2090,11 @@
     const refresh = async () => {
       const id = ++request;
       try {
-        const result = await api("/api/sentence/readings", { language, sentence: sentenceBox.innerHTML, reading: getReading() });
+        const result = await api("/api/sentence/readings", {
+          language,
+          sentence: sentenceBox.innerHTML,
+          reading: getReading(),
+        });
         if (id !== request) return;
         data = result;
         stale = false;
@@ -1616,11 +2106,16 @@
       }
       render();
     };
-    const schedule = () => { stale = true; clearTimeout(timer); timer = setTimeout(refresh, 400); };
+    const schedule = () => {
+      stale = true;
+      clearTimeout(timer);
+      timer = setTimeout(refresh, 400);
+    };
 
     const field = () => {
       if (stale || !data || !data.tokens.length) return "";
-      let out = "", pos = 0;
+      let out = "",
+        pos = 0;
       for (const t of data.tokens) {
         out += escapeHtml(data.text.slice(pos, t.start));
         const pinyin = pinyinOf(t);
@@ -1650,25 +2145,54 @@
     const taken = (key) => blocks[key].some((piece) => !piece.reading && take(key, piece));
 
     const word = el("input", { type: "text", class: "form-control", value: entry.form, lang: displayLang(language) });
-    const reading = el("input", { type: "text", class: "form-control", value: entry.reading !== entry.form ? entry.display_reading || entry.reading : "", lang: displayLang(language) });
-    const definition = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", "aria-multiline": "true" });
+    const reading = el("input", {
+      type: "text",
+      class: "form-control",
+      value: entry.reading !== entry.form ? entry.display_reading || entry.reading : "",
+      lang: displayLang(language),
+    });
+    const definition = el("div", {
+      class: "form-control mc-editable",
+      contenteditable: "true",
+      role: "textbox",
+      "aria-multiline": "true",
+    });
     definition.innerHTML = definitionHtml(blocks, take);
-    const sentenceBox = el("div", { class: "form-control mc-editable", contenteditable: "true", role: "textbox", lang: displayLang(language) });
+    const sentenceBox = el("div", {
+      class: "form-control mc-editable",
+      contenteditable: "true",
+      role: "textbox",
+      lang: displayLang(language),
+    });
     sentenceBox.innerHTML = sentence.text
-      ? `${escapeHtml(sentence.before)}<b>${escapeHtml(sentence.word)}</b>${escapeHtml(sentence.after)}`.replace(/\n/g, "<br>") : "";
-    const readings = language === "zh" ? sentenceReadings(language, sentenceBox, () => reading.value.trim() || entry.reading) : null;
+      ? `${escapeHtml(sentence.before)}<b>${escapeHtml(sentence.word)}</b>${escapeHtml(sentence.after)}`.replace(
+          /\n/g,
+          "<br>",
+        )
+      : "";
+    const readings =
+      language === "zh" ? sentenceReadings(language, sentenceBox, () => reading.value.trim() || entry.reading) : null;
     if (readings) reading.addEventListener("input", readings.schedule);
     const translation = el("textarea", { class: "form-control", rows: "2", placeholder: "Optional" });
     const notes = el("textarea", { class: "form-control", rows: "2", placeholder: "Optional" });
     const freq = frequencyText(entry);
-    const frequencyInput = el("input", { type: "text", class: "form-control", value: entry.frequency_rank ? String(entry.frequency_rank) : "",
-      placeholder: entry.frequency_list ? "Not in the list" : "No frequency list", title: freq ? freq.title : "" });
-    const source = el("input", { type: "text", class: "form-control", value: options.getSource ? options.getSource(ctx && ctx.node) : "" });
+    const frequencyInput = el("input", {
+      type: "text",
+      class: "form-control",
+      value: entry.frequency_rank ? String(entry.frequency_rank) : "",
+      placeholder: entry.frequency_list ? "Not in the list" : "No frequency list",
+      title: freq ? freq.title : "",
+    });
+    const source = el("input", {
+      type: "text",
+      class: "form-control",
+      value: options.getSource ? options.getSource(ctx && ctx.node) : "",
+    });
     const tags = el("input", { type: "text", class: "form-control", placeholder: "space separated" });
     const image = mediaSlot("image", "Image", "image/*");
     const audio = mediaSlot("audio", "Word audio", "audio/*");
     const wordTts = ttsRow(language, () => word.value, audio);
-    wordTts.row.hidden = true;  // shown once the recordings are looked up
+    wordTts.row.hidden = true; // shown once the recordings are looked up
     audio.zone.insertBefore(wordTts.row, audio.preview);
     const sentenceAudio = mediaSlot("sentence_audio", "Sentence audio", "audio/*,video/*");
     const range = sentence.text && ctx && ctx.node && hasWave() ? options.sentenceRange(sentence.text, ctx.node) : null;
@@ -1687,61 +2211,137 @@
         forced[key] = box.checked;
         definition.innerHTML = definitionHtml(blocks, take);
       });
-      dictChoice.append(el("label", { class: "form-check form-check-inline" }, box,
-        el("span", { class: "form-check-label", text: key === "monolingual" ? MONOLINGUAL[language] || label : label })));
+      dictChoice.append(
+        el(
+          "label",
+          { class: "form-check form-check-inline" },
+          box,
+          el("span", {
+            class: "form-check-label",
+            text: key === "monolingual" ? MONOLINGUAL[language] || label : label,
+          }),
+        ),
+      );
     }
 
     const target = el("p", { class: "small text-body-secondary m-0" });
-    api("/api/anki/config").then(({ config }) => {
-      const setup = config.notes[language];
-      target.replaceChildren(setup && setup.deck && setup.model
-        ? `Anki: ${setup.deck} › ${setup.model}`
-        : el("span", {}, "No Anki note type set for this language yet: ",
-          el("a", { href: "/settings/#anki", target: "_blank", text: "set it up" }), ". The card will wait until then."));
-    }).catch(() => {});
+    api("/api/anki/config")
+      .then(({ config }) => {
+        const setup = config.notes[language];
+        target.replaceChildren(
+          setup && setup.deck && setup.model
+            ? `Anki: ${setup.deck} › ${setup.model}`
+            : el(
+                "span",
+                {},
+                "No Anki note type set for this language yet: ",
+                el("a", { href: "/settings/#anki", target: "_blank", text: "set it up" }),
+                ". The card will wait until then.",
+              ),
+        );
+      })
+      .catch(() => {});
 
-    const caption = (text, hint) => el("span", { class: `${LABEL} d-flex align-items-baseline gap-2 mb-1` }, text,
-      hint ? el("small", { class: "fw-normal", text: hint }) : null);
+    const caption = (text, hint) =>
+      el(
+        "span",
+        { class: `${LABEL} d-flex align-items-baseline gap-2 mb-1` },
+        text,
+        hint ? el("small", { class: "fw-normal", text: hint }) : null,
+      );
     const field = (text, control, hint) => el("label", { class: "d-block" }, caption(text, hint), control);
     const status = el("p", { class: "small text-body-secondary me-auto my-0", role: "status" });
     const send = el("button", { type: "button", class: "btn btn-primary" }, ...withIcon("send", "Add to Anki"));
     const later = el("button", { type: "button", class: "btn btn-outline-secondary", text: "Save for later" });
-    const cancel = el("button", { type: "button", class: "btn btn-outline-secondary", "data-bs-dismiss": "modal", text: "Cancel" });
+    const cancel = el("button", {
+      type: "button",
+      class: "btn btn-outline-secondary",
+      "data-bs-dismiss": "modal",
+      text: "Cancel",
+    });
 
-    const dialog = el("div", { class: "modal mc-creator", tabindex: "-1", "aria-labelledby": "mc-creator-title" },
-      el("div", { class: "modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down" },
-        el("div", { class: "modal-content" },
-          el("div", { class: "modal-header" },
+    const dialog = el(
+      "div",
+      { class: "modal mc-creator", tabindex: "-1", "aria-labelledby": "mc-creator-title" },
+      el(
+        "div",
+        { class: "modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down" },
+        el(
+          "div",
+          { class: "modal-content" },
+          el(
+            "div",
+            { class: "modal-header" },
             el("div", {}, el("h2", { class: "modal-title fs-5", id: "mc-creator-title", text: "New card" }), target),
-            el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "Close" })),
-          el("div", { class: "modal-body" },
-            el("div", { class: "row g-4" },
-              el("div", { class: "col-lg-7 vstack gap-3" },
-                el("div", { class: "row g-2" },
+            el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "Close" }),
+          ),
+          el(
+            "div",
+            { class: "modal-body" },
+            el(
+              "div",
+              { class: "row g-4" },
+              el(
+                "div",
+                { class: "col-lg-7 vstack gap-3" },
+                el(
+                  "div",
+                  { class: "row g-2" },
                   el("div", { class: "col-sm" }, field("Word", word)),
                   el("div", { class: "col-sm" }, field("Reading", reading)),
-                  el("div", { class: "col-sm-3" }, field("Frequency", frequencyInput, freq && freq.frequent ? "★ frequent" : "rank"))),
-                el("div", {}, field("Definition", definition, "editable"), dictChoice.childNodes.length > 1 ? dictChoice : null),
+                  el(
+                    "div",
+                    { class: "col-sm-3" },
+                    field("Frequency", frequencyInput, freq && freq.frequent ? "★ frequent" : "rank"),
+                  ),
+                ),
+                el(
+                  "div",
+                  {},
+                  field("Definition", definition, "editable"),
+                  dictChoice.childNodes.length > 1 ? dictChoice : null,
+                ),
                 field("Sentence", sentenceBox, "editable"),
-                readings ? el("div", {}, caption("Readings", "click a dotted word to change its reading"), readings.box) : null,
+                readings
+                  ? el("div", {}, caption("Readings", "click a dotted word to change its reading"), readings.box)
+                  : null,
                 field("Sentence translation", translation),
                 field("Notes", notes),
-                el("div", { class: "row g-2" },
+                el(
+                  "div",
+                  { class: "row g-2" },
                   el("div", { class: "col-sm" }, field("Source", source)),
-                  el("div", { class: "col-sm" }, field("Tags", tags)))),
-              el("div", { class: "col-lg-5 vstack gap-3" },
-                el("div", {}, image.zone,
-                  el("p", { class: "form-text mb-0", text: "Tip: paste an image (Ctrl+V) or drop a file anywhere in this window." })),
+                  el("div", { class: "col-sm" }, field("Tags", tags)),
+                ),
+              ),
+              el(
+                "div",
+                { class: "col-lg-5 vstack gap-3" },
+                el(
+                  "div",
+                  {},
+                  image.zone,
+                  el("p", {
+                    class: "form-text mb-0",
+                    text: "Tip: paste an image (Ctrl+V) or drop a file anywhere in this window.",
+                  }),
+                ),
                 audio.zone,
-                sentenceAudio.zone))),
-          el("div", { class: "modal-footer" }, status, cancel, later, send))));
+                sentenceAudio.zone,
+              ),
+            ),
+          ),
+          el("div", { class: "modal-footer" }, status, cancel, later, send),
+        ),
+      ),
+    );
     document.body.append(dialog);
     // a click beside it doesn't lose the card
     const modal = new bootstrap.Modal(dialog, { backdrop: "static" });
     creator = { dialog, modal };
 
     dialog.addEventListener("paste", (e) => {
-      const file = [...(e.clipboardData && e.clipboardData.files) || []].find((f) => f.type.startsWith("image/"));
+      const file = [...((e.clipboardData && e.clipboardData.files) || [])].find((f) => f.type.startsWith("image/"));
       if (file && !e.target.closest(".mc-editable, input, textarea")) {
         e.preventDefault();
         image.set(file);
@@ -1758,7 +2358,8 @@
       const file = e.dataTransfer.files[0];
       if (!file) return;
       if (file.type.startsWith("image/")) image.set(file);
-      else if (file.type.startsWith("audio/") || file.type.startsWith("video/")) (audio.state.value ? sentenceAudio : audio).set(file);
+      else if (file.type.startsWith("audio/") || file.type.startsWith("video/"))
+        (audio.state.value ? sentenceAudio : audio).set(file);
     });
     dialog.addEventListener("hidden.bs.modal", () => {
       if (wave) wave.dispose();
@@ -1786,11 +2387,20 @@
       }
       try {
         const { card } = await api("/api/cards", {
-          language, send: sendNow, tags: tags.value, key_reading: entry.status_reading || (entry.reading !== entry.expression ? entry.reading : ""),
+          language,
+          send: sendNow,
+          tags: tags.value,
+          key_reading: entry.status_reading || (entry.reading !== entry.expression ? entry.reading : ""),
           fields: {
-            word: word.value.trim(), reading: reading.value.trim(), definition: definition.innerHTML,
-            sentence: sentenceBox.innerHTML, sentence_translation: translation.value, notes: notes.value, source: source.value,
-            frequency: frequencyInput.value.trim(), sentence_readings: readings ? readings.field() : "",
+            word: word.value.trim(),
+            reading: reading.value.trim(),
+            definition: definition.innerHTML,
+            sentence: sentenceBox.innerHTML,
+            sentence_translation: translation.value,
+            notes: notes.value,
+            source: source.value,
+            frequency: frequencyInput.value.trim(),
+            sentence_readings: readings ? readings.field() : "",
           },
           media,
         });
@@ -1800,11 +2410,18 @@
         updateColour(card.expression, wordStatus);
         if (options.onStatusChange) options.onStatusChange(card.expression, wordStatus);
         if (options.onCard) options.onCard(card, ctx && ctx.node);
-        if (card.status === "sent" && card.duplicate) toast(`Added to Anki ✓ You already had a card for ${card.expression}.`, "warning");
+        if (card.status === "sent" && card.duplicate)
+          toast(`Added to Anki ✓ You already had a card for ${card.expression}.`, "warning");
         else if (card.status === "sent") toast("Added to Anki ✓", "success");
         else if (card.status === "failed") toast(`Anki refused the card: ${card.error}`, "error");
         else if (card.error && !/reachable/.test(card.error)) toast(`Saved, not sent yet: ${card.error}`, "info");
-        else toast(sendNow ? "Anki isn't reachable: the card will be sent at the next sync." : "Saved: the card will be sent at the next sync.", "info");
+        else
+          toast(
+            sendNow
+              ? "Anki isn't reachable: the card will be sent at the next sync."
+              : "Saved: the card will be sent at the next sync.",
+            "info",
+          );
       } catch (err) {
         status.textContent = err.message;
         send.disabled = later.disabled = false;
@@ -1816,33 +2433,52 @@
     word.focus();
 
     if (options.getImage && ctx && ctx.node) {
-      Promise.resolve(options.getImage(ctx.node)).then((shot) => {
-        if (shot && !image.state.value && dialog.isConnected) image.setValue(shot);
-      }).catch(() => {});
+      Promise.resolve(options.getImage(ctx.node))
+        .then((shot) => {
+          if (shot && !image.state.value && dialog.isConnected) image.setValue(shot);
+        })
+        .catch(() => {});
     }
 
     // A recording of the word, when an online source has one; the others can be picked instead. Without one (or
     // offline), the word is read by the settings' voice, as a sentence without audio. The voice can read it either way.
-    const showWordTts = (read) => wordTts.ready.then((voice) => {
-      if (!dialog.isConnected || !wordTts.available()) return;
-      wordTts.row.hidden = false;
-      if (read && voice && word.value.trim() && !audio.state.value) wordTts.generate();
-    });
-    wordAudio(entry, language).catch(() => []).then((sources) => {
-      if (!dialog.isConnected) return;
-      showWordTts(!sources.length);
-      if (!sources.length) return;
-      const recording = (source) => ({ url: source.url, source: source.name });
-      if (!audio.state.value) audio.setValue(recording(sources[0]));
-      if (sources.length < 2) return;
-      const pick = el("select", { class: "form-select form-select-sm", "aria-label": "Recording" });
-      sources.forEach((source, i) => pick.append(el("option", { value: String(i), text: `${i + 1}. ${source.name}` })));
-      pick.addEventListener("change", () => {
-        audio.setValue(recording(sources[Number(pick.value)]));
-        audio.preview.querySelector("audio")?.play().catch(() => {});
+    const showWordTts = (read) =>
+      wordTts.ready.then((voice) => {
+        if (!dialog.isConnected || !wordTts.available()) return;
+        wordTts.row.hidden = false;
+        if (read && voice && word.value.trim() && !audio.state.value) wordTts.generate();
       });
-      audio.zone.insertBefore(el("div", { class: "d-flex align-items-center gap-2" }, el("span", { class: LABEL, text: "Recording" }), pick), audio.preview);
-    }).catch(() => {});
+    wordAudio(entry, language)
+      .catch(() => [])
+      .then((sources) => {
+        if (!dialog.isConnected) return;
+        showWordTts(!sources.length);
+        if (!sources.length) return;
+        const recording = (source) => ({ url: source.url, source: source.name });
+        if (!audio.state.value) audio.setValue(recording(sources[0]));
+        if (sources.length < 2) return;
+        const pick = el("select", { class: "form-select form-select-sm", "aria-label": "Recording" });
+        sources.forEach((source, i) => {
+          pick.append(el("option", { value: String(i), text: `${i + 1}. ${source.name}` }));
+        });
+        pick.addEventListener("change", () => {
+          audio.setValue(recording(sources[Number(pick.value)]));
+          audio.preview
+            .querySelector("audio")
+            ?.play()
+            .catch(() => {});
+        });
+        audio.zone.insertBefore(
+          el(
+            "div",
+            { class: "d-flex align-items-center gap-2" },
+            el("span", { class: LABEL, text: "Recording" }),
+            pick,
+          ),
+          audio.preview,
+        );
+      })
+      .catch(() => {});
 
     // A translation of the sentence: given (the second subtitles), else made offline in the language of the settings.
     const given = sentence.text ? givenTranslation(ctx && ctx.node) : null;
@@ -1850,30 +2486,45 @@
     else if (sentence.text) {
       translation.placeholder = "Translating…";
       const text = boxText(sentenceBox);
-      translateSentence(language, text).then((text) => {
-        if (text && !translation.value) translation.value = text;
-        translation.placeholder = "Optional";
-      }).catch((err) => { translation.placeholder = `Optional (no translation: ${err.message})`; });
+      translateSentence(language, text)
+        .then((text) => {
+          if (text && !translation.value) translation.value = text;
+          translation.placeholder = "Optional";
+        })
+        .catch((err) => {
+          translation.placeholder = `Optional (no translation: ${err.message})`;
+        });
     }
 
     // The sentence's audio, cut from the book's audio when there is one, else read by the settings' voice.
     // (a video: the span chosen on the waveform, when it can be shown)
-    const bookClip = wave ? wave.loaded.then((shown) => {
-      if (shown) return true;
-      if (sentenceAudio.state.value && sentenceAudio.state.value.wave) sentenceAudio.setValue(null);
-      return null;
-    }) : sentence.text && options.sentenceClip && options.hasAudio && options.hasAudio()
-      ? (() => {
-        const wait = el("p", { class: "form-text m-0", text: "Cutting the sentence's audio…" });
-        sentenceAudio.preview.append(wait);
-        return options.sentenceClip(sentence.text, ctx && ctx.node).then((clipped) => {
-          wait.remove();
-          if (clipped && !sentenceAudio.state.value) sentenceAudio.setValue(clipped);
-          else if (!clipped) sentenceAudio.preview.append(el("p", { class: "form-text m-0", text: "This sentence wasn't found in the audio." }));
-          return clipped;
-        }).catch((err) => { wait.textContent = err.message; return null; });
-      })()
-      : Promise.resolve(null);
+    const bookClip = wave
+      ? wave.loaded.then((shown) => {
+          if (shown) return true;
+          if (sentenceAudio.state.value && sentenceAudio.state.value.wave) sentenceAudio.setValue(null);
+          return null;
+        })
+      : sentence.text && options.sentenceClip && options.hasAudio && options.hasAudio()
+        ? (() => {
+            const wait = el("p", { class: "form-text m-0", text: "Cutting the sentence's audio…" });
+            sentenceAudio.preview.append(wait);
+            return options
+              .sentenceClip(sentence.text, ctx && ctx.node)
+              .then((clipped) => {
+                wait.remove();
+                if (clipped && !sentenceAudio.state.value) sentenceAudio.setValue(clipped);
+                else if (!clipped)
+                  sentenceAudio.preview.append(
+                    el("p", { class: "form-text m-0", text: "This sentence wasn't found in the audio." }),
+                  );
+                return clipped;
+              })
+              .catch((err) => {
+                wait.textContent = err.message;
+                return null;
+              });
+          })()
+        : Promise.resolve(null);
     Promise.all([bookClip, tts.ready]).then(([clipped, voice]) => {
       if (!clipped && voice && sentence.text && !sentenceAudio.state.value && dialog.isConnected) tts.generate();
     });
@@ -1896,15 +2547,27 @@
     next.scrollIntoView({ block: "nearest" });
   }
 
-  const clickIn = (selector) => () => { const target = selectedEntry() && selectedEntry().querySelector(selector); if (target) target.click(); };
+  const clickIn = (selector) => () => {
+    const target = selectedEntry() && selectedEntry().querySelector(selector);
+    if (target) target.click();
+  };
   const popupKeys = {
     Escape: hidePopup,
-    ArrowDown: () => moveSelection(1), j: () => moveSelection(1),
-    ArrowUp: () => moveSelection(-1), k: () => moveSelection(-1),
-    Enter: clickIn(".mc-add"), c: clickIn(".mc-add"),
+    ArrowDown: () => moveSelection(1),
+    j: () => moveSelection(1),
+    ArrowUp: () => moveSelection(-1),
+    k: () => moveSelection(-1),
+    Enter: clickIn(".mc-add"),
+    c: clickIn(".mc-add"),
     a: clickIn(".mc-listen"),
-    p: () => { const play = popup.querySelector(".mc-play"); if (play) play.click(); },
-    1: clickIn(".mc-status-new"), 2: clickIn(".mc-status-learning"), 3: clickIn(".mc-status-known"), 4: clickIn(".mc-status-ignored"),
+    p: () => {
+      const play = popup.querySelector(".mc-play");
+      if (play) play.click();
+    },
+    1: clickIn(".mc-status-new"),
+    2: clickIn(".mc-status-learning"),
+    3: clickIn(".mc-status-known"),
+    4: clickIn(".mc-status-ignored"),
   };
 
   // ------------------------------------------------------------ wiring
@@ -1913,15 +2576,20 @@
     options = opts;
     ensurePopup();
     let down = null;
-    container.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY }; });
+    container.addEventListener("pointerdown", (e) => {
+      down = { x: e.clientX, y: e.clientY };
+    });
     container.addEventListener("click", (e) => {
       if (options.getMode() !== "click" || e.button !== 0) return;
       if (e.target.closest("a")) return;
-      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return;  // a drag selects text
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return; // a drag selects text
       const selection = window.getSelection();
       if (selection && String(selection).length > 0) return;
       const scan = scanAt(e.clientX, e.clientY, container);
-      if (!scan) { hidePopup(); return; }
+      if (!scan) {
+        hidePopup();
+        return;
+      }
       e.stopPropagation();
       lookupScan(scan, { left: e.clientX, right: e.clientX, top: e.clientY, bottom: e.clientY });
     });
@@ -1935,10 +2603,12 @@
       if (!selected) return;
       selectionShift = true;
       const rect = window.getSelection().getRangeAt(0).getBoundingClientRect();
-      window.getSelection().removeAllRanges();  // the lookup's highlight shows it
+      window.getSelection().removeAllRanges(); // the lookup's highlight shows it
       lookupScan(selected.scan, rect, selected.length);
     });
-    document.addEventListener("keyup", (e) => { if (e.key === "Shift") selectionShift = false; });
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "Shift") selectionShift = false;
+    });
     container.addEventListener("mousemove", (e) => {
       if (options.getMode() !== "shift" || !e.shiftKey || selectionShift) return;
       clearTimeout(hoverTimer);
@@ -1951,27 +2621,44 @@
     document.addEventListener("mousedown", (e) => {
       if (popup && !popup.hidden && !popup.contains(e.target) && !container.contains(e.target)) hidePopup();
     });
-    document.addEventListener("keydown", (e) => {
-      if (!popup || popup.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable], .modal")) return;
-      const action = popupKeys[e.key];
-      if (!action) return;
-      e.stopImmediatePropagation();
-      e.preventDefault();
-      action();
-    }, true);
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (!popup || popup.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+        if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable], .modal")) return;
+        const action = popupKeys[e.key];
+        if (!action) return;
+        e.stopImmediatePropagation();
+        e.preventDefault();
+        action();
+      },
+      true,
+    );
   }
 
   // What the card creator fills a card with, for cards made without it (a CSV import): the definition blocks a
   // language can have ([key, label]), the HTML of an entry's chosen blocks, the word's recordings, the sentence's translation.
   const cardParts = {
-    definitionKinds: (language) => BLOCKS.map(([key, label]) => [key, key === "monolingual" ? MONOLINGUAL[language] || label : label]),
-    definitionHtml: (entry, language, keys) => definitionHtml(definitionBlocks(entry, language), (key) => keys.includes(key)),
-    wordAudio, translateSentence,
+    definitionKinds: (language) =>
+      BLOCKS.map(([key, label]) => [key, key === "monolingual" ? MONOLINGUAL[language] || label : label]),
+    definitionHtml: (entry, language, keys) =>
+      definitionHtml(definitionBlocks(entry, language), (key) => keys.includes(key)),
+    wordAudio,
+    translateSentence,
   };
 
   window.MiningCatMining = {
-    attach, hide: hidePopup, isOpen: () => Boolean(popup && !popup.hidden), renderGlossary, api,
-    colourWords, clearColours, updateColour, analyse, onAnalysis, cardParts, sentenceSpans,
+    attach,
+    hide: hidePopup,
+    isOpen: () => Boolean(popup && !popup.hidden),
+    renderGlossary,
+    api,
+    colourWords,
+    clearColours,
+    updateColour,
+    analyse,
+    onAnalysis,
+    cardParts,
+    sentenceSpans,
   };
 })();

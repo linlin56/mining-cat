@@ -1,4 +1,5 @@
 """Ranks of words in a frequency list (term_meta "freq" rows of a dictionary)."""
+
 import json
 import re
 
@@ -26,7 +27,9 @@ def spellings(language: str, *words: str) -> list[str]:
     found = [w for w in dict.fromkeys(words) if w]
     if language in CHINESE_LANGUAGES:
         # a list in one script still ranks the words of the other (説 / 说)
-        found += [v for w in list(found) for v in (to_simplified(w, language), to_traditional(w, language)) if v not in found]
+        found += [
+            v for w in list(found) for v in (to_simplified(w, language), to_traditional(w, language)) if v not in found
+        ]
     return found
 
 
@@ -37,7 +40,6 @@ def rank_in(table: dict[str, int], language: str, *words: str) -> int | None:
         return min(direct)
     found = [table[w] for w in spellings(language, *words) if w in table]
     return min(found) if found else None
-
 
 
 def ranks_from_rows(rows, occurrences: bool) -> dict[str, int]:

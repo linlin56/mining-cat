@@ -17,40 +17,52 @@ def make_epub(chapters, lang="ja", rtl=False, cover=True, title="テスト", enc
     buf = io.BytesIO()
     z = zipfile.ZipFile(buf, "w")
     z.writestr("mimetype", "application/epub+zip")
-    z.writestr("META-INF/container.xml",
-               '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
-               '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>')
+    z.writestr(
+        "META-INF/container.xml",
+        '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
+    )
     if encrypted:
         z.writestr("META-INF/encryption.xml", "<encryption><EncryptedData>x</EncryptedData></encryption>")
     items, spine, nav = [], [], []
     for i, (heading, body) in enumerate(chapters):
         name = f"text/ch{i}.xhtml"
-        z.writestr(f"OEBPS/{name}",
-                   '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
-                   'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title><style>p{color:red}</style>'
-                   f'<script>alert(1)</script></head><body><h1 id="top">{heading}</h1>{body}</body></html>')
+        z.writestr(
+            f"OEBPS/{name}",
+            '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
+            'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title><style>p{color:red}</style>'
+            f'<script>alert(1)</script></head><body><h1 id="top">{heading}</h1>{body}</body></html>',
+        )
         items.append(f'<item id="c{i}" href="{name}" media-type="application/xhtml+xml"/>')
         spine.append(f'<itemref idref="c{i}"/>')
         nav.append(f'<li><a href="{name}#top">{heading}</a></li>')
-    z.writestr("OEBPS/nav.xhtml", '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
-               f'<body><nav epub:type="toc"><ol>{"".join(nav)}</ol></nav></body></html>')
+    z.writestr(
+        "OEBPS/nav.xhtml",
+        '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
+        f'<body><nav epub:type="toc"><ol>{"".join(nav)}</ol></nav></body></html>',
+    )
     items.append('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>')
     if cover:
         z.writestr("OEBPS/img/cover.png", b"\x89PNG fake")
         items.append('<item id="cov" href="img/cover.png" media-type="image/png" properties="cover-image"/>')
     ppd = ' page-progression-direction="rtl"' if rtl else ""
-    z.writestr("OEBPS/content.opf",
-               '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
-               '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-               f'<dc:title>{title}</dc:title><dc:creator>作者</dc:creator><dc:language>{lang}</dc:language></metadata>'
-               f'<manifest>{"".join(items)}</manifest><spine{ppd}>{"".join(spine)}</spine></package>')
+    z.writestr(
+        "OEBPS/content.opf",
+        '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
+        '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f"<dc:title>{title}</dc:title><dc:creator>作者</dc:creator><dc:language>{lang}</dc:language></metadata>"
+        f"<manifest>{''.join(items)}</manifest><spine{ppd}>{''.join(spine)}</spine></package>",
+    )
     z.close()
     return buf.getvalue()
 
 
 JA_CHAPTERS = [
-    ("第一章", '<p>吾輩は<ruby>猫<rt>ねこ</rt></ruby>である。</p><p onclick="x()">名前は<a href="ch1.xhtml#note">まだ</a>無い。'
-               '<img src="../img/cover.png"/><img src="../img/missing.png"/></p><p>ひらがなとカタカナのテストです。</p>'),
+    (
+        "第一章",
+        '<p>吾輩は<ruby>猫<rt>ねこ</rt></ruby>である。</p><p onclick="x()">名前は<a href="ch1.xhtml#note">まだ</a>無い。'
+        '<img src="../img/cover.png"/><img src="../img/missing.png"/></p><p>ひらがなとカタカナのテストです。</p>',
+    ),
     ("第二章", '<p>どこで生れたかとんと見当がつかぬ。</p><aside id="note" epub:type="footnote"><p>注</p></aside>'),
 ]
 
@@ -68,6 +80,7 @@ def client(library, tmp_path, monkeypatch):
 
 
 # ---------------------------------------------------------------- import
+
 
 def test_epub_import(library):
     meta = books.import_book("neko.epub", make_epub(JA_CHAPTERS, rtl=True))
@@ -92,6 +105,7 @@ def test_epub_import(library):
 
 def test_character_count_ignores_ruby():
     from lxml import etree
+
     root = etree.fromstring("<div><p>吾輩は<ruby>猫<rt>ねこ</rt></ruby>である。</p> <p>  </p></div>")
     assert count_chars(root) == len("吾輩は猫である。")
 
@@ -102,7 +116,9 @@ def test_wrong_metadata_language_is_corrected(library):
 
 
 def test_horizontal_by_default(library):
-    meta = books.import_book("fr.epub", make_epub([("Chapitre 1", "<p>Le chat est sur la table et il dort.</p>" * 5)], lang="fr"))
+    meta = books.import_book(
+        "fr.epub", make_epub([("Chapitre 1", "<p>Le chat est sur la table et il dort.</p>" * 5)], lang="fr")
+    )
     assert meta["writing"] == "horizontal"
     assert meta["language"] == "fr"
 
@@ -173,6 +189,7 @@ def test_language_detection():
 
 # ---------------------------------------------------------------- progress, prefs, settings
 
+
 def test_progress_and_prefs(library):
     meta = books.import_book("neko.epub", make_epub(JA_CHAPTERS))
     saved = books.save_progress(meta["id"], 7, 12, 150)
@@ -180,7 +197,10 @@ def test_progress_and_prefs(library):
     assert books.get_progress(meta["id"])["offset"] == 12
     assert books.list_books()[0]["percent"] == 100.0
 
-    assert books.save_prefs(meta["id"], {"writing": "horizontal", "language": "zh-Hant"}) == {"writing": "horizontal", "language": "zh-Hant"}
+    assert books.save_prefs(meta["id"], {"writing": "horizontal", "language": "zh-Hant"}) == {
+        "writing": "horizontal",
+        "language": "zh-Hant",
+    }
     assert books.save_prefs(meta["id"], {"writing": "sideways"})["writing"] == "horizontal"
     with pytest.raises(books.BookError):
         books.save_prefs(meta["id"], {"language": "<script>"})
@@ -215,6 +235,7 @@ def test_old_renders_are_refreshed(library, monkeypatch):
 
 # ---------------------------------------------------------------- HTTP API
 
+
 def test_reader_api_flow(client, library):
     client.post("/api/profile", json={"language": "ja"}, headers=HEADERS)
     assert client.get("/reader/").status_code == 200
@@ -235,10 +256,19 @@ def test_reader_api_flow(client, library):
     assert client.get(book["book"]["cover"]).data == b"\x89PNG fake"
     assert client.get(f"/reader/api/books/{book_id}/res/../meta.json").status_code in (400, 404)
 
-    assert client.post(f"/reader/api/books/{book_id}/progress", json={"chapter": 1, "offset": 3, "percent": 60}).status_code == 403
-    progress = client.post(f"/reader/api/books/{book_id}/progress", json={"chapter": 1, "offset": 3, "percent": 60}, headers=HEADERS).get_json()
+    assert (
+        client.post(
+            f"/reader/api/books/{book_id}/progress", json={"chapter": 1, "offset": 3, "percent": 60}
+        ).status_code
+        == 403
+    )
+    progress = client.post(
+        f"/reader/api/books/{book_id}/progress", json={"chapter": 1, "offset": 3, "percent": 60}, headers=HEADERS
+    ).get_json()
     assert progress["chapter"] == 1
-    assert client.post(f"/reader/api/books/{book_id}/prefs", json={"writing": "vertical"}, headers=HEADERS).get_json() == {"writing": "vertical"}
+    assert client.post(
+        f"/reader/api/books/{book_id}/prefs", json={"writing": "vertical"}, headers=HEADERS
+    ).get_json() == {"writing": "vertical"}
 
     settings = client.post("/reader/api/settings", json={"font_size": 24}, headers=HEADERS).get_json()
     assert settings["font_size"] == 24

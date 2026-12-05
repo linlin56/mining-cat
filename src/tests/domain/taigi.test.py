@@ -10,28 +10,31 @@ from miningcat.domain.text.taigi import hanji
 needs_taibun = pytest.mark.skipif(importlib.util.find_spec("taibun") is None, reason="taibun isn't installed")
 
 
-@pytest.mark.parametrize("text, tailo, poj, numbers", [
-    ("tsia̍h-pn̄g", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
-    ("chia̍h-pn̄g", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
-    ("tsiah8-png7", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
-    ("Tâi-oân", "Tâi-uân", "Tâi-oân", "Tai5-uan5"),
-    ("o͘-á", "oo-á", "o͘-á", "oo1-a2"),
-    ("hó͘", "hóo", "hó͘", "hoo2"),
-    ("chheⁿ", "tshenn", "chheⁿ", "tshenn1"),
-    ("Siáⁿ-mih", "Siánn-mih", "Siáⁿ-mih", "Siann2-mih4"),
-    ("khòaⁿ", "khuànn", "khoàⁿ", "khuann3"),  # the mark goes on the a before a nasal (modern POJ)
-    ("kué-tsí", "kué-tsí", "kóe-chí", "kue2-tsi2"),
-    ("hoe", "hue", "hoe", "hue1"),
-    ("ūi", "uī", "ūi", "ui7"),
-    ("chiū", "tsiū", "chiū", "tsiu7"),
-    ("eng", "ing", "eng", "ing1"),
-    ("se̍k", "si̍k", "se̍k", "sik8"),
-    ("nn̄g", "nn̄g", "nn̄g", "nng7"),
-    ("hm̄", "hm̄", "hm̄", "hm7"),
-    ("Pháinn-sè--lah", "Pháinn-sè--lah", "Pháiⁿ-sè--lah", "Phainn2-se3--lah4"),
-    ("sìⁿh", "sìnnh", "sìhⁿ", "sinnh3"),
-    ("OK", "OK", "OK", "OK4"),
-])
+@pytest.mark.parametrize(
+    "text, tailo, poj, numbers",
+    [
+        ("tsia̍h-pn̄g", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
+        ("chia̍h-pn̄g", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
+        ("tsiah8-png7", "tsia̍h-pn̄g", "chia̍h-pn̄g", "tsiah8-png7"),
+        ("Tâi-oân", "Tâi-uân", "Tâi-oân", "Tai5-uan5"),
+        ("o͘-á", "oo-á", "o͘-á", "oo1-a2"),
+        ("hó͘", "hóo", "hó͘", "hoo2"),
+        ("chheⁿ", "tshenn", "chheⁿ", "tshenn1"),
+        ("Siáⁿ-mih", "Siánn-mih", "Siáⁿ-mih", "Siann2-mih4"),
+        ("khòaⁿ", "khuànn", "khoàⁿ", "khuann3"),  # the mark goes on the a before a nasal (modern POJ)
+        ("kué-tsí", "kué-tsí", "kóe-chí", "kue2-tsi2"),
+        ("hoe", "hue", "hoe", "hue1"),
+        ("ūi", "uī", "ūi", "ui7"),
+        ("chiū", "tsiū", "chiū", "tsiu7"),
+        ("eng", "ing", "eng", "ing1"),
+        ("se̍k", "si̍k", "se̍k", "sik8"),
+        ("nn̄g", "nn̄g", "nn̄g", "nng7"),
+        ("hm̄", "hm̄", "hm̄", "hm7"),
+        ("Pháinn-sè--lah", "Pháinn-sè--lah", "Pháiⁿ-sè--lah", "Phainn2-se3--lah4"),
+        ("sìⁿh", "sìnnh", "sìhⁿ", "sinnh3"),
+        ("OK", "OK", "OK", "OK4"),
+    ],
+)
 def test_romanizations(text, tailo, poj, numbers):
     assert taigi.respell(text, "tailo") == tailo
     assert taigi.respell(text, "poj") == poj
@@ -41,9 +44,9 @@ def test_romanizations(text, tailo, poj, numbers):
 def test_words_that_arent_taigi_stay_as_they_are():
     assert taigi.respell("check the Facebook 2024 covid19", "tailo") == "check the Facebook 2024 covid19"
     assert taigi.parse_syllable("xyz") is None
-    assert taigi.parse_syllable("tsá̍h") is None      # two tone marks
+    assert taigi.parse_syllable("tsá̍h") is None  # two tone marks
     assert taigi.parse_syllable("tsiah4") is not None
-    assert taigi.parse_syllable("tsia̍h4") is None     # the mark and the number disagree
+    assert taigi.parse_syllable("tsia̍h4") is None  # the mark and the number disagree
     assert taigi.parse_word("tsiah-xyz") is None
 
 
@@ -59,10 +62,16 @@ def test_reading_key_is_the_same_whatever_the_spelling():
     assert taigi.reading_key("hello world") == ""
 
 
-@pytest.mark.parametrize("text, system", [
-    ("我欲食飯", "hanji"), ("Guá beh tsia̍h-pn̄g", "tailo"), ("Góa beh chia̍h-pn̄g", "poj"),
-    ("chhiⁿ o͘", "poj"), ("123", ""),
-])
+@pytest.mark.parametrize(
+    "text, system",
+    [
+        ("我欲食飯", "hanji"),
+        ("Guá beh tsia̍h-pn̄g", "tailo"),
+        ("Góa beh chia̍h-pn̄g", "poj"),
+        ("chhiⁿ o͘", "poj"),
+        ("123", ""),
+    ],
+)
 def test_detect(text, system):
     assert taigi.detect(text) == system
 
@@ -90,7 +99,10 @@ def test_hanji_to_romanizations():
 @needs_taibun
 def test_subtitles_keep_their_index_and_timecodes(tmp_path):
     srt = tmp_path / "a.srt"
-    srt.write_text("1\n00:00:00,000 --> 00:00:01,639\n我欲去臺北食飯。\n\n2\n00:00:01,720 --> 00:00:03,751\n今仔日\n天氣真好。\n", encoding="utf-8")
+    srt.write_text(
+        "1\n00:00:00,000 --> 00:00:01,639\n我欲去臺北食飯。\n\n2\n00:00:01,720 --> 00:00:03,751\n今仔日\n天氣真好。\n",
+        encoding="utf-8",
+    )
     convert_srt_file(srt, "nan", "poj")
     assert srt.read_text(encoding="utf-8") == (
         "1\n00:00:00,000 --> 00:00:01,639\nGóa beh khì Tâi-pak chia̍h-pn̄g.\n\n"
@@ -118,10 +130,24 @@ def test_syllables_without_hanji_stay_romanized():
 @needs_taibun
 def test_annotate_and_tokenize():
     assert taigi.annotate("我 beh 去臺北。") == [
-        ("我", "guá"), (" ", ""), ("beh", ""), (" ", ""), ("去", "khì"), ("臺北", "Tâi-pak"), ("。", ""),
+        ("我", "guá"),
+        (" ", ""),
+        ("beh", ""),
+        (" ", ""),
+        ("去", "khì"),
+        ("臺北", "Tâi-pak"),
+        ("。", ""),
     ]
     assert taigi.tokenize("我欲去臺北食飯。Guá beh tsia̍h-pn̄g, OK") == [
-        "我", "欲", "去", "臺北", "食飯", "Guá", "beh", "tsia̍h-pn̄g", "OK",
+        "我",
+        "欲",
+        "去",
+        "臺北",
+        "食飯",
+        "Guá",
+        "beh",
+        "tsia̍h-pn̄g",
+        "OK",
     ]
     assert taigi.tts_text("我欲食飯") == "góa beh chia̍h-pn̄g"
     assert taigi.alignment_letters("「你好！」伊講。") == "li ho i kong"
@@ -147,18 +173,21 @@ def test_without_taibun(no_taibun):
     assert taigi.tokenize("我欲 guá") == ["我", "欲", "guá"]
 
 
-@pytest.mark.parametrize("ocr, repaired", [
-    ("Liân siã-thuân mã bồ tsham-ka", "Liân siā-thuân mā bô tsham-ka"),     # ã -> ā, ồ -> ô
-    ("Siunn-beh bih-sio-tshue ê lâng lãi tsia tsip-hàp", "Siunn-beh bih-sio-tshue ê lâng lāi tsia tsip-ha̍p"),
-    ("Lóng-sĩ tshù lí ê sìn-sít", "Lóng-sī tshù lí ê sìn-si̍t"),             # any mark on -t: the 8th tone
-    ("Put-chai-put-kak chiân-chò kơ tan-it", "Put-chai-put-kak chiân-chò ko͘ tan-it"),  # POJ's o͘
-    ("Huan-l6 kau bue", "Huan-lo kau bue"),                                  # digits read for letters
-    ("Li u leh khuann-b6", "Li u leh khuann-bo"),
-    ("|ai 1ang", "lai lang"),
-    ('chiâ"-chò Siu -beh', "chiâⁿ-chò Siuⁿ-beh"),                             # POJ's ⁿ read as a quote or a space
-    ('tsit jī "ah" tsiânn - hó', 'tsit jī "ah" tsiânn - hó'),               # but quotes and dashes stay
-    ("tsiah8-png7 ho2", "tsiah8-png7 ho2"),                                  # tone numbers stay
-    ("gi-ta（吉他）", "gi-ta（吉他）"),
-])
+@pytest.mark.parametrize(
+    "ocr, repaired",
+    [
+        ("Liân siã-thuân mã bồ tsham-ka", "Liân siā-thuân mā bô tsham-ka"),  # ã -> ā, ồ -> ô
+        ("Siunn-beh bih-sio-tshue ê lâng lãi tsia tsip-hàp", "Siunn-beh bih-sio-tshue ê lâng lāi tsia tsip-ha̍p"),
+        ("Lóng-sĩ tshù lí ê sìn-sít", "Lóng-sī tshù lí ê sìn-si̍t"),  # any mark on -t: the 8th tone
+        ("Put-chai-put-kak chiân-chò kơ tan-it", "Put-chai-put-kak chiân-chò ko͘ tan-it"),  # POJ's o͘
+        ("Huan-l6 kau bue", "Huan-lo kau bue"),  # digits read for letters
+        ("Li u leh khuann-b6", "Li u leh khuann-bo"),
+        ("|ai 1ang", "lai lang"),
+        ('chiâ"-chò Siu -beh', "chiâⁿ-chò Siuⁿ-beh"),  # POJ's ⁿ read as a quote or a space
+        ('tsit jī "ah" tsiânn - hó', 'tsit jī "ah" tsiânn - hó'),  # but quotes and dashes stay
+        ("tsiah8-png7 ho2", "tsiah8-png7 ho2"),  # tone numbers stay
+        ("gi-ta（吉他）", "gi-ta（吉他）"),
+    ],
+)
 def test_repair_ocr(ocr, repaired):
     assert taigi.repair_ocr(ocr) == repaired

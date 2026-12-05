@@ -1,4 +1,5 @@
 """How a video is sampled for the OCR of its subtitles."""
+
 # Normalized (x, y, w, h) fractions of the frame
 # bottom third, minimizes OCR noise from on-screen visual content compared to e.g. bottom half.
 DEFAULT_REGION: tuple[float, float, float, float] = (0.0, 2 / 3, 1.0, 1 / 3)

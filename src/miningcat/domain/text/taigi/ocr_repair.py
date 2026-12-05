@@ -1,4 +1,5 @@
 """Romanized Taigi read by OCR, repaired."""
+
 import re
 import unicodedata
 
@@ -28,7 +29,9 @@ def repair_ocr(text: str) -> str:
         return text
     not_after_letter = r"(?<![\w\u0300-\u036f])"
     nfd = re.sub(rf"\|(?=[a-z])|{not_after_letter}1(?=[a-z])", "l", nfd)
-    nfd = re.sub(rf"(?<=[A-Za-z])[06](?![\w\u0300-\u036f])|(?<=[A-Za-z])[06](?=[a-z])|{not_after_letter}[06](?=[a-z])", "o", nfd)
+    nfd = re.sub(
+        rf"(?<=[A-Za-z])[06](?![\w\u0300-\u036f])|(?<=[A-Za-z])[06](?=[a-z])|{not_after_letter}[06](?=[a-z])", "o", nfd
+    )
     # POJ's ⁿ read as a quote or a space, before the hyphen of a word (chiâ"-chò, Siu -beh)
     marks = "".join(MARK_TONES)
     nfd = re.sub(rf'(?<=[a-z{marks}])["\u201d ](?=-[a-z])', NASAL, nfd)
@@ -56,8 +59,9 @@ def _repair_syllable(syllable: str) -> str:
     if not tone_marks:
         return syllable
     # the one tone mark kept: a circumflex, else the first other than a breve (a Vietnamese ắ is an acute)
-    carrier, mark = next(((i, m) for i, m in tone_marks if m == _CIRCUMFLEX), None) \
-        or next(((i, m) for i, m in tone_marks if m != "\u0306"), tone_marks[0])
+    carrier, mark = next(((i, m) for i, m in tone_marks if m == _CIRCUMFLEX), None) or next(
+        ((i, m) for i, m in tone_marks if m != "\u0306"), tone_marks[0]
+    )
     plain = "".join(c for c, _ in letters).lower().replace(NASAL, "")
     if plain[-1:] in ("p", "t", "k", "h"):
         mark = _VERTICAL_LINE

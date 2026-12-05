@@ -1,4 +1,5 @@
 """The card queue: cards made in the card creator wait in the database until Anki takes them."""
+
 import re
 
 from miningcat.application.anki.card_media import anki_payload, card_media_dir, store_media
@@ -15,8 +16,9 @@ from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
 
-def create_card(language: str, fields: dict, media_input: dict, tags: str = "", send: bool = True,
-                key_reading: str = "") -> dict:
+def create_card(
+    language: str, fields: dict, media_input: dict, tags: str = "", send: bool = True, key_reading: str = ""
+) -> dict:
     """Saves a card from the card creator, marks its word as learning, and tries to send it to Anki.
     key_reading identifies the word when the reading field shows another system (zhuyin for pinyin)."""
     if language not in LANGUAGES:
@@ -81,11 +83,16 @@ def _search_text(text: str) -> str:
 def _word_in_deck(client, setup: dict, expression: str) -> bool:
     """Whether the deck has a note of this word, in the note field holding the word (False when there's none, or when
     Anki can't tell: it's only for a warning)."""
-    field = next((name for name, template in setup["fields"].items() if re.search(r"\{word(_readings)?\}", template)), None)
+    field = next(
+        (name for name, template in setup["fields"].items() if re.search(r"\{word(_readings)?\}", template)), None
+    )
     if field is None:
         return False
     try:
-        note_ids = client.invoke("findNotes", query=f'"deck:{_search_text(setup["deck"])}" "{_search_text(field)}:*{_search_text(expression)}*"')
+        note_ids = client.invoke(
+            "findNotes",
+            query=f'"deck:{_search_text(setup["deck"])}" "{_search_text(field)}:*{_search_text(expression)}*"',
+        )
         notes = client.in_batches("notesInfo", "notes", note_ids, 500)
     except AnkiUnavailable:
         raise

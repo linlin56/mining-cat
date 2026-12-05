@@ -5,10 +5,12 @@ A card shown for the first time today only becomes known (mature) days or weeks 
 the plan counts with the user's own share of new cards known within each number of days (`known_within`, read from
 their review log): some are known at once (a word already known, answered Easy), most after weeks. Without it, with a
 usual delay (`lag`) and share of the cards that become known (`success`)."""
+
 import math
 from collections import Counter
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 from statistics import median
 
 # Without enough of the user's own cards to measure them: a usual delay before a card is mature (21 days of
@@ -35,11 +37,12 @@ class Goal:
 class Pipeline:
     """Where the user's words stand. `backlog`, `new_per_day`, `learning_ages` and `seen_per_day` are None when Anki
     doesn't tell them, `known_within` when there are too few cards to measure it."""
+
     known: int
     # words in learning, their cards seen or still new (without Anki: when they'll be known isn't told, all count)
     learning: int
-    backlog: int | None = None       # new cards not seen yet (in Anki, and made in MiningCat but not sent yet)
-    new_per_day: int | None = None   # the decks' limit of new cards a day
+    backlog: int | None = None  # new cards not seen yet (in Anki, and made in MiningCat but not sent yet)
+    new_per_day: int | None = None  # the decks' limit of new cards a day
     # The days since each word in learning was first reviewed. Only the words whose cards were seen: a word whose
     # cards are all new is in the backlog, not in learning.
     learning_ages: tuple[int, ...] | None = None
@@ -116,7 +119,7 @@ def known_curve(dates: list[date], snapshots: dict[date, int], today: date) -> d
             curve[day] = round(count * first_known / reference) if reference else 0
         elif day >= last_record:
             curve[day] = max(0, last_known + count - rebuilt[last_record])
-    for (start, start_known), (end, end_known) in zip(records, records[1:]):
+    for (start, start_known), (end, end_known) in pairwise(records):
         span = (end - start).days
         for offset in range(1, span):
             curve[start + timedelta(days=offset)] = round(start_known + (end_known - start_known) * offset / span)
@@ -201,14 +204,24 @@ def plan(goal: Goal, pipeline: Pipeline, current_pace: float, today: date) -> di
     learning = _learning_known(p, days_left)
     eventually = _learning_known(p, 36_500)
     result = {
-        "remaining": remaining, "days_left": days_left, "reached": remaining == 0,
+        "remaining": remaining,
+        "days_left": days_left,
+        "reached": remaining == 0,
         "pace": round(current_pace, 2),
         "needed_pace": round(remaining / days_left, 2) if days_left > 0 else None,
         "eta": None,
-        "lag": p.lag, "success": round(p.success, 2),
-        "learning": round(learning), "learning_later": round(eventually - learning),
-        "cards_needed": None, "new_per_day": None, "mine_per_day": None, "too_late": False,
-        "backlog": p.backlog, "deck_new_per_day": p.new_per_day, "backlog_days": None, "deck_eta": None,
+        "lag": p.lag,
+        "success": round(p.success, 2),
+        "learning": round(learning),
+        "learning_later": round(eventually - learning),
+        "cards_needed": None,
+        "new_per_day": None,
+        "mine_per_day": None,
+        "too_late": False,
+        "backlog": p.backlog,
+        "deck_new_per_day": p.new_per_day,
+        "backlog_days": None,
+        "deck_eta": None,
         "seen_per_day": None if p.seen_per_day is None else round(p.seen_per_day, 1),
         "raise_limit": False,
     }
@@ -252,19 +265,29 @@ def combine(plans: list[dict]) -> dict:
     Anki. The goals
     too late for new cards to be known by their date (`too_late`, indexes) aren't in the counts of cards, but are in
     the pace of known words: words marked known by hand can still get there."""
+
     def highest(key: str, cards: bool) -> tuple[float | None, int | None]:
-        known = [(plan[key], index) for index, plan in enumerate(plans)
-                 if plan[key] is not None and not (cards and plan["too_late"])]
+        known = [
+            (plan[key], index)
+            for index, plan in enumerate(plans)
+            if plan[key] is not None and not (cards and plan["too_late"])
+        ]
         return max(known) if known else (None, None)  # the farthest goal on a tie: the one that takes it longest
 
     new_per_day, new_for = highest("new_per_day", cards=True)
     mine_per_day, mine_for = highest("mine_per_day", cards=True)
     needed_pace, pace_for = highest("needed_pace", cards=False)
     deck = plans[0]["deck_new_per_day"] if plans else None  # the same for every goal
-    return {"new_per_day": new_per_day, "new_for": new_for, "mine_per_day": mine_per_day, "mine_for": mine_for,
-            "needed_pace": needed_pace, "pace_for": pace_for,
-            "too_late": [index for index, plan in enumerate(plans) if plan["too_late"]],
-            "raise_limit": bool(deck is not None and new_per_day is not None and new_per_day > deck)}
+    return {
+        "new_per_day": new_per_day,
+        "new_for": new_for,
+        "mine_per_day": mine_per_day,
+        "mine_for": mine_for,
+        "needed_pace": needed_pace,
+        "pace_for": pace_for,
+        "too_late": [index for index, plan in enumerate(plans) if plan["too_late"]],
+        "raise_limit": bool(deck is not None and new_per_day is not None and new_per_day > deck),
+    }
 
 
 def needed_steps(known: int, goals: list[Goal], today: date) -> list[tuple[date, int, int | None]]:
@@ -275,7 +298,7 @@ def needed_steps(known: int, goals: list[Goal], today: date) -> list[tuple[date,
     rest = [(goal.by, goal.words, index) for index, goal in enumerate(goals) if goal.by > today and goal.words > known]
     while rest:
         day, words = steps[-1][:2]
-        slope = lambda step: (step[1] - words) / (step[0] - day).days
+        slope = lambda step: (step[1] - words) / (step[0] - day).days  # noqa: B023 (only used in this iteration)
         step = max(rest, key=lambda step: (slope(step), step[0]))  # the farthest goal on a tie
         if slope(step) <= 0:
             break
@@ -313,4 +336,3 @@ def settle(goal: dict, curve: dict[date, int], today: date) -> dict:
 def active(goals: list[dict]) -> list[dict]:
     """The goals still to come, the nearest first."""
     return sorted((goal for goal in goals if status(goal) == ACTIVE), key=lambda goal: (goal["by"], goal["words"]))
-

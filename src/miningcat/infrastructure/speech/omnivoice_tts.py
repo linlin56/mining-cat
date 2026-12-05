@@ -74,7 +74,7 @@ def is_voice(voice: str) -> bool:
 
 def voice_language(voice: str) -> str:
     """The study language of one of OmniVoice's voices: "zh-OmniVoice" -> "zh"."""
-    return voice[:-len(VOICE_SUFFIX)]
+    return voice[: -len(VOICE_SUFFIX)]
 
 
 def installed() -> bool:
@@ -113,7 +113,7 @@ def _seeds_file() -> Path:
 def _seeds() -> dict:
     try:
         return json.loads(_seeds_file().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
 
 
@@ -144,7 +144,7 @@ class OmniVoiceWorker:
                         proc.stdin.write(json.dumps({**request, "output": str(output)}, ensure_ascii=False) + "\n")
                         proc.stdin.flush()
                         answer = self._answer(proc)
-                    except (OSError, SpeechError):
+                    except OSError, SpeechError:
                         self.stop()
                         if attempt:
                             raise SpeechError("OmniVoice stopped unexpectedly.")
@@ -161,9 +161,14 @@ class OmniVoiceWorker:
         if not installed():
             raise SpeechError(f"The local voice needs OmniVoice: install it with `{INSTALL_COMMAND}`.")
         self._proc = subprocess.Popen(
-            [str(PYTHON), "-m", "miningcat.infrastructure.speech.omnivoice_worker"], cwd=str(SRC_DIR),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            text=True, encoding="utf-8", bufsize=1,
+            [str(PYTHON), "-m", "miningcat.infrastructure.speech.omnivoice_worker"],
+            cwd=str(SRC_DIR),
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            encoding="utf-8",
+            bufsize=1,
         )
         try:
             answer = self._answer(self._proc)  # {"ready": true}, once the model is loaded
@@ -179,7 +184,7 @@ class OmniVoiceWorker:
     def _answer(proc: subprocess.Popen) -> dict:
         for line in proc.stdout:
             if line.startswith(RESULT_PREFIX):
-                return json.loads(line[len(RESULT_PREFIX):])
+                return json.loads(line[len(RESULT_PREFIX) :])
         raise SpeechError("OmniVoice stopped unexpectedly.")
 
     def stop(self) -> None:
@@ -187,7 +192,7 @@ class OmniVoiceWorker:
             try:
                 self._proc.kill()
                 self._proc.wait(timeout=5)
-            except (OSError, subprocess.TimeoutExpired):
+            except OSError, subprocess.TimeoutExpired:
                 pass
         self._proc = None
 
@@ -215,14 +220,16 @@ def synthesize(text: str, language: str, steps: int = DEFAULT_STEPS) -> tuple[np
         raise SpeechError(f"OmniVoice has no voice for this language ({language}).")
     if steps not in STEPS:
         raise SpeechError(f"Unsupported number of steps: {steps} (supported: {', '.join(map(str, STEPS))}).")
-    return _worker.read({
-        "text": _text_for(language, text),
-        "language": language,
-        "num_step": steps,
-        "voice": str(_voice_file(language)),
-        "reference_text": _text_for(language, REFERENCE_TEXTS[language]),
-        "seed": _seed(language),
-    })
+    return _worker.read(
+        {
+            "text": _text_for(language, text),
+            "language": language,
+            "num_step": steps,
+            "voice": str(_voice_file(language)),
+            "reference_text": _text_for(language, REFERENCE_TEXTS[language]),
+            "seed": _seed(language),
+        }
+    )
 
 
 def synthesize_mp3(text: str, language: str, steps: int = DEFAULT_STEPS) -> bytes:
@@ -232,7 +239,9 @@ def synthesize_mp3(text: str, language: str, steps: int = DEFAULT_STEPS) -> byte
     return encode_mp3(samples, rate)
 
 
-def synthesize_chapter(sentences: list[str], language: str, audio_path, steps: int = DEFAULT_STEPS) -> list[tuple[float, float, str]]:
+def synthesize_chapter(
+    sentences: list[str], language: str, audio_path, steps: int = DEFAULT_STEPS
+) -> list[tuple[float, float, str]]:
     """Reads the sentences one after the other into an MP3 file. Returns the (start, end, sentence) of each."""
     pieces, timed, position, rate = [], [], 0.0, 24000
     for sentence in sentences:

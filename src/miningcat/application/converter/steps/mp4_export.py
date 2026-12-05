@@ -1,4 +1,5 @@
 """Step 4 of an audiobook: one MP4 per chapter, its audio over the book's cover, with its subtitles."""
+
 import json
 from pathlib import Path
 
@@ -13,8 +14,13 @@ from miningcat.infrastructure.media.still_video import export_still_video
 from miningcat.infrastructure.media.title_card import TitleCardRenderer
 
 
-def video_frame(width: int = 1920, height: int = 1080, book_title: str | None = None,
-                chapter_title: str | None = None, chapter_stem: str | None = None) -> Path:
+def video_frame(
+    width: int = 1920,
+    height: int = 1080,
+    book_title: str | None = None,
+    chapter_title: str | None = None,
+    chapter_stem: str | None = None,
+) -> Path:
     """The still image of a chapter's video (made once, then kept in output/temp)."""
     output_path = paths.temp / f"video_frame_{chapter_stem or 'default'}.png"
     if output_path.exists():
@@ -44,8 +50,9 @@ def chapter_audio_files() -> list[Path]:
     return files
 
 
-def export_chapter(audio_file: Path, frame: Path, output_file: Path, preset: str = "ultrafast",
-                   subtitle_lang: str = "zho") -> bool:
+def export_chapter(
+    audio_file: Path, frame: Path, output_file: Path, preset: str = "ultrafast", subtitle_lang: str = "zho"
+) -> bool:
     srt_file = paths.srt / (audio_file.stem + ".srt")
     if not srt_file.exists():
         print(f"  SRT not found: {srt_file}")
@@ -54,8 +61,9 @@ def export_chapter(audio_file: Path, frame: Path, output_file: Path, preset: str
     return export_still_video(frame, audio_file, srt_file, output_file, paths.temp, preset, subtitle_lang)
 
 
-def run(chapter_num: int | None = None, all_chapters: bool = False, preset: str = "ultrafast",
-        subtitle_lang: str = "zho") -> None:
+def run(
+    chapter_num: int | None = None, all_chapters: bool = False, preset: str = "ultrafast", subtitle_lang: str = "zho"
+) -> None:
     """Exports one chapter (the first by default), or all of them, to output/final."""
     if not paths.chapters_audio.exists():
         raise ConverterError(f"{paths.chapters_audio} not found - run 'audio' first")
@@ -70,7 +78,9 @@ def run(chapter_num: int | None = None, all_chapters: bool = False, preset: str 
     if all_chapters:
         print(f"Exporting {len(chapter_files)} chapters...\n")
         for i, audio_file in enumerate(tqdm(chapter_files, unit="ch"), start=1):
-            export_chapter(audio_file, frame_for(audio_file, i), paths.final / f"chapter_{i:03d}.mp4", preset, subtitle_lang)
+            export_chapter(
+                audio_file, frame_for(audio_file, i), paths.final / f"chapter_{i:03d}.mp4", preset, subtitle_lang
+            )
         print(f"\nDone: {paths.final}/")
         return
 

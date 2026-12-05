@@ -1,5 +1,6 @@
 """The video pipeline: a video (downloaded or local) gets its subtitles (and, if asked, second subtitles translated from
 one of its tracks), then all its subtitle tracks are added to it in output/final."""
+
 import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -163,8 +164,9 @@ class VideoSubtitles:
         # Without any track, or when ffmpeg fails, the run fails (and the GUI says so).
         if not tracks:
             raise ConverterError("No subtitles to add to the video.")
-        if not mux_subtitles(video_file, tracks, output_file, paths.temp,
-                             subtitle_lang=self.request.language.profile.iso639_2):
+        if not mux_subtitles(
+            video_file, tracks, output_file, paths.temp, subtitle_lang=self.request.language.profile.iso639_2
+        ):
             raise ConverterError("Could not add the subtitles to the video (see the ffmpeg error above).")
         size_mb = output_file.stat().st_size / (1024 * 1024)
         print(f"\nOK: {output_file}  ({size_mb:.1f} MB)")

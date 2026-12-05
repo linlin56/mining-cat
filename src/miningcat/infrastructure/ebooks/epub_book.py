@@ -113,7 +113,6 @@ def _extract_chapters(book) -> list[tuple[str, str]]:
     return chapters
 
 
-
 class EpubBook:
     """An EPUB file, read with ebooklib: its chapters as plain text, its title and its cover."""
 
@@ -121,7 +120,7 @@ class EpubBook:
         self._book = book
 
     @classmethod
-    def open(cls, path: Path) -> "EpubBook":
+    def open(cls, path: Path) -> EpubBook:
         return cls(epub.read_epub(str(path)))
 
     def chapters(self) -> list[tuple[str, str]]:
@@ -142,6 +141,12 @@ class EpubBook:
             item = book.get_item_with_id(cover_meta[0][0]) if cover_meta else None
             content = item.get_content() if item else None
         if not content:
-            content = next((item.get_content() for item in book.get_items_of_type(ebooklib.ITEM_IMAGE)
-                            if "cover" in item.file_name.lower()), None)
+            content = next(
+                (
+                    item.get_content()
+                    for item in book.get_items_of_type(ebooklib.ITEM_IMAGE)
+                    if "cover" in item.file_name.lower()
+                ),
+                None,
+            )
         return content or None

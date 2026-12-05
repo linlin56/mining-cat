@@ -1,4 +1,5 @@
 """What the converter made: frequency lists, opening it in the reader or the player, the output folder."""
+
 from flask import Blueprint, jsonify
 
 from miningcat.application.converter import source_files
@@ -84,7 +85,9 @@ def api_reader_from_output():
 def api_player_from_output():
     _not_running()
     body = json_body()
-    finals = sorted(paths.final.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True) if paths.final.exists() else []
+    finals = (
+        sorted(paths.final.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True) if paths.final.exists() else []
+    )
     if not finals:
         raise UserError("No video", "No converted video found in output/final: generate one first.")
     language = converter_language(body["language"]).profile.tag if body.get("language") else None

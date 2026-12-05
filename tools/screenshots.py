@@ -7,10 +7,11 @@ copy, so that the card creator and Settings › Translation work. Chrome (instal
 
     python tools/screenshots.py                          # every screenshot
     python tools/screenshots.py --only reader            # only the reader's (see GROUPS)
-    python tools/screenshots.py --frequency TOCFL        # with a frequency list: a file, or the title of one of library/
+    python tools/screenshots.py --frequency TOCFL        # with a frequency list: a file, or the title of one of my-data/library/
 
 Needs Playwright (pip install playwright, it uses the installed Chrome) and ffmpeg.
 """
+
 import argparse
 import datetime
 import json
@@ -40,19 +41,28 @@ GROUPS = ["home", "reader", "card", "player", "settings", "converter", "taigi", 
 
 TITLE = "書店的貓"
 CHAPTERS = [
-    ("第1章 書店的貓", [
-        "在台北的一條小巷子裡，有一家很老的書店。書店的老闆姓林，他每天早上八點開門。",
-        "店裡住著一隻橘色的貓，名字叫做「年糕」。年糕最喜歡睡在窗邊的書架上，曬著溫暖的太陽。",
-        "客人來的時候，年糕會慢慢地抬起頭，看他們一眼，然後又睡著了。林老闆常常說：「這隻貓比我還懂書。」",
-    ]),
-    ("第2章 下雨天", [
-        "今天下了一整天的雨。巷子裡很安靜，書店裡一個客人也沒有。",
-        "林老闆泡了一杯熱茶，坐在窗邊看書。年糕躺在他的腳邊，聽著雨聲。",
-    ]),
-    ("第3章 新朋友", [
-        "雨停了以後，一個小女孩走進了書店。她的頭髮濕濕的，手裡拿著一本舊書。",
-        "年糕站起來，走到她的身邊。小女孩笑了：「你好，我可以跟你做朋友嗎？」",
-    ]),
+    (
+        "第1章 書店的貓",
+        [
+            "在台北的一條小巷子裡，有一家很老的書店。書店的老闆姓林，他每天早上八點開門。",
+            "店裡住著一隻橘色的貓，名字叫做「年糕」。年糕最喜歡睡在窗邊的書架上，曬著溫暖的太陽。",
+            "客人來的時候，年糕會慢慢地抬起頭，看他們一眼，然後又睡著了。林老闆常常說：「這隻貓比我還懂書。」",
+        ],
+    ),
+    (
+        "第2章 下雨天",
+        [
+            "今天下了一整天的雨。巷子裡很安靜，書店裡一個客人也沒有。",
+            "林老闆泡了一杯熱茶，坐在窗邊看書。年糕躺在他的腳邊，聽著雨聲。",
+        ],
+    ),
+    (
+        "第3章 新朋友",
+        [
+            "雨停了以後，一個小女孩走進了書店。她的頭髮濕濕的，手裡拿著一本舊書。",
+            "年糕站起來，走到她的身邊。小女孩笑了：「你好，我可以跟你做朋友嗎？」",
+        ],
+    ),
 ]
 CUES = [
     "在台北的一條小巷子裡，有一家很老的書店。",
@@ -65,6 +75,7 @@ CUES = [
 WORD = "太陽"
 SENTENCE_TRANSLATION = "Niangao loves to sleep on the bookshelf by the window, in the warm sun."
 
+# fmt: off
 TERMS = [  # word, pinyin, definition
     ("台北", "táiběi", "Taipei"), ("巷子", "xiàngzi", "lane, alley"), ("小", "xiǎo", "small, little"),
     ("很", "hěn", "very"), ("老", "lǎo", "old"), ("書店", "shūdiàn", "bookshop"), ("書", "shū", "book"),
@@ -82,12 +93,16 @@ TERMS = [  # word, pinyin, definition
     ("雨", "yǔ", "rain"), ("安靜", "ānjìng", "quiet"), ("熱茶", "rèchá", "hot tea"), ("朋友", "péngyou", "friend"),
     ("女孩", "nǚhái", "girl"), ("學", "xué", "to learn"), ("舊", "jiù", "old (not new)"),
 ]
+# fmt: on
+# fmt: off
 KNOWN = ["書", "看", "朋友", "學", "小", "很", "老", "說", "今天", "的", "在", "一", "有", "家", "他", "我", "這",
          "名字", "書店", "每天", "早上", "喜歡", "時候", "客人", "他們", "一眼", "還", "比", "林", "八點"]
+# fmt: on
 LEARNING = ["安靜", "書架", "巷子", "老闆", "年糕"]
 
 # Taigi: Hanji with their Tâi-lô reading (the Ministry of Education's dictionary)
 TAIGI_TEXT = "今仔日天氣真好。\n我欲去臺北食飯，你食飽未？\n阮阿媽愛啉茶。\nGóa beh khì Tâi-pak chia̍h-pn̄g."
+# fmt: off
 TAIGI_TERMS = [
     ("今仔日", "kin-á-ji̍t", "today"), ("天氣", "thinn-khì", "weather"), ("真", "tsin", "very; true"),
     ("好", "hó", "good"), ("我", "guá", "I, me"), ("欲", "beh", "to want to; about to"), ("去", "khì", "to go"),
@@ -96,6 +111,7 @@ TAIGI_TERMS = [
     ("阮", "guán", "we (not including you); my"), ("阿媽", "a-má", "grandmother"), ("愛", "ài", "to love, to like"),
     ("啉", "lim", "to drink"), ("茶", "tê", "tea"),
 ]
+# fmt: on
 TAIGI_KNOWN = ["好", "我", "你", "去", "真", "愛", "茶"]
 TAIGI_LEARNING = ["今仔日", "天氣", "欲"]
 
@@ -103,25 +119,33 @@ TAIGI_LEARNING = ["今仔日", "天氣", "欲"]
 def write_epub(path: Path) -> None:
     def chapter(title, paragraphs):
         body = "".join(f"<p>{p}</p>" for p in paragraphs)
-        return (f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-TW">'
-                f"<head><title>{title}</title></head><body><h1>{title}</h1>{body}</body></html>")
+        return (
+            f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-TW">'
+            f"<head><title>{title}</title></head><body><h1>{title}</h1>{body}</body></html>"
+        )
 
     numbers = range(1, len(CHAPTERS) + 1)
     manifest = "".join(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>' for i in numbers)
     spine = "".join(f'<itemref idref="c{i}"/>' for i in numbers)
     toc = "".join(f'<li><a href="c{i}.xhtml">{t}</a></li>' for i, (t, _) in enumerate(CHAPTERS, 1))
-    opf = (f'<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
-           f'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
-           f'<dc:identifier id="id">miningcat-demo</dc:identifier><dc:title>{TITLE}</dc:title>'
-           f"<dc:creator>MiningCat</dc:creator><dc:language>zh-TW</dc:language></metadata>"
-           f'<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
-           f"{manifest}</manifest><spine>{spine}</spine></package>")
-    nav = (f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
-           f'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>{TITLE}</title></head>'
-           f'<body><nav epub:type="toc"><ol>{toc}</ol></nav></body></html>')
-    container = ('<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
-                 '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
-                 "</rootfiles></container>")
+    opf = (
+        f'<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
+        f'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
+        f'<dc:identifier id="id">miningcat-demo</dc:identifier><dc:title>{TITLE}</dc:title>'
+        f"<dc:creator>MiningCat</dc:creator><dc:language>zh-TW</dc:language></metadata>"
+        f'<manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>'
+        f"{manifest}</manifest><spine>{spine}</spine></package>"
+    )
+    nav = (
+        f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
+        f'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>{TITLE}</title></head>'
+        f'<body><nav epub:type="toc"><ol>{toc}</ol></nav></body></html>'
+    )
+    container = (
+        '<?xml version="1.0"?><container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
+        '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
+        "</rootfiles></container>"
+    )
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
         z.writestr("META-INF/container.xml", container)
@@ -140,13 +164,41 @@ def write_dictionary(path: Path, title: str, language: str, terms: list[tuple[st
 
 
 def write_video(path: Path, srt: Path) -> None:
-    subprocess.run(["ffmpeg", "-y", "-loglevel", "error",
-                    "-f", "lavfi", "-i", "gradients=s=1280x720:c0=0x274466:c1=0xe39a63:x0=300:y0=0:x1=900:y1=720:d=20:speed=0.004",
-                    "-f", "lavfi", "-i", "sine=frequency=220:duration=20:sample_rate=44100",
-                    "-filter:a", "volume=0.05", "-t", "20", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac",
-                    "-shortest", str(path)], check=True)
-    srt.write_text("\n".join(f"{i}\n00:00:{4 * (i - 1):02d},000 --> 00:00:{4 * i:02d},000\n{cue}\n"
-                             for i, cue in enumerate(CUES, 1)), encoding="utf-8")
+    subprocess.run(
+        [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            "gradients=s=1280x720:c0=0x274466:c1=0xe39a63:x0=300:y0=0:x1=900:y1=720:d=20:speed=0.004",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=220:duration=20:sample_rate=44100",
+            "-filter:a",
+            "volume=0.05",
+            "-t",
+            "20",
+            "-c:v",
+            "libx264",
+            "-pix_fmt",
+            "yuv420p",
+            "-c:a",
+            "aac",
+            "-shortest",
+            str(path),
+        ],
+        check=True,
+    )
+    srt.write_text(
+        "\n".join(
+            f"{i}\n00:00:{4 * (i - 1):02d},000 --> 00:00:{4 * i:02d},000\n{cue}\n" for i, cue in enumerate(CUES, 1)
+        ),
+        encoding="utf-8",
+    )
 
 
 def write_audio(path: Path, text: str, seconds: float) -> None:
@@ -159,11 +211,17 @@ def write_audio(path: Path, text: str, seconds: float) -> None:
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *source, str(path)], check=True)
 
 
+def user_library() -> Path:
+    """The user's library: my-data/library/, or library/ at the root while MiningCat hasn't moved it there yet."""
+    legacy = ROOT / "library"
+    return legacy if legacy.is_dir() and not (ROOT / "my-data" / "library").exists() else ROOT / "my-data" / "library"
+
+
 def frequency_list(name: str, folder: Path) -> Path:
     """The frequency list: a file, or a list of the user's library exported to JSON (most frequent first)."""
     if Path(name).is_file():
         return Path(name)
-    database = ROOT / "library" / "miningcat.db"
+    database = user_library() / "miningcat.db"
     with sqlite3.connect(f"file:{database}?mode=ro", uri=True) as db:
         row = db.execute("SELECT id FROM dictionaries WHERE title = ? AND meta_count > 0", (name,)).fetchone()
         if row is None:
@@ -184,6 +242,7 @@ def frequency_list(name: str, folder: Path) -> Path:
 
 
 # ------------------------------------------------------------------ servers
+
 
 def demo_reviews() -> list[list]:
     """The home page's heatmap: reviews of Mining::Chinese on most days of the last 10 months, the last 23 in a row,
@@ -220,7 +279,9 @@ def demo_deck() -> dict:
             card = add(noon(day) + i * 1000, 0)
             luck = rng.random()
             delay = 0 if luck < 0.22 else None if luck > 0.92 else max(3, min(120, round(rng.lognormvariate(2.9, 0.6))))
-            reviews.append([noon(day) + i * 1000, card, -1, 4 if delay == 0 else 3, 25 if delay == 0 else 1, 0, 2500, 6000, 0])
+            reviews.append(
+                [noon(day) + i * 1000, card, -1, 4 if delay == 0 else 3, 25 if delay == 0 else 1, 0, 2500, 6000, 0]
+            )
             if delay and back - delay >= 0:
                 later = noon(today - datetime.timedelta(days=back - delay)) + i * 1000
                 reviews.append([later, card, -1, 3, 25, 10, 2500, 6000, 1])
@@ -235,11 +296,20 @@ class FakeAnki(BaseHTTPRequestHandler):
     """AnkiConnect with a few decks and note types; notes are not kept. Once DECK is set (the goal's screenshot), it
     holds the notes of Mining::Chinese, their cards and their reviews."""
 
-    MODELS = {"Chinese sentence mining": ["Hanzi", "Zhuyin", "Meaning", "Sentence", "Picture", "Sentence Audio"],
-              "Basic": ["Front", "Back"]}
-    ANSWERS = {"version": 6, "deckNames": ["Default", "Mining::Chinese", "Mining::Japanese"],
-               "modelNames": sorted(MODELS), "findNotes": [], "findCards": [], "notesInfo": [], "cardsInfo": [],
-               "requestPermission": {"permission": "granted"}}
+    MODELS = {
+        "Chinese sentence mining": ["Hanzi", "Zhuyin", "Meaning", "Sentence", "Picture", "Sentence Audio"],
+        "Basic": ["Front", "Back"],
+    }
+    ANSWERS = {
+        "version": 6,
+        "deckNames": ["Default", "Mining::Chinese", "Mining::Japanese"],
+        "modelNames": sorted(MODELS),
+        "findNotes": [],
+        "findCards": [],
+        "notesInfo": [],
+        "cardsInfo": [],
+        "requestPermission": {"permission": "granted"},
+    }
     REVIEWS = demo_reviews()
     DECK = None
 
@@ -247,7 +317,11 @@ class FakeAnki(BaseHTTPRequestHandler):
         """The answer of the goal's deck, or None for the usual one."""
         deck = self.DECK
         if action == "cardReviews":
-            return [row for row in deck["reviews"] if row[0] > params["startID"]] if params.get("deck") == "Mining::Chinese" else []
+            return (
+                [row for row in deck["reviews"] if row[0] > params["startID"]]
+                if params.get("deck") == "Mining::Chinese"
+                else []
+            )
         if action == "findNotes":
             query = params.get("query", "")
             if query.startswith("nid:"):
@@ -256,16 +330,33 @@ class FakeAnki(BaseHTTPRequestHandler):
         if action == "findCards":
             query = params.get("query", "")
             if "is:new" in query:
-                return [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []
+                return (
+                    [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []
+                )
             if query.startswith("nid:"):
                 return [deck["notes"][int(n)][1] for n in query[4:].split(",") if int(n) in deck["notes"]]
             return []
         if action == "notesInfo":
-            return [{"noteId": n, "fields": {"Hanzi": {"value": deck["notes"][n][0], "order": 0}}, "cards": [deck["notes"][n][1]]}
-                    for n in params.get("notes", []) if n in deck["notes"]]
+            return [
+                {
+                    "noteId": n,
+                    "fields": {"Hanzi": {"value": deck["notes"][n][0], "order": 0}},
+                    "cards": [deck["notes"][n][1]],
+                }
+                for n in params.get("notes", [])
+                if n in deck["notes"]
+            ]
         if action == "cardsInfo":
-            return [{"cardId": c, "note": deck["cards"][c][0], "interval": deck["cards"][c][1], "queue": 0 if deck["cards"][c][2] else 2}
-                    for c in params.get("cards", []) if c in deck["cards"]]
+            return [
+                {
+                    "cardId": c,
+                    "note": deck["cards"][c][0],
+                    "interval": deck["cards"][c][1],
+                    "queue": 0 if deck["cards"][c][2] else 2,
+                }
+                for c in params.get("cards", [])
+                if c in deck["cards"]
+            ]
         if action == "getDeckConfig":
             return {"new": {"perDay": 20}}
         if action == "getActiveProfile":
@@ -281,11 +372,22 @@ class FakeAnki(BaseHTTPRequestHandler):
         elif action == "modelFieldNames":
             result = self.MODELS.get(params.get("modelName"), [])
         elif action == "getDeckStats":  # the home page: some reviews left today
-            result = {str(i): {"deck_id": i, "name": name, "new_count": 0, "learn_count": 0,
-                               "review_count": 21 if name == "Mining::Chinese" else 0}
-                      for i, name in enumerate(params.get("decks") or [])}
+            result = {
+                str(i): {
+                    "deck_id": i,
+                    "name": name,
+                    "new_count": 0,
+                    "learn_count": 0,
+                    "review_count": 21 if name == "Mining::Chinese" else 0,
+                }
+                for i, name in enumerate(params.get("decks") or [])
+            }
         elif action == "cardReviews":
-            result = [row for row in self.REVIEWS if row[0] > params["startID"]] if params.get("deck") == "Mining::Chinese" else []
+            result = (
+                [row for row in self.REVIEWS if row[0] > params["startID"]]
+                if params.get("deck") == "Mining::Chinese"
+                else []
+            )
         else:
             result = self.ANSWERS.get(action)
         body = json.dumps({"result": result, "error": None}).encode()
@@ -313,21 +415,26 @@ class Demo:
         self.data = folder / "data"
         self.data.mkdir()
         shutil.copytree(ROOT / "src", self.root / "src", ignore=shutil.ignore_patterns("__pycache__", "tests"))
-        models = ROOT / "library" / "translation_models"
+        models = user_library() / "translation_models"
+        copy = self.root / "my-data" / "library" / "translation_models"
         if models.is_dir():
-            (self.root / "library" / "translation_models").mkdir(parents=True)
+            copy.mkdir(parents=True)
             for model in models.iterdir():
                 try:
-                    (self.root / "library" / "translation_models" / model.name).symlink_to(model, model.is_dir())
+                    (copy / model.name).symlink_to(model, model.is_dir())
                 except OSError:  # no symbolic links (Windows without the right): no translation
                     pass
         self.anki = HTTPServer(("127.0.0.1", free_port()), FakeAnki)
         threading.Thread(target=self.anki.serve_forever, daemon=True).start()
         self.port = free_port()
         self.base = f"http://127.0.0.1:{self.port}"
-        self.server = subprocess.Popen([sys.executable, "-m", "miningcat.interfaces.web", "--port", str(self.port), "--no-browser"],
-                                       cwd=self.root, env={**os.environ, "PYTHONPATH": str(self.root / "src")},
-                                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.server = subprocess.Popen(
+            [sys.executable, "-m", "miningcat.interfaces.web", "--port", str(self.port), "--no-browser"],
+            cwd=self.root,
+            env={**os.environ, "PYTHONPATH": str(self.root / "src")},
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
         for _ in range(100):
             try:
                 self.call("/api/profile")
@@ -348,14 +455,22 @@ class Demo:
             data, content_type = json.dumps(body).encode(), "application/json"
         if content_type:
             headers["Content-Type"] = content_type
-        request = urllib.request.Request(self.base + path, data=data, headers=headers, method="POST" if data is not None else "GET")
+        request = urllib.request.Request(
+            self.base + path, data=data, headers=headers, method="POST" if data is not None else "GET"
+        )
         with urllib.request.urlopen(request, timeout=120) as response:
             return json.loads(response.read())
 
     def upload(self, path, field, file: Path):
         boundary = uuid.uuid4().hex
-        data = (f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{file.name}"\r\n'
-                f"Content-Type: application/octet-stream\r\n\r\n").encode() + file.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
+        data = (
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{file.name}"\r\n'
+                f"Content-Type: application/octet-stream\r\n\r\n"
+            ).encode()
+            + file.read_bytes()
+            + f"\r\n--{boundary}--\r\n".encode()
+        )
         return self.call(path, data=data, content_type=f"multipart/form-data; boundary={boundary}")
 
     def import_dictionary(self, file: Path):
@@ -400,33 +515,64 @@ class Demo:
         self.statuses("zh", KNOWN, LEARNING)
         self.book = self.upload("/reader/api/books", "files", self.data / f"{TITLE}.epub")["added"][0]["id"]
         name = urllib.parse.quote(f"{TITLE}.mp4")
-        self.video = self.call(f"/player/api/videos?name={name}", data=(self.data / f"{TITLE}.mp4").read_bytes(),
-                               content_type="video/mp4")["video"]["id"]
+        self.video = self.call(
+            f"/player/api/videos?name={name}", data=(self.data / f"{TITLE}.mp4").read_bytes(), content_type="video/mp4"
+        )["video"]["id"]
         self.upload(f"/player/api/videos/{self.video}/subtitles", "files", self.data / f"{TITLE}.srt")
         anki = f"http://127.0.0.1:{self.anki.server_address[1]}"
         self.call("/api/anki/config", {"url": anki})
         guess = self.call("/api/anki/fields?model=Chinese%20sentence%20mining&language=zh")["guess"]
-        self.call("/api/anki/config", {"notes": {"zh": {"deck": "Mining::Chinese", "model": "Chinese sentence mining",
-                                                         "fields": guess, "tags": "mining-cat"}}})
+        self.call(
+            "/api/anki/config",
+            {
+                "notes": {
+                    "zh": {
+                        "deck": "Mining::Chinese",
+                        "model": "Chinese sentence mining",
+                        "fields": guess,
+                        "tags": "mining-cat",
+                    }
+                }
+            },
+        )
 
     def goal(self):
         """Mandarin's Anki deck synced with its words, and two goals: a near one, a bit high for the current pace, and
         a far one."""
         FakeAnki.DECK = demo_deck()
-        self.call("/api/anki/config", {"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": ""}]}})
+        self.call(
+            "/api/anki/config", {"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": ""}]}}
+        )
         self.call("/api/anki/sync", {})
         known = self.call("/api/mining/languages")["counts"]["zh"]["known"]
         today = datetime.date.today()
         for more, days in ((500, 35), (2000, 150)):
-            self.call("/api/goals", {"language": "zh", "words": round((known + more) / 100) * 100,
-                                     "by": (today + datetime.timedelta(days=days)).isoformat()})
+            self.call(
+                "/api/goals",
+                {
+                    "language": "zh",
+                    "words": round((known + more) / 100) * 100,
+                    "by": (today + datetime.timedelta(days=days)).isoformat(),
+                },
+            )
 
     def ensure_card(self):
         """The card waiting for Anki, when the card creator didn't make it (--only)."""
         if not self.call("/api/cards?language=zh")["cards"]:
-            self.call("/api/cards", {"language": "zh", "send": False, "fields": {
-                "word": WORD, "reading": "tàiyáng", "definition": "sun", "sentence": CUES[2],
-                "sentence_translation": SENTENCE_TRANSLATION}})
+            self.call(
+                "/api/cards",
+                {
+                    "language": "zh",
+                    "send": False,
+                    "fields": {
+                        "word": WORD,
+                        "reading": "tàiyáng",
+                        "definition": "sun",
+                        "sentence": CUES[2],
+                        "sentence_translation": SENTENCE_TRANSLATION,
+                    },
+                },
+            )
 
 
 # ------------------------------------------------------------------ screenshots
@@ -481,7 +627,9 @@ class Shooter:
         self.demo.goal()
         self.go("/", wait=1500)
         self.page.wait_for_selector("#goal-stats .col", timeout=60_000)
-        self.page.wait_for_selector("#goal-updating", state="hidden", timeout=60_000)  # the new plan, not the cached one
+        self.page.wait_for_selector(
+            "#goal-updating", state="hidden", timeout=60_000
+        )  # the new plan, not the cached one
         self.page.click("#goal-details")
         self.page.wait_for_timeout(600)
         self.page.locator("#goal").screenshot(path=str(OUT / "home-goal.png"))
@@ -513,7 +661,9 @@ class Shooter:
         audio = self.page.locator('input[type=file][accept*="audio"]')
         audio.nth(0).set_input_files(str(self.demo.data / "word.mp3"))
         audio.nth(1).set_input_files(str(self.demo.data / "sentence.mp3"))
-        self.page.wait_for_function("() => [...document.querySelectorAll('audio')].filter(a => a.duration > 0).length >= 2")
+        self.page.wait_for_function(
+            "() => [...document.querySelectorAll('audio')].filter(a => a.duration > 0).length >= 2"
+        )
         self.page.evaluate("() => document.activeElement && document.activeElement.blur()")
         self.shot("card-creator")
         self.page.get_by_role("button", name="Save for later").click()
@@ -532,9 +682,15 @@ class Shooter:
 
     def settings(self):
         self.demo.ensure_card()
-        for tab, name, full in [("dictionaries", "settings-dictionaries", True), ("languages", "settings-languages", True),
-                                ("anki", "settings-anki", True), ("translation", "settings-translation", False), ("voice", "settings-voice", False),
-                                ("cards", "settings-cards", False), ("preferences", "settings-preferences", True)]:
+        for tab, name, full in [
+            ("dictionaries", "settings-dictionaries", True),
+            ("languages", "settings-languages", True),
+            ("anki", "settings-anki", True),
+            ("translation", "settings-translation", False),
+            ("voice", "settings-voice", False),
+            ("cards", "settings-cards", False),
+            ("preferences", "settings-preferences", True),
+        ]:
             self.go("/settings/")
             self.page.click(f'[data-tab="{tab}"]')
             self.page.wait_for_timeout(2000)
@@ -584,7 +740,9 @@ class Shooter:
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--only", choices=GROUPS, help="take only the screenshots of one screen")
-    parser.add_argument("--frequency", help="a frequency list: a file, or the title of a frequency list of library/")
+    parser.add_argument(
+        "--frequency", help="a frequency list: a file, or the title of a frequency list of my-data/library/"
+    )
     args = parser.parse_args()
     from playwright.sync_api import sync_playwright
 
@@ -594,8 +752,9 @@ def main():
             frequency = frequency_list(args.frequency, demo.data) if args.frequency else None
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch(channel="chrome")
-                page = browser.new_context(viewport={"width": 1280, "height": 800}, device_scale_factor=2,
-                                           color_scheme="light", locale="en-US").new_page()
+                page = browser.new_context(
+                    viewport={"width": 1280, "height": 800}, device_scale_factor=2, color_scheme="light", locale="en-US"
+                ).new_page()
                 shooter = Shooter(demo, page)
                 OUT.mkdir(parents=True, exist_ok=True)
                 if args.only in (None, "home"):  # before a language is chosen

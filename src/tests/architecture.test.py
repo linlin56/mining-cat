@@ -1,4 +1,5 @@
 """The dependency rule of the layers (see miningcat/__init__.py): each layer only imports the layers below it."""
+
 import ast
 from pathlib import Path
 
@@ -44,5 +45,6 @@ def test_layer_only_imports_the_layers_below(layer):
 
 def test_no_module_outside_the_package():
     """src/ only holds the package and its tests."""
-    assert sorted(p.name for p in PACKAGE.parent.iterdir() if not p.name.startswith(".") and p.name != "__pycache__") \
-        == ["miningcat", "tests"]
+    assert sorted(
+        p.name for p in PACKAGE.parent.iterdir() if not p.name.startswith(".") and p.name != "__pycache__"
+    ) == ["miningcat", "tests"]

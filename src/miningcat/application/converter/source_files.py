@@ -1,8 +1,9 @@
 """The files the converter starts from: sources/audiobook and sources/ebook, or files picked by the user."""
+
 import shutil
 import threading
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 
 from miningcat.config.paths import paths
 from miningcat.infrastructure.ebooks.epub_book import EpubBook

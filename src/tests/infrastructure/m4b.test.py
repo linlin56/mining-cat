@@ -8,13 +8,16 @@ from miningcat.infrastructure.media import m4b as m4b_files
 
 # --- probe_chapters ---
 
+
 def test_probe_chapters_parses_output(tmp_path):
     m4b = tmp_path / "book.m4b"
     m4b.touch()
-    fake_data = {"chapters": [
-        {"tags": {"title": "Intro"}, "start_time": "0.0", "end_time": "60.0"},
-        {"tags": {"title": "Ch 1"}, "start_time": "60.0", "end_time": "180.0"},
-    ]}
+    fake_data = {
+        "chapters": [
+            {"tags": {"title": "Intro"}, "start_time": "0.0", "end_time": "60.0"},
+            {"tags": {"title": "Ch 1"}, "start_time": "60.0", "end_time": "180.0"},
+        ]
+    }
     mock_result = MagicMock(returncode=0, stdout=json.dumps(fake_data))
     with patch("subprocess.run", return_value=mock_result):
         chapters = m4b_files.probe_chapters(m4b)
@@ -52,6 +55,7 @@ def test_probe_chapters_default_title(tmp_path):
 
 
 # --- extract_chapter (skip path) ---
+
 
 def test_extract_chapter_skips_if_exists(tmp_path):
     chapter = Chapter(1, "Intro", 0.0, 60.0)

@@ -1,5 +1,6 @@
 """The window (or app) the user is in, and going back to it: between the game and MiningCat's page. Where the OS has no
 way to do it (Linux: Wayland doesn't let apps raise windows), foreground() is None and nothing is raised."""
+
 import sys
 from typing import Any
 
@@ -37,8 +38,12 @@ def activate(target: Any | None) -> bool:
 def _macos_foreground() -> int | None:
     import Quartz as Q
 
-    infos = Q.CGWindowListCopyWindowInfo(
-        Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID) or []
+    infos = (
+        Q.CGWindowListCopyWindowInfo(
+            Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID
+        )
+        or []
+    )
     for info in infos:
         if info.get("kCGWindowLayer", 0) == 0 and (info.get("kCGWindowBounds") or {}).get("Height", 0) > _MIN_HEIGHT:
             return int(info["kCGWindowOwnerPID"])

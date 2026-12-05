@@ -1,4 +1,4 @@
-/* The header: the GitHub link and the Discord server next to it (overrides/partials/source.html). */
+/* The header: the GitHub link and the Discord server next to it (docs-overrides/partials/source.html). */
 @media screen and (min-width: 60em) {
   .md-header__source {
     width: 13.5rem;

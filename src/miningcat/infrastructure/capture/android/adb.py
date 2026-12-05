@@ -2,6 +2,7 @@
 5037) with any other adb, Android Studio's for instance: a USB device belongs to one server, which another one couldn't
 see. A device is reached over USB, or over the Wi-Fi once paired with Wireless debugging (Android 11+): adb finds the
 paired devices on the Wi-Fi (mDNS) and connects to them by itself, MiningCat helps it when it doesn't."""
+
 import os
 import re
 import subprocess
@@ -19,11 +20,15 @@ WIFI_SERVICE = "_adb-tls-connect._tcp"
 # The name adb gives a device it connected to by itself: "adb-<serial>-<random>._adb-tls-connect._tcp".
 _MDNS_NAME = re.compile(r"^adb-(?P<serial>.+)-[^-]+\._adb-tls-connect\._tcp\.?$")
 
-NOT_AUTHORIZED = ("The device hasn't allowed this computer yet: unlock it, and answer “Allow USB debugging?” "
-                  "(check “Always allow from this computer”).")
-NO_PERMISSIONS = ("Linux doesn't let MiningCat reach the device plugged in: install the Android udev rules "
-                  "(`sudo apt install android-sdk-platform-tools-common`), add yourself to the plugdev group "
-                  "(`sudo usermod -aG plugdev $USER`), log in again, and plug the device in again.")
+NOT_AUTHORIZED = (
+    "The device hasn't allowed this computer yet: unlock it, and answer “Allow USB debugging?” "
+    "(check “Always allow from this computer”)."
+)
+NO_PERMISSIONS = (
+    "Linux doesn't let MiningCat reach the device plugged in: install the Android udev rules "
+    "(`sudo apt install android-sdk-platform-tools-common`), add yourself to the plugdev group "
+    "(`sudo usermod -aG plugdev $USER`), log in again, and plug the device in again."
+)
 
 
 class AdbError(CaptureError):
@@ -33,8 +38,9 @@ class AdbError(CaptureError):
 @dataclass(frozen=True)
 class Transport:
     """A way adb reaches a device: its USB serial, or an address over the Wi-Fi."""
-    name: str          # what `adb -s` takes
-    state: str         # "device" when usable; "unauthorized", "offline"...
+
+    name: str  # what `adb -s` takes
+    state: str  # "device" when usable; "unauthorized", "offline"...
     model: str = ""
     usb: bool = False
 
@@ -46,6 +52,7 @@ class Transport:
 @dataclass(frozen=True)
 class Service:
     """A device announcing Wireless debugging on the Wi-Fi."""
+
     name: str
     kind: str
     address: str
@@ -54,6 +61,7 @@ class Service:
 @dataclass(frozen=True)
 class Device:
     """A phone or tablet, by its serial number, whichever way it's reached (USB first, being the fastest)."""
+
     serial: str
     model: str
     transport: Transport
@@ -106,13 +114,21 @@ class Adb:
         if not self.executable.is_file():
             raise AdbError("adb isn't installed: install the Android component from Settings › Components.")
         try:
-            result = subprocess.run(self.command(*args, serial=serial), capture_output=True, text=True,
-                                    encoding="utf-8", errors="replace", timeout=timeout, env=self.env)
+            result = subprocess.run(
+                self.command(*args, serial=serial),
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                env=self.env,
+            )
         except subprocess.TimeoutExpired as exc:
             raise AdbError(f"adb {args[0]} didn't answer in time.") from exc
         except OSError as exc:  # not executable, built for another system...
-            raise AdbError(f"adb can't run here ({exc}): install the Android component again from Settings › "
-                           f"Components.") from exc
+            raise AdbError(
+                f"adb can't run here ({exc}): install the Android component again from Settings › Components."
+            ) from exc
         if check and result.returncode != 0:
             message = re.sub(r"^(adb: )?(error: )?", "", result.stderr.strip() or result.stdout.strip(), flags=re.I)
             if "unauthorized" in message:
@@ -123,12 +139,20 @@ class Adb:
     def start(self, *args: str, serial: str | None = None) -> subprocess.Popen:
         """A command running on, its output read line by line as text (the scrcpy server's)."""
         try:
-            return subprocess.Popen(self.command(*args, serial=serial), stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8",
-                                    errors="replace", env=self.env)
+            return subprocess.Popen(
+                self.command(*args, serial=serial),
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                env=self.env,
+            )
         except OSError as exc:
-            raise AdbError(f"adb can't run here ({exc}): install the Android component again from Settings › "
-                           f"Components.") from exc
+            raise AdbError(
+                f"adb can't run here ({exc}): install the Android component again from Settings › Components."
+            ) from exc
 
     # ---- devices
 
@@ -159,9 +183,13 @@ class Adb:
         """Connects to the paired devices adb sees on the Wi-Fi but isn't connected to (adb does it by itself, not
         always: an address it announced may be an old one). One at a time is too slow: each may wait for nothing."""
         connected = {t.name for t in self.transports()}
-        threads = [threading.Thread(target=self.connect, args=(s.address,), daemon=True)
-                   for s in self.services() if s.kind == WIFI_SERVICE and s.address not in connected
-                   and not any(name.startswith(s.name) for name in connected)]
+        threads = [
+            threading.Thread(target=self.connect, args=(s.address,), daemon=True)
+            for s in self.services()
+            if s.kind == WIFI_SERVICE
+            and s.address not in connected
+            and not any(name.startswith(s.name) for name in connected)
+        ]
         for thread in threads:
             thread.start()
         for thread in threads:
@@ -206,15 +234,17 @@ class Adb:
         """Pairs with a device showing Wireless debugging › Pair device with pairing code (its address and code)."""
         address, code = address.strip(), re.sub(r"\D", "", code)
         if not re.fullmatch(r"[\w.\-\[\]:]+:\d+", address) or len(code) != 6:
-            raise AdbError("Enter the IP address and port the device shows (like 192.168.1.20:37123), and its "
-                           "6-digit code.")
+            raise AdbError(
+                "Enter the IP address and port the device shows (like 192.168.1.20:37123), and its 6-digit code."
+            )
         try:
             output = self.run("pair", address, code, timeout=30)
         except AdbError as exc:  # its reason is on stderr then
             output = str(exc)
         if "Successfully paired" not in output:
-            raise AdbError(f"The pairing failed ({output or 'no answer'}): the code is only valid while the device "
-                           f"shows it.")
+            raise AdbError(
+                f"The pairing failed ({output or 'no answer'}): the code is only valid while the device shows it."
+            )
 
     # ---- on a device
 

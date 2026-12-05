@@ -1,5 +1,6 @@
 """The portable release's updates (infrastructure/system/updates.py): GitHub's latest release, its update archive
 checked and written in place, the packages that changed installed after."""
+
 import hashlib
 import io
 import json
@@ -30,9 +31,14 @@ def archive(files: dict[str, str]) -> bytes:
 
 
 def release_files(version: str, **extra: str) -> dict[str, str]:
-    files = {"VERSION": version + "\n", "requirements.txt": "flask\n", "src/miningcat/a.py": "A = 1\n",
-             "launchers/windows/MiningCat.bat": "bat", "launchers/macos/MiningCat.command": "command",
-             "launchers/linux/MiningCat.sh": "sh"}
+    files = {
+        "VERSION": version + "\n",
+        "requirements/base.txt": "flask\n",
+        "src/miningcat/a.py": "A = 1\n",
+        "launchers/windows/MiningCat.bat": "bat",
+        "launchers/macos/MiningCat.command": "command",
+        "launchers/linux/MiningCat.sh": "sh",
+    }
     return {**files, **extra}
 
 
@@ -42,7 +48,9 @@ class FakeGitHub:
     def __init__(self):
         self.version = "0.1.0"
         self.files = release_files("0.1.0")
-        self.notes = "### Added\n- **Components.** Install Whisper from the settings.\n- Faster OCR\n\n---\n- download help"
+        self.notes = (
+            "### Added\n- **Components.** Install Whisper from the settings.\n- Faster OCR\n\n---\n- download help"
+        )
         self.bad_checksum = False
         self.error = None
 
@@ -54,9 +62,16 @@ class FakeGitHub:
             raise self.error
         if url == updates.RELEASES_URL:
             name = updates.UPDATE_ASSET.format(version=self.version)
-            return json.dumps({"tag_name": f"v{self.version}", "body": self.notes, "assets": [
-                {"name": name, "browser_download_url": ARCHIVE_URL},
-                {"name": "SHA256SUMS.txt", "browser_download_url": SUMS_URL}]}).encode()
+            return json.dumps(
+                {
+                    "tag_name": f"v{self.version}",
+                    "body": self.notes,
+                    "assets": [
+                        {"name": name, "browser_download_url": ARCHIVE_URL},
+                        {"name": "SHA256SUMS.txt", "browser_download_url": SUMS_URL},
+                    ],
+                }
+            ).encode()
         assert url == SUMS_URL
         digest = "0" * 64 if self.bad_checksum else hashlib.sha256(self.data()).hexdigest()
         return f"{digest}  {updates.UPDATE_ASSET.format(version=self.version)}\n".encode()
@@ -81,8 +96,8 @@ def root(tmp_path, monkeypatch, github):
     for name, text in {**release_files("0.1.0"), "MANIFEST.txt": "\n".join(sorted(release_files("0.1.0")))}.items():
         (root / name).parent.mkdir(parents=True, exist_ok=True)
         (root / name).write_text(text)
-    (root / "library").mkdir()
-    with closing(sqlite3.connect(root / "library" / "miningcat.db")) as db:
+    (root / "my-data/library").mkdir(parents=True)
+    with closing(sqlite3.connect(root / "my-data/library/miningcat.db")) as db:
         db.execute("CREATE TABLE words (word TEXT)")
         db.execute("INSERT INTO words VALUES ('the user''s words')")
         db.commit()
@@ -93,8 +108,11 @@ def root(tmp_path, monkeypatch, github):
 @pytest.fixture
 def processes(monkeypatch):
     calls = []
-    monkeypatch.setattr(updates.subprocess, "run",
-                        lambda command, *a, **k: calls.append(command) or subprocess.CompletedProcess(command, 0))
+    monkeypatch.setattr(
+        updates.subprocess,
+        "run",
+        lambda command, *a, **k: calls.append(command) or subprocess.CompletedProcess(command, 0),
+    )
     return calls
 
 
@@ -104,12 +122,16 @@ def words(database) -> list[str]:
 
 
 def test_the_last_database_backups_stay(root):
-    (root / "library/backups").mkdir()
-    (root / "library/backups/miningcat-mine.db").write_text("the user's own copy")
+    (root / "my-data/library/backups").mkdir()
+    (root / "my-data/library/backups/miningcat-mine.db").write_text("the user's own copy")
     for version in ("0.1.0", "0.2.0", "0.3.0", "0.4.0"):
         updates.backup_database(version)
-    assert sorted(path.name for path in (root / "library/backups").iterdir()) == [
-        "miningcat-0.2.0.db", "miningcat-0.3.0.db", "miningcat-0.4.0.db", "miningcat-mine.db"]
+    assert sorted(path.name for path in (root / "my-data/library/backups").iterdir()) == [
+        "miningcat-0.2.0.db",
+        "miningcat-0.3.0.db",
+        "miningcat-0.4.0.db",
+        "miningcat-mine.db",
+    ]
 
 
 def test_versions():
@@ -141,6 +163,7 @@ def test_an_older_release_isnt_offered(root, github):
 
 def test_no_release_yet_isnt_github_unreachable(root, github):
     import urllib.error
+
     github.error = urllib.error.HTTPError(updates.RELEASES_URL, 404, "Not Found", {}, None)
     assert updates.check().error == "GitHub knows no release of MiningCat."
 
@@ -160,16 +183,20 @@ def test_the_update_writes_what_changed_and_keeps_the_users_files(root, github, 
     assert updates.current_version() == "0.2.0"
     assert (root / "src/miningcat/b.py").read_text() == "B = 2\n"
     assert not (root / "src/miningcat/a.py").exists()  # gone from the release
-    assert words(root / "library/miningcat.db") == ["the user's words"]
-    assert words(root / "library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
+    assert words(root / "my-data/library/miningcat.db") == ["the user's words"]
+    assert words(root / "my-data/library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
     assert "src/miningcat/b.py" in (root / "MANIFEST.txt").read_text()
     # this system's launcher at the root
-    launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(__import__("platform").system(),
-                                                                              "MiningCat.sh")
+    launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(
+        __import__("platform").system(), "MiningCat.sh"
+    )
     assert (root / launcher).exists()
-    # the packages: requirements.txt didn't change
-    assert updates.read_pending() == {"from": "0.1.0", "to": "0.2.0",
-                                      "changed": sorted({"VERSION", "src/miningcat/b.py", launcher})}
+    # the packages: requirements/base.txt didn't change
+    assert updates.read_pending() == {
+        "from": "0.1.0",
+        "to": "0.2.0",
+        "changed": sorted({"VERSION", "src/miningcat/b.py", launcher}),
+    }
     assert updates.pending_install() == "0.1.0"
 
 
@@ -177,10 +204,10 @@ def test_the_packages_that_changed_are_installed_then_nothing_is_pending(root, g
     monkeypatch.setattr(updates.components, "reinstall_commands", lambda changed, file: [])
     monkeypatch.setattr(updates, "engine_commands", lambda changed: [])
     github.version = "0.2.0"
-    github.files = release_files("0.2.0", **{"requirements.txt": "flask\nnumpy\n"})
+    github.files = release_files("0.2.0", **{"requirements/base.txt": "flask\nnumpy\n"})
     updates.update(updates.check(), install=False)
     assert updates.install_since("0.1.0") == 0
-    assert processes == updates.miningcat_commands({"requirements.txt"})
+    assert processes == updates.miningcat_commands({"requirements/base.txt"})
     assert updates.pending_install() == ""
 
 
@@ -212,7 +239,10 @@ def test_a_failed_write_puts_the_previous_version_back(root, github, monkeypatch
     assert updates.current_version() == "0.1.0" and updates.pending_install() == ""
 
 
-@pytest.mark.parametrize("name", ["library/miningcat.db", "../outside.txt", "/etc/passwd", "python/python.exe"])
+@pytest.mark.parametrize(
+    "name",
+    ["my-data/library/miningcat.db", "library/miningcat.db", "../outside.txt", "/etc/passwd", "python/python.exe"],
+)
 def test_a_manifest_cant_reach_the_users_files(tmp_path, name):
     (tmp_path / "MANIFEST.txt").write_text(f"VERSION\n{name}\n")
     with pytest.raises(updates.UpdateError):
@@ -234,4 +264,4 @@ def test_a_folder_the_release_no_longer_has_goes(root, github):
     (root / "MANIFEST.txt").write_text((root / "MANIFEST.txt").read_text() + "\nkoreader/miningcat.koplugin/main.lua\n")
     github.version, github.files = "0.2.0", release_files("0.2.0")
     updates.update(updates.check(), install=False)
-    assert not (root / "koreader").exists() and (root / "library").exists()
+    assert not (root / "koreader").exists() and (root / "my-data").exists()

@@ -1,4 +1,5 @@
 """The files of the converter page: uploads, the chapters of a book, the tracks of a video, previews for the OCR."""
+
 from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
@@ -64,8 +65,10 @@ def api_video_tracks():
         subtitles = source_subtitle_labels(video_file)
     except Exception:
         subtitles = []
-    return jsonify(tracks=[{"index": t["index"], "label": options.audio_track_label(t)} for t in tracks],
-                   subtitles=[{"index": i, "label": label} for i, label in enumerate(subtitles)])
+    return jsonify(
+        tracks=[{"index": t["index"], "label": options.audio_track_label(t)} for t in tracks],
+        subtitles=[{"index": i, "label": label} for i, label in enumerate(subtitles)],
+    )
 
 
 @bp.post("/api/video/validate")
@@ -98,7 +101,8 @@ def api_ocr_preview():
     preview["frames"] = [Path(p) for p in preview_paths]
     preview["version"] += 1
     return jsonify(
-        width=width, height=height,
+        width=width,
+        height=height,
         frames=[f"/api/ocr/frame/{i}?v={preview['version']}" for i in range(len(preview_paths))],
     )
 

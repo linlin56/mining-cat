@@ -2,21 +2,23 @@ import json
 import zipfile
 
 import pytest
+from zhuyin_converter import pinyin_to_zhuyin
 
 from miningcat.application.mining import dictionaries, lookup, preferences, segmentation, words
 from miningcat.application.mining.sentence_readings import annotate
+from miningcat.domain.sentence_readings.card_sentence import display_pinyin
 from miningcat.domain.text import taiwan_readings
 from miningcat.domain.text.readings import reading_key
-from miningcat.domain.sentence_readings.card_sentence import display_pinyin
 from miningcat.domain.text.scripts import HAN_CHARACTER
-from zhuyin_converter import pinyin_to_zhuyin
 
 
 def make_dictionary(path, title, terms):
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps(
-            [[e, r, "", "", 0, senses, 0, ""] for e, r, senses in terms], ensure_ascii=False))
+        z.writestr(
+            "term_bank_1.json",
+            json.dumps([[e, r, "", "", 0, senses, 0, ""] for e, r, senses in terms], ensure_ascii=False),
+        )
     return path
 
 
@@ -85,9 +87,11 @@ def test_every_reading_of_the_list_reads_its_word():
 def test_the_list_format():
     assert taiwan_readings.parse('["days"]\n"星期一" = "xing1 qi2 yi1"  # a comment\n') == {"星期一": "xing1 qi2 yi1"}
     assert taiwan_readings.parse('["a"]\n"時候" = "shíhòu"') == {"時候": "shi2 hou4"}  # tone marks work too
-    for wrong in ('["a"]\n"時候" = "shi2 hou4"\n["b"]\n"時候" = "shi2 hou4"',  # listed twice
-                  '["a"]\n"時候" = "not a reading"',
-                  '"時候" = "shi2 hou4"'):  # outside a section
+    for wrong in (
+        '["a"]\n"時候" = "shi2 hou4"\n["b"]\n"時候" = "shi2 hou4"',  # listed twice
+        '["a"]\n"時候" = "not a reading"',
+        '"時候" = "shi2 hou4"',
+    ):  # outside a section
         with pytest.raises(ValueError):
             taiwan_readings.parse(wrong)
 
@@ -144,6 +148,7 @@ def client():
     pytest.importorskip("flask")
     from miningcat.interfaces.web import app as web_app
     from miningcat.interfaces.web.jobs import AppState
+
     app = web_app.create_app(AppState())
     app.testing = True
     return app.test_client()
@@ -152,8 +157,9 @@ def client():
 def test_the_popup_gets_the_struck_reading_in_the_chosen_system(client, cedict, taiwan):
     preferences.set_reading_system("zh", "zhuyin")
     try:
-        entry = client.post("/api/dict/lookup", json={"language": "zh", "text": "時候"},
-                            headers={"X-MiningCat": "1"}).get_json()["entries"][0]
+        entry = client.post(
+            "/api/dict/lookup", json={"language": "zh", "text": "時候"}, headers={"X-MiningCat": "1"}
+        ).get_json()["entries"][0]
     finally:
         preferences.set_reading_system("zh", "pinyin")
     assert entry["display_reading"] == pinyin_to_zhuyin(listed("時候"))
@@ -183,8 +189,10 @@ def test_frequencies_follow_the_dictionary_reading(tmp_path, cedict, taiwan):
     path = tmp_path / "freq.zip"
     with zipfile.ZipFile(path, "w") as z:
         z.writestr("index.json", json.dumps({"title": "Freq test", "revision": "1", "format": 3}))
-        z.writestr("term_meta_bank_1.json", json.dumps(
-            [["時候", "freq", {"reading": "shi2 hou5", "frequency": 41}]], ensure_ascii=False))
+        z.writestr(
+            "term_meta_bank_1.json",
+            json.dumps([["時候", "freq", {"reading": "shi2 hou5", "frequency": 41}]], ensure_ascii=False),
+        )
     dictionaries.import_dictionary(path, "zh")
     entry = lookup.lookup("zh", "時候")["entries"][0]
     assert [f["value"] for f in entry["frequencies"]] == [41]

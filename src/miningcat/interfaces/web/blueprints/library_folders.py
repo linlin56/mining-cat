@@ -1,4 +1,5 @@
 """The folders of the reader's library (books and comics)."""
+
 from flask import Blueprint, jsonify
 
 from miningcat.application import study_language as studied

@@ -1,5 +1,6 @@
 """Generate audio mode: each chapter of the book read by OmniVoice, an edge-tts voice, Taigi's MMS voice or the user's
 ElevenLabs voice, with its subtitles."""
+
 import asyncio
 from pathlib import Path
 
@@ -15,8 +16,8 @@ from miningcat.domain.subtitles.segment import Segment
 from miningcat.domain.text.sentences import split_sentences
 from miningcat.infrastructure.files.srt_files import save_srt
 from miningcat.infrastructure.speech import elevenlabs_tts, mms_tts, omnivoice_tts
-from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabsError
 from miningcat.infrastructure.speech.edge_tts import TICKS_PER_SECOND, EdgeTts
+from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabsError
 
 # Gap left between a subtitle and the next one.
 _SUBTITLE_GAP_S = 0.05
@@ -36,8 +37,9 @@ def sentence_segments(events: list[dict]) -> list[Segment]:
     return segments
 
 
-async def _synthesize(text: str, voice: str, audio_path: Path, srt_path: Path,
-                      lang: Language = Language.MANDARIN_TW) -> int:
+async def _synthesize(
+    text: str, voice: str, audio_path: Path, srt_path: Path, lang: Language = Language.MANDARIN_TW
+) -> int:
     """Writes the audio of a text and its subtitles. Returns the number of subtitles."""
     audio, events = await EdgeTts.stream(text, voice)
     audio_path.write_bytes(audio)
@@ -64,7 +66,9 @@ def _synthesize_elevenlabs(text: str, lang: Language, audio_path: Path, srt_path
     if not voice:
         raise ConverterError(f"Set up ElevenLabs' {lang.profile.label} voice in Settings › Voice first.")
     try:
-        timed = elevenlabs.client().synthesize_chapter(split_sentences(text), voice, elevenlabs.model(lang.profile.key), audio_path)
+        timed = elevenlabs.client().synthesize_chapter(
+            split_sentences(text), voice, elevenlabs.model(lang.profile.key), audio_path
+        )
     except ElevenLabsError as exc:
         raise ConverterError(str(exc), "ElevenLabs")
     return _save_timed(timed, srt_path)

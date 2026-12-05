@@ -21,9 +21,14 @@ def decode_text(data: bytes) -> str:
             continue
         sample = text[:20_000]
         ordinary = sum(
-            1 for ch in sample
-            if ch.isascii() or "一" <= ch <= "鿿" or "぀" <= ch <= "ヿ"
-            or "가" <= ch <= "힯" or "　" <= ch <= "〿" or "＀" <= ch <= "￯"
+            1
+            for ch in sample
+            if ch.isascii()
+            or "一" <= ch <= "鿿"
+            or "぀" <= ch <= "ヿ"
+            or "가" <= ch <= "힯"
+            or "　" <= ch <= "〿"
+            or "＀" <= ch <= "￯"
         )
         score = ordinary / max(1, len(sample))
         if score > best_score:

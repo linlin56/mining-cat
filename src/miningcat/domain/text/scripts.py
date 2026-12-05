@@ -1,4 +1,5 @@
 """Writing systems, as regular expressions matching one character."""
+
 import re
 
 # CJK ideographs, hiragana and katakana (half-width katakana included).

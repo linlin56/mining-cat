@@ -16,10 +16,18 @@ class ImportJobs:
         """Imports the file (deleted afterwards) in a thread. Returns the id of the job."""
         job_id = uuid.uuid4().hex[:12]
         with self._lock:
-            self._jobs[job_id] = {"id": job_id, "filename": filename, "progress": 0.0, "message": "Starting…",
-                                  "done": False, "error": None, "dictionary": None}
-        threading.Thread(target=self._run, args=(job_id, path, language, filename), daemon=True,
-                         name=f"dict-import-{job_id}").start()
+            self._jobs[job_id] = {
+                "id": job_id,
+                "filename": filename,
+                "progress": 0.0,
+                "message": "Starting…",
+                "done": False,
+                "error": None,
+                "dictionary": None,
+            }
+        threading.Thread(
+            target=self._run, args=(job_id, path, language, filename), daemon=True, name=f"dict-import-{job_id}"
+        ).start()
         return job_id
 
     def status(self, job_id: str) -> dict | None:
@@ -34,8 +42,11 @@ class ImportJobs:
     def _run(self, job_id: str, path: Path, language: str, filename: str) -> None:
         try:
             result = import_dictionary(
-                path, language, lambda fraction, message: self._update(job_id, progress=round(fraction, 3), message=message),
-                filename)
+                path,
+                language,
+                lambda fraction, message: self._update(job_id, progress=round(fraction, 3), message=message),
+                filename,
+            )
             self._update(job_id, done=True, progress=1.0, message="Imported", dictionary=result)
         except Exception as exc:
             self._update(job_id, done=True, error=str(exc), message="Failed")

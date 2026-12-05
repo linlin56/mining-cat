@@ -12,42 +12,50 @@ const $ = (id) => document.getElementById(id);
 
 // The language studied (see application/study_language.py): {id, name, tag, tags: [{tag, label}]}.
 const STUDY = JSON.parse(document.body.dataset.study || "null");
-const GAP = 48;          // px between columns (never visible: it falls outside the viewport)
-const SAVE_DELAY = 700;  // ms
+const GAP = 48; // px between columns (never visible: it falls outside the viewport)
+const SAVE_DELAY = 700; // ms
 
 const R = {
   settings: null,
-  book: null, prefs: {}, progress: {},
-  chapter: 0, page: 0, pages: 1,
-  offset: 0,                // character offset of the first character of the current page
+  book: null,
+  prefs: {},
+  progress: {},
+  chapter: 0,
+  page: 0,
+  pages: 1,
+  offset: 0, // character offset of the first character of the current page
   chapterCache: new Map(),
-  index: null,              // text index of the rendered chapter
+  index: null, // text index of the rendered chapter
   vertical: false,
-  step: 0,                  // px per page
-  charsBefore: [],          // cumulative chapter sizes
+  step: 0, // px per page
+  charsBefore: [], // cumulative chapter sizes
   saveTimer: null,
   token: 0,
-  audio: null,              // {tracks, names} when the book has the audio of a MiningCat conversion
-  folder: null,             // the folder of the library shown (null: the library itself)
-  folders: {},              // the folders of the library, {id: {name}}
-  imageExtensions: [],      // the pictures imported as comics of one page
+  audio: null, // {tracks, names} when the book has the audio of a MiningCat conversion
+  folder: null, // the folder of the library shown (null: the library itself)
+  folders: {}, // the folders of the library, {id: {name}}
+  imageExtensions: [], // the pictures imported as comics of one page
   bookExtensions: [],
-  places: {},               // the folder of each book and comic sorted, {"book:<id>": folder id}
-  items: {},                // the books and comics of the library, {"book:<id>": book}
-  dragging: null,           // what is dragged in the library: {key, image}
+  places: {}, // the folder of each book and comic sorted, {"book:<id>": folder id}
+  items: {}, // the books and comics of the library, {"book:<id>": book}
+  dragging: null, // what is dragged in the library: {key, image}
 };
 
 // ---------------------------------------------------------------- API
 
 async function api(path, body) {
-  const init = body === undefined ? {} : {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
-    body: JSON.stringify(body),
-  };
+  const init =
+    body === undefined
+      ? {}
+      : {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+          body: JSON.stringify(body),
+        };
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+  if (!res.ok)
+    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
   return data;
 }
 
@@ -84,8 +92,11 @@ async function showLibrary() {
   if (window.MiningCatMining) MiningCatMining.clearColours();
   $("reading").hidden = true;
   $("library").hidden = false;
-  const [{ books, extensions }, comics, folders] = await Promise.all(
-    [api("/reader/api/books"), api("/reader/api/comics"), api("/reader/api/folders")]);
+  const [{ books, extensions }, comics, folders] = await Promise.all([
+    api("/reader/api/books"),
+    api("/reader/api/comics"),
+    api("/reader/api/folders"),
+  ]);
   R.folders = folders.folders;
   R.places = folders.items;
   R.folder = new URLSearchParams(location.search).get("folder");
@@ -98,23 +109,33 @@ async function showLibrary() {
   R.imageExtensions = comics.images;
   R.bookExtensions = extensions;
   const upper = (list) => list.map((e) => e.toUpperCase()).join(", ");
-  $("lib-formats").textContent = `Supported formats: ${upper(extensions)}; `
-    + `comics and manga: ${upper(comics.extensions)}; images: ${upper(comics.images)} (their text is read by OCR). `
-    + "Books are stored in the project's library/ folder.";
+  $("lib-formats").textContent =
+    `Supported formats: ${upper(extensions)}; ` +
+    `comics and manga: ${upper(comics.extensions)}; images: ${upper(comics.images)} (their text is read by OCR). ` +
+    "Books are stored in the project's my-data/library/ folder.";
   $("book-input").accept = [...extensions, ...R.comicExtensions].map((e) => `.${e}`).join(",");
   // books and comics together, in the order chosen; the folders first, by name
-  const items = sortItems([...books.map((b) => ({ ...b, kind: "book" })), ...comics.comics.map((c) => ({ ...c, kind: "comic" }))]);
+  const items = sortItems([
+    ...books.map((b) => ({ ...b, kind: "book" })),
+    ...comics.comics.map((c) => ({ ...c, kind: "comic" })),
+  ]);
   syncSort();
   R.items = Object.fromEntries(items.map((item) => [itemKey(item), item]));
   const here = items.filter((item) => (R.places[itemKey(item)] || null) === R.folder);
   // what each folder holds: its books and comics, and its folders
   const counts = {};
-  for (const item of items) { const f = R.places[itemKey(item)]; if (f) counts[f] = (counts[f] || 0) + 1; }
+  for (const item of items) {
+    const f = R.places[itemKey(item)];
+    if (f) counts[f] = (counts[f] || 0) + 1;
+  }
   for (const f of Object.values(R.folders)) if (f.parent) counts[f.parent] = (counts[f.parent] || 0) + 1;
   const shownFolders = subfolders(R.folder);
   if (R.settings.library_sort === "title" && R.settings.library_reversed) shownFolders.reverse();
   const folderCards = shownFolders.map(([id, f]) => folderCard(id, f, counts[id] || 0));
-  $("book-grid").replaceChildren(...folderCards, ...here.map((item) => (item.kind === "comic" ? comicCard(item) : bookCard(item))));
+  $("book-grid").replaceChildren(
+    ...folderCards,
+    ...here.map((item) => (item.kind === "comic" ? comicCard(item) : bookCard(item))),
+  );
   document.title = R.folder ? `${R.folders[R.folder].name} · MiningCat Reader` : "MiningCat Reader";
   $("folder-bar").hidden = !R.folder;
   if (R.folder) renderPath();
@@ -126,14 +147,21 @@ async function showLibrary() {
 // The library's order: the last read first (then the last added), or by title (chapter 2 before chapter 10);
 // reversed: the oldest first, or Z to A.
 const SORT_ORDERS = {
-  recent: [["bi-sort-down", "Last read first"], ["bi-sort-up", "Last read last"]],
-  title: [["bi-sort-alpha-down", "A to Z"], ["bi-sort-alpha-down-alt", "Z to A"]],
+  recent: [
+    ["bi-sort-down", "Last read first"],
+    ["bi-sort-up", "Last read last"],
+  ],
+  title: [
+    ["bi-sort-alpha-down", "A to Z"],
+    ["bi-sort-alpha-down-alt", "Z to A"],
+  ],
 };
 
 function sortItems(items) {
-  const order = R.settings.library_sort === "title"
-    ? (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" })
-    : (a, b) => (b.opened || 0) - (a.opened || 0) || (b.added || 0) - (a.added || 0);
+  const order =
+    R.settings.library_sort === "title"
+      ? (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: "base" })
+      : (a, b) => (b.opened || 0) - (a.opened || 0) || (b.added || 0) - (a.added || 0);
   return items.sort(R.settings.library_reversed ? (a, b) => order(b, a) : order);
 }
 
@@ -202,17 +230,30 @@ function renderPath() {
     a.href = libraryUrl(id);
     a.dataset.folder = id || "";
     a.title = "Drop a book here to move it there";
-    a.addEventListener("click", (e) => { e.preventDefault(); goToLibrary(id); });
+    a.addEventListener("click", (e) => {
+      e.preventDefault();
+      goToLibrary(id);
+    });
     li.append(a);
     return li;
   };
-  $("folder-path").replaceChildren(crumb(null, "Library", false), ...path.map((id, i) => crumb(id, R.folders[id].name, i === path.length - 1)));
+  $("folder-path").replaceChildren(
+    crumb(null, "Library", false),
+    ...path.map((id, i) => crumb(id, R.folders[id].name, i === path.length - 1)),
+  );
 }
 
 // Puts books, comics and folders ("book:<id>"…) in a folder, or back in the library (folder null).
 async function moveItems(keys, folder) {
-  const items = keys.map((key) => { const [kind, id] = key.split(":"); return { kind, id }; });
-  try { await api("/reader/api/folders/move", { items, folder }); } catch (err) { showError(err); }
+  const items = keys.map((key) => {
+    const [kind, id] = key.split(":");
+    return { kind, id };
+  });
+  try {
+    await api("/reader/api/folders/move", { items, folder });
+  } catch (err) {
+    showError(err);
+  }
   showLibrary();
 }
 
@@ -230,12 +271,17 @@ function chooseFolder(key, title) {
     if (id === current) button.append(node("span", "small text-body-secondary", "here"));
     // a folder never goes into itself, nor into one of its folders
     button.disabled = id === current || Boolean(moving && isInside(id, moving));
-    button.addEventListener("click", () => { MiningCatUI.hideModal(modal); moveItems([key], id); });
+    button.addEventListener("click", () => {
+      MiningCatUI.hideModal(modal);
+      moveItems([key], id);
+    });
     return button;
   };
   $("move-what").textContent = `Where should “${title}” go?`;
-  $("move-list").replaceChildren(entry(null, "Library", 0, "bi-book"),
-    ...folderTree().map((f) => entry(f.id, f.name, f.depth + 1, "bi-folder2")));
+  $("move-list").replaceChildren(
+    entry(null, "Library", 0, "bi-book"),
+    ...folderTree().map((f) => entry(f.id, f.name, f.depth + 1, "bi-folder2")),
+  );
   MiningCatUI.showModal(modal);
 }
 
@@ -253,12 +299,22 @@ function accepts(target, drag) {
 
 // A picture dropped onto a picture (or an album) becomes its next page.
 async function addToAlbum(imageKey, albumKey) {
-  const image = R.items[imageKey], album = R.items[albumKey];
-  const ok = await showDialog("Make an album",
+  const image = R.items[imageKey],
+    album = R.items[albumKey];
+  const ok = await showDialog(
+    "Make an album",
     `Add “${image.title}” to “${album.title}”, as its page ${album.pages + 1}? It leaves the library: it's a page of “${album.title}” now.`,
-    [{ label: "Cancel", value: false }, { label: "Add", value: true, primary: true }]);
+    [
+      { label: "Cancel", value: false },
+      { label: "Add", value: true, primary: true },
+    ],
+  );
   if (!ok) return;
-  try { await api(`/reader/api/comics/${album.id}/append`, { image: image.id }); } catch (err) { showError(err); }
+  try {
+    await api(`/reader/api/comics/${album.id}/append`, { image: image.id });
+  } catch (err) {
+    showError(err);
+  }
   showLibrary();
 }
 
@@ -285,7 +341,11 @@ function askFolderName(title, value, action) {
 async function newFolder() {
   const name = await askFolderName("New folder", "", "Create");
   if (!name) return;
-  try { await api("/reader/api/folders", { name, parent: R.folder }); } catch (err) { showError(err); }
+  try {
+    await api("/reader/api/folders", { name, parent: R.folder });
+  } catch (err) {
+    showError(err);
+  }
   showLibrary();
 }
 
@@ -293,7 +353,11 @@ async function renameFolder() {
   const id = R.folder;
   const name = await askFolderName("Rename folder", R.folders[id].name, "Rename");
   if (!name) return;
-  try { await api(`/reader/api/folders/${id}`, { name }); } catch (err) { showError(err); }
+  try {
+    await api(`/reader/api/folders/${id}`, { name });
+  } catch (err) {
+    showError(err);
+  }
   showLibrary();
 }
 
@@ -301,10 +365,20 @@ async function deleteFolder() {
   const id = R.folder;
   const parent = R.folders[id].parent || null;
   const where = parent ? `goes up into “${R.folders[parent].name}”` : "goes back to the library";
-  const ok = await showDialog("Delete folder", `Delete the folder “${R.folders[id].name}”? What it holds (books and folders) ${where}.`,
-    [{ label: "Cancel", value: false }, { label: "Delete", value: true, primary: true }]);
+  const ok = await showDialog(
+    "Delete folder",
+    `Delete the folder “${R.folders[id].name}”? What it holds (books and folders) ${where}.`,
+    [
+      { label: "Cancel", value: false },
+      { label: "Delete", value: true, primary: true },
+    ],
+  );
   if (!ok) return;
-  try { await api(`/reader/api/folders/${id}/delete`, {}); } catch (err) { showError(err); }
+  try {
+    await api(`/reader/api/folders/${id}/delete`, {});
+  } catch (err) {
+    showError(err);
+  }
   goToLibrary(parent);
 }
 
@@ -317,7 +391,10 @@ function draggable(a, key, image = false) {
     R.dragging = { key, image };
     a.classList.add("mc-dragging");
   });
-  a.addEventListener("dragend", () => { a.classList.remove("mc-dragging"); R.dragging = null; });
+  a.addEventListener("dragend", () => {
+    a.classList.remove("mc-dragging");
+    R.dragging = null;
+  });
 }
 
 // The round button on a cover that moves it, without dragging it.
@@ -327,7 +404,10 @@ function moveButton(key, title) {
   move.innerHTML = '<i class="bi bi-folder-symlink" aria-hidden="true"></i>';
   move.title = "Move to a folder";
   move.setAttribute("aria-label", `Move ${title} to a folder`);
-  move.addEventListener("click", (e) => { e.preventDefault(); chooseFolder(key, title); });
+  move.addEventListener("click", (e) => {
+    e.preventDefault();
+    chooseFolder(key, title);
+  });
   return move;
 }
 
@@ -344,7 +424,12 @@ function folderCard(id, folder, count) {
   box.append(icon);
   const name = node("div", "fw-semibold small text-truncate", folder.name);
   name.title = folder.name;
-  a.append(box, name, node("div", "small text-body-secondary", count === 1 ? "1 item" : `${count} items`), moveButton(`folder:${id}`, folder.name));
+  a.append(
+    box,
+    name,
+    node("div", "small text-body-secondary", count === 1 ? "1 item" : `${count} items`),
+    moveButton(`folder:${id}`, folder.name),
+  );
   a.addEventListener("click", (e) => {
     if (e.target.closest(".mc-delete")) return;
     e.preventDefault();
@@ -380,11 +465,15 @@ function libraryCard({ href, cover, title, language, about, percent, comprehensi
     const img = node("img", "object-fit-cover");
     img.src = cover;
     img.alt = "";
-    img.draggable = false;  // the whole card is dragged, not its picture
+    img.draggable = false; // the whole card is dragged, not its picture
     img.loading = "lazy";
     box.append(img);
   } else {
-    const ph = node("div", "d-flex align-items-center justify-content-center p-3 text-center text-white fw-bold text-break", title);
+    const ph = node(
+      "div",
+      "d-flex align-items-center justify-content-center p-3 text-center text-white fw-bold text-break",
+      title,
+    );
     ph.lang = language;
     ph.style.background = placeholderColor(title);
     box.append(ph);
@@ -405,7 +494,10 @@ function libraryCard({ href, cover, title, language, about, percent, comprehensi
   del.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
   del.title = "Remove from library";
   del.setAttribute("aria-label", `Remove ${title} from the library`);
-  del.addEventListener("click", (e) => { e.preventDefault(); remove(); });
+  del.addEventListener("click", (e) => {
+    e.preventDefault();
+    remove();
+  });
   a.append(box, name, meta, bar, del);
   if (R.folder || Object.keys(R.folders).length) a.append(moveButton(itemKey(item), title));
   if (comprehension) {
@@ -420,13 +512,26 @@ function libraryCard({ href, cover, title, language, about, percent, comprehensi
 
 function bookCard(b) {
   const col = libraryCard({
-    href: `/reader/${b.id}`, cover: b.cover, title: b.title, language: b.language, percent: b.percent, comprehension: true, item: b,
+    href: `/reader/${b.id}`,
+    cover: b.cover,
+    title: b.title,
+    language: b.language,
+    percent: b.percent,
+    comprehension: true,
+    item: b,
     about: [b.author, b.format.toUpperCase()].filter(Boolean).join(" · "),
     remove: async () => {
-      const ok = await showDialog("Remove book", `Remove “${b.title}” and its reading progress from the library?`,
-        [{ label: "Cancel", value: false }, { label: "Remove", value: true, primary: true }]);
+      const ok = await showDialog("Remove book", `Remove “${b.title}” and its reading progress from the library?`, [
+        { label: "Cancel", value: false },
+        { label: "Remove", value: true, primary: true },
+      ]);
       if (!ok) return;
-      try { await api(`/reader/api/books/${b.id}/delete`, {}); showLibrary(); } catch (err) { showError(err); }
+      try {
+        await api(`/reader/api/books/${b.id}/delete`, {});
+        showLibrary();
+      } catch (err) {
+        showError(err);
+      }
     },
   });
   const a = col.firstChild;
@@ -443,15 +548,32 @@ function bookCard(b) {
 function comicCard(c) {
   const kind = c.album ? "Album" : c.pdf ? "Document" : "Comic";
   return libraryCard({
-    href: `/reader/comic/${c.id}`, cover: `/reader/api/comics/${c.id}/thumb?v=${c.added}`, title: c.title,
-    language: c.language, percent: c.percent, comprehension: true, about: c.image ? "Image" : `${c.pages} pages · ${kind}`, item: c,
+    href: `/reader/comic/${c.id}`,
+    cover: `/reader/api/comics/${c.id}/thumb?v=${c.added}`,
+    title: c.title,
+    language: c.language,
+    percent: c.percent,
+    comprehension: true,
+    about: c.image ? "Image" : `${c.pages} pages · ${kind}`,
+    item: c,
     remove: async () => {
-      const ok = await showDialog(c.image ? "Remove image" : `Remove ${kind.toLowerCase()}`, c.image
-        ? `Remove “${c.title}” and the text read on it from the library?`
-        : `Remove “${c.title}”, the text read on its pages and its reading progress from the library?`,
-        [{ label: "Cancel", value: false }, { label: "Remove", value: true, primary: true }]);
+      const ok = await showDialog(
+        c.image ? "Remove image" : `Remove ${kind.toLowerCase()}`,
+        c.image
+          ? `Remove “${c.title}” and the text read on it from the library?`
+          : `Remove “${c.title}”, the text read on its pages and its reading progress from the library?`,
+        [
+          { label: "Cancel", value: false },
+          { label: "Remove", value: true, primary: true },
+        ],
+      );
       if (!ok) return;
-      try { await api(`/reader/api/comics/${c.id}/delete`, {}); showLibrary(); } catch (err) { showError(err); }
+      try {
+        await api(`/reader/api/comics/${c.id}/delete`, {});
+        showLibrary();
+      } catch (err) {
+        showError(err);
+      }
     },
   });
 }
@@ -468,9 +590,13 @@ async function loadComprehension(items) {
     if (!box) continue;
     box.textContent = "…";
     try {
-      const url = item.kind === "comic" ? `/reader/api/comics/${item.id}/comprehension` : `/reader/api/books/${item.id}/comprehension`;
+      const url =
+        item.kind === "comic"
+          ? `/reader/api/comics/${item.id}/comprehension`
+          : `/reader/api/books/${item.id}/comprehension`;
       const { comprehension: c, read, pages, error, failed } = await api(url);
-      if (error) {  // the pages without text can't be read by OCR
+      if (error) {
+        // the pages without text can't be read by OCR
         box.textContent = "";
         box.title = error;
         continue;
@@ -479,12 +605,21 @@ async function loadComprehension(items) {
         box.title = `Reading the text of the pages (${read} of ${pages})…`;
         continue;
       }
-      box.textContent = c && c.total ? `${percentText(c.percent)}${c.recommended ? ` · ${c.recommended} i+1` : ""}` : "";
-      if (c && c.total) box.title = `${c.known} known, ${c.learning} learning and ${c.new} new running words (${c.unique_new} different new words). `
-        + `${c.i1} of ${c.sentences} sentences have only one new word`
-        + (c.frequency ? `, ${c.recommended} of them a frequent one (up to #${c.frequency.limit.toLocaleString(UI_LOCALE)}).` : ".")
-        + (failed ? ` ${failed} page${failed === 1 ? "" : "s"} couldn't be read by OCR (open ${failed === 1 ? "it" : "them"} to try again).` : "");
-    } catch { box.textContent = ""; }
+      box.textContent =
+        c && c.total ? `${percentText(c.percent)}${c.recommended ? ` · ${c.recommended} i+1` : ""}` : "";
+      if (c && c.total)
+        box.title =
+          `${c.known} known, ${c.learning} learning and ${c.new} new running words (${c.unique_new} different new words). ` +
+          `${c.i1} of ${c.sentences} sentences have only one new word` +
+          (c.frequency
+            ? `, ${c.recommended} of them a frequent one (up to #${c.frequency.limit.toLocaleString(UI_LOCALE)}).`
+            : ".") +
+          (failed
+            ? ` ${failed} page${failed === 1 ? "" : "s"} couldn't be read by OCR (open ${failed === 1 ? "it" : "them"} to try again).`
+            : "");
+    } catch {
+      box.textContent = "";
+    }
   }
 }
 
@@ -492,7 +627,9 @@ async function loadComprehension(items) {
 async function addComic(file, status) {
   status.textContent = `Importing ${file.name}…`;
   const res = await fetch(`/reader/api/comics?name=${encodeURIComponent(file.name)}`, {
-    method: "POST", headers: { "X-MiningCat": "1", "Content-Type": "application/octet-stream" }, body: file,
+    method: "POST",
+    headers: { "X-MiningCat": "1", "Content-Type": "application/octet-stream" },
+    body: file,
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(`${file.name}: ${data.error || `import failed (${res.status})`}`);
@@ -511,8 +648,11 @@ async function importFiles(fileList, status, result) {
   for (const file of fileList.filter(isComicFile)) {
     try {
       const comic = await addComic(file, status);
-      if (comic.new) result.added.push(`comic:${comic.id}`); else result.known.push(comic.title);
-    } catch (err) { result.errors.push(err.message); }
+      if (comic.new) result.added.push(`comic:${comic.id}`);
+      else result.known.push(comic.title);
+    } catch (err) {
+      result.errors.push(err.message);
+    }
   }
   fileList = fileList.filter((f) => !isComicFile(f));
   if (!fileList.length) return;
@@ -522,7 +662,10 @@ async function importFiles(fileList, status, result) {
   try {
     const res = await fetch("/reader/api/books", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
     const data = await res.json();
-    for (const b of data.added || []) { if (b.new) result.added.push(`book:${b.id}`); else result.known.push(b.title); }
+    for (const b of data.added || []) {
+      if (b.new) result.added.push(`book:${b.id}`);
+      else result.known.push(b.title);
+    }
     result.errors.push(...(data.errors || []));
     result.elsewhere.push(...(data.elsewhere || []));
   } catch (err) {
@@ -533,7 +676,10 @@ async function importFiles(fileList, status, result) {
 function reportImport(result) {
   if (result.errors.length) showDialog("Some files could not be imported", result.errors.join("\n"));
   if (result.elsewhere.length) {
-    showDialog("Books of another language", `These books were imported into the library of another language: choose it on the home page to read them.\n\n${result.elsewhere.join("\n")}`);
+    showDialog(
+      "Books of another language",
+      `These books were imported into the library of another language: choose it on the home page to read them.\n\n${result.elsewhere.join("\n")}`,
+    );
   }
 }
 
@@ -565,7 +711,10 @@ function treeOfPaths(files) {
     let dir = root;
     for (const name of parts.slice(0, -1)) {
       let sub = dir.dirs.find((d) => d.name === name);
-      if (!sub) dir.dirs.push(sub = { name, files: [], dirs: [] });
+      if (!sub) {
+        sub = { name, files: [], dirs: [] };
+        dir.dirs.push(sub);
+      }
       dir = sub;
     }
     dir.files.push(file);
@@ -578,7 +727,7 @@ async function treeOfEntry(entry) {
   const dir = { name: entry.name, files: [], dirs: [] };
   const reader = entry.createReader();
   for (;;) {
-    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject));  // by batches of 100
+    const batch = await new Promise((resolve, reject) => reader.readEntries(resolve, reject)); // by batches of 100
     if (!batch.length) return dir;
     for (const e of batch.filter((e) => !hidden(e.name))) {
       if (e.isDirectory) dir.dirs.push(await treeOfEntry(e));
@@ -593,7 +742,10 @@ const byName = (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true
 
 async function placeItems(keys, folder) {
   if (!folder || !keys.length) return;
-  const items = keys.map((key) => { const [kind, id] = key.split(":"); return { kind, id }; });
+  const items = keys.map((key) => {
+    const [kind, id] = key.split(":");
+    return { kind, id };
+  });
   await api("/reader/api/folders/move", { items, folder });
 }
 
@@ -616,14 +768,22 @@ async function importFolder(dir, parent, status, result) {
   }
   const before = result.added.length;
   await importFiles(files, status, result);
-  try { await placeItems(result.added.slice(before), folder.id); } catch (err) { result.errors.push(err.message); }
+  try {
+    await placeItems(result.added.slice(before), folder.id);
+  } catch (err) {
+    result.errors.push(err.message);
+  }
   for (const sub of [...dir.dirs].sort(byName)) await importFolder(sub, folder.id, status, result);
 }
 
 async function importAlbum(title, files, parent, status, result) {
   const ids = [];
   for (const file of files) {
-    try { ids.push((await addComic(file, status)).id); } catch (err) { result.errors.push(err.message); }
+    try {
+      ids.push((await addComic(file, status)).id);
+    } catch (err) {
+      result.errors.push(err.message);
+    }
   }
   if (!ids.length) return;
   let key = `comic:${ids[0]}`;
@@ -637,7 +797,11 @@ async function importAlbum(title, files, parent, status, result) {
     }
   }
   result.added.push(key);
-  try { await placeItems([key], parent); } catch (err) { result.errors.push(err.message); }
+  try {
+    await placeItems([key], parent);
+  } catch (err) {
+    result.errors.push(err.message);
+  }
 }
 
 // Folders (and files) of the computer, imported into `folder` (null: the library).
@@ -646,7 +810,11 @@ async function addFolders(root, folder = R.folder) {
   const result = importResult();
   if (root.files.length) {
     await importFiles(root.files, status, result);
-    try { await placeItems(result.added, folder); } catch (err) { result.errors.push(err.message); }
+    try {
+      await placeItems(result.added, folder);
+    } catch (err) {
+      result.errors.push(err.message);
+    }
   }
   for (const dir of [...root.dirs].sort(byName)) await importFolder(dir, folder, status, result);
   if (!result.added.length && !result.known.length && !result.errors.length) {
@@ -694,14 +862,24 @@ async function openBook(bookId) {
   $("reading").hidden = false;
   $("loading").hidden = false;
   const token = ++R.token;
-  const [data, folders] = await Promise.all([api(`/reader/api/books/${bookId}`), api("/reader/api/folders").catch(() => null)]);
+  const [data, folders] = await Promise.all([
+    api(`/reader/api/books/${bookId}`),
+    api("/reader/api/folders").catch(() => null),
+  ]);
   if (token !== R.token) return;
   if (folders) R.places = folders.items;
   R.book = data.book;
   applyTheme();
   R.audio = null;
   renderAudio();
-  api(`/reader/api/books/${bookId}/audio`).then((d) => { if (R.book && R.book.id === bookId) { R.audio = d.audio; renderAudio(); } }).catch(() => {});
+  api(`/reader/api/books/${bookId}/audio`)
+    .then((d) => {
+      if (R.book && R.book.id === bookId) {
+        R.audio = d.audio;
+        renderAudio();
+      }
+    })
+    .catch(() => {});
   R.prefs = data.prefs || {};
   R.progress = data.progress || {};
   R.chapterCache = new Map();
@@ -710,7 +888,10 @@ async function openBook(bookId) {
   $("content").replaceChildren();
   R.charsBefore = [];
   let sum = 0;
-  for (const ch of R.book.chapters) { R.charsBefore.push(sum); sum += ch.chars; }
+  for (const ch of R.book.chapters) {
+    R.charsBefore.push(sum);
+    sum += ch.chars;
+  }
   document.title = `${R.book.title} · MiningCat Reader`;
   $("book-title").textContent = R.book.title;
   $("book-title").lang = R.book.language;
@@ -733,7 +914,10 @@ function effectiveLanguage() {
 
 async function chapterHtml(i) {
   if (!R.chapterCache.has(i)) {
-    R.chapterCache.set(i, api(`/reader/api/books/${R.book.id}/chapters/${i}`).then((d) => d.html));
+    R.chapterCache.set(
+      i,
+      api(`/reader/api/books/${R.book.id}/chapters/${i}`).then((d) => d.html),
+    );
   }
   return R.chapterCache.get(i);
 }
@@ -777,10 +961,7 @@ async function waitForMedia(content) {
   const imgs = [...content.querySelectorAll("img")];
   for (const img of imgs) img.loading = "eager";
   const timeout = new Promise((r) => setTimeout(r, 2500));
-  await Promise.race([
-    Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null)))),
-    timeout,
-  ]);
+  await Promise.race([Promise.all(imgs.map((img) => (img.complete ? null : img.decode().catch(() => null)))), timeout]);
   if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, timeout]);
 }
 
@@ -818,37 +999,42 @@ function showComprehension(key) {
   const a = MiningCatMining.analyse("main");
   const recommended = a ? a.units.filter((u) => u.recommended) : [];
   R.recommended = recommended;
-  $("comp-info").textContent = a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
+  $("comp-info").textContent =
+    a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
   paintRecommended();
   const rarer = a ? a.units.filter((u) => u.i1 && !u.recommended).length : 0;
-  $("i1-summary").textContent = !a || !a.total
-    ? "No dictionary words in this chapter (import a dictionary in Settings)."
-    : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words in this chapter · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.`
-      + (a.frequency ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)`
-        + `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
-        : " Import a frequency list in Settings to only get the frequent words.");
-  $("i1-list").replaceChildren(...recommended.map((u) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "list-group-item list-group-item-action px-2";
-    button.lang = effectiveLanguage();
-    const before = document.createRange();
-    before.setStart(u.range.startContainer, u.range.startOffset);
-    before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
-    const after = document.createRange();
-    after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
-    after.setEnd(u.range.endContainer, u.range.endOffset);
-    const word = document.createElement("strong");
-    word.className = "text-primary-emphasis";
-    word.textContent = u.targetRange.toString();
-    button.append(before.toString().trimStart(), word, after.toString().trimEnd());
-    button.addEventListener("click", () => {
-      togglePanel("i1-panel", false);
-      showPage(pageOfRect(u.range.getBoundingClientRect()));
-      flashRange(u.range);
-    });
-    return button;
-  }));
+  $("i1-summary").textContent =
+    !a || !a.total
+      ? "No dictionary words in this chapter (import a dictionary in Settings)."
+      : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words in this chapter · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
+        (a.frequency
+          ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
+            `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
+          : " Import a frequency list in Settings to only get the frequent words.");
+  $("i1-list").replaceChildren(
+    ...recommended.map((u) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "list-group-item list-group-item-action px-2";
+      button.lang = effectiveLanguage();
+      const before = document.createRange();
+      before.setStart(u.range.startContainer, u.range.startOffset);
+      before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
+      const after = document.createRange();
+      after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
+      after.setEnd(u.range.endContainer, u.range.endOffset);
+      const word = document.createElement("strong");
+      word.className = "text-primary-emphasis";
+      word.textContent = u.targetRange.toString();
+      button.append(before.toString().trimStart(), word, after.toString().trimEnd());
+      button.addEventListener("click", () => {
+        togglePanel("i1-panel", false);
+        showPage(pageOfRect(u.range.getBoundingClientRect()));
+        flashRange(u.range);
+      });
+      return button;
+    }),
+  );
 }
 
 function paintRecommended() {
@@ -907,7 +1093,8 @@ function showPage(page, anchor) {
 function textIndex() {
   if (R.index) return R.index;
   const content = $("content");
-  const nodes = [], starts = [];
+  const nodes = [],
+    starts = [];
   let total = 0;
   const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT, {
     acceptNode(node) {
@@ -927,10 +1114,12 @@ function textIndex() {
 
 function locate(offset) {
   const { nodes, starts } = textIndex();
-  let lo = 0, hi = nodes.length - 1;
+  let lo = 0,
+    hi = nodes.length - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (starts[mid] <= offset) lo = mid; else hi = mid - 1;
+    if (starts[mid] <= offset) lo = mid;
+    else hi = mid - 1;
   }
   return { node: nodes[lo], at: offset - starts[lo] };
 }
@@ -959,11 +1148,13 @@ function pageOfRect(rect) {
 function offsetForPage(page) {
   const { total } = textIndex();
   if (!total || page <= 0) return 0;
-  let lo = 0, hi = total - 1;
+  let lo = 0,
+    hi = total - 1;
   if (pageOfOffset(hi) < page) return hi;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (pageOfOffset(mid) >= page) hi = mid; else lo = mid + 1;
+    if (pageOfOffset(mid) >= page) hi = mid;
+    else lo = mid + 1;
   }
   return lo;
 }
@@ -974,7 +1165,7 @@ function percent() {
   const total = R.book.total_chars || 1;
   const chapter = R.book.chapters[R.chapter];
   const read = R.page >= R.pages - 1 && chapter ? chapter.chars : R.offset;
-  return Math.min(100, ((R.charsBefore[R.chapter] || 0) + read) / total * 100);
+  return Math.min(100, (((R.charsBefore[R.chapter] || 0) + read) / total) * 100);
 }
 
 function updateStatus() {
@@ -988,7 +1179,8 @@ function updateStatus() {
   for (const a of document.querySelectorAll("#toc a")) {
     const current = Number(a.dataset.chapter) === R.chapter;
     a.classList.toggle("active", current);
-    if (current) a.setAttribute("aria-current", "true"); else a.removeAttribute("aria-current");
+    if (current) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
   }
 }
 
@@ -1033,8 +1225,7 @@ async function goTo(chapter, target = {}) {
       page = pageOfOffset(target.offset);
       showPage(page, target.offset);
       return;
-    }
-    else if (target.anchor) {
+    } else if (target.anchor) {
       const el = $("content").querySelector(`#${CSS.escape(target.anchor)}`);
       if (el) {
         page = pageOfRect(el.getBoundingClientRect());
@@ -1082,21 +1273,23 @@ function buildToc() {
   const entries = R.book.toc.length
     ? R.book.toc
     : R.book.chapters.map((c, i) => ({ title: c.title, chapter: i, anchor: "", depth: 0 }));
-  list.replaceChildren(...entries.map((t) => {
-    const a = document.createElement("a");
-    a.className = "nav-link py-1";
-    a.href = "#";
-    a.textContent = t.title;
-    a.lang = R.book.language;
-    a.dataset.chapter = t.chapter;
-    a.style.paddingInlineStart = `${16 + 16 * (t.depth || 0)}px`;
-    a.addEventListener("click", (e) => {
-      e.preventDefault();
-      togglePanel("toc-panel", false);
-      goTo(t.chapter, t.anchor ? { anchor: t.anchor } : { page: 0 });
-    });
-    return a;
-  }));
+  list.replaceChildren(
+    ...entries.map((t) => {
+      const a = document.createElement("a");
+      a.className = "nav-link py-1";
+      a.href = "#";
+      a.textContent = t.title;
+      a.lang = R.book.language;
+      a.dataset.chapter = t.chapter;
+      a.style.paddingInlineStart = `${16 + 16 * (t.depth || 0)}px`;
+      a.addEventListener("click", (e) => {
+        e.preventDefault();
+        togglePanel("toc-panel", false);
+        goTo(t.chapter, t.anchor ? { anchor: t.anchor } : { page: 0 });
+      });
+      return a;
+    }),
+  );
 }
 
 // The side panels (Bootstrap offcanvases): one at a time.
@@ -1106,7 +1299,8 @@ function togglePanel(id, force) {
     if (panel.id !== id) bootstrap.Offcanvas.getOrCreateInstance(panel).hide();
   }
   const panel = bootstrap.Offcanvas.getOrCreateInstance($(id));
-  if (open) panel.show(); else panel.hide();
+  if (open) panel.show();
+  else panel.hide();
 }
 
 const panelOpen = () => Boolean(document.querySelector(".offcanvas.show"));
@@ -1123,7 +1317,10 @@ function syncSettingsForm() {
   $("set-lookup").value = s.lookup || "click";
   $("set-colors").value = s.colors || "status";
   $("set-i1").checked = s.i1 !== false;
-  for (const [id, value] of [["set-font", s.font], ["set-theme", s.theme]]) {
+  for (const [id, value] of [
+    ["set-font", s.font],
+    ["set-theme", s.theme],
+  ]) {
     for (const b of $(id).children) {
       b.setAttribute("aria-pressed", String(b.dataset.value === value));
       b.classList.toggle("active", b.dataset.value === value);
@@ -1138,7 +1335,8 @@ function syncSettingsForm() {
       new Option(`Automatic (${detected ? detected.label : R.book.language})`, ""),
       ...STUDY.tags.map((t) => new Option(t.label, t.tag)),
     );
-    if (R.prefs.language && !STUDY.tags.some((t) => t.tag === R.prefs.language)) lang.append(new Option(R.prefs.language, R.prefs.language));
+    if (R.prefs.language && !STUDY.tags.some((t) => t.tag === R.prefs.language))
+      lang.append(new Option(R.prefs.language, R.prefs.language));
     lang.value = R.prefs.language || "";
     $("language-setting").hidden = STUDY.tags.length <= 1;
   }
@@ -1146,11 +1344,19 @@ function syncSettingsForm() {
 
 async function savePrefs(changes) {
   Object.assign(R.prefs, changes);
-  try { R.prefs = await api(`/reader/api/books/${R.book.id}/prefs`, changes); } catch (err) { showError(err); }
+  try {
+    R.prefs = await api(`/reader/api/books/${R.book.id}/prefs`, changes);
+  } catch (err) {
+    showError(err);
+  }
 }
 
 function wireSettings() {
-  const numeric = [["set-font-size", "font_size"], ["set-line-height", "line_height"], ["set-margin", "margin"]];
+  const numeric = [
+    ["set-font-size", "font_size"],
+    ["set-line-height", "line_height"],
+    ["set-margin", "margin"],
+  ];
   for (const [id, key] of numeric) {
     $(id).addEventListener("input", (e) => {
       R.settings[key] = Number(e.target.value);
@@ -1159,13 +1365,31 @@ function wireSettings() {
       saveSettings();
     });
   }
-  $("set-furigana").addEventListener("change", (e) => { R.settings.furigana = e.target.checked; relayout(); saveSettings(); });
-  $("set-lookup").addEventListener("change", (e) => { R.settings.lookup = e.target.value; saveSettings(); });
+  $("set-furigana").addEventListener("change", (e) => {
+    R.settings.furigana = e.target.checked;
+    relayout();
+    saveSettings();
+  });
+  $("set-lookup").addEventListener("change", (e) => {
+    R.settings.lookup = e.target.value;
+    saveSettings();
+  });
   $("audio-link").addEventListener("click", linkAudio);
   $("audio-remove").addEventListener("click", removeAudio);
-  $("set-colors").addEventListener("change", (e) => { R.settings.colors = e.target.value; colourWords(); saveSettings(); });
-  $("set-i1").addEventListener("change", (e) => { R.settings.i1 = e.target.checked; paintRecommended(); saveSettings(); });
-  for (const [id, key] of [["set-font", "font"], ["set-theme", "theme"]]) {
+  $("set-colors").addEventListener("change", (e) => {
+    R.settings.colors = e.target.value;
+    colourWords();
+    saveSettings();
+  });
+  $("set-i1").addEventListener("change", (e) => {
+    R.settings.i1 = e.target.checked;
+    paintRecommended();
+    saveSettings();
+  });
+  for (const [id, key] of [
+    ["set-font", "font"],
+    ["set-theme", "theme"],
+  ]) {
     for (const b of $(id).children) {
       b.addEventListener("click", () => {
         R.settings[key] = b.dataset.value;
@@ -1176,7 +1400,10 @@ function wireSettings() {
       });
     }
   }
-  $("set-writing").addEventListener("change", async (e) => { await savePrefs({ writing: e.target.value }); relayout(); });
+  $("set-writing").addEventListener("change", async (e) => {
+    await savePrefs({ writing: e.target.value });
+    relayout();
+  });
   $("set-language").addEventListener("change", async (e) => {
     await savePrefs({ language: e.target.value });
     decorate($("content"));
@@ -1192,7 +1419,9 @@ function renderAudio() {
   $("audio-status").textContent = has
     ? `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: click a word, then ▶ Sentence to hear it.`
     : "No audio. If you converted this book with MiningCat, link the conversion's audio.";
-  $("audio-link").querySelector("span").textContent = has ? "Link the last conversion again" : "Link the last conversion's audio";
+  $("audio-link").querySelector("span").textContent = has
+    ? "Link the last conversion again"
+    : "Link the last conversion's audio";
   $("audio-remove").hidden = !has;
 }
 
@@ -1200,18 +1429,28 @@ async function linkAudio() {
   try {
     R.audio = (await api(`/reader/api/books/${R.book.id}/audio/link`, {})).audio;
     renderAudio();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 async function removeAudio() {
-  const ok = await showDialog("Remove audio", "Remove the audio linked to this book? (The conversion's files in output/ are kept.)",
-    [{ label: "Cancel", value: false }, { label: "Remove", value: true, primary: true }]);
+  const ok = await showDialog(
+    "Remove audio",
+    "Remove the audio linked to this book? (The conversion's files in my-data/output/ are kept.)",
+    [
+      { label: "Cancel", value: false },
+      { label: "Remove", value: true, primary: true },
+    ],
+  );
   if (!ok) return;
   try {
     await api(`/reader/api/books/${R.book.id}/audio/delete`, {});
     R.audio = null;
     renderAudio();
-  } catch (err) { showError(err); }
+  } catch (err) {
+    showError(err);
+  }
 }
 
 async function sentenceAudio(sentence, kind) {
@@ -1236,7 +1475,7 @@ function wireReading() {
   $("back").addEventListener("click", (e) => {
     e.preventDefault();
     saveNow();
-    goToLibrary((R.book && R.places[`book:${R.book.id}`]) || null);  // back to the folder the book is in
+    goToLibrary((R.book && R.places[`book:${R.book.id}`]) || null); // back to the folder the book is in
   });
 
   // Internal links (notes, cross references) jump inside the book.
@@ -1248,12 +1487,21 @@ function wireReading() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if ($("reading").hidden || isEditing(e.target) || e.ctrlKey || e.metaKey || e.altKey || MiningCatUI.isModalOpen()) return;
+    if ($("reading").hidden || isEditing(e.target) || e.ctrlKey || e.metaKey || e.altKey || MiningCatUI.isModalOpen())
+      return;
     const keys = {
-      ArrowLeft: leftAction, ArrowRight: rightAction,
-      ArrowDown: next, ArrowUp: prev, PageDown: next, PageUp: prev, " ": e.shiftKey ? prev : next,
-      Home: () => goTo(R.chapter, { page: 0 }), End: () => goTo(R.chapter, { end: true }),
-      t: () => togglePanel("toc-panel"), s: () => togglePanel("settings-panel"), r: () => togglePanel("i1-panel"),
+      ArrowLeft: leftAction,
+      ArrowRight: rightAction,
+      ArrowDown: next,
+      ArrowUp: prev,
+      PageDown: next,
+      PageUp: prev,
+      " ": e.shiftKey ? prev : next,
+      Home: () => goTo(R.chapter, { page: 0 }),
+      End: () => goTo(R.chapter, { end: true }),
+      t: () => togglePanel("toc-panel"),
+      s: () => togglePanel("settings-panel"),
+      r: () => togglePanel("i1-panel"),
       Escape: () => {
         if (panelOpen()) togglePanel("toc-panel", false);
         else $("back").click();
@@ -1267,15 +1515,20 @@ function wireReading() {
 
   // One page per wheel gesture.
   let wheelLock = 0;
-  $("stage").addEventListener("wheel", (e) => {
-    if (e.target.closest(".offcanvas")) return;
-    e.preventDefault();
-    const now = Date.now();
-    const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-    if (now < wheelLock || Math.abs(delta) < 4) return;
-    wheelLock = now + 280;
-    if (delta > 0) next(); else prev();
-  }, { passive: false });
+  $("stage").addEventListener(
+    "wheel",
+    (e) => {
+      if (e.target.closest(".offcanvas")) return;
+      e.preventDefault();
+      const now = Date.now();
+      const delta = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (now < wheelLock || Math.abs(delta) < 4) return;
+      wheelLock = now + 280;
+      if (delta > 0) next();
+      else prev();
+    },
+    { passive: false },
+  );
 
   // Swipes on touch screens.
   let touch = null;
@@ -1284,12 +1537,14 @@ function wireReading() {
   });
   $("stage").addEventListener("pointerup", (e) => {
     if (!touch || e.pointerType !== "touch") return;
-    const dx = e.clientX - touch.x, dy = e.clientY - touch.y;
+    const dx = e.clientX - touch.x,
+      dy = e.clientY - touch.y;
     const quick = Date.now() - touch.t < 600;
     touch = null;
     if (!quick || Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(dy)) return;
     if (window.getSelection && String(window.getSelection())) return;
-    if (dx < 0) rightAction(); else leftAction();
+    if (dx < 0) rightAction();
+    else leftAction();
   });
 
   let resizeTimer = null;
@@ -1299,7 +1554,9 @@ function wireReading() {
   }).observe($("viewport"));
 
   window.addEventListener("pagehide", saveNow);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) saveNow(); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) saveNow();
+  });
 }
 
 function wireLibrary() {
@@ -1321,7 +1578,8 @@ function wireLibrary() {
   const over = ["border-primary", "bg-primary-subtle"];
   // files from outside the page only: a cover dragged in the library carries its picture as a file (Chrome), which
   // would be imported again
-  const outsideFiles = (e) => e.dataTransfer.types.includes("Files") && !R.dragging && !e.dataTransfer.types.includes(DRAG_TYPE);
+  const outsideFiles = (e) =>
+    e.dataTransfer.types.includes("Files") && !R.dragging && !e.dataTransfer.types.includes(DRAG_TYPE);
   window.addEventListener("dragover", (e) => e.preventDefault());
   window.addEventListener("drop", (e) => e.preventDefault());
 
@@ -1348,7 +1606,12 @@ function wireLibrary() {
     e.dataTransfer.dropEffect = "move";
     target.classList.add("mc-drop-over");
   });
-  document.addEventListener("dragleave", (e) => { if (!e.relatedTarget) { clearTargets(null); drop.classList.remove(...over); } });
+  document.addEventListener("dragleave", (e) => {
+    if (!e.relatedTarget) {
+      clearTargets(null);
+      drop.classList.remove(...over);
+    }
+  });
   document.addEventListener("dragend", () => clearTargets(null));
   document.addEventListener("drop", (e) => {
     clearTargets(null);
@@ -1359,7 +1622,8 @@ function wireLibrary() {
       else if (drop.contains(e.target)) addDropped(e.dataTransfer, R.folder);
       return;
     }
-    const target = targetOf(e), drag = R.dragging;
+    const target = targetOf(e),
+      drag = R.dragging;
     R.dragging = null;
     if (!accepts(target, drag)) return;
     if (target.dataset.folder !== undefined) moveItems([drag.key], target.dataset.folder || null);
@@ -1388,11 +1652,15 @@ function wireLibrary() {
     const files = [...(e.clipboardData?.files || [])].map(pastedFile);
     if (!files.length) return;
     e.preventDefault();
-    const imported = (f) => !f.type.startsWith("image/") || R.imageExtensions.includes(f.name.split(".").pop().toLowerCase());
+    const imported = (f) =>
+      !f.type.startsWith("image/") || R.imageExtensions.includes(f.name.split(".").pop().toLowerCase());
     const refused = files.filter((f) => !imported(f));
     if (refused.length) {
-      showDialog("Some pictures could not be imported", `${refused.map((f) => f.type).join(", ")}: not a supported image format `
-        + `(supported: ${R.imageExtensions.join(", ")}).`);
+      showDialog(
+        "Some pictures could not be imported",
+        `${refused.map((f) => f.type).join(", ")}: not a supported image format ` +
+          `(supported: ${R.imageExtensions.join(", ")}).`,
+      );
     }
     addBooks(files.filter(imported));
   });
@@ -1407,7 +1675,10 @@ async function route() {
     else await showLibrary();
   } catch (err) {
     await showError(err);
-    if (match) { history.replaceState({}, "", "/reader/"); showLibrary(); }
+    if (match) {
+      history.replaceState({}, "", "/reader/");
+      showLibrary();
+    }
   }
 }
 
@@ -1429,7 +1700,10 @@ async function init() {
       sentenceClip: (text) => sentenceAudio(text, "clip").then((d) => (d ? { data: d.data, name: d.name } : null)),
     });
   }
-  window.addEventListener("popstate", () => { saveNow(); route(); });
+  window.addEventListener("popstate", () => {
+    saveNow();
+    route();
+  });
   route();
 }
 

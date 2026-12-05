@@ -1,5 +1,6 @@
 """The mirroring's two streams, decrypted and decoded: the screen (H.264 over TCP) and the sound (AAC-ELD over RTP/UDP),
 as UxPlay's lib/raop_rtp_mirror.c, mirror_buffer.c and raop_buffer.c receive them. Decoded with PyAV (FFmpeg)."""
+
 import hashlib
 import struct
 
@@ -17,7 +18,7 @@ AUDIO_RATE = 44100
 _AAC_ELD_CONFIG = bytes.fromhex("f8e85000")
 _AUDIO_PAYLOAD_TYPE = 0x60
 _RTP_HEADER = 12
-_SEQUENCES = 2 ** 16
+_SEQUENCES = 2**16
 # Packets waiting for a missing one before it's taken as lost: about 90 ms of sound (480 samples per packet).
 REORDER_PACKETS = 8
 
@@ -37,7 +38,7 @@ class Video:
     one AES-CTR keystream over all of them."""
 
     def __init__(self, key: bytes, stream_id: int):
-        stream_id %= 2 ** 64  # sent as an unsigned 64-bit integer, which plistlib may read as a negative one
+        stream_id %= 2**64  # sent as an unsigned 64-bit integer, which plistlib may read as a negative one
         stream_key = hashlib.sha512(f"AirPlayStreamKey{stream_id}".encode() + key).digest()[:16]
         stream_iv = hashlib.sha512(f"AirPlayStreamIV{stream_id}".encode() + key).digest()[:16]
         self._cipher = Cipher(algorithms.AES(stream_key), modes.CTR(stream_iv)).decryptor()
@@ -63,10 +64,10 @@ class Video:
         data = bytearray(self._cipher.update(payload))
         at = 0
         while at + 4 <= len(data):
-            length = struct.unpack(">I", data[at:at + 4])[0]
+            length = struct.unpack(">I", data[at : at + 4])[0]
             if length > len(data) - at - 4:
                 raise StreamError("Invalid video frame: the stream's key is wrong, or the stream is corrupt.")
-            data[at:at + 4] = START_CODE
+            data[at : at + 4] = START_CODE
             at += 4 + length
         unit, self._parameter_sets = self._parameter_sets + bytes(data), b""
         return unit
@@ -92,8 +93,8 @@ def _annex_b_parameter_sets(avcc: bytes) -> bytes:
         count = avcc[at] & 0x1F
         at += 1
         for _ in range(count):
-            length = struct.unpack(">H", avcc[at:at + 2])[0]
-            out += START_CODE + avcc[at + 2:at + 2 + length]
+            length = struct.unpack(">H", avcc[at : at + 2])[0]
+            out += START_CODE + avcc[at + 2 : at + 2 + length]
             at += 2 + length
     return out
 
@@ -105,7 +106,7 @@ class Audio:
 
     def __init__(self, key: bytes, iv: bytes):
         self._key, self._iv = key, iv
-        self._next: int | None = None       # sequence number of the next frame to decode
+        self._next: int | None = None  # sequence number of the next frame to decode
         self._waiting: dict[int, bytes] = {}  # frames received ahead of it, by sequence number
         self._decoder = av.CodecContext.create("aac", "r")
         self._decoder.extradata = _AAC_ELD_CONFIG

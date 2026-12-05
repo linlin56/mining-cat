@@ -1,5 +1,6 @@
 """The Android mirroring (infrastructure/capture/android/): what can be checked without a device, adb's answers being
 those of real devices, and the screen and sound real H.264 and Opus, encoded here, sent by a fake scrcpy server."""
+
 import asyncio
 import hashlib
 import io
@@ -17,8 +18,8 @@ av = pytest.importorskip("av")
 
 from aiohttp.test_utils import TestClient, TestServer
 
-from miningcat.infrastructure.capture.android import SOUND_COMPUTER, SOUND_DEVICE, adb as adb_module
-from miningcat.infrastructure.capture.android import backend, scrcpy, service, tools
+from miningcat.infrastructure.capture.android import SOUND_COMPUTER, SOUND_DEVICE, backend, scrcpy, service, tools
+from miningcat.infrastructure.capture.android import adb as adb_module
 from miningcat.infrastructure.capture.android.adb import Adb, AdbError, Device, Transport
 from miningcat.infrastructure.capture.audio import AudioRing
 from miningcat.infrastructure.capture.base import CaptureError, WindowInfo
@@ -79,6 +80,7 @@ def real_devices(serial, args):
 
 # ---------------------------------------------------------------- adb
 
+
 def test_adbs_answers_are_read():
     transports = adb_module.parse_devices(DEVICES)
     assert transports[0] == Transport("a64776ce", "device", "24091RPADG", usb=True)
@@ -93,7 +95,9 @@ def test_each_device_is_listed_once_over_usb_first_with_its_name(adb_executable,
     monkeypatch.setattr(adb_module.subprocess, "run", fake)
     devices = Adb(adb_executable).devices()
     assert [(d.serial, d.model, d.transport.usb) for d in devices] == [
-        ("a64776ce", "Xiaomi Pad 7 Pro", True), ("29231JEGR07271", "Pixel 6a", False)]
+        ("a64776ce", "Xiaomi Pad 7 Pro", True),
+        ("29231JEGR07271", "Pixel 6a", False),
+    ]
     assert [d.label for d in devices] == ["Xiaomi Pad 7 Pro (USB)", "Pixel 6a (Wi-Fi)"]
     # the phone announced an old address, which adb didn't reach: MiningCat tries it, the tablet is connected already
     assert (None, ["connect", "192.168.1.36:39639"]) in fake.calls
@@ -102,15 +106,20 @@ def test_each_device_is_listed_once_over_usb_first_with_its_name(adb_executable,
 
 def test_a_device_waiting_for_the_user_says_what_to_do(adb_executable, monkeypatch):
     unauthorized = "List of devices attached\n29231JEGR07271 unauthorized usb:1048576X transport_id:1\n"
-    monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(
-        lambda _serial, args: (0, unauthorized if args[0] == "devices" else "", "")))
+    monkeypatch.setattr(
+        adb_module.subprocess,
+        "run",
+        FakeAdbProcess(lambda _serial, args: (0, unauthorized if args[0] == "devices" else "", "")),
+    )
     with pytest.raises(AdbError, match="Allow USB debugging"):
         Adb(adb_executable).devices()
 
 
 def test_pairing_checks_what_was_entered_and_says_when_it_fails(adb_executable, monkeypatch):
-    answers = {"568947": "Successfully paired to 192.168.1.175:35201 [guid=adb-a64776ce-3jlCGz]",
-               "000000": "Failed: Wrong password or connection was dropped."}
+    answers = {
+        "568947": "Successfully paired to 192.168.1.175:35201 [guid=adb-a64776ce-3jlCGz]",
+        "000000": "Failed: Wrong password or connection was dropped.",
+    }
     fake = FakeAdbProcess(lambda _serial, args: (0, answers[args[2]], ""))
     monkeypatch.setattr(adb_module.subprocess, "run", fake)
     adb = Adb(adb_executable)
@@ -119,8 +128,13 @@ def test_pairing_checks_what_was_entered_and_says_when_it_fails(adb_executable, 
     with pytest.raises(AdbError, match="Wrong password"):
         adb.pair("192.168.1.175:35201", "000000")
     # a port where nothing pairs: adb says why on stderr
-    monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(
-        lambda _serial, _args: (1, "", "Error: protocol fault (couldn't read status message): Undefined error: 0\n")))
+    monkeypatch.setattr(
+        adb_module.subprocess,
+        "run",
+        FakeAdbProcess(
+            lambda _serial, _args: (1, "", "Error: protocol fault (couldn't read status message): Undefined error: 0\n")
+        ),
+    )
     with pytest.raises(AdbError, match=r"The pairing failed \(protocol fault"):
         adb.pair("192.168.1.175:40000", "123456")
     for address, code in (("192.168.1.175", "568947"), ("192.168.1.175:35201", "1234")):
@@ -129,9 +143,12 @@ def test_pairing_checks_what_was_entered_and_says_when_it_fails(adb_executable, 
 
 
 def test_adb_failing_says_why(adb_executable, tmp_path, monkeypatch):
-    monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(
-        lambda _serial, _args: (1, "", "adb: error: device '1234' not found\n")))
-    with pytest.raises(AdbError, match="^device '1234' not found$"):
+    monkeypatch.setattr(
+        adb_module.subprocess,
+        "run",
+        FakeAdbProcess(lambda _serial, _args: (1, "", "adb: error: device '1234' not found\n")),
+    )
+    with pytest.raises(AdbError, match=r"^device '1234' not found$"):
         Adb(adb_executable).getprop("1234", "ro.build.version.sdk")
     with pytest.raises(AdbError, match="isn't installed"):
         Adb(tmp_path / "none").transports()
@@ -155,6 +172,7 @@ def test_a_forward_gives_its_port(adb_executable, monkeypatch):
 
 
 # ---------------------------------------------------------------- scrcpy's protocol
+
 
 def header(pts: int, size: int, config=False, key=False) -> bytes:
     return struct.pack(">QI", pts | (scrcpy._CONFIG_FLAG if config else 0) | (scrcpy._KEY_FLAG if key else 0), size)
@@ -183,7 +201,7 @@ def audio_packets(seconds=0.2) -> tuple[bytes, list[bytes]]:
     tone = (np.sin(2 * np.pi * 440 * t) * 16000).astype(np.int16)
     packets = []
     for at in range(0, len(tone) - 959, 960):
-        chunk = np.repeat(tone[at:at + 960][None, :], 2, axis=0).T.reshape(1, -1)
+        chunk = np.repeat(tone[at : at + 960][None, :], 2, axis=0).T.reshape(1, -1)
         frame = av.AudioFrame.from_ndarray(chunk, format="s16", layout="stereo")
         frame.sample_rate, frame.pts = scrcpy.AUDIO_RATE, at
         packets += [bytes(p) for p in encoder.encode(frame)]
@@ -192,13 +210,18 @@ def audio_packets(seconds=0.2) -> tuple[bytes, list[bytes]]:
 
 
 def test_packets_are_read_with_their_flags():
-    stream = (struct.pack(">III", 0x80000000, 1080, 2400)
-              + header(0, 3, config=True) + b"cfg" + header(1234, 2, key=True) + b"k1")
+    stream = (
+        struct.pack(">III", 0x80000000, 1080, 2400)
+        + header(0, 3, config=True)
+        + b"cfg"
+        + header(1234, 2, key=True)
+        + b"k1"
+    )
     at = [0]
 
     def read(size):
         at[0] += size
-        return stream[at[0] - size:at[0]]
+        return stream[at[0] - size : at[0]]
 
     session, config, media = (next(it := scrcpy.packets(read)), next(it), next(it))
     assert session == scrcpy.Packet("session", size=(1080, 2400))
@@ -208,9 +231,13 @@ def test_packets_are_read_with_their_flags():
 
 def test_the_sound_follows_the_android_version_and_the_choice():
     assert scrcpy.audio_options(36, SOUND_DEVICE) == (
-        ["audio=true", "audio_codec=opus", "audio_source=playback", "audio_dup=true"], False)
+        ["audio=true", "audio_codec=opus", "audio_source=playback", "audio_dup=true"],
+        False,
+    )
     assert scrcpy.audio_options(33, SOUND_COMPUTER) == (
-        ["audio=true", "audio_codec=opus", "audio_source=playback", "audio_dup=false"], True)
+        ["audio=true", "audio_codec=opus", "audio_source=playback", "audio_dup=false"],
+        True,
+    )
     # Android 11 and 12 record the whole output, which only plays on the computer then
     assert scrcpy.audio_options(31, SOUND_DEVICE) == (["audio=true", "audio_codec=opus", "audio_source=output"], True)
     assert scrcpy.audio_options(29, SOUND_DEVICE) == (["audio=false"], False)
@@ -220,14 +247,17 @@ def test_the_screen_and_the_sound_are_decoded():
     screen = scrcpy.Screen()
     first, *others = video_packets()
     assert not screen.feed(scrcpy.Packet("config", payload=first[:0]))
-    assert any([screen.feed(scrcpy.Packet("media", payload=p)) for p in [first, *others]])
+    # every packet, not only until the first frame
+    fed = [screen.feed(scrcpy.Packet("media", payload=p)) for p in [first, *others]]
+    assert any(fed)
     assert (screen.frame.width, screen.frame.height) == (64, 48) and screen.frames >= 1
 
     head, packets = audio_packets()
     sound = scrcpy.Sound()
     assert sound.feed(scrcpy.Packet("config", payload=head)) is None
-    samples = np.concatenate([s for p in packets if (s := sound.feed(scrcpy.Packet("media", payload=p))) is not None],
-                             axis=1)
+    samples = np.concatenate(
+        [s for p in packets if (s := sound.feed(scrcpy.Packet("media", payload=p))) is not None], axis=1
+    )
     assert samples.shape[0] == 2 and samples.shape[1] > 0.1 * scrcpy.AUDIO_RATE
     assert 0.3 < np.abs(samples).max() < 0.7  # the tone's 16000 / 32768
 
@@ -282,8 +312,11 @@ class FakeDevice:
         if "audio=true" in self.started_with:
             audio, _ = self.listener.accept()
             self.connections.append(audio)
-        video.sendall(b"24091RPADG".ljust(64, b"\0") + struct.pack(">I", self.video_codec)
-                      + struct.pack(">III", 0x80000000, 64, 48))
+        video.sendall(
+            b"24091RPADG".ljust(64, b"\0")
+            + struct.pack(">I", self.video_codec)
+            + struct.pack(">III", 0x80000000, 64, 48)
+        )
         for i, packet in enumerate(video_packets()):
             video.sendall(header(i, len(packet), key=i == 0) + packet)
         if audio is not None:
@@ -392,7 +425,7 @@ def test_a_server_that_doesnt_start_is_reported(monkeypatch):
     process.returncode = 1
     monkeypatch.setattr(adb, "start", lambda *args, serial=None: process)
     session = scrcpy.Session(adb, "a64776ce", log=lambda _m: None)
-    with pytest.raises(CaptureError, match="^Could not open audio$"):  # the server's own message
+    with pytest.raises(CaptureError, match=r"^Could not open audio$"):  # the server's own message
         session.start()
     assert adb.removed == [device.port]  # cleaned up
     process.stdout = iter(())
@@ -402,8 +435,10 @@ def test_a_server_that_doesnt_start_is_reported(monkeypatch):
 
 # ---------------------------------------------------------------- the service
 
+
 class FakeSession:
     """A Session whose device the test unplugs."""
+
     started: list = []
 
     def __init__(self, adb, serial, sound, on_frame, on_audio, log):
@@ -469,6 +504,7 @@ def test_the_service_mirrors_the_device_asked_for_and_connects_again():
 
 # ---------------------------------------------------------------- the capture source
 
+
 class FakeService:
     def __init__(self, frames_after=0):
         self.posted, self.asked = [], 0
@@ -521,7 +557,7 @@ def test_devices_are_windows_and_the_selected_one_is_mirrored(monkeypatch):
 
 
 def test_the_first_image_is_waited_for_a_while(monkeypatch):
-    monkeypatch.setattr(backend, "SERVICE", FakeService(frames_after=10 ** 6))
+    monkeypatch.setattr(backend, "SERVICE", FakeService(frames_after=10**6))
     monkeypatch.setattr(backend, "FIRST_FRAME_S", 0.5)
     capture = backend.AndroidCapture(FakeAdb(FakeDevice()))
     capture.restore({"serial": "a64776ce"})
@@ -531,12 +567,14 @@ def test_the_first_image_is_waited_for_a_while(monkeypatch):
 
 def test_without_the_component_the_source_says_to_install_it(monkeypatch):
     from miningcat.infrastructure.system import components
+
     monkeypatch.setattr(components, "installed", lambda _id: False)
     with pytest.raises(CaptureError, match="Settings › Components"):
         backend.AndroidCapture().list_windows()
 
 
 # ---------------------------------------------------------------- the downloaded tools
+
 
 def platform_tools_zip() -> bytes:
     data = io.BytesIO()
@@ -552,8 +590,9 @@ def test_the_tools_are_downloaded_checked_and_removed(monkeypatch):
     files = {"https://adb.zip": archive, "https://server": server}
     monkeypatch.setattr(tools.http, "download", lambda url, **_kwargs: files[url])
     monkeypatch.setattr(tools, "SERVER", tools.Download("https://server", hashlib.sha256(server).hexdigest()))
-    monkeypatch.setattr(tools, "PLATFORM_TOOLS", {
-        "linux": tools.Download("https://adb.zip", hashlib.sha256(archive).hexdigest())})
+    monkeypatch.setattr(
+        tools, "PLATFORM_TOOLS", {"linux": tools.Download("https://adb.zip", hashlib.sha256(archive).hexdigest())}
+    )
     monkeypatch.setattr(tools.sys, "platform", "linux")
     monkeypatch.setattr(tools.machine, "machine", lambda: "x86_64")
     assert not tools.installed()
@@ -561,7 +600,10 @@ def test_the_tools_are_downloaded_checked_and_removed(monkeypatch):
     assert tools.installed()
     folder = tools.folder() / "platform-tools"
     assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()) == [
-        "MININGCAT_VERSION", "adb", "lib64/libc++.so"]
+        "MININGCAT_VERSION",
+        "adb",
+        "lib64/libc++.so",
+    ]
     assert tools.server_path().read_bytes() == server
     tools.remove()
     assert not tools.folder().exists()
@@ -576,8 +618,10 @@ def test_the_tools_are_downloaded_checked_and_removed(monkeypatch):
 
 # ---------------------------------------------------------------- what goes wrong
 
+
 class BrokenSession(FakeSession):
     """A session whose start fails as a lost connection does (not a CaptureError)."""
+
     failures = 0
 
     def start(self):
@@ -692,16 +736,23 @@ def test_googles_adb_isnt_installed_where_it_cant_run(monkeypatch):
 
 
 def test_windows_usb_devices_are_told_by_their_name():
-    windows = adb_module.parse_devices("List of devices attached\n"
-                                       "a64776ce               device product:muyu_eea model:24091RPADG transport_id:2\n"
-                                       "192.168.1.193:39639    device product:bluejay model:Pixel_6a transport_id:3\n")
+    windows = adb_module.parse_devices(
+        "List of devices attached\n"
+        "a64776ce               device product:muyu_eea model:24091RPADG transport_id:2\n"
+        "192.168.1.193:39639    device product:bluejay model:Pixel_6a transport_id:3\n"
+    )
     assert [t.usb for t in windows] == [True, False]
 
 
 def test_linux_without_the_udev_rules_says_what_to_do(adb_executable, monkeypatch):
-    output = ("List of devices attached\n29231JEGR07271 no permissions (user in plugdev group; are your udev rules "
-              "wrong?); see [http://developer.android.com/tools/device.html] usb:1-1 transport_id:1\n")
-    monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(
-        lambda _serial, args: (0, output if args[0] == "devices" else "", "")))
+    output = (
+        "List of devices attached\n29231JEGR07271 no permissions (user in plugdev group; are your udev rules "
+        "wrong?); see [http://developer.android.com/tools/device.html] usb:1-1 transport_id:1\n"
+    )
+    monkeypatch.setattr(
+        adb_module.subprocess,
+        "run",
+        FakeAdbProcess(lambda _serial, args: (0, output if args[0] == "devices" else "", "")),
+    )
     with pytest.raises(AdbError, match="plugdev"):
         Adb(adb_executable).devices()

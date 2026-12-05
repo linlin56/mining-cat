@@ -1,7 +1,10 @@
 """Choosing the reading of a Mandarin word from its neighbours: 得 is dé, de or děi, 還 hái or huán..."""
+
 from miningcat.domain.text.scripts import HAN_CHARACTER
 
-PRONOUNS = frozenset("我 你 妳 您 他 她 它 牠 我們 你們 妳們 他們 她們 它們 咱 咱們 大家 自己 誰 人家 別人 這 那".split())
+PRONOUNS = frozenset(
+    "我 你 妳 您 他 她 它 牠 我們 你們 妳們 他們 她們 它們 咱 咱們 大家 自己 誰 人家 別人 這 那".split()
+)
 
 # Before 得, these make it děi ("must"): 還得去, 就得走.
 _DEI_AFTER = frozenset("就 還 也 都 總 可 非 只 真 又 必 才 先 一定 還是 總是 恐怕 可能 大概 也許".split())
@@ -12,6 +15,7 @@ _NUMERALS = frozenset("一 二 三 四 五 六 七 八 九 十 兩 幾 每 半 �
 _ZHAO_VERBS = frozenset("睡 找 猜 點 燒 碰 見 摸 夠 搆 撈 逮".split())
 
 # The reading of characters said alone, when no rule decides and the dictionary can't tell.
+# fmt: off
 USUAL = {
     "了": "le5", "著": "zhe5", "的": "de5", "地": "di4", "都": "dou1", "看": "kan4", "還": "hai2", "長": "chang2",
     "行": "xing2", "重": "zhong4", "好": "hao3", "要": "yao4", "為": "wei4", "給": "gei3", "教": "jiao1",
@@ -23,6 +27,7 @@ USUAL = {
     "解": "jie3", "角": "jiao3", "散": "san4", "難": "nan2", "正": "zheng4", "轉": "zhuan3", "強": "qiang2",
     "降": "jiang4", "省": "sheng3", "假": "jia3", "間": "jian1", "落": "luo4", "得": "de2", "一": "yi1", "不": "bu4",
 }
+# fmt: on
 
 
 class Context:
@@ -63,42 +68,42 @@ def _de(c: Context) -> str | None:
     p, n = c.prev(), c.next()
     if p in PRONOUNS or not p:
         if n[:1] in ("了", "到"):
-            return "de2"           # 他得了第一名
+            return "de2"  # 他得了第一名
         return "dei3" if _is_han(n) else "de2"  # 我得走了
     if p in _DEI_AFTER:
-        return "dei3"              # 還得去
+        return "dei3"  # 還得去
     return "de5" if _is_han(p) else None  # 跑得很快, 看得懂
 
 
 def _le(c: Context) -> str | None:
     p = c.prev()
     if p == "不" or (p == "得" and c.prev_reading() == "de5"):
-        return "liao3"             # 吃不了, 受得了
+        return "liao3"  # 吃不了, 受得了
     return "le5"
 
 
 def _zhe(c: Context) -> str | None:
     p, n = c.prev(), c.next()
     if n[:1] == "了" or p[-1:] in _ZHAO_VERBS:
-        return "zhao2"             # 找著了, 睡著
+        return "zhao2"  # 找著了, 睡著
     return "zhe5" if _is_han(p) else None  # 看著我
 
 
 def _chang(c: Context) -> str | None:
     p, n = c.prev(), c.next()
     if n[:1] and n[:1] in "大得成出了著滿高胖":
-        return "zhang3"            # 長大, 長得很高
+        return "zhang3"  # 長大, 長得很高
     if (p[-1:] and p[-1:] in "很太好多真更最麼越比夠還") or n[:1] in ("長", "的", "度", "久", "期"):
-        return "chang2"            # 很長, 長長的
+        return "chang2"  # 很長, 長長的
     return None
 
 
 def _huan(c: Context) -> str | None:
     n = c.next()
     if n[:1] and n[:1] in "給錢債款清書":
-        return "huan2"             # 還給我, 還錢
+        return "huan2"  # 還給我, 還錢
     if n in PRONOUNS and not _is_han(c.next(2)):
-        return "huan2"             # 我明天還你。
+        return "huan2"  # 我明天還你。
     return "hai2"
 
 
@@ -109,8 +114,8 @@ def _hang(c: Context) -> str | None:
 def _di(c: Context) -> str | None:
     p, n = c.prev(), c.next()
     if _is_han(p) and _is_han(n) and p not in _NUMERALS and p[-1:] not in "塊片":
-        return "de5"               # 慢慢地走
-    return "di4"                   # 這塊地
+        return "de5"  # 慢慢地走
+    return "di4"  # 這塊地
 
 
 def _chong(c: Context) -> str | None:
@@ -121,19 +126,29 @@ def _chong(c: Context) -> str | None:
 def _shu(c: Context) -> str | None:
     n = c.next()
     if (n[:1] and n[:1] in "一不過到著了數") or c.prev() in PRONOUNS:
-        return "shu3"              # 數一數, 我數到十
+        return "shu3"  # 數一數, 我數到十
     return None
 
 
 def _wei(c: Context) -> str | None:
     n = c.next()
     if n.startswith(("了", "什麼", "何", "此", "誰")) or n in PRONOUNS or n == "大家":
-        return "wei4"              # 為你, 為了
+        return "wei4"  # 為你, 為了
     return None
 
 
-RULES = {"得": _de, "了": _le, "著": _zhe, "長": _chang, "還": _huan, "行": _hang, "地": _di, "重": _chong,
-         "數": _shu, "為": _wei}
+RULES = {
+    "得": _de,
+    "了": _le,
+    "著": _zhe,
+    "長": _chang,
+    "還": _huan,
+    "行": _hang,
+    "地": _di,
+    "重": _chong,
+    "數": _shu,
+    "為": _wei,
+}
 
 
 def choose_reading(candidates: list[dict], text: str, context: Context) -> str:

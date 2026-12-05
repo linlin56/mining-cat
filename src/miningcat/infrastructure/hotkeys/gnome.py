@@ -1,7 +1,7 @@
 import ast
 import shutil
 import subprocess
-from typing import Callable
+from collections.abc import Callable
 
 from miningcat.infrastructure.hotkeys.base import Hotkey, HotkeyError
 
@@ -19,14 +19,15 @@ _GNOME_HINT = (
 def _parse_gsettings_list(value: str) -> list[str]:
     value = value.strip()
     if value.startswith("@as "):  # typed empty array: "@as []"
-        value = value[len("@as "):]
+        value = value[len("@as ") :]
     parsed = ast.literal_eval(value)
     return [str(v) for v in parsed]
 
 
 class GnomeHotkey(Hotkey):
-    def __init__(self, key: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run,
-                 action: str = "capture"):
+    def __init__(
+        self, key: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run, action: str = "capture"
+    ):
         super().__init__(key)
         # each action has its own shortcut
         self._action = action
@@ -57,7 +58,9 @@ class GnomeHotkey(Hotkey):
             self._gsettings("set", self._schema, "command", f"curl -s -X POST {capture_url}")
             self._gsettings("set", self._schema, "binding", self.key)
         except (subprocess.CalledProcessError, ValueError, SyntaxError) as exc:
-            raise HotkeyError(f"Could not register the GNOME shortcut: {exc}\n" + _GNOME_HINT.format(url=capture_url)) from exc
+            raise HotkeyError(
+                f"Could not register the GNOME shortcut: {exc}\n" + _GNOME_HINT.format(url=capture_url)
+            ) from exc
         self._registered = True
 
     # Removes the shortcut, so the key goes back to normal when MiningCat doesn't capture.
@@ -69,7 +72,5 @@ class GnomeHotkey(Hotkey):
             self._set_bindings([p for p in self._bindings() if p != self._path])
             for key in ("name", "command", "binding"):
                 self._gsettings("reset", self._schema, key)
-        except (subprocess.CalledProcessError, ValueError, SyntaxError):
+        except subprocess.CalledProcessError, ValueError, SyntaxError:
             pass
-
-

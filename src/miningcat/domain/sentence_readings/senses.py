@@ -4,7 +4,9 @@ import re
 # Senses that don't make a reading likely for a word said alone.
 _MINOR_SENSE = re.compile(
     r"^\s*(surname|used in|variant of|old variant|archaic variant|see\b|also written|abbr\.|CL:"
-    r"|\((bound form|literary|archaic|old|dialect|classical|Cantonese|onom\.?|slang)\))", re.I)
+    r"|\((bound form|literary|archaic|old|dialect|classical|Cantonese|onom\.?|slang)\))",
+    re.I,
+)
 
 
 def senses(glossary) -> list[str]:
@@ -39,7 +41,6 @@ def senses(glossary) -> list[str]:
 
     walk(glossary)
     return [s for s in (items or texts) if s.strip()]
-
 
 
 def senses_of(glossary: str) -> list[str]:

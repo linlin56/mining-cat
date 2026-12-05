@@ -22,6 +22,9 @@ def test_macos_foreground_is_the_first_normal_window():
 
 
 def test_a_failure_raises_nothing():
-    with patch.object(foreground.sys, "platform", "darwin"), patch.dict("sys.modules", {"Quartz": None, "AppKit": None}):
+    with (
+        patch.object(foreground.sys, "platform", "darwin"),
+        patch.dict("sys.modules", {"Quartz": None, "AppKit": None}),
+    ):
         assert foreground.foreground() is None
         assert foreground.activate(3) is False

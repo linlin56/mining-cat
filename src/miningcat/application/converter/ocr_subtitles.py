@@ -3,6 +3,7 @@ from pathlib import Path
 
 from PIL import Image
 
+from miningcat.application import user_preferences
 from miningcat.config.paths import paths
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr import segment_builder
@@ -12,7 +13,6 @@ from miningcat.domain.ocr.regions import region_to_pixels
 from miningcat.domain.ocr.sampling import DEFAULT_REGION, OCR_FPS_DEFAULT
 from miningcat.domain.subtitles.segment import Segment
 from miningcat.infrastructure.media import video_frames
-from miningcat.application import user_preferences
 from miningcat.infrastructure.ocr.engine import OcrEngine
 
 

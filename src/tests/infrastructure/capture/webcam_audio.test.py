@@ -1,4 +1,5 @@
 """The sound of a capture card: its audio input found among the computer's, and recorded with FFmpeg."""
+
 import shutil
 import time
 
@@ -14,15 +15,22 @@ def inputs(*names):
     return [AudioInput(name, name) for name in names]
 
 
-@pytest.mark.parametrize("camera, expected", [
-    ("Game Capture HD60 S+", "Game Capture HD60 S+ Audio"),   # Elgato: the same name, and "Audio"
-    ("USB3.0 Capture", "USB3.0 Capture"),                     # MiraBox: the same name
-    ("FaceTime HD Camera", None),                             # a webcam: its microphone isn't recorded unless chosen
-    ("USB Video", None),                                      # only generic words: no guess
-])
+@pytest.mark.parametrize(
+    "camera, expected",
+    [
+        ("Game Capture HD60 S+", "Game Capture HD60 S+ Audio"),  # Elgato: the same name, and "Audio"
+        ("USB3.0 Capture", "USB3.0 Capture"),  # MiraBox: the same name
+        ("FaceTime HD Camera", None),  # a webcam: its microphone isn't recorded unless chosen
+        ("USB Video", None),  # only generic words: no guess
+    ],
+)
 def test_the_input_named_like_the_camera(camera, expected):
-    available = inputs("MacBook Pro Microphone", "Game Capture HD60 S+ Audio", "USB3.0 Capture",
-                       "Digital Audio Interface (USB Digital Audio)")
+    available = inputs(
+        "MacBook Pro Microphone",
+        "Game Capture HD60 S+ Audio",
+        "USB3.0 Capture",
+        "Digital Audio Interface (USB Digital Audio)",
+    )
     match = wa.match_by_name(camera, available)
     assert (match.id if match else None) == expected
 
@@ -66,24 +74,29 @@ def test_linux_finds_the_capture_cards_sound_on_the_same_usb_device(tmp_path):
 
 
 def test_windows_lists_the_directshow_audio_devices():
-    output = '''[dshow @ 0x1] "USB Video" (video)
+    output = """[dshow @ 0x1] "USB Video" (video)
 [dshow @ 0x1]   Alternative name "@device_pnp_\\\\?\\usb#vid_534d"
 [dshow @ 0x1] "Digital Audio Interface (USB Digital Audio)" (audio)
 [dshow @ 0x1] "Microphone (Realtek(R) Audio)" (audio)
-'''
+"""
     assert [i.id for i in wa.parse_directshow_audio(output)] == [
-        "Digital Audio Interface (USB Digital Audio)", "Microphone (Realtek(R) Audio)"]
+        "Digital Audio Interface (USB Digital Audio)",
+        "Microphone (Realtek(R) Audio)",
+    ]
 
 
-@pytest.mark.parametrize("platform, expected", [
-    ("darwin", ["-f", "avfoundation", "-i", ":USB3.0 Capture"]),
-    ("linux", ["-f", "alsa", "-i", "USB3.0 Capture"]),
-    ("win32", ["-f", "dshow", "-audio_buffer_size", "50", "-i", "audio=USB3.0 Capture"]),
-])
+@pytest.mark.parametrize(
+    "platform, expected",
+    [
+        ("darwin", ["-f", "avfoundation", "-i", ":USB3.0 Capture"]),
+        ("linux", ["-f", "alsa", "-i", "USB3.0 Capture"]),
+        ("win32", ["-f", "dshow", "-audio_buffer_size", "50", "-i", "audio=USB3.0 Capture"]),
+    ],
+)
 def test_ffmpeg_opens_the_input_of_each_system(platform, expected):
     assert wa.ffmpeg_input("USB3.0 Capture", platform) == expected
     command = wa.ffmpeg_command(expected)
-    assert command[5:5 + len(expected)] == expected
+    assert command[5 : 5 + len(expected)] == expected
     assert command[-7:] == ["-ac", "1", "-ar", "48000", "-f", "f32le", "pipe:1"]  # mono float32, as the ring keeps it
     with pytest.raises(CaptureError):
         wa.ffmpeg_input("x", "freebsd")

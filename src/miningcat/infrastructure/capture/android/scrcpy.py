@@ -8,13 +8,14 @@ tools.SCRCPY_VERSION, which it must match):
 - each socket starts with its codec's id (u32; for the sound, 0: disabled, 1: an error), then the packets: a 12-byte
   header (a session packet, flag 0x80…: the video's size, after a rotation; else the flags config and key frame and
   the PTS in a u64, then the payload's size in a u32) and the payload."""
+
 import random
 import socket
 import struct
 import threading
 import time
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Callable, Iterator
 
 import av
 import numpy as np
@@ -43,7 +44,7 @@ SDK_OUTPUT_AUDIO, SDK_PLAYBACK_AUDIO = 30, 33
 
 @dataclass(frozen=True)
 class Packet:
-    kind: str            # "session" (the video's new size in `size`), "config" or "media"
+    kind: str  # "session" (the video's new size in `size`), "config" or "media"
     pts: int = 0
     key: bool = False
     payload: bytes = b""
@@ -69,8 +70,12 @@ def packets(read: Callable[[int], bytes]) -> Iterator[Packet]:
             yield Packet("session", size=(width, height))
             continue
         flags_pts, size = struct.unpack(">QI", header)
-        yield Packet("config" if flags_pts & _CONFIG_FLAG else "media", flags_pts & _PTS_MASK,
-                     bool(flags_pts & _KEY_FLAG), read(size))
+        yield Packet(
+            "config" if flags_pts & _CONFIG_FLAG else "media",
+            flags_pts & _PTS_MASK,
+            bool(flags_pts & _KEY_FLAG),
+            read(size),
+        )
 
 
 def audio_options(sdk: int, sound: str) -> tuple[list[str], bool]:
@@ -78,8 +83,12 @@ def audio_options(sdk: int, sound: str) -> tuple[list[str], bool]:
     device then doesn't play it)."""
     if sdk >= SDK_PLAYBACK_AUDIO:
         on_device = sound == SOUND_DEVICE
-        return ["audio=true", "audio_codec=opus", "audio_source=playback", f"audio_dup={str(on_device).lower()}"], \
-            not on_device
+        return [
+            "audio=true",
+            "audio_codec=opus",
+            "audio_source=playback",
+            f"audio_dup={str(on_device).lower()}",
+        ], not on_device
     if sdk >= SDK_OUTPUT_AUDIO:
         return ["audio=true", "audio_codec=opus", "audio_source=output"], True
     return ["audio=false"], False
@@ -133,10 +142,15 @@ class Session:
     sound, float32 (2, n); `log(message)`: what happens, for the service's log. `play_here` tells, once started,
     whether the device's sound must be played on the computer."""
 
-    def __init__(self, adb: Adb, serial: str, sound: str = SOUND_DEVICE,
-                 on_frame: Callable[[], None] = lambda: None,
-                 on_audio: Callable[[np.ndarray], None] = lambda _samples: None,
-                 log: Callable[[str], None] = print):
+    def __init__(
+        self,
+        adb: Adb,
+        serial: str,
+        sound: str = SOUND_DEVICE,
+        on_frame: Callable[[], None] = lambda: None,
+        on_audio: Callable[[np.ndarray], None] = lambda _samples: None,
+        log: Callable[[str], None] = print,
+    ):
         self.adb, self.serial, self.sound = adb, serial, sound
         self.on_frame, self.on_audio, self.log = on_frame, on_audio, log
         self.screen = Screen()
@@ -169,10 +183,23 @@ class Session:
         scid = f"{random.randrange(1 << 31):08x}"
         self._port = self.adb.forward(self.serial, 0, f"localabstract:scrcpy_{scid}")
         self._process = self.adb.start(
-            "shell", f"CLASSPATH={REMOTE_PATH}", "app_process", "/", "com.genymobile.scrcpy.Server",
-            tools.SCRCPY_VERSION, f"scid={scid}", "log_level=info", "tunnel_forward=true", "control=false",
-            "cleanup=true", "video_codec=h264", f"max_size={MAX_SIZE}", f"video_bit_rate={VIDEO_BIT_RATE}", *audio,
-            serial=self.serial)
+            "shell",
+            f"CLASSPATH={REMOTE_PATH}",
+            "app_process",
+            "/",
+            "com.genymobile.scrcpy.Server",
+            tools.SCRCPY_VERSION,
+            f"scid={scid}",
+            "log_level=info",
+            "tunnel_forward=true",
+            "control=false",
+            "cleanup=true",
+            "video_codec=h264",
+            f"max_size={MAX_SIZE}",
+            f"video_bit_rate={VIDEO_BIT_RATE}",
+            *audio,
+            serial=self.serial,
+        )
         self._log_thread = threading.Thread(target=self._read_log, daemon=True, name="scrcpy-log")
         self._log_thread.start()
         video = self._connect_first()
@@ -184,8 +211,9 @@ class Session:
             sock.settimeout(None)
         threading.Thread(target=self._receive, args=(video, self._video), daemon=True, name="scrcpy-video").start()
         if len(sockets) > 1:
-            threading.Thread(target=self._receive, args=(sockets[1], self._audio), daemon=True,
-                             name="scrcpy-audio").start()
+            threading.Thread(
+                target=self._receive, args=(sockets[1], self._audio), daemon=True, name="scrcpy-audio"
+            ).start()
 
     def _connect_first(self) -> socket.socket:
         """The video socket, once the server listens: the forward accepts before, and closes without the dummy byte."""

@@ -1,7 +1,8 @@
-"""Read or stamp the "## Unreleased" section of CHANGELOG.md.
+"""Read or stamp the "## Unreleased" section of CHANGELOG.md, or read the section of a released version.
 
-    python3 .github/scripts/changelog.py extract         # print the release notes
-    python3 .github/scripts/changelog.py stamp VERSION   # move them under "## VERSION"
+python3 .github/scripts/changelog.py extract           # print the release notes
+python3 .github/scripts/changelog.py stamp VERSION     # move them under "## VERSION"
+python3 .github/scripts/changelog.py section VERSION   # print the notes of a released version
 """
 
 import re
@@ -39,9 +40,26 @@ def unreleased_body():
     return text, body
 
 
+def section(version):
+    """The notes under "## VERSION (date)", the heading that stamp wrote: what announce.yml posts on Discord."""
+    text = CHANGELOG.read_text(encoding="utf-8")
+    # The version alone or followed by its date: 0.4.0 finds "## 0.4.0 (2026-12-04)", not "## 0.4.01".
+    match = re.search(rf"^## +{re.escape(version)}(?: .*)?$", text, re.MULTILINE)
+    if not match:
+        sys.exit(f"CHANGELOG.md has no '## {version}' section.")
+    # Up to the next version's heading, or the end of the file for the oldest one.
+    following = NEXT_RELEASE.search(text, match.end())
+    return drop_empty_headings(text[match.end() : following.start() if following else len(text)])
+
+
 def main():
-    if len(sys.argv) < 2 or sys.argv[1] not in {"extract", "stamp"}:
+    if len(sys.argv) < 2 or sys.argv[1] not in {"extract", "stamp", "section"}:
         sys.exit(__doc__)
+    if sys.argv[1] == "section":
+        if len(sys.argv) != 3:
+            sys.exit("Usage: changelog.py section VERSION")
+        print(section(sys.argv[2]))
+        return
     text, body = unreleased_body()
     if sys.argv[1] == "extract":
         print(body)

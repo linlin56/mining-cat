@@ -24,6 +24,7 @@ class SpeechError(RuntimeError):
 def require(module: str, purpose: str, install: str = "make install-qwen"):
     """Imports an optional package, or explains how to install it (`install`: the command installing it)."""
     import importlib
+
     try:
         return importlib.import_module(module)
     except ImportError as exc:
@@ -35,8 +36,9 @@ def local_model(repo: str) -> str:
     the model changed. The repo's name when it isn't downloaded yet (loading it downloads it)."""
     try:
         from huggingface_hub import snapshot_download
+
         return snapshot_download(repo, local_files_only=True)
-    except (ImportError, OSError):  # not downloaded yet: LocalEntryNotFoundError is an OSError
+    except ImportError, OSError:  # not downloaded yet: LocalEntryNotFoundError is an OSError
         return repo
 
 
@@ -44,7 +46,8 @@ def load_audio(path, sample_rate: int = SAMPLE_RATE) -> np.ndarray:
     """The audio of a file (any format ffmpeg reads) as mono float32 samples."""
     result = subprocess.run(
         ["ffmpeg", "-nostdin", "-v", "error", "-i", str(path), "-f", "f32le", "-ac", "1", "-ar", str(sample_rate), "-"],
-        capture_output=True, check=False,
+        capture_output=True,
+        check=False,
     )
     if result.returncode != 0:
         raise SpeechError(f"ffmpeg couldn't read {path}: {result.stderr.decode(errors='replace').strip()}")
@@ -55,9 +58,31 @@ def encode_mp3(samples: np.ndarray, sample_rate: int, path=None) -> bytes:
     """MP3 of mono float32 samples, written to `path` when given."""
     output = str(path) if path is not None else "-"
     result = subprocess.run(
-        ["ffmpeg", "-nostdin", "-v", "error", "-y", "-f", "f32le", "-ac", "1", "-ar", str(sample_rate), "-i", "-",
-         "-codec:a", "libmp3lame", "-b:a", AUDIO_BITRATE, "-f", "mp3", output],
-        input=np.asarray(samples, dtype=np.float32).tobytes(), capture_output=True, check=False,
+        [
+            "ffmpeg",
+            "-nostdin",
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "f32le",
+            "-ac",
+            "1",
+            "-ar",
+            str(sample_rate),
+            "-i",
+            "-",
+            "-codec:a",
+            "libmp3lame",
+            "-b:a",
+            AUDIO_BITRATE,
+            "-f",
+            "mp3",
+            output,
+        ],
+        input=np.asarray(samples, dtype=np.float32).tobytes(),
+        capture_output=True,
+        check=False,
     )
     if result.returncode != 0:
         raise SpeechError(f"ffmpeg couldn't encode the audio: {result.stderr.decode(errors='replace').strip()}")
@@ -67,6 +92,7 @@ def encode_mp3(samples: np.ndarray, sample_rate: int, path=None) -> bytes:
 def torch_device(allow_mps: bool = True) -> str:
     """cuda when there's an NVIDIA GPU, mps on Apple Silicon (when the model works with it), else cpu."""
     import torch
+
     if torch.cuda.is_available():
         return "cuda"
     if allow_mps and getattr(torch.backends, "mps", None) and torch.backends.mps.is_available():

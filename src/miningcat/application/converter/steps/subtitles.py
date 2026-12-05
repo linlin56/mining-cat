@@ -1,4 +1,5 @@
 """Step 3 of an audiobook: the subtitles of each chapter, aligned on its book (or transcribed without one)."""
+
 import time
 from abc import ABC, abstractmethod
 from pathlib import Path
@@ -21,8 +22,13 @@ class ChapterSubtitles(ABC):
     Chapters already done are skipped, unless the run starts `from_ch` (a retry); `only_ch` does one chapter.
     Subclasses say what the chapters are and how their subtitles are made."""
 
-    def __init__(self, model_name: str = "tiny", language: Language = Language.MANDARIN_TW,
-                 from_ch: int | None = None, only_ch: int | None = None):
+    def __init__(
+        self,
+        model_name: str = "tiny",
+        language: Language = Language.MANDARIN_TW,
+        from_ch: int | None = None,
+        only_ch: int | None = None,
+    ):
         self.model_name = model_name
         self.language = language
         self.only_ch = only_ch
@@ -63,7 +69,9 @@ class ChapterSubtitles(ABC):
                 continue
             t0 = time.time()
             segments, details = self._subtitle(chapter, srt_path)
-            tqdm.write(f"  Ch.{ch_num:03d}  {segments} seg  {time.time() - t0:.0f}s" + (f"  {details}" if details else ""))
+            tqdm.write(
+                f"  Ch.{ch_num:03d}  {segments} seg  {time.time() - t0:.0f}s" + (f"  {details}" if details else "")
+            )
             if self.only_ch is not None:
                 break
 
@@ -82,8 +90,10 @@ class Alignment(ChapterSubtitles):
         print(f"Text chapters:  {len(text_files)}")
         # If the counts don't match, the extra chapters are left out.
         if len(audio_files) != len(text_files):
-            print(f"Warning: {len(audio_files)} audio vs {len(text_files)} text - "
-                  f"processing min({len(audio_files)}, {len(text_files)}).")
+            print(
+                f"Warning: {len(audio_files)} audio vs {len(text_files)} text - "
+                f"processing min({len(audio_files)}, {len(text_files)})."
+            )
         return list(zip(audio_files, text_files))
 
     def _load_model(self):

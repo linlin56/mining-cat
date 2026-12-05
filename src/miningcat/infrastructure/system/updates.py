@@ -16,8 +16,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from miningcat.config.app_info import GITHUB_URL
-from miningcat.config.paths import PROJECT_ROOT, paths
-from miningcat.config.runtime import PYTHON, SRC_DIR, module_command
+from miningcat.config.paths import DATA_FOLDER, PROJECT_ROOT, ProjectPaths
+from miningcat.config.runtime import SRC_DIR, module_command
 from miningcat.infrastructure import http
 from miningcat.infrastructure.system import components, pip
 
@@ -43,7 +43,7 @@ INSTALL_FILES = {"Makefile", ENGINE_INSTALL, TRANSLATION_INSTALL, COMPONENTS_INS
 # The portable release (no .git, a VERSION file): it updates to GitHub's latest release. Its update archive holds the
 # code only (no Python, no FFmpeg, no component): the files that changed replace the old ones in place, then only the
 # packages whose requirements changed are installed again. MANIFEST.txt lists the files the release owns: a file it
-# no longer has is removed; nothing else in the folder is touched (sources/, library/, user/, python/...).
+# no longer has is removed; nothing else in the folder is touched (my-data/, python/...).
 VERSION_FILE = "VERSION"
 MANIFEST_FILE = "MANIFEST.txt"
 RELEASES_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
@@ -55,11 +55,24 @@ DOWNLOAD_TIMEOUT_S = 120
 UPDATE_DIR = ".update"
 PENDING_FILE = "pending.json"
 # Never written by an update, whatever its manifest says.
-KEPT = {"sources", "output", "library", "user", "python", "ffmpeg", ".venv", ".venv-omnivoice", ".git", UPDATE_DIR}
+# sources/, output/, library/ and user/: the data of the versions before my-data/, until the next launch moves them there (config/paths.py).
+KEPT = {
+    DATA_FOLDER,
+    "sources",
+    "output",
+    "library",
+    "user",
+    "python",
+    "ffmpeg",
+    ".venv",
+    ".venv-omnivoice",
+    ".git",
+    UPDATE_DIR,
+}
 # The launchers of each system, in the release; the one of this system is copied to the root.
 LAUNCHERS = "launchers"
 # Before an update writes its files, a copy of the library's database (the user's progress: the new version may
-# migrate it), in library/backups; the last DATABASE_BACKUPS stay.
+# migrate it), in my-data/library/backups; the last DATABASE_BACKUPS stay.
 DATABASE_BACKUPS = 3
 _INSTALL_LINE = re.compile(r"^[+-](?![+-]).*(REQUIREMENT|requirements|pip|torch|owocr)", re.M)
 
@@ -96,9 +109,16 @@ class UpdateCheck:
         return ref if self.release else ref[:7]
 
     def to_dict(self) -> dict:
-        return {"available": self.available, "current": self.short(self.current), "target": self.short(self.target),
-                "commits": self.commits, "changes": self.changes, "off": self.off, "error": self.error,
-                "release": self.release}
+        return {
+            "available": self.available,
+            "current": self.short(self.current),
+            "target": self.short(self.target),
+            "commits": self.commits,
+            "changes": self.changes,
+            "off": self.off,
+            "error": self.error,
+            "release": self.release,
+        }
 
 
 @dataclass(frozen=True)
@@ -113,8 +133,15 @@ def _git(*args: str, timeout: float | None = 10) -> subprocess.CompletedProcess:
     """Raises UpdateError when git can't run or takes too long."""
     try:
         # GIT_TERMINAL_PROMPT=0: a remote asking for a password fails instead of waiting for it.
-        return subprocess.run(["git", *args], cwd=PROJECT_ROOT, capture_output=True, text=True, timeout=timeout,
-                              check=False, env={**os.environ, "GIT_TERMINAL_PROMPT": "0"})
+        return subprocess.run(
+            ["git", *args],
+            cwd=PROJECT_ROOT,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            env={**os.environ, "GIT_TERMINAL_PROMPT": "0"},
+        )
     except subprocess.TimeoutExpired:
         raise UpdateError(f"git {args[0]} took more than {timeout:g} s.")
     except OSError as exc:
@@ -130,8 +157,10 @@ def _git_out(*args: str, timeout: float | None = 10) -> str:
 
 def _is_repository(url: str) -> bool:
     """Whether a remote's URL is MiningCat's GitHub repository (https or ssh, with or without .git)."""
-    return re.search(rf"^(https://|ssh://git@|git@)github\.com[:/]{re.escape(REPOSITORY)}(\.git)?/?$", url.strip(),
-                     re.I) is not None
+    return (
+        re.search(rf"^(https://|ssh://git@|git@)github\.com[:/]{re.escape(REPOSITORY)}(\.git)?/?$", url.strip(), re.I)
+        is not None
+    )
 
 
 def _local_changes() -> bool:
@@ -200,11 +229,11 @@ def check() -> UpdateCheck:
 
 
 def miningcat_commands(changed: set[str]) -> list[list[str]]:
-    """The commands installing again MiningCat's base packages (requirements.txt, then owocr) when their requirements
-    changed (`changed`: the files the update changed). PyTorch isn't in the base: the components bring it."""
-    if not changed & {"requirements.txt", "Makefile"}:
+    """The commands installing again MiningCat's base packages (requirements/base.txt, then owocr) when their requirements changed (`changed`: the files the update changed).
+    PyTorch isn't in the base: the components bring it."""
+    if not changed & {"requirements/base.txt", "Makefile"}:
         return []
-    return [pip.install("-r", str(PROJECT_ROOT / "requirements.txt")), pip.install("--no-deps", OWOCR_REQUIREMENT)]
+    return [pip.install("-r", str(PROJECT_ROOT / "requirements/base.txt")), pip.install("--no-deps", OWOCR_REQUIREMENT)]
 
 
 def engine_commands(changed: set[str]) -> list[list[str]]:
@@ -219,12 +248,11 @@ def engine_commands(changed: set[str]) -> list[list[str]]:
     commands = components.reinstall_commands(changed, COMPONENTS_INSTALL in changed)
     # Taigi's engines are Qwen3-ASR's and more.
     if engine_install.installed(engine_install.TAIGI):
-        if engines or changed & {"requirements-qwen.txt", "requirements-taigi.txt"}:
+        if engines or changed & {"requirements/qwen.txt", "requirements/taigi.txt"}:
             commands += engine_install.commands(engine_install.TAIGI)
-    elif engine_install.installed(engine_install.QWEN):
-        if engines or "requirements-qwen.txt" in changed:
-            commands += engine_install.commands(engine_install.QWEN)
-    if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements-omnivoice.txt" in changed):
+    elif engine_install.installed(engine_install.QWEN) and (engines or "requirements/qwen.txt" in changed):
+        commands += engine_install.commands(engine_install.QWEN)
+    if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements/omnivoice.txt" in changed):
         commands += engine_install.commands(engine_install.OMNIVOICE)
     # The translation models' engines (Qwen3 shares Qwen3-ASR's packages: not twice)
     for engine, requirements in translation_install.ENGINES.items():
@@ -256,8 +284,7 @@ def install_since(old: str) -> int:
     except UpdateError as exc:
         print(f"{exc}: run make install." if not is_release() else f"{exc}.")
         return 1
-    returncode = pip.run(miningcat_commands(changed)) or pip.run(engine_commands(changed)) or \
-        components.update_tools()
+    returncode = pip.run(miningcat_commands(changed)) or pip.run(engine_commands(changed)) or components.update_tools()
     if returncode == 0 and is_release():
         _pending_path().unlink(missing_ok=True)
     return returncode
@@ -266,8 +293,9 @@ def install_since(old: str) -> int:
 def install_packages(old: str) -> int:
     """install_since(old) in a new process, with the code there is now. Returns its exit code."""
     try:
-        return subprocess.run(module_command("miningcat.infrastructure.system.updates", old), cwd=SRC_DIR,
-                              check=False).returncode
+        return subprocess.run(
+            module_command("miningcat.infrastructure.system.updates", old), cwd=SRC_DIR, check=False
+        ).returncode
     except OSError as exc:
         print(f"The install of the packages can't start: {exc}")
         return 1
@@ -305,6 +333,7 @@ def update(check_: UpdateCheck, install: bool = True) -> UpdateResult:
 
 # ---------------------------------------------------------------- the portable release
 
+
 def is_release() -> bool:
     """The portable release: a VERSION file, no git clone."""
     return (PROJECT_ROOT / VERSION_FILE).exists() and not (PROJECT_ROOT / ".git").exists()
@@ -315,7 +344,7 @@ def current_version() -> str:
 
 
 def parse_version(version: str) -> tuple[int, int, int]:
-    """"v1.2.3" or "1.2.3" -> (1, 2, 3). Raises ValueError for anything else."""
+    """ "v1.2.3" or "1.2.3" -> (1, 2, 3). Raises ValueError for anything else."""
     parts = version.strip().removeprefix("v").split(".")
     if len(parts) != 3 or not all(part.isdigit() for part in parts):
         raise ValueError(f"Not a MAJOR.MINOR.PATCH version: {version!r}")
@@ -372,8 +401,14 @@ def check_release() -> UpdateCheck:
         archive, checksums = assets.get(UPDATE_ASSET.format(version=target)), assets.get(CHECKSUMS_ASSET)
         if not archive or not checksums:
             raise UpdateError(f"MiningCat {target} has no update archive: download it from {GITHUB_URL}/releases.")
-        return UpdateCheck(current, target, release_changes(release.get("body") or ""), release=True,
-                           asset_url=archive, checksums_url=checksums)
+        return UpdateCheck(
+            current,
+            target,
+            release_changes(release.get("body") or ""),
+            release=True,
+            asset_url=archive,
+            checksums_url=checksums,
+        )
     except (UpdateError, OSError) as exc:
         return UpdateCheck(error=str(exc), release=True)
 
@@ -432,6 +467,7 @@ def read_manifest(path: Path) -> set[str]:
 
 def _launchers_dir() -> str:
     import platform
+
     return f"{LAUNCHERS}/" + {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux") + "/"
 
 
@@ -458,12 +494,18 @@ def apply_release(new_root: Path, before_writing=lambda changed: None) -> set[st
         old_files = set()
     launchers = _launchers_dir()
     sources = {name: name for name in new_files}
-    sources.update({name.removeprefix(launchers): name for name in new_files
-                    if name.startswith(launchers) and "/" not in name.removeprefix(launchers)})
+    sources.update(
+        {
+            name.removeprefix(launchers): name
+            for name in new_files
+            if name.startswith(launchers) and "/" not in name.removeprefix(launchers)
+        }
+    )
     changed = {dest for dest, source in sources.items() if not _same(PROJECT_ROOT / dest, new_root / source)}
     removed = {name for name in old_files - new_files - set(sources) if (PROJECT_ROOT / name).is_file()}
-    install_relevant = {name for name in changed - INSTALL_FILES} | {
-        name for name in changed & INSTALL_FILES if _install_lines_changed(PROJECT_ROOT / name, new_root / name)}
+    install_relevant = (changed - INSTALL_FILES) | {
+        name for name in changed & INSTALL_FILES if _install_lines_changed(PROJECT_ROOT / name, new_root / name)
+    }
 
     before_writing(install_relevant)
     backup = PROJECT_ROOT / UPDATE_DIR / "backup"
@@ -511,13 +553,13 @@ def _remove_empty_folders(removed: set[str]) -> None:
 
 def _database() -> Path:
     """The library's database in this folder (config/paths.py's, PROJECT_ROOT being the release's root)."""
-    return PROJECT_ROOT / paths.database.relative_to(paths.root)
+    return ProjectPaths(PROJECT_ROOT / DATA_FOLDER, legacy_root=PROJECT_ROOT).database
 
 
 def backup_database(version: str) -> Path | None:
-    """Copies the library's database to library/backups/miningcat-<version>.db with SQLite's backup (consistent even
-    while MiningCat writes it), and keeps the last DATABASE_BACKUPS. None without a database. Raises UpdateError when
-    it can't: nothing is updated then."""
+    """Copies the library's database to my-data/library/backups/miningcat-<version>.db with SQLite's backup (consistent even while MiningCat writes it), and keeps the last DATABASE_BACKUPS.
+    None without a database.
+    Raises UpdateError when it can't: nothing is updated then."""
     source = _database()
     if not source.is_file():
         return None
@@ -553,7 +595,7 @@ def read_pending() -> dict | None:
     """The last update of the release whose packages aren't installed yet: {"from", "to", "changed"}."""
     try:
         pending = json.loads(_pending_path().read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     return pending if isinstance(pending, dict) and pending.get("from") else None
 
@@ -585,8 +627,9 @@ def update_release(check_: UpdateCheck, install: bool = True) -> UpdateResult:
 
         def write_pending(changed: set[str]) -> None:
             """Before the first file is written: if MiningCat stops halfway, the next launch installs the packages."""
-            _pending_path().write_text(json.dumps({"from": check_.current, "to": check_.target,
-                                                   "changed": sorted(changed)}), encoding="utf-8")
+            _pending_path().write_text(
+                json.dumps({"from": check_.current, "to": check_.target, "changed": sorted(changed)}), encoding="utf-8"
+            )
 
         try:
             apply_release(new_root, write_pending)

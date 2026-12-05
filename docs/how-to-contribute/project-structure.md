@@ -41,7 +41,7 @@ the heavy libraries (Whisper, OCR) stay out of the server and the step's output 
 ```text
 src/miningcat/
 ├── config/
-│   ├── paths.py              # ProjectPaths: every folder (sources/, output/, library/, user/), all under one root
+│   ├── paths.py              # ProjectPaths: every folder (sources/, output/, library/, user/), all under my-data/
 │   └── runtime.py            # the Python interpreter, and `python -m` command lines of the package
 ├── domain/
 │   ├── languages/            # Language (the converter's variants, built with LanguageProfileBuilder), study languages
@@ -84,7 +84,7 @@ imports `application.anki` or `application.library.books`, never their inner mod
 
 ## Audiobook pipeline
 
-Each step reads the output of the previous one from `output/` (see [Files and folders](../how-to-use/files.md)):
+Each step reads the output of the previous one from `my-data/output/` (see [Files and folders](../how-to-use/files.md)):
 
 ```mermaid
 flowchart LR
@@ -124,8 +124,7 @@ server only answers to `localhost`, and mutating requests need an `X-MiningCat: 
 the browser can't drive it) and the error handlers of `errors.py` (each error of the app becomes a dialog).
 
 - `jobs.py` and `event_bus.py`: the running job (one at a time) and the events the page follows (`/api/events`).
-- `uploads.py`: files picked in the browser are uploaded to `sources/.staging/`, then the pipeline copies them where it
-  needs them.
+- `uploads.py`: files picked in the browser are uploaded to `my-data/sources/.staging/`, then the pipeline copies them where it needs them.
 - `blueprints/converter*.py`: the converter's options, jobs, files and results; `words.py`, `dictionaries.py`,
   `cards.py`, `sentence_tools.py`: the dictionary popup and the card creator; `books.py`, `book_audio.py`, `comics.py`:
   the reader; `videos.py`: the player; `game.py`: the video game capture.
@@ -144,11 +143,8 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
   sepia mode), the highlight colours of the text (`--mc-hl-*`: the default palette and two for colour blindness) and
   the colour of the heatmap of reviews (`--mc-heatmap`).
   Bootstrap is used without Sass: a colour changes here, not in the pages.
-- `static/theme.js`: the user's colour preferences (`application/user_preferences.py`, kept in
-  `user/user-config.json`, `/api/preferences`), written on `<html>` by `base.html` and applied before the page is
-  drawn: the colour mode (`data-bs-theme`: light, dark or the system's; the reader sets its own while a book is read
-  with `MiningCatTheme.set()`) and the highlight palette (`data-mc-highlights`). Controls only need an attribute:
-  `data-mc-theme-toggle`, `data-mc-theme-choice`, `data-mc-highlights-choice`.
+- `static/theme.js`: the user's colour preferences (`application/user_preferences.py`, kept in `my-data/user/user-config.json`, `/api/preferences`), written on `<html>` by `base.html` and applied before the page is drawn: the colour mode (`data-bs-theme`: light, dark or the system's; the reader sets its own while a book is read with `MiningCatTheme.set()`) and the highlight palette (`data-mc-highlights`).
+  Controls only need an attribute: `data-mc-theme-toggle`, `data-mc-theme-choice`, `data-mc-highlights-choice`.
 - `discord_status.py`: the user's Discord status (Rich Presence), from the page last opened, the language studied
   and the Anki streak (`application/anki/reviews.py`, given by the home page's `/api/anki/reviews`);
   `infrastructure/system/discord_presence.py` sends it to the Discord app from a thread. It needs the Application ID
@@ -163,7 +159,7 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
 
 ## Mining (dictionaries, words, Anki)
 
-- `infrastructure/persistence/`: the SQLite database `library/miningcat.db` (dictionaries, words, cards, settings).
+- `infrastructure/persistence/`: the SQLite database `my-data/library/miningcat.db` (dictionaries, words, cards, settings).
   The SQL lives in the repositories and in `DictionaryQueries`, never in the use cases.
 - `application/mining/dictionaries/`: imports Yomitan-format dictionaries and frequency lists (a `DictionaryImporter`
   per kind of file), in the background.
@@ -182,8 +178,7 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
 
 `python -m miningcat game serve` (run by the web GUI in a subprocess, so that **Stop** can end it):
 
-1. reopens the window saved in `sources/game_ocr.json` with the capture backend of the current OS
-   (`infrastructure/capture/`);
+1. reopens the window saved in `my-data/sources/game_ocr.json` with the capture backend of the current OS (`infrastructure/capture/`);
 2. on each press of the capture key (`infrastructure/hotkeys/`), or about twice per second in continuous mode,
    grabs a frame and crops the screenshot area and the text area (`application/game_ocr/session.py`);
 3. reads the text area with `OcrEngine` (in continuous mode, only once it changed and settled);

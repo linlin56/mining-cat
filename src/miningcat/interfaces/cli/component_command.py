@@ -1,5 +1,6 @@
 """The optional components (infrastructure/system/components.py): `python -m miningcat install-component speech`,
 `uninstall-component`, and the list of them."""
+
 from miningcat.application.converter.errors import ConverterError
 from miningcat.infrastructure.system import components, pip
 from miningcat.interfaces.cli.command import Command
@@ -10,8 +11,12 @@ class ComponentInstallCommand(Command):
 
     def configure(self, parser):
         parser.add_argument("component", choices=list(components.COMPONENTS))
-        parser.add_argument("--pytorch", choices=[pip.CPU, pip.CUDA], default=None,
-                            help="PyTorch's build, when the component needs it (default: CUDA with an NVIDIA GPU)")
+        parser.add_argument(
+            "--pytorch",
+            choices=[pip.CPU, pip.CUDA],
+            default=None,
+            help="PyTorch's build, when the component needs it (default: CUDA with an NVIDIA GPU)",
+        )
 
     def run(self, args):
         component = components.COMPONENTS[args.component]
@@ -46,7 +51,9 @@ class ComponentListCommand(Command):
             mark = "x" if item["installed"] else " "
             print(f"[{mark}] {item['id']:<10} {item['label']}")
         pytorch = components.pytorch_status()
-        print(f"PyTorch: {pytorch['installed'] or 'not installed'} (this computer takes: {', '.join(pytorch['builds'])})")
+        print(
+            f"PyTorch: {pytorch['installed'] or 'not installed'} (this computer takes: {', '.join(pytorch['builds'])})"
+        )
 
 
 COMPONENT_COMMANDS: list[Command] = [ComponentInstallCommand(), ComponentUninstallCommand(), ComponentListCommand()]

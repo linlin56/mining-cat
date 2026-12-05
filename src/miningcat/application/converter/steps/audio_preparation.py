@@ -1,4 +1,5 @@
 """Step 1 of an audiobook: its audio files become chapters in output/chapters_audio."""
+
 import json
 import shutil
 from pathlib import Path
@@ -79,7 +80,9 @@ def _copy_files(mode: AudioSourceMode, audio_files: list[Path], dry_run: bool) -
         print("Dry-run: no files copied.")
         return
     copied = copy_audio_chapters(audio_files, paths.chapters_audio)
-    print(f"\n{len(copied)} {'chapters' if mode is AudioSourceMode.MULTI_AUDIO else 'chapter'} ready in {paths.chapters_audio}/")
+    print(
+        f"\n{len(copied)} {'chapters' if mode is AudioSourceMode.MULTI_AUDIO else 'chapter'} ready in {paths.chapters_audio}/"
+    )
 
 
 def _split_m4b(m4b_path: Path, dry_run: bool) -> None:

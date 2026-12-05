@@ -17,7 +17,7 @@ Character dictionaries work too: KANJIDIC (Japanese) or CC-CEDICT Hanzi (Chinese
 - Results are shown in the order of the list: use ↑ ↓ to change it. Untick a dictionary to hide it without deleting it.
 - When you've imported a frequency list, more frequent words come first in the results.
 
-Dictionaries are stored in `library/miningcat.db`, with your words and cards.
+Dictionaries are stored in `my-data/library/miningcat.db`, with your words and cards.
 
 ## 2. Look up words in the reader
 
@@ -131,7 +131,7 @@ Sentences, and [second subtitles](video.md#second-subtitles-translation), are tr
 
     With Qwen3, the cards' sentences are still translated by NLLB-200, fast (the 1.3B model when it's downloaded, else the 600M one): tick *Also translate the cards' sentences with Qwen3* to use it there too (the first card then waits for it to load, about 15 seconds, and each sentence takes a second or two).
 
-The models aren't part of the regular install: when you save the settings, MiningCat offers to download the one chosen (with the packages of its engine if they're missing), or use *Models* in the same tab, where you can also remove them. They're kept in `library/translation_models/`. From the terminal:
+The models aren't part of the regular install: when you save the settings, MiningCat offers to download the one chosen (with the packages of its engine if they're missing), or use *Models* in the same tab, where you can also remove them. They're kept in `my-data/library/translation_models/`. From the terminal:
 
 ```bash
 make install-translation                         # NLLB-200 600M

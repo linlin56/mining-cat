@@ -4,10 +4,11 @@ import pytest
 
 pytest.importorskip("flask")
 
+import fake_ankiconnect
+
 from miningcat.application import study_language
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.interfaces.web import app as web_app
-import fake_ankiconnect
 from miningcat.interfaces.web.discord_status import DiscordStatus, game_activity, page_activity, studying
 from miningcat.interfaces.web.jobs import AppState
 
@@ -55,11 +56,13 @@ def test_the_page_opened_is_shown(client, presence):
 # The endpoints of PAGES must be real: a renamed view function would silently drop its status.
 def test_every_page_is_an_endpoint(client):
     from miningcat.interfaces.web.discord_status import PAGES
+
     assert set(PAGES) <= set(client.application.view_functions)
 
 
-@pytest.mark.parametrize("url, doing", [("/game/", "Playing a game"), ("/clipboard/", "Reading a text"),
-                                        ("/settings/", "In the settings")])
+@pytest.mark.parametrize(
+    "url, doing", [("/game/", "Playing a game"), ("/clipboard/", "Reading a text"), ("/settings/", "In the settings")]
+)
 def test_pages_are_shown(client, presence, url, doing):
     client.get(url)
     assert presence.shown[-1].details == doing
@@ -114,11 +117,15 @@ def test_studying_line():
 def test_the_anki_streak_is_shown(client, presence, monkeypatch):
     from miningcat.application import anki
     from miningcat.application.anki import reviews
+
     monkeypatch.setattr(reviews, "review_days", reviews.ReviewDays())
     server, fake, url = fake_ankiconnect.serve()
     try:
         anki.save_config({"url": url, "notes": {"ja": {"deck": "Mining::Japanese"}}})
-        fake.revlog = [(int(time.time() * 1000), "Mining::Japanese", 1), (int((time.time() - 86400) * 1000), "Mining::Japanese", 1)]
+        fake.revlog = [
+            (int(time.time() * 1000), "Mining::Japanese", 1),
+            (int((time.time() - 86400) * 1000), "Mining::Japanese", 1),
+        ]
         client.get("/")
         assert client.get("/api/anki/reviews?language=ja").get_json()["streak"] >= 1
         assert "-day streak" in presence.shown[-1].state

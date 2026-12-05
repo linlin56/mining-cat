@@ -72,7 +72,7 @@ Then import your dictionaries and connect Anki in *Settings*, add a book or a vi
 
 ## Contributing
 
-Bug reports, language proofreading, new languages, new video platforms, capture backends for other systems and doc fixes are all very welcome. See [CONTRIBUTE.md](CONTRIBUTE.md) and the [contributor guide](https://linlin56.github.io/mining-cat/how-to-contribute/).
+Bug reports, language proofreading, new languages, new video platforms, capture backends for other systems and doc fixes are all very welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) and the [contributor guide](https://linlin56.github.io/mining-cat/how-to-contribute/).
 
 ## License
 

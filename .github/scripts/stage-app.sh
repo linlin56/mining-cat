@@ -15,7 +15,7 @@ mkdir -p "$OUT"
 # What MiningCat needs at runtime, from the commit being released (not the docs, the tests, the tooling): those of
 # these paths the commit has, and requirements/.
 PATHS=()
-for path in src/miningcat requirements LICENSE README.md CHANGELOG.md; do
+for path in src/miningcat requirements koreader LICENSE README.md CHANGELOG.md; do
   if git cat-file -e "HEAD:$path" 2> /dev/null; then PATHS+=("$path"); fi
 done
 git archive --format=tar HEAD "${PATHS[@]}" | tar -x -C "$OUT"

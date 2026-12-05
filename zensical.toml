@@ -34,7 +34,7 @@ nav = [
 ]
 
 [project.theme]
-custom_dir = "overrides"
+custom_dir = "docs-overrides"
 features = [
   "navigation.tabs",
   "navigation.sections",

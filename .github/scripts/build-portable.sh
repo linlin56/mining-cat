@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Builds a portable MiningCat folder and archives it: MiningCat's files (stage-app.sh), an embedded Python with the
-# base installed (requirements/base.txt: no PyTorch, no Whisper, no EasyOCR; Settings › Components installs them), FFmpeg
-# (Windows, Linux), and this system's launcher at the root.
+# Builds a portable MiningCat folder and archives it: MiningCat's files (stage-app.sh), an embedded Python with the base installed (requirements/base.txt: no PyTorch, no Whisper, no EasyOCR; Settings › Components installs them), FFmpeg (Windows, Linux), and this system's launcher at the root.
 # Usage: build-portable.sh <windows|macos|linux> <version>
 set -euo pipefail
 

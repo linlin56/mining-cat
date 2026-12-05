@@ -73,9 +73,8 @@ your own account's credits. In **Settings › Voice › ElevenLabs**:
 
 1. Paste an API key (ElevenLabs › Developers › API keys) with the permissions **Text to Speech**, **Models: read** and
    **User: read** (**Voices: read** as well, to show the voice's name). A free account can't use the voices of the voice
-   library through the API: a paid plan is needed for them. The key is kept encrypted in the database, with the key
-   file `my-data/user/secret.key`: moving MiningCat to another computer, take it along with `my-data/library/`, or paste the API key
-   again.
+   library through the API: a paid plan is needed for them.
+   The key is kept encrypted in the database, with the key file `my-data/user/secret.key`: moving MiningCat to another computer, take it along with `my-data/library/`, or paste the API key again.
 2. Pick the model (the list comes from your account). *Latest* (the default) is ElevenLabs' latest model that reads
    the language, the newer one as soon as ElevenLabs releases it.
 3. Paste the ID of the voice reading the language you study: find a voice in the
@@ -168,8 +167,9 @@ MiningCat starts a small local server and opens the GUI in your browser at <http
 
 **Portable version.** MiningCat looks for a newer release on GitHub, and the home page offers it with what's new.
 **Update** downloads the code alone (about 1 MB), writes only the files that changed, and installs only the packages
-whose requirements changed: your components stay. A copy of the database is kept first in `my-data/library/backups/` (the last
-three updates'). If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
+whose requirements changed: your components stay.
+A copy of the database is kept first in `my-data/library/backups/` (the last three updates').
+If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
 
 **Installed with git.** When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the converter's job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
 

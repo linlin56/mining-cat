@@ -12,8 +12,7 @@ ROOT="$(pwd)"
 
 rm -rf "$OUT"
 mkdir -p "$OUT"
-# What MiningCat needs at runtime, from the commit being released (not the docs, the tests, the tooling): those of
-# these paths the commit has, and requirements/.
+# What MiningCat needs at runtime, from the commit being released (not the docs, the tests, the tooling): those of these paths the commit has.
 PATHS=()
 for path in src/miningcat requirements koreader LICENSE README.md CHANGELOG.md; do
   if git cat-file -e "HEAD:$path" 2> /dev/null; then PATHS+=("$path"); fi

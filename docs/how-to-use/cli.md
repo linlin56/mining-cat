@@ -108,6 +108,11 @@ Runs `audio`, `epub`, `align` and `export --all` in sequence with default option
 | ------------- | ----------------------------------- |
 | `--range A-B` | Ebook chapter range (e.g. `4-9`)    |
 
+### `clean`
+
+Deletes everything the converter made, in `my-data/output/`, before converting another book.
+Move the videos you want to keep out of `my-data/output/final/` first.
+
 ## `video`
 
 Downloads an online video, or uses a local file, and generates its subtitles. See [Videos](video.md) for the details.
@@ -246,7 +251,7 @@ The Makefile wraps the most common commands. Variables can be overridden on the 
 | `make update`                    | `update`                                         |
 | `make game-setup`                | `game setup`                                     |
 | `make game [HOTKEY=F9]`          | `game serve --language ... --hotkey F9`          |
-| `make clean`                     | Delete generated files in `my-data/output/` and `temp/`  |
+| `make clean`                     | `clean`                                          |
 
 Available variables and their defaults: `MODEL=tiny`, `LANGUAGE=mandarin_tw`, `PRESET=ultrafast`, `CHAPTER=1`, `APP_ID=web`, `HOTKEY=F9`.
 

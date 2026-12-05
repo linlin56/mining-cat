@@ -88,7 +88,7 @@ help:
 	@echo "  make video FILE=...             Use a local video file and generate subtitles"
 	@echo "  make game-setup                 Select the game window, screenshot area and text area"
 	@echo "  make game [HOTKEY=F9]           Start the video game / screen share OCR page (capture with the key)"
-	@echo "  make clean                      Clean temp and output files"
+	@echo "  make clean                      Delete everything the converter made"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make epub RANGE=4-9"
@@ -131,8 +131,8 @@ install-airplay:
 update:
 	$(MAIN) update
 
-# The model translating sentences and subtitles (optional, large): the packages of its engine (requirements/nllb.txt or
-# requirements/qwen.txt), then the model. Same as the settings' install (infrastructure/translation/install.py).
+# The model translating sentences and subtitles (optional, large): the packages of its engine (requirements/nllb.txt or requirements/qwen.txt), then the model.
+# Same as the settings' install (infrastructure/translation/install.py).
 install-translation:
 	$(MAIN) install-translation --model $(TRANSLATION)
 
@@ -220,6 +220,6 @@ game:
 	$(MAIN) game serve --language $(LANGUAGE) --hotkey $(HOTKEY)
 
 clean:
-	rm -rf temp/*.mp3 temp/*.txt temp/*.srt my-data/output/*
+	$(MAIN) clean
 	find . -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete

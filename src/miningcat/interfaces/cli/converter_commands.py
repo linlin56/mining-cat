@@ -2,7 +2,7 @@
 
 import argparse
 
-from miningcat.application.converter import video_subtitles
+from miningcat.application.converter import source_files, video_subtitles
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.steps import (
     audio_preparation,
@@ -149,6 +149,14 @@ class ConvertCommand(Command):
         script_conversion.convert_srt_dir(args.source, args.target)
 
 
+class CleanCommand(Command):
+    name, help = "clean", "Delete everything the converter made (my-data/output/)"
+
+    def run(self, args):
+        source_files.clear_output()
+        print("Cleared the converter's output.")
+
+
 class RunCommand(Command):
     name, help = "run", "Run all steps in sequence"
 
@@ -261,6 +269,7 @@ CONVERTER_COMMANDS: list[Command] = [
     ExportCommand(),
     ConvertCommand(),
     RunCommand(),
+    CleanCommand(),
     VideoCommand(),
     InstallCommand(engine_install.QWEN, "Install Qwen3-ASR (optional instead of Whisper)"),
     InstallCommand(engine_install.TAIGI, "Install Taigi's local speech engines (Qwen3-ASR and Meta's MMS)"),

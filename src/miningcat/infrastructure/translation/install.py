@@ -1,7 +1,6 @@
 """The translation models, and their install (optional, large): the packages of their engine first, then the model.
-NLLB-200 needs CTranslate2 (which faster-whisper brings already) and SentencePiece (requirements/nllb.txt); Qwen3
-needs transformers, like Qwen3-ASR (requirements/qwen.txt). With `make install-translation`
-(python -m miningcat install-translation), or from the settings."""
+NLLB-200 needs CTranslate2 (which faster-whisper brings already) and SentencePiece (requirements/nllb.txt); Qwen3 needs transformers, like Qwen3-ASR (requirements/qwen.txt).
+With `make install-translation` (python -m miningcat install-translation), or from the settings."""
 
 from collections.abc import Callable
 

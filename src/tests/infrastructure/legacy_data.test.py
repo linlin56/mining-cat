@@ -1,4 +1,5 @@
 import os
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -93,28 +94,61 @@ def test_the_launcher_doesnt_move_while_another_miningcat_runs(project, tmp_path
 
 def test_other_miningcat_processes(monkeypatch):
     """Only the processes of the package count, this one and its parent aside."""
-    lines = [
-        (os.getpid(), "python -m miningcat.interfaces.web --port 5050"),
-        (os.getppid(), "python -m miningcat.interfaces.web --port 5050"),
-        (1, "/sbin/launchd"),
-        (2, "code /Users/someone/mining-cat"),
+    listing = [
+        (os.getpid(), os.getppid(), "python -m miningcat.interfaces.web --port 5050"),
+        (os.getppid(), 1, "python -m miningcat.interfaces.web --port 5050"),
+        (1, 0, "/sbin/launchd"),
+        (2, 1, "code /Users/someone/mining-cat"),
     ]
-    monkeypatch.setattr(processes, "_command_lines", lambda: lines)
+    monkeypatch.setattr(processes, "_processes", lambda: listing)
     assert not processes.others_running()
-    lines.append((3, "python -m miningcat.interfaces.web.serve --port 5050"))
+    listing.append((3, 1, "python -m miningcat.interfaces.web.serve --port 5050"))
     assert processes.others_running()
+
+
+def test_the_launchers_up_the_chain_dont_count(monkeypatch):
+    """Windows: each update at launch starts the new launcher as a child of the old one, which waits; the grandparent isn't another MiningCat."""
+    parent, grandparent = os.getppid(), 999_999
+    listing = [
+        (os.getpid(), parent, "python -m miningcat.interfaces.web --port 5050"),
+        (parent, grandparent, "python -m miningcat.interfaces.web --port 5050"),
+        (grandparent, 1, "python -m miningcat.interfaces.web --port 5050"),
+    ]
+    monkeypatch.setattr(processes, "_processes", lambda: listing)
+    assert processes.others_running() is False
 
 
 def test_other_processes_unknown(monkeypatch):
-    """The system doesn't tell: as if one ran, nothing is moved."""
+    """The system doesn't tell (no ps in a container): unknown, not "another one runs"."""
 
     def fails():
-        raise OSError("no ps")
+        raise FileNotFoundError("ps")
 
-    monkeypatch.setattr(processes, "_command_lines", fails)
-    assert processes.others_running()
+    monkeypatch.setattr(processes, "_processes", fails)
+    assert processes.others_running() is None
 
 
-def test_the_command_lines_of_this_system():
-    """The real listing finds this process (pytest), so it parses."""
-    assert any(pid == os.getpid() for pid, _ in processes._command_lines())
+def test_the_launcher_moves_when_the_processes_are_unknown(project, tmp_path, monkeypatch, capsys):
+    """The port was free (main checked it first): the data moves, without telling that another MiningCat runs."""
+    monkeypatch.setattr(web_main, "paths", project)
+    monkeypatch.setattr(processes, "others_running", lambda: None)
+    web_main.move_legacy_data()
+    assert (tmp_path / "my-data" / "library").is_dir()
+    assert "Another MiningCat" not in capsys.readouterr().out
+
+
+def test_a_command_line_in_another_encoding(monkeypatch):
+    """Windows' OEM code page (cp850's é): the listing reads anyway, the launcher doesn't stop."""
+
+    def run(args, **kwargs):
+        return subprocess.CompletedProcess(
+            args, 0, stdout=b"12 1 python -m miningcat.interfaces.web\n13 1 C:\\Caf\x82\\app.exe\n"
+        )
+
+    monkeypatch.setattr(processes.subprocess, "run", run)
+    assert [pid for pid, _, _ in processes._processes()] == [12, 13]
+
+
+def test_the_processes_of_this_system():
+    """The real listing finds this process (pytest) and its parent, so it parses."""
+    assert (os.getpid(), os.getppid()) in {(pid, ppid) for pid, ppid, _ in processes._processes()}

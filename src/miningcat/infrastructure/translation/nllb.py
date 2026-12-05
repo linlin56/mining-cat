@@ -1,6 +1,7 @@
-"""Meta's NLLB-200 (No Language Left Behind): one model for every pair of languages, and it knows Cantonese. It translates
-a line at a time, fast. It runs with CTranslate2 (also used by faster-whisper), in its distilled versions quantized to
-int8. Its packages are installed with requirements/nllb.txt, its models downloaded by model_files.py (see install.py).
+"""Meta's NLLB-200 (No Language Left Behind): one model for every pair of languages, and it knows Cantonese.
+It translates a line at a time, fast.
+It runs with CTranslate2 (also used by faster-whisper), in its distilled versions quantized to int8.
+Its packages are installed with requirements/nllb.txt, its models downloaded by model_files.py (see install.py).
 The weights are under CC-BY-NC 4.0: non-commercial use only."""
 
 import importlib

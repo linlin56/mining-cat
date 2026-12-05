@@ -121,7 +121,8 @@ def relaunch(args: list[str]) -> None:
 
 def move_legacy_data() -> None:
     """Moves the data of the versions before my-data/ there (see ProjectPaths), unless another process of MiningCat runs: one on the old code would go on writing at the old place.
-    Until then, MiningCat uses the folders where they are."""
+    Until then, MiningCat uses the folders where they are.
+    When the system can't list its processes, the check of the port (done first by main) is all there is: no other MiningCat's server runs."""
     if not paths.legacy_folders():
         return
     if processes.others_running():

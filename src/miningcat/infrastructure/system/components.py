@@ -1,7 +1,5 @@
-"""The optional parts of MiningCat: what the release's archive doesn't ship (requirements/base.txt is its base), installed
-from Settings › Components, offered by the page that needs one, or with `python -m miningcat install-component <id>`
-(`make install-<id>`). PyTorch comes with the first component needing it, in the build that fits the computer
-(pip.pytorch_builds: CUDA with an NVIDIA GPU, else CPU; PyPI's on macOS), and serves the others.
+"""The optional parts of MiningCat: what the release's archive doesn't ship (requirements/base.txt is its base), installed from Settings › Components, offered by the page that needs one, or with `python -m miningcat install-component <id>` (`make install-<id>`).
+PyTorch comes with the first component needing it, in the build that fits the computer (pip.pytorch_builds: CUDA with an NVIDIA GPU, else CPU; PyPI's on macOS), and serves the others.
 
 The speech engines of Qwen3-ASR, Taigi and OmniVoice keep their own install (engine_install.py): they're components
 here too, their commands coming from there."""

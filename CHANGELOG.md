@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.5.0 (2026-12-05)
+
+### Added
 - **Android phones and tablets (video game).** Pick **Android (via USB or Wi-Fi)** in the **Capture** list to mine a game on an Android device: MiningCat shows its screen at the game's frame rate and records its sound, over USB or the Wi-Fi.
 Its sound plays on the device or on the computer, as you choose.
 It needs the device's Developer options, turned on once (Android has no open equivalent of AirPlay), and the new **Android mirroring** component (Google's adb and scrcpy's server); nothing is installed on the device.

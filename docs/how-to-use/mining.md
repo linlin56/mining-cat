@@ -139,6 +139,24 @@ make install-translation TRANSLATION=nllb-1.3b   # NLLB-200 1.3B
 make install-translation TRANSLATION=qwen3-4b    # Qwen3 4B
 ```
 
+### Sentence audio format
+
+The sentence's audio cut from a video, an audiobook or a game is written in the format chosen in **Settings › Anki › Sentence audio**:
+
+| Format         | Quality (kb/s)              | Default  |
+|----------------|-----------------------------|----------|
+| MP3 (`.mp3`)   | 64, 96, 128, 192, 256, 320  | 96       |
+| AAC (`.m4a`)   | 64, 96, 128, 192, 256       | 128      |
+| Opus (`.opus`) | 32, 48, 64, 96, 128         | 64       |
+
+MP3 plays everywhere; AAC and Opus sound better at the same size.
+Before choosing Opus, check that it plays in every Anki app you use, AnkiMobile especially.
+The choice is saved right away and applies to the next cards; the cards already in Anki keep their audio.
+
+**Bring the voices forward** is on by default: the audio is made mono, the centre channel of films (the one with the dialogue) comes first, the rumble is removed, and the volume is brought to the loudness of speech.
+Turn it off to keep the sound as it is in the source (only brought down to stereo when it has more channels).
+The waveform of the card creator always shows the voices brought forward, whatever this setting.
+
 ## 4. Connect Anki
 
 Settings › **Anki**

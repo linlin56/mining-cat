@@ -12,6 +12,7 @@ from miningcat.domain.ocr.colours import line_colours
 from miningcat.domain.ocr.frame_similarity import frames_are_similar
 from miningcat.domain.ocr.plausibility import is_plausible_text
 from miningcat.domain.ocr.regions import FULL_REGION, Region, region_to_pixels
+from miningcat.domain.text.name_replacements import replace_names
 from miningcat.domain.text.script_conversion import convert_chinese, convert_text
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError
@@ -19,6 +20,9 @@ from miningcat.infrastructure.capture.video import PollingVideoStream, VideoFram
 
 # The languages written in traditional or simplified characters (Taigi's Hanji aren't converted).
 CHINESE = ("zh", "yue")
+
+# Why a source of screenshots (capture.FOLDER) gave nothing: the only reason not worth telling the page.
+NO_NEW_SHOT = "no new screenshot"
 
 
 # Opens the backend saved in `settings` (the window backend of the current OS, or the webcams) on the window / camera saved
@@ -138,6 +142,11 @@ class GameOcrSession:
     def screenshot_region(self) -> Region | None:
         return self._settings.screenshot_region
 
+    # A source of screenshots (a folder): each is captured once, as it arrives (see capture()).
+    @property
+    def takes_shots(self) -> bool:
+        return self._backend.takes_shots
+
     # The live video: while it's open, the captures use its latest image.
     def open_video(self, fps: int) -> VideoStream:
         with self._backend_lock:
@@ -219,9 +228,26 @@ class GameOcrSession:
                     boxes.append(box)
         return boxes
 
-    # Copies of read_blocks()'s blocks in "traditional" or "simplified" characters, or as read (None). The lines the
-    # conversion changed are marked "converted". Taigi's text is in the writing system of the capture, if it has one.
+    # Copies of read_blocks()'s blocks in "traditional" or "simplified" characters, or as read (None).
+    # The lines the conversion changed are marked "converted".
+    # Taigi's text is in the writing system of the capture, if it has one.
+    # The names are replaced before the conversion and after it, as in the captures (see _format()).
     def convert_blocks(self, blocks: list[dict], target: str | None) -> list[dict]:
+        return self._replace_names_in_blocks(self._convert_blocks(self._replace_names_in_blocks(blocks), target))
+
+    # The game's names replaced (GameOcrSettings.replacements) line by line: a name cut by the end of a line stays.
+    def _replace_names_in_blocks(self, blocks: list[dict]) -> list[dict]:
+        replacements = self._settings.replacements
+        if not replacements:
+            return blocks
+        separator = "" if is_no_space(self._language.profile.key) else " "
+        replaced = []
+        for block in blocks:
+            lines = [{**line, "text": replace_names(line["text"], replacements)} for line in block["lines"]]
+            replaced.append({**block, "lines": lines, "text": separator.join(line["text"] for line in lines)})
+        return replaced
+
+    def _convert_blocks(self, blocks: list[dict], target: str | None) -> list[dict]:
         if self.is_chinese:
             if target is None:
                 return blocks
@@ -262,14 +288,20 @@ class GameOcrSession:
             return ""
         return "\n".join(line.strip() for line in text.splitlines() if line.strip())
 
+    # The names are replaced before the conversion and after it: written in the game's characters or in the converted ones.
     def _format(self, reading: str) -> str:
         text = join_lines(reading, self._language) if self._join else reading
         if text and self._convert_source is not None:
+            text = replace_names(text, self._settings.replacements)
             text = convert_text(text, self._convert_source, self._convert_target)
-        return text.strip()
+        return replace_names(text, self._settings.replacements).strip()
 
-    # `force` (manual trigger) skips the change detection. Returns (result, "") or (None, reason it was skipped).
+    # `force` (manual trigger) skips the change detection.
+    # Returns (result, "") or (None, reason it was skipped).
+    # A source of screenshots gives its next one, unless forced: the one read last is then read again.
     def capture(self, force: bool = False) -> tuple[CaptureResult | None, str]:
+        if self.takes_shots and not force:
+            return self._capture_shot()
         start = time.perf_counter()
         asked_at = time.monotonic()
         screenshot, text_crop = self.grab()
@@ -286,6 +318,23 @@ class GameOcrSession:
         if force:
             return CaptureResult(text=text, screenshot=screenshot, ms=ms, at=asked_at), ""
         return CaptureResult(text=text, screenshot=screenshot, ms=ms, at=self._detector.changed_at, appeared=True), ""
+
+    # The next screenshot of a source of screenshots: read as it is, like a capture asked for with the key.
+    def _capture_shot(self) -> tuple[CaptureResult | None, str]:
+        start = time.perf_counter()
+        with self._backend_lock:
+            shot = self._backend.next_shot()
+        if shot is None:
+            return None, NO_NEW_SHOT
+        screenshot, text_crop = crop_areas(shot, self._settings.screenshot_region, self._settings.text_region)
+        reading = self._read_lines(text_crop)
+        if not reading:
+            return None, "no text detected"
+        if self._is_repeat(reading, near_duplicates=False):
+            return None, "same text as the previous capture"
+        self._last_reading = reading
+        ms = round((time.perf_counter() - start) * 1000)
+        return CaptureResult(text=self._format(reading), screenshot=screenshot, ms=ms, at=time.monotonic()), ""
 
     # Called when the page's history is cleared, so the current line can be captured again.
     def forget_last_text(self) -> None:

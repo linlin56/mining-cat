@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, patch
 from aiohttp.test_utils import TestClient, TestServer
 from PIL import Image
 
-from miningcat.application.game_ocr.session import CaptureResult
+from miningcat.application.game_ocr.session import NO_NEW_SHOT, CaptureResult
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.capture import CaptureError
 from miningcat.interfaces.game_page import server
@@ -14,6 +14,10 @@ from miningcat.interfaces.game_page import server
 
 # Stands in for GameOcrSession: returns queued capture outcomes.
 class FakeSession:
+    takes_shots = False
+    # what it gives once its outcomes are all given
+    idle = (None, "text area unchanged")
+
     def __init__(self, *outcomes):
         self.outcomes = list(outcomes)
         self.forced = []
@@ -21,7 +25,7 @@ class FakeSession:
 
     def capture(self, force=False):
         self.forced.append(force)
-        outcome = self.outcomes.pop(0) if self.outcomes else (None, "text area unchanged")
+        outcome = self.outcomes.pop(0) if self.outcomes else self.idle
         if isinstance(outcome, Exception):
             raise outcome
         return outcome
@@ -415,3 +419,50 @@ def test_a_live_line_told_again_replaces_its_beginning():
         assert [p["text"] for p in hub.history] == ["我想去", "好"]
 
     asyncio.run(main())
+
+
+def test_a_screenshot_of_a_folder_that_gives_nothing_is_told():
+    session = FakeSession((None, NO_NEW_SHOT), (None, "no text detected"), _result("你好"))
+    session.takes_shots = True
+
+    async def check(client, app):
+        ws = await client.ws_connect("/ws")
+        # waiting for a screenshot is silent; one without text is told, like a capture asked for
+        assert await asyncio.wait_for(ws.receive_json(), 5) == {"type": "skipped", "reason": "no text detected"}
+        assert (await asyncio.wait_for(ws.receive_json(), 5))["text"] == "你好"
+        await ws.close()
+
+    _run(session, check, auto=True)
+
+
+def test_a_page_opened_later_gets_every_screenshot_of_a_folder():
+    session = FakeSession(*[_result(f"第{i}句") for i in range(server._HISTORY_REPLAY + 5)])
+    session.takes_shots = True
+
+    async def check(client, app):
+        while len(app[server.HUB_KEY].history) < server._HISTORY_REPLAY + 5:
+            await asyncio.sleep(0.01)
+        ws = await client.ws_connect("/ws")
+        texts = [(await asyncio.wait_for(ws.receive_json(), 5))["text"] for _ in range(server._HISTORY_REPLAY + 5)]
+        assert texts[0] == "第0句"
+        await ws.close()
+
+    _run(session, check, auto=True)
+
+
+def test_a_folder_that_fails_is_told_to_the_page_once():
+    error = CaptureError("Can't read the folder ~/shots")
+    session = FakeSession(error, error, _result("你好"))
+    session.takes_shots = True
+    session.idle = (None, NO_NEW_SHOT)
+    waiting = session.outcomes
+    session.outcomes = []  # nothing until the page is connected: a notice isn't replayed
+
+    async def check(client, app):
+        ws = await client.ws_connect("/ws")
+        session.outcomes.extend(waiting)
+        assert await asyncio.wait_for(ws.receive_json(), 10) == {"type": "failed", "reason": str(error)}
+        assert (await asyncio.wait_for(ws.receive_json(), 10))["text"] == "你好"  # not told again
+        await ws.close()
+
+    _run(session, check, auto=True)

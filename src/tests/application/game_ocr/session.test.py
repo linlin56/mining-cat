@@ -355,3 +355,96 @@ def test_other_languages_are_not_converted():
 def test_text_boxes_are_in_the_text_crop():
     session = _session(engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)]))
     assert session.text_boxes(_blocks(session), Image.new("RGB", (200, 100))) == [(0, 0, 100, 40)]
+
+
+class FakeFolder(FakeBackend):
+    takes_shots = True
+
+    def __init__(self, shots):
+        super().__init__(shots[0] if shots else Image.new("RGB", (1, 1)))
+        self.shots = list(shots)
+
+    def next_shot(self):
+        if not self.shots:
+            return None
+        self.frame = self.shots.pop(0)
+        return self.frame
+
+
+def _folder_session(shots, engine, **kwargs):
+    return GameOcrSession(FakeFolder(shots), _settings(), Language.MANDARIN_TW, engine=engine, **kwargs)
+
+
+def test_each_screenshot_of_a_folder_is_read_once_as_it_arrives():
+    engine = FakeEngine("你好")
+    session = _folder_session([Image.new("RGB", (200, 100))] * 2, engine)
+    assert session.takes_shots
+    result, reason = session.capture()
+    assert (result.text, reason) == ("你好", "")
+    engine.text = "再見"
+    assert session.capture()[0].text == "再見"  # no change detection: each is read
+    assert session.capture() == (None, game_session.NO_NEW_SHOT)
+
+
+def test_a_screenshot_with_the_same_text_as_the_last_is_skipped():
+    session = _folder_session([Image.new("RGB", (200, 100))] * 2, FakeEngine("你好"))
+    session.capture()
+    assert session.capture() == (None, "same text as the previous capture")
+
+
+def test_the_capture_key_reads_the_last_screenshot_again():
+    session = _folder_session([Image.new("RGB", (200, 100))], FakeEngine("你好"))
+    session.capture()
+    session.forget_last_text()
+    assert session.capture(force=True)[0].text == "你好"
+
+
+def test_the_names_of_the_game_are_replaced_in_the_captures():
+    settings = _settings(replacements={"小美": "她", "Alex": "妳"})
+    session = GameOcrSession(
+        FakeBackend(Image.new("RGB", (200, 100))),
+        settings,
+        Language.MANDARIN_TW,
+        engine=FakeEngine("小美：\nAlex，早安！"),
+    )
+    assert session.capture(force=True)[0].text == "她：妳，早安！"
+
+
+def test_the_names_are_replaced_whether_written_before_or_after_the_conversion():
+    settings = _settings(replacements={"張偉": "他"})
+    session = GameOcrSession(
+        FakeBackend(Image.new("RGB", (200, 100))),
+        settings,
+        Language.MANDARIN_TW,
+        convert_target="s",
+        engine=FakeEngine("張偉來了"),
+    )
+    # the name in the game's characters
+    assert session.capture(force=True)[0].text == "他来了"
+    # or in the converted ones
+    settings.replacements = {"张伟": "他"}
+    session.forget_last_text()
+    assert session.capture(force=True)[0].text == "他来了"
+
+
+def test_the_names_are_replaced_in_the_live_text():
+    engine = LinesEngine([("小美你好", 0.0, 0.0, 80.0, 20.0), ("小美", 0.0, 22.0, 40.0, 20.0)])
+    session = GameOcrSession(
+        FakeBackend(Image.new("RGB", (200, 100))),
+        _settings(replacements={"小美": "她"}),
+        Language.MANDARIN_TW,
+        engine=engine,
+    )
+    blocks = session.convert_blocks(_blocks(session), None)
+    assert _texts(blocks) == ["她你好", "她"]
+    assert blocks[0]["text"] == "她你好她"
+
+
+def test_the_names_of_the_live_text_are_replaced_in_the_game_characters_too():
+    session = GameOcrSession(
+        FakeBackend(Image.new("RGB", (200, 100))),
+        _settings(replacements={"張偉": "他"}),
+        Language.MANDARIN_TW,
+        engine=LinesEngine([("張偉來了", 0.0, 0.0, 80.0, 20.0)]),
+    )
+    assert _texts(session.convert_blocks(_blocks(session), "simplified")) == ["他来了"]

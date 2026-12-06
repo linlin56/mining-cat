@@ -52,7 +52,7 @@ class AppState:
     game_language: str | None = None
     # The last previews: frames of a video for the subtitle region picker, a capture of the game for its areas.
     ocr_preview: dict = field(default_factory=lambda: {"frames": [], "version": 0})
-    game_frame: dict = field(default_factory=lambda: {"data": None, "version": 0})
+    game_frame: dict = field(default_factory=lambda: {"data": [], "version": 0})
     # The user's Discord status, while the server runs (see discord_status.py)
     discord: DiscordStatus | None = None
     # The e-reader's door (see lan.py), made with the app

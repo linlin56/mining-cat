@@ -124,12 +124,12 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay", "android"]
+    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay", "android", "folder"]
 
 
-def test_state_lists_windows_then_webcams_then_phones(client, backend):
+def test_state_lists_windows_then_webcams_then_phones_then_folders(client, backend):
     data = client.get("/api/game/state").get_json()
-    kinds = {"webcam": False, "airplay": False, "android": False}
+    kinds = {"webcam": False, "airplay": False, "android": False, "folder": False}
     assert data["sources"] == [
         {"id": "fake", "label": "Window - Fake OS", **kinds, "records_audio": False, "installed": True},
         {
@@ -156,6 +156,14 @@ def test_state_lists_windows_then_webcams_then_phones(client, backend):
             "android": True,
             "records_audio": True,
             "installed": components.installed(components.ANDROID),
+        },
+        {
+            "id": "folder",
+            "label": "Folder of screenshots",
+            **kinds,
+            "folder": True,
+            "records_audio": False,
+            "installed": True,
         },
     ]
 
@@ -336,7 +344,8 @@ def test_frame_for_the_text_area_is_cropped_to_the_screenshot_area(client, backe
     assert (data["width"], data["height"]) == (100, 100)
     # The text area was reset with the screenshot area: the picker starts on the whole image.
     assert data["region"] == [0, 0, 1, 1]
-    image = client.get(data["frame"])
+    assert len(data["frames"]) == 1  # a window: its latest image
+    image = client.get(data["frames"][0])
     assert image.mimetype == "image/jpeg"
 
 
@@ -346,7 +355,7 @@ def test_frame_needs_a_window(client, backend):
 
 
 def test_frame_image_before_any_capture(client):
-    assert client.get("/api/game/frame.jpg").status_code == 404
+    assert client.get("/api/game/frame/0.jpg").status_code == 404
 
 
 def test_new_screenshot_area_resets_the_text_area(client, backend):
@@ -624,3 +633,67 @@ def test_the_profile_is_left_with_the_window_picked_for_another_game(client, bac
     settings.save()
     data = post(client, "/api/game/window", {"source": "fake", "id": 2, "leave_profile": True}).get_json()["settings"]
     assert (data["profile"], data["source_name"], data["window_label"]) == ("", "", "Browser")
+
+
+def test_a_folder_is_picked_with_the_system_folder_picker(client, backend, tmp_path, monkeypatch):
+    picked = []
+    monkeypatch.setattr(game.desktop, "pick_folder", lambda title: picked.pop(0))
+    picked.append(None)
+    assert post(client, "/api/game/folder").get_json()["cancelled"] is True
+    picked.append(tmp_path)
+    settings = post(client, "/api/game/folder").get_json()["settings"]
+    assert (settings["source"], settings["window_label"]) == ("folder", str(tmp_path))
+    assert GameOcrSettings.load().backend_state["path"] == str(tmp_path.resolve())
+    picked.append(tmp_path / "missing")
+    response = post(client, "/api/game/folder")
+    assert response.status_code >= 400
+    assert "no folder" in response.get_json()["error"]
+
+
+def test_a_missing_folder_picker_is_explained(client, backend, monkeypatch):
+    def fail(title):
+        raise game.desktop.FolderPickerError("No folder picker found: install zenity.")
+
+    monkeypatch.setattr(game.desktop, "pick_folder", fail)
+    response = post(client, "/api/game/folder")
+    assert response.status_code == 400
+    assert "zenity" in response.get_json()["error"]
+
+
+def test_replaced_names_are_kept_with_the_profile(client, backend, state):
+    ready_settings()
+    post(client, "/api/game/profiles", {"name": "Quest", "language": "mandarin_tw", "convert": ""})
+    pairs = [
+        {"name": "小美", "replacement": "她"},
+        {"name": "", "replacement": "他"},
+        {"name": "Alex", "replacement": "妳"},
+    ]
+    settings = post(client, "/api/game/replacements", {"replacements": pairs}).get_json()["settings"]
+    expected = [{"name": "小美", "replacement": "她"}, {"name": "Alex", "replacement": "妳"}]
+    assert settings["replacements"] == expected
+    assert GameOcrSettings.load().replacements == {"小美": "她", "Alex": "妳"}
+    profile = client.get("/api/game/state").get_json()["profiles"][0]["id"]
+    post(client, "/api/game/profiles/select", {"id": ""})
+    post(client, "/api/game/replacements", {"replacements": []})
+    assert post(client, "/api/game/profiles/select", {"id": profile}).get_json()["settings"]["replacements"] == expected
+    # another game, in another folder: its names aren't that game's
+    settings = post(client, "/api/game/window", {"id": 2, "leave_profile": True}).get_json()["settings"]
+    assert (settings["profile"], settings["replacements"]) == ("", [])
+    state.game_capture = object()
+    assert post(client, "/api/game/replacements", {"replacements": []}).status_code == 409
+
+
+def test_the_pronouns_of_each_language_are_offered(client, backend):
+    pronouns = client.get("/api/game/state").get_json()["pronouns"]
+    assert pronouns["mandarin_tw"] == ["我", "你", "妳", "他", "她", "它"]
+    assert set(pronouns) == set(Language.ids())
+
+
+def test_the_areas_of_a_folder_are_selected_on_its_newest_screenshots(client, backend, tmp_path, monkeypatch):
+    for i in range(game.PREVIEW_SHOTS + 2):
+        Image.new("RGB", (40, 20), (i, 0, 0)).save(tmp_path / f"{i:02}.png")
+    monkeypatch.setattr(game.desktop, "pick_folder", lambda title: tmp_path)
+    post(client, "/api/game/folder")
+    data = post(client, "/api/game/frame", {"area": "screenshot"}).get_json()
+    assert len(data["frames"]) == game.PREVIEW_SHOTS
+    assert client.get(data["frames"][-1]).mimetype == "image/jpeg"

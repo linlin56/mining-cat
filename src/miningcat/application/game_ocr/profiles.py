@@ -56,8 +56,9 @@ def create(name, settings: GameOcrSettings) -> GameOcrSettings:
     profile_id = uuid.uuid4().hex[:12]
     profiles[profile_id] = {"name": name, "settings": {}}
     write_json(paths.game_profiles, profiles)
-    if settings.profile:  # a copy of another game's: the Source name is that game's
+    if settings.profile:  # a copy of another game's: its Source name and its names replaced are that game's
         settings.source_name = ""
+        settings.replacements = {}
     settings.profile = profile_id
     settings.source_name = settings.source_name or name
     settings.save()

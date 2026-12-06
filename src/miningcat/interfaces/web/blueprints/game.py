@@ -16,6 +16,7 @@ from miningcat.application.game_ocr.session import crop_region, open_saved_windo
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
+from miningcat.domain.text import name_replacements
 from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import android, webcam_audio
 from miningcat.infrastructure.capture.airplay import NAME as AIRPLAY_NAME
@@ -23,7 +24,7 @@ from miningcat.infrastructure.capture.airplay import backend as airplay
 from miningcat.infrastructure.capture.android import backend as android_backend
 from miningcat.infrastructure.capture.android.adb import Adb
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
-from miningcat.infrastructure.system import components
+from miningcat.infrastructure.system import components, desktop
 from miningcat.interfaces.game_page.address import page_url
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import AppState, JobBusyError, current_state
@@ -32,6 +33,8 @@ from miningcat.interfaces.web.requests import converter_language, json_body
 bp = Blueprint("game", __name__, url_prefix="/api/game")
 
 AREAS = ("screenshot", "text")
+# The screenshots of a folder the areas are selected on: its newest ones, to browse.
+PREVIEW_SHOTS = 12
 
 
 def _error(message: str, status: int = 400) -> UserError:
@@ -96,6 +99,8 @@ def describe(settings: GameOcrSettings) -> dict:
         else None,
         "is_ready": settings.is_ready,
         "profile": settings.profile,
+        # The names replaced in the lines, each by its replacement
+        "replacements": [{"name": k, "replacement": v} for k, v in settings.replacements.items()],
         "language": settings.language,
         "convert": settings.convert,
     }
@@ -125,12 +130,15 @@ def api_state():
                 "webcam": s.id == capture.WEBCAM.id,
                 "airplay": s.id == capture.AIRPLAY.id,
                 "android": s.id == capture.ANDROID.id,
+                "folder": s.id == capture.FOLDER.id,
                 "records_audio": s.records_audio,
                 "installed": _installed(s),
             }
             for s in sources
         ],
         hotkeys=list(HOTKEYS),
+        # The pronouns offered to replace the names with, by language id
+        pronouns={key: list(values) for key, values in name_replacements.PRONOUNS.items()},
         page_url=page_url(),
         running=current_state().game_capture is not None,
         settings=describe(load_settings()),
@@ -200,15 +208,38 @@ def api_select_window():
                 backend.select_sound(body["sound"])
         settings = load_settings()
         if body.get("leave_profile"):
-            settings.profile = settings.source_name = ""
+            settings.leave_profile()
         settings.set_window(info.id, backend.state, backend.window_label)
         settings.save()
     _release_android(settings)
     return jsonify(settings=describe(settings))
 
 
-# Grabs a fresh frame of the saved window for the area picker: the whole capture for the screenshot area,
-# the screenshot area for the text area (which is relative to it).
+# A folder of screenshots, asked for with the system's folder picker, on this computer (the request waits for the user).
+# Body: {"leave_profile"}, as for /window.
+# Answers {cancelled: true} when no folder was chosen.
+@bp.post("/folder")
+def api_select_folder():
+    _check_unlocked()
+    body = json_body()
+    try:
+        path = desktop.pick_folder("Folder of the screenshots to read")
+    except desktop.FolderPickerError as exc:
+        raise _error(str(exc))
+    if path is None:
+        return jsonify(cancelled=True, settings=describe(load_settings()))
+    with capture.create_source(capture.FOLDER.id) as backend:
+        backend.select_folder(str(path))
+        settings = load_settings()
+        if body.get("leave_profile"):
+            settings.leave_profile()
+        settings.set_window(capture.FOLDER.id, backend.state, backend.window_label)
+        settings.save()
+    _release_android(settings)
+    return jsonify(settings=describe(settings))
+
+
+# Grabs a fresh frame of the saved window for the area picker (several screenshots of a folder): the whole capture for the screenshot area, the screenshot area for the text area (which is relative to it).
 @bp.post("/frame")
 def api_frame():
     _check_unlocked()
@@ -217,32 +248,36 @@ def api_frame():
         raise _error(f"Unknown area: {area!r}")
     settings = load_settings()
     with open_saved_window(settings) as backend:
-        frame = backend.grab_frame()
+        frames = backend.grab_frames(PREVIEW_SHOTS)
     if area == "text":
-        frame = crop_region(frame, settings.screenshot_region)
+        frames = [crop_region(frame, settings.screenshot_region) for frame in frames]
         region = settings.text_region
     else:
         region = settings.screenshot_region
-    buf = io.BytesIO()
-    frame.save(buf, format="JPEG", quality=90)
     previews = current_state().game_frame
-    previews["data"] = buf.getvalue()
+    previews["data"] = [_jpeg(frame) for frame in frames]
     previews["version"] += 1
     return jsonify(
-        frame=f"/api/game/frame.jpg?v={previews['version']}",
-        width=frame.width,
-        height=frame.height,
+        frames=[f"/api/game/frame/{i}.jpg?v={previews['version']}" for i in range(len(frames))],
+        width=frames[0].width,
+        height=frames[0].height,
         region=list(region or FULL_REGION),
         settings=describe(settings),
     )
 
 
-@bp.get("/frame.jpg")
-def api_frame_image():
+def _jpeg(frame) -> bytes:
+    buf = io.BytesIO()
+    frame.save(buf, format="JPEG", quality=90)
+    return buf.getvalue()
+
+
+@bp.get("/frame/<int:index>.jpg")
+def api_frame_image(index: int):
     data = current_state().game_frame["data"]
-    if data is None:
+    if index >= len(data):
         return jsonify(error="No frame captured yet"), 404
-    return send_file(io.BytesIO(data), mimetype="image/jpeg", max_age=0)
+    return send_file(io.BytesIO(data[index]), mimetype="image/jpeg", max_age=0)
 
 
 @bp.post("/area")
@@ -279,6 +314,17 @@ def api_trigger():
         settings.continuous = bool(body["continuous"])
     if "record_audio" in body:
         settings.record_audio = bool(body["record_audio"])
+    settings.save()
+    return jsonify(settings=describe(settings))
+
+
+# The names replaced in the lines: body {"replacements": [{"name", "replacement"}]}.
+# Kept in the profile in use.
+@bp.post("/replacements")
+def api_replacements():
+    _check_unlocked()
+    settings = load_settings()
+    settings.replacements = name_replacements.cleaned(json_body().get("replacements"))
     settings.save()
     return jsonify(settings=describe(settings))
 

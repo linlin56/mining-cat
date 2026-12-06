@@ -92,13 +92,13 @@ def test_base_backend_context_manager_closes():
 @pytest.mark.parametrize(
     "platform, expected_ids",
     [
-        ("linux", ["linux_wayland", "webcam", "airplay", "android"]),
-        ("darwin", ["macos", "webcam", "airplay", "android"]),
-        ("win32", ["windows", "webcam", "airplay", "android"]),
+        ("linux", ["linux_wayland", "webcam", "airplay", "android", "folder"]),
+        ("darwin", ["macos", "webcam", "airplay", "android", "folder"]),
+        ("win32", ["windows", "webcam", "airplay", "android", "folder"]),
         ("freebsd", []),
     ],
 )
-def test_sources_are_the_window_backend_then_webcams_then_phones(platform, expected_ids):
+def test_sources_are_the_window_backend_then_webcams_then_phones_then_folders(platform, expected_ids):
     assert [s.id for s in capture.sources(platform)] == expected_ids
 
 

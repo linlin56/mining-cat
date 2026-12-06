@@ -378,3 +378,22 @@ def test_a_webcam_and_an_android_device_cant_both_be_asked_for(capsys):
     with pytest.raises(SystemExit):
         build_parser().parse_args(["game", "setup", "--webcam", "--android"])
     assert "not allowed with argument" in capsys.readouterr().err
+
+
+def test_serve_reads_a_folder_as_its_screenshots_arrive(capsys):
+    GameOcrSettings(
+        backend="folder", backend_state={"path": "/shots"}, window_label="~/Downloads", text_region=(0, 0.5, 1, 0.5)
+    ).save()
+    backend = FakeBackend()
+    backend.takes_shots = True
+    with (
+        patch("miningcat.application.game_ocr.session.open_saved_window", return_value=backend),
+        patch("miningcat.application.game_ocr.session.GameOcrSession"),
+        patch("miningcat.interfaces.game_page.server.create_app") as create_app,
+        patch("miningcat.interfaces.game_page.server.run"),
+    ):
+        cli.serve(Language.MANDARIN_TW, auto=False, hotkey="F9", freeze_hotkey="F10", open_browser=False)
+    assert create_app.call_args[1]["auto"] is True
+    assert create_app.call_args[1]["hotkey"] is None
+    assert create_app.call_args[1]["freeze_hotkey"] is None  # no Live view to freeze
+    assert "curl" not in capsys.readouterr().out  # nothing to capture by hand

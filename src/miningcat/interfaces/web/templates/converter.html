@@ -235,7 +235,7 @@
               <div class="col-sm-7 col-lg-8 text-truncate text-body-secondary" id="game-text-label">Not selected</div>
             </div>
             <div class="vstack gap-2 border-top pt-3">
-              <div class="d-flex flex-wrap align-items-end gap-3">
+              <div class="d-flex flex-wrap align-items-end gap-3" id="game-keys-row">
                 <div>
                   <label class="form-label" for="game-hotkey">Capture key</label>
                   <select class="form-select" id="game-hotkey"></select>
@@ -247,7 +247,8 @@
                 </div>
                 <span class="form-text mb-2">freezes the Live view and shows it; again: back to the game</span>
               </div>
-              <div class="form-check">
+              <div class="form-text" id="game-shots-hint" hidden>Each screenshot arriving in the folder is read once, as it arrives.</div>
+              <div class="form-check" id="game-continuous-row">
                 <input class="form-check-input" type="checkbox" id="game-continuous">
                 <label class="form-check-label" for="game-continuous">Continuous capture (whenever the text changes, instead of the capture key)</label>
               </div>
@@ -260,6 +261,14 @@
               <label class="form-label" for="game-source-name">Source name</label>
               <input type="text" class="form-control" id="game-source-name" placeholder="Video game">
               <div class="form-text">The card creator's Source field, e.g. the game and its console.</div>
+            </div>
+            <div class="border-top pt-3">
+              <div class="form-label" id="game-replacements-label">Names replaced in the lines</div>
+              <div class="vstack gap-2" id="game-replacements" role="group" aria-labelledby="game-replacements-label"></div>
+              <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="game-replacement-add">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> Add a name
+              </button>
+              <div class="form-text">A character's name, and what replaces it in the lines: a pronoun, or your own text. Kept with the game's profile, on this computer only.</div>
             </div>
           </div>
         </section>

@@ -709,6 +709,12 @@ const SOURCE_KINDS = {
     title: "Select the Android phone or tablet",
     hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:",
   },
+  // picked with the system's folder picker, not in the dialog
+  folder: {
+    button: "Select folder…",
+    icon: "bi-folder2-open",
+    none: "No folder selected",
+  },
 };
 
 // The "Record the sound" checkbox, by source kind: a camera's sound comes from the audio input chosen with it.
@@ -723,7 +729,7 @@ function audioLabel(kind, settings, selected) {
 
 function sourceKind() {
   const source = G.info && G.info.sources.find((s) => s.id === G.source);
-  const id = source && ["webcam", "airplay", "android"].find((kind) => source[kind]);
+  const id = source && ["webcam", "airplay", "android", "folder"].find((kind) => source[kind]);
   return SOURCE_KINDS[id || "window"];
 }
 
@@ -763,6 +769,10 @@ function renderGame() {
   $("game-window-btn").disabled = !idle;
   $("game-screenshot-btn").disabled = !(idle && selected);
   $("game-text-btn").disabled = !(idle && selected);
+  // A folder's screenshots are read as they arrive: no key, no continuous capture.
+  const shots = kind === SOURCE_KINDS.folder;
+  $("game-keys-row").hidden = $("game-continuous-row").hidden = shots;
+  $("game-shots-hint").hidden = !shots;
   $("game-continuous").checked = s.continuous;
   $("game-audio-row").hidden = !(info.sources.find((x) => x.id === G.source) || {}).records_audio;
   $("game-audio").checked = s.record_audio;
@@ -781,6 +791,7 @@ function renderGame() {
   $("game-hotkey-hint").hidden = s.continuous;
   const sourceName = $("game-source-name");
   if (document.activeElement !== sourceName) sourceName.value = s.source_name || "";
+  renderReplacements(s, G.busy || (S.running && S.jobKind === "game"));
 
   const running = S.running && S.jobKind === "game";
   const start = $("game-start");
@@ -1066,6 +1077,9 @@ async function selectGameWindow() {
   if (!(await componentReady())) return;
   try {
     if (!(await windowForProfile())) return;
+    // A folder: the system's folder picker, which this request waits for.
+    if (sourceKind() === SOURCE_KINDS.folder)
+      return await gameRequest("/api/game/folder", { leave_profile: G.leaveProfile });
     // Wayland: the OS shows its own dialog, which this request waits for.
     if (await loadWindowList())
       return await gameRequest("/api/game/window", { source: G.source, leave_profile: G.leaveProfile });
@@ -1121,7 +1135,7 @@ async function selectGameArea(area) {
     region: [0, 0, 1, 1],
     load: async () => {
       const data = await api("/api/game/frame", { area });
-      return { frames: [data.frame], region: data.region };
+      return { frames: data.frames, region: data.region };
     },
     onOk: async (region) => {
       try {
@@ -1180,6 +1194,97 @@ async function startGame() {
   }
 }
 
+// ---- names replaced in the lines: a row per name, replaced by a pronoun of the language or by the user's own text
+
+const CUSTOM_REPLACEMENT = "\u0000custom";
+
+function pronouns() {
+  return (G.info.pronouns || {})[S.lang && S.lang.id] || [];
+}
+
+function replacementRow({ name = "", replacement } = {}) {
+  const options = pronouns();
+  const row = document.createElement("div");
+  row.className = "input-group replacement-row";
+  const nameInput = Object.assign(document.createElement("input"), {
+    type: "text",
+    className: "form-control replacement-name",
+    placeholder: "Name in the game",
+    value: name,
+    spellcheck: false,
+  });
+  nameInput.setAttribute("aria-label", "Name to replace");
+  const choice = document.createElement("select");
+  choice.className = "form-select replacement-choice";
+  choice.setAttribute("aria-label", "Replaced by");
+  choice.append(...options.map((p) => new Option(p, p)), new Option("Custom…", CUSTOM_REPLACEMENT));
+  const custom = Object.assign(document.createElement("input"), {
+    type: "text",
+    className: "form-control replacement-custom",
+    placeholder: "Replaced by",
+    spellcheck: false,
+  });
+  custom.setAttribute("aria-label", "Replaced by (your own text)");
+  const isPronoun = replacement === undefined ? options.length > 0 : options.includes(replacement);
+  choice.value = isPronoun ? (replacement ?? options[0]) : CUSTOM_REPLACEMENT;
+  custom.value = isPronoun ? "" : replacement || "";
+  custom.hidden = isPronoun;
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "btn btn-outline-secondary";
+  remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
+  remove.setAttribute("aria-label", "Remove this name");
+  remove.title = "Remove";
+  choice.addEventListener("change", () => {
+    custom.hidden = choice.value !== CUSTOM_REPLACEMENT;
+    if (!custom.hidden) custom.focus();
+    saveReplacements();
+  });
+  nameInput.addEventListener("change", saveReplacements);
+  custom.addEventListener("change", saveReplacements);
+  remove.addEventListener("click", () => {
+    row.remove();
+    saveReplacements();
+  });
+  row.append(nameInput, choice, custom, remove);
+  return row;
+}
+
+// Rebuilt only when the saved names (or the language, and so its pronouns) changed: not under the user's typing, nor when a new row is still empty.
+function renderReplacements(s, locked) {
+  const key = JSON.stringify([S.lang && S.lang.id, s.replacements]);
+  const box = $("game-replacements");
+  if (key !== G.replacementsKey) {
+    G.replacementsKey = key;
+    box.replaceChildren(...(s.replacements || []).map(replacementRow));
+  }
+  for (const el of box.querySelectorAll("input, select, button")) el.disabled = locked;
+  $("game-replacement-add").disabled = locked;
+}
+
+function addReplacement() {
+  const row = replacementRow();
+  $("game-replacements").append(row);
+  row.querySelector(".replacement-name").focus();
+}
+
+async function saveReplacements() {
+  const replacements = [...$("game-replacements").querySelectorAll(".replacement-row")].map((row) => {
+    const choice = row.querySelector(".replacement-choice").value;
+    return {
+      name: row.querySelector(".replacement-name").value,
+      replacement: choice === CUSTOM_REPLACEMENT ? row.querySelector(".replacement-custom").value : choice,
+    };
+  });
+  try {
+    const data = await api("/api/game/replacements", { replacements });
+    G.info.settings = data.settings;
+    G.replacementsKey = JSON.stringify([S.lang && S.lang.id, data.settings.replacements]);
+  } catch (err) {
+    showError(err);
+  }
+}
+
 async function setGameSourceName(e) {
   try {
     const data = await api("/api/game/source-name", { source_name: e.target.value });
@@ -1207,6 +1312,7 @@ function setupGame() {
   $("game-continuous").addEventListener("change", (e) => setGameTrigger({ continuous: e.target.checked }));
   $("game-audio").addEventListener("change", (e) => setGameTrigger({ record_audio: e.target.checked }));
   $("game-source-name").addEventListener("change", setGameSourceName);
+  $("game-replacement-add").addEventListener("click", addReplacement);
   $("game-start").addEventListener("click", toggleGame);
   $("game-page").addEventListener("click", () => window.open("/game/", "miningcat-game"));
   $("window-refresh").addEventListener("click", () => loadWindowList().catch(showError));

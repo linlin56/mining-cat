@@ -77,3 +77,18 @@ def test_set_screenshot_region_keeps_text_region_when_unchanged():
     settings = _ready_settings()
     settings.set_screenshot_region((0.0, 0.1, 1.0, 0.9))
     assert settings.text_region == (0.0, 0.7, 1.0, 0.3)
+
+
+def test_the_names_replaced_are_cleaned_when_loaded():
+    settings = GameOcrSettings.from_dict(
+        {"replacements": {" ": "", "  小美 ": "她 ", "": "他", "阿明": 3, "Alex": "妳"}}
+    )
+    assert settings.replacements == {"小美": "她", "Alex": "妳"}
+    assert GameOcrSettings.from_dict({"replacements": "not a dict"}).replacements == {}
+
+
+def test_leaving_the_profile_leaves_what_belongs_to_its_game():
+    settings = GameOcrSettings(profile="abc", source_name="Quest", replacements={"小美": "她"}, window_label="Game")
+    settings.leave_profile()
+    assert (settings.profile, settings.source_name, settings.replacements) == ("", "", {})
+    assert settings.window_label == "Game"

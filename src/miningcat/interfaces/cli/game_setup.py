@@ -139,6 +139,8 @@ def serve(
         print(f"Language:  {language.profile.label}")
         print("Loading the OCR engine…", flush=True)
         session = GameOcrSession(backend, settings, language, convert_target=convert_target, join=join)
+        # A folder's screenshots are read as they arrive.
+        auto = auto or backend.takes_shots
         # Continuous capture replaces the capture key.
         key = None
         if not auto and hotkey:
@@ -147,6 +149,8 @@ def serve(
             except HotkeyError as exc:
                 print(f"[capture key] {exc}", flush=True)
         freeze_key = None
+        if backend.takes_shots:  # no Live view to freeze: the screenshots are all in the page
+            freeze_hotkey = None
         if freeze_hotkey and key is not None and freeze_hotkey == hotkey:
             print(f"[freeze key] {freeze_hotkey} is the capture key: choose another one.", flush=True)
         elif freeze_hotkey:
@@ -169,16 +173,21 @@ def serve(
             live_audio=live_audio,
             freeze_hotkey=freeze_key,
         )
-        print(
-            f"Mode:      {'continuous, every ' + str(interval) + ' s' if auto else 'capture key ' + (hotkey or 'off')}"
-        )
+        print(f"Mode:      {_mode(backend.takes_shots, auto, interval, hotkey)}")
         print(f"Page:      {server.page_url(port)}")
-        print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)
+        if not backend.takes_shots:  # nothing to capture by hand: each screenshot is read once
+            print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)
         server.run(app, port=port, open_browser=open_browser)
     finally:
         if recorder is not None:
             recorder.close()
         backend.close()
+
+
+def _mode(shots: bool, auto: bool, interval: float, hotkey: str | None) -> str:
+    if shots:
+        return f"each screenshot arriving in the folder (looked for every {interval} s)"
+    return f"continuous, every {interval} s" if auto else f"capture key {hotkey or 'off'}"
 
 
 def main(args) -> None:

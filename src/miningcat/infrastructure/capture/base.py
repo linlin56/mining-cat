@@ -24,6 +24,16 @@ class WindowInfo:
 class CaptureBackend:
     # True when the OS shows its own window picker (e.g. the Wayland desktop portal) instead of MiningCat listing windows itself.
     has_system_picker: bool = False
+    # True for a source of screenshots (a folder): each one is captured once, by next_shot(), instead of watching a live image for its text to change.
+    takes_shots: bool = False
+
+    # The next screenshot not captured yet, or None (see takes_shots).
+    def next_shot(self) -> Image.Image | None:
+        return None
+
+    # Images to select the areas on: a source of screenshots gives several, the others their latest image.
+    def grab_frames(self, count: int) -> list[Image.Image]:
+        return [self.grab_frame()]
 
     def list_windows(self) -> list[WindowInfo]:
         raise NotImplementedError

@@ -7,6 +7,16 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Added
 
 ### Changed
+- **Faster dictionary lookup.**
+Until now, it read through every word of your dictionaries each time, so the more dictionaries you had, the slower the popup opened.
+It now uses SQLite ANALYZE to optimize queries.
+The bigger your dictionaries, the bigger the difference!
+There is nothing to do: MiningCat sets it up by itself the first time you open it after updating, and again each time you add or remove a dictionary.
+Here's the before/after based on tests
+  - Japanese: (tested on 1,4 M entries) 358 ms -> **15 ms, ×24**
+  - French: (550 k entries) 115 ms -> **11 ms, ×10**
+  - Korean: (390 k entries) 82 ms -> **9 ms, ×9**
+  - Mandarin: 400 k entries) 80 ms -> **19 ms , ×4**
 
 ### Fixed
 

@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.6.0 (2026-12-06)
+
+### Added
 - **Folder of screenshots (video game).** Pick **Folder of screenshots** in the **Capture** list to mine a console without a capture card: every screenshot of the folder you pick is read, in the order they were taken, and the page shows them all, ready to be mined.
 The screenshots put in the folder while the capture runs are read too, as they arrive.
 - **Names replaced in a game's lines.** Each game profile can replace its characters' names in the lines it reads, by a pronoun of the language or your own text, so that the cards teach the language rather than the names.

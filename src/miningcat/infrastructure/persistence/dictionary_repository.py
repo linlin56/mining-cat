@@ -1,7 +1,7 @@
 import sqlite3
 import time
 
-from miningcat.infrastructure.persistence.database import as_dict
+from miningcat.infrastructure.persistence.database import as_dict, refresh_dictionary_statistics
 
 
 class DictionaryRepository:
@@ -99,6 +99,10 @@ class DictionaryRepository:
 
     def set_priority(self, dict_id: int, priority: int) -> None:
         self._conn.execute("UPDATE dictionaries SET priority = ? WHERE id = ?", (priority, dict_id))
+
+    def refresh_statistics(self) -> None:
+        """After an import or a deletion: see refresh_dictionary_statistics (committed at once, never raises)."""
+        refresh_dictionary_statistics(self._conn)
 
     def delete(self, dict_id: int) -> None:
         for table in ("terms", "term_meta", "tags", "kanji", "kanji_meta"):

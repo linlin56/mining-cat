@@ -309,6 +309,19 @@
     for (const k of keys) notifyAnalysis(k);
   }
 
+  // The words of a set whose text left `root` (a removed node's ranges collapse onto its parent, out of its text).
+  function dropGone(key, root) {
+    const colours = colourSets.get(key);
+    if (!colours) return;
+    const here = (token) =>
+      token.range.startContainer.nodeType === Node.TEXT_NODE && root.contains(token.range.startContainer);
+    const tokens = colours.tokens.filter(here);
+    if (tokens.length === colours.tokens.length) return;
+    // The sentences are offsets in the old text: without them, analyse() needs a unitOf, which every kept area gives.
+    colourSets.set(key, { ...colours, tokens, sentences: [] });
+    notifyAnalysis(key);
+  }
+
   function notifyAnalysis(key) {
     for (const fn of analysisListeners) {
       try {
@@ -322,16 +335,25 @@
   // Colours the words of `root` (e.g. a reader chapter) by status. Words missing from the dictionaries stay as they are.
   // Areas coloured under different keys keep their colours side by side. paint: false only reads the words (for
   // analyse()) when the user turned the colours off.
-  async function colourWords(root, language, key = "main", { paint = true } = {}) {
-    clearColours(key);
+  // keep: the words still on screen keep their colours until the new ones come, instead of losing them meanwhile.
+  // It's for text replaced often, as the Live view's: the words of the text gone are dropped at once.
+  async function colourWords(root, language, key = "main", { paint = true, keep = false } = {}) {
+    if (keep) {
+      colourTokens.set(key, (colourTokens.get(key) || 0) + 1);
+      dropGone(key, root);
+    } else clearColours(key);
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
     const token = colourTokens.get(key);
     const seg = segmentText(root);
-    if (!seg.text.trim()) return;
+    if (!seg.text.trim()) {
+      if (keep) clearColours(key);
+      return;
+    }
     let data;
     try {
       data = await api("/api/words/segment", { language, text: seg.text });
     } catch {
+      if (keep && token === colourTokens.get(key)) clearColours(key);
       return; // e.g. no dictionary language: the text simply stays uncoloured
     }
     if (token !== colourTokens.get(key)) return;

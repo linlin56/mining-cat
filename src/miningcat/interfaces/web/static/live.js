@@ -276,32 +276,51 @@ const MiningCatLive = (() => {
     }
   }
 
+  // A block whose text is the same is kept, at its new place on the image: its words keep their colours (on its text).
+  const textKey = (block, lang) =>
+    JSON.stringify([
+      options.language(),
+      lang,
+      Boolean(block.vertical),
+      block.lines.map((line) => [line.text, Boolean(line.converted)]),
+    ]);
+
+  // Every word coloured again, its status asked anew: the cards may have changed elsewhere (in Anki...).
+  function recolour() {
+    clearTimeout(coloursTimer);
+    coloursTimer = setTimeout(
+      () => MiningCatMining.colourWords($("live-text"), options.language(), "live", { keep: true }),
+      300,
+    );
+  }
+
   function showText(blocks) {
     const spaced = !NO_SPACE.test(options.language());
+    const lang = displayLang();
     const pct = (v) => `${(v * 100).toFixed(3)}%`;
     const place = (el, x, y, w, h) =>
       Object.assign(el.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) });
-    $("live-text").replaceChildren(
-      ...blocks.map((block) => {
-        const [bx, by, bw, bh] = block.box;
-        const div = document.createElement("div");
+    const kept = new Map(); // text key -> the blocks shown with it
+    for (const div of $("live-text").children) {
+      if (!kept.has(div.dataset.text)) kept.set(div.dataset.text, []);
+      kept.get(div.dataset.text).push(div);
+    }
+    const added = new Set();
+    const order = []; // the blocks in the order read
+    for (const block of blocks) {
+      const [bx, by, bw, bh] = block.box;
+      const key = textKey(block, lang);
+      let div = kept.has(key) ? kept.get(key).shift() : null;
+      if (!div) {
+        div = document.createElement("div");
         div.className = `cb mc-live-line${block.vertical ? " vertical" : ""}`;
-        if (block.id) div.dataset.capture = block.id;
-        div.lang = displayLang();
-        place(div, bx, by, bw, bh);
+        div.dataset.text = key;
+        div.lang = lang;
         block.lines.forEach((line, i) => {
-          const [lx, ly, lw, lh] = line.box;
-          const box = [(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh];
           const span = document.createElement("span");
           span.className = "cl";
-          if (line.converted) {
-            span.classList.add("converted");
-            span.style.setProperty("--mc-live-bg", line.bg);
-            span.style.setProperty("--mc-live-fg", line.fg);
-          }
+          if (line.converted) span.classList.add("converted");
           span.textContent = line.text;
-          span.dataset.box = JSON.stringify(box);
-          place(span, ...box);
           if (spaced && i) {
             const sep = document.createElement("span");
             sep.className = "sep";
@@ -310,12 +329,33 @@ const MiningCatLive = (() => {
           }
           div.append(span);
         });
-        return div;
-      }),
-    );
+        added.add(div);
+      }
+      order.push(div);
+      if (block.id) div.dataset.capture = block.id;
+      else delete div.dataset.capture;
+      place(div, bx, by, bw, bh);
+      div.querySelectorAll(".cl").forEach((span, i) => {
+        const line = block.lines[i];
+        const [lx, ly, lw, lh] = line.box;
+        const box = [(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh];
+        span.dataset.box = JSON.stringify(box);
+        place(span, ...box);
+        if (line.converted) {
+          span.style.setProperty("--mc-live-bg", line.bg);
+          span.style.setProperty("--mc-live-fg", line.fg);
+        }
+      });
+    }
+    // Only the blocks gone are removed, and the new ones put in their place in the order read.
+    // A kept block isn't moved: that's removing it first, and its colours (ranges on its text) with it.
+    const shown = new Set(order);
+    const gone = [...$("live-text").children].filter((div) => !shown.has(div));
+    for (const div of gone) div.remove();
+    for (let i = order.length - 1; i >= 0; i--)
+      if (added.has(order[i])) $("live-text").insertBefore(order[i], order[i + 1] || null);
     fit();
-    clearTimeout(coloursTimer);
-    coloursTimer = setTimeout(() => MiningCatMining.colourWords($("live-text"), options.language(), "live"), 300);
+    if (added.size || gone.length) recolour(); // else the same text: its colours are right
   }
 
   function hold(reading = false) {
@@ -449,10 +489,15 @@ const MiningCatLive = (() => {
     document.addEventListener("fullscreenchange", onFullscreen);
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousemove", onMouse);
-    window.addEventListener("focus", tellFocus);
+    window.addEventListener("focus", () => {
+      tellFocus();
+      if (wanted) recolour(); // back from Anki, maybe
+    });
     // A page in the background may be put to sleep, and its timers with it: connected again as soon as it's back.
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && wanted && !socket) connect();
+      if (document.hidden || !wanted) return;
+      if (!socket) connect();
+      recolour();
     });
     $("live-history").addEventListener("click", () => {
       const on = document.body.classList.contains("mc-live-only");

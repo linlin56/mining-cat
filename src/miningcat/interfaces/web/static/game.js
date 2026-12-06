@@ -39,6 +39,7 @@ function notice(text) {
 
 function resetFeed() {
   for (const el of document.querySelectorAll(".mc-capture")) el.remove();
+  MiningCatMining.clearColours("main");
   G.count = 0;
   G.audio.clear();
   $("count").textContent = "";
@@ -49,9 +50,10 @@ function resetFeed() {
 }
 
 // Colours every line again once captures stop arriving (cheap: segmentations are cached by the server).
+// The lines already there keep their colours meanwhile.
 function scheduleColours() {
   clearTimeout(G.colourTimer);
-  G.colourTimer = setTimeout(() => MiningCatMining.colourWords($("feed"), G.language), 300);
+  G.colourTimer = setTimeout(() => MiningCatMining.colourWords($("feed"), G.language, "main", { keep: true }), 300);
 }
 
 // Captures whose every word is known but one new word (i+1) are marked: the best ones to make a card with.

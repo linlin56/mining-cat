@@ -23,6 +23,8 @@ Here's the before/after based on tests:
   - Mandarin: (400 k entries) 80 ms -> **19 ms , ×4**
 
 ### Fixed
+- **Language picker: frequency lists are no longer counted as dictionaries.**
+Each language now shows its number of dictionaries and its number of frequency lists apart, each on its own line.
 
 ## 0.5.0 (2026-12-05)
 

@@ -63,16 +63,22 @@ def describe(language: str | None) -> dict | None:
 
 
 def overview() -> list[dict]:
-    """Every study language, with the user's number of words and dictionaries."""
+    """Every study language, with the user's number of words, dictionaries and frequency lists."""
     counts = words.counts()
     dict_counts: dict[str, int] = {}
+    frequency_counts: dict[str, int] = {}
     for d in dictionaries.list_dictionaries():
-        dict_counts[d["language"]] = dict_counts.get(d["language"], 0) + 1
+        # as the guided setup counts them: a file with entries is a dictionary, one with frequencies a frequency list
+        if d.get("term_count") or d.get("kanji_count"):
+            dict_counts[d["language"]] = dict_counts.get(d["language"], 0) + 1
+        if d.get("meta_count"):
+            frequency_counts[d["language"]] = frequency_counts.get(d["language"], 0) + 1
     return [
         {
             **describe(key),
             "words": sum((counts.get(key) or {}).values()),
             "dictionaries": dict_counts.get(key, 0),
+            "frequency_lists": frequency_counts.get(key, 0),
         }
         for key in LANGUAGES
     ]

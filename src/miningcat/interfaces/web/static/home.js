@@ -1132,12 +1132,12 @@ function renderPicker(languages, current) {
   $("picker").hidden = false;
   $("languages").replaceChildren(
     ...languages.map((l) => {
-      const stats = [
-        l.dictionaries ? `${l.dictionaries} dictionar${l.dictionaries > 1 ? "ies" : "y"}` : null,
-        l.words ? `${l.words.toLocaleString(UI_LOCALE)} words` : null,
-      ]
-        .filter(Boolean)
-        .join(" · ");
+      // one line each: the language's dictionaries, its frequency lists, the user's words
+      const lines = [
+        l.dictionaries ? `${l.dictionaries} dictionar${l.dictionaries > 1 ? "ies" : "y"}` : "",
+        l.frequency_lists ? `${l.frequency_lists} frequency list${l.frequency_lists > 1 ? "s" : ""}` : "",
+        l.words ? `${l.words.toLocaleString(UI_LOCALE)} words` : "",
+      ];
       const button = document.createElement("button");
       button.type = "button";
       button.className = `btn btn-outline-primary w-100 h-100 text-start d-flex flex-column p-3${current && current.id === l.id ? " active" : ""}`;
@@ -1147,11 +1147,11 @@ function renderPicker(languages, current) {
         textContent: l.native,
       });
       const name = Object.assign(document.createElement("strong"), { textContent: l.name });
-      const meta = Object.assign(document.createElement("small"), {
-        className: "opacity-75",
-        textContent: stats || " ",
-      });
-      button.append(native, name, meta);
+      // a blank line keeps every card as tall as the others
+      const stats = lines.map((text) =>
+        Object.assign(document.createElement("small"), { className: "opacity-75", textContent: text || " " }),
+      );
+      button.append(native, name, ...stats);
       button.addEventListener("click", () => choose(l.id));
       const col = Object.assign(document.createElement("div"), { className: "col" });
       col.append(button);

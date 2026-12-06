@@ -109,6 +109,15 @@ def add_dictionary(language, *, terms=0, meta=0):
             repository.add_term_meta([(dict_id, "猫", "freq", "1")])
 
 
+def test_home_counts_dictionaries_and_frequency_lists_apart(client):
+    add_dictionary("zh", terms=1000)
+    add_dictionary("zh", meta=500)
+    add_dictionary("zh", meta=200)
+    languages = {l["id"]: l for l in client.get("/api/profile").get_json()["languages"]}
+    assert languages["zh"]["dictionaries"] == 1 and languages["zh"]["frequency_lists"] == 2
+    assert languages["ja"]["dictionaries"] == 0 and languages["ja"]["frequency_lists"] == 0
+
+
 def onboarding(client, language):
     return client.get(f"/api/onboarding?language={language}").get_json()
 

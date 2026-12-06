@@ -16,3 +16,7 @@ Already have MiningCat? It offers this version on its home page and only downloa
 - **macOS:** if macOS refuses to open MiningCat.command, click *Open Anyway* in System Settings › Privacy & Security, or run `xattr -dr com.apple.quarantine ~/Downloads/MiningCat` in Terminal once (adjust the path to where you unzipped it).
 
 Prefer running from source? See [the documentation](https://linlin56.github.io/mining-cat/).
+
+### Community
+
+Questions, ideas or bugs? Join our [Discord server](https://discord.gg/w7kRrq6BVS)!

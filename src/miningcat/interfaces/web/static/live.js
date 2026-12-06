@@ -330,7 +330,7 @@ const MiningCatLive = (() => {
           div.append(span);
         });
         added.add(div);
-      }
+      } else images.delete(div); // the image it was clicked on is another one's, maybe long ago
       order.push(div);
       if (block.id) div.dataset.capture = block.id;
       else delete div.dataset.capture;
@@ -349,6 +349,7 @@ const MiningCatLive = (() => {
     }
     // Only the blocks gone are removed, and the new ones put in their place in the order read.
     // A kept block isn't moved: that's removing it first, and its colours (ranges on its text) with it.
+    // So two kept blocks read in the other order stay in the old one: rare, and only the text segmented is in that order.
     const shown = new Set(order);
     const gone = [...$("live-text").children].filter((div) => !shown.has(div));
     for (const div of gone) div.remove();

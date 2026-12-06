@@ -7,8 +7,15 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Added
 
 ### Changed
+- **Video game history: only the lines with a new word.** The lines read by the Live view and by continuous capture now go in the history only when they have at least one word you don't know yet.
+Menus, names, numbers and the lines you already understand stay out of it, even with the whole screen read.
+The captures you ask for (the capture key or the **Capture** button) and the screenshots of a folder are all kept, as before.
+- **Video game history: the last 200 captures.** The page now shows the last 200 captures, as many as MiningCat keeps, so that it doesn't use more and more memory during a long session.
+The counter still gives the total.
 
 ### Fixed
+- **Live view: the word colours no longer flicker.** The words on screen kept losing their colours for a moment each time the text was read again, even when it hadn't changed.
+They now keep them: only a line whose text changes is coloured again.
 
 ## 0.6.0 (2026-12-06)
 

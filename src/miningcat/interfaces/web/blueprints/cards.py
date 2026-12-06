@@ -59,7 +59,7 @@ def api_goal_plan():
 
 @bp.get("/api/anki/config")
 def api_anki_config():
-    return jsonify(config=anki.get_config(), card_fields=anki.CARD_FIELDS)
+    return jsonify(config=anki.get_config(), card_fields=anki.CARD_FIELDS, audio_formats=anki.AUDIO_FORMATS)
 
 
 @bp.post("/api/anki/config")

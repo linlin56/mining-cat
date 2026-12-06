@@ -157,7 +157,7 @@ def test_http_audio_of_a_book(client, book, monkeypatch):
     assert client.get(f"{base}/0").data.startswith(b"ID3 fake audio")
     assert client.get(f"{base}/0", headers={"Range": "bytes=0-2"}).status_code == 206
 
-    monkeypatch.setattr(book_audio, "clip", lambda book_id, track, start, end: b"MP3")
+    monkeypatch.setattr(book_audio, "clip", lambda book_id, track, start, end, encoding: b"MP3")
     clipped = client.post(f"{base}/clip", json={"sentence": "今天天氣很好"}, headers=HEADERS).get_json()
     assert clipped["data"] == "data:audio/mpeg;base64,TVAz" and clipped["start"] == 4.0
     assert client.post(f"{base}/clip", json={"sentence": "nothing like it"}, headers=HEADERS).get_json() == {"found": False}

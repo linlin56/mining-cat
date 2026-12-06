@@ -4,6 +4,7 @@ pytest.importorskip("flask")
 
 from PIL import Image
 
+from miningcat.application import anki
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language
 from miningcat.infrastructure import capture
@@ -426,7 +427,7 @@ def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
     monkeypatch.setattr(
         game.line_audio,
         "clip",
-        lambda url, capture_id, start, end, fmt: calls.append((capture_id, start, end, fmt)) or b"MP3",
+        lambda url, capture_id, start, end, encoding: calls.append((capture_id, start, end, encoding)) or b"MP3",
     )
     assert post(client, "/api/game/audio/1-2/info").status_code == 409  # the capture isn't running
     state.game_capture = object()
@@ -437,7 +438,14 @@ def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
         post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"}).get_json()["name"]
         == "sentence.wav"
     )
-    assert calls == [("http://127.0.0.1:6677/", "1-2"), ("1-2", 1, 2.5, "mp3"), ("1-2", 1, 2.5, "wav")]
+    assert calls == [
+        ("http://127.0.0.1:6677/", "1-2"),
+        ("1-2", 1, 2.5, ("mp3", 96, True)),
+        ("1-2", 1, 2.5, ("wav", None, True)),
+    ]
+    anki.save_config({"audio_voice_filter": False})  # the waveform keeps it: it draws a single channel
+    post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"})
+    assert calls[-1] == ("1-2", 1, 2.5, ("wav", None, True))
     state.game_capture = None
 
 

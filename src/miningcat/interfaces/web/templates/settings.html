@@ -218,6 +218,33 @@
       </div>
 
       <div class="card">
+        <h2 class="card-header h6">Sentence audio</h2>
+        <div class="card-body vstack gap-3">
+          <p class="small text-body-secondary m-0">The sentence cut from a video, an audiobook or a game for a card.
+            MP3 plays everywhere; AAC and Opus sound better at the same size.
+            Check that Opus plays in every Anki app you use (AnkiMobile especially) before choosing it.</p>
+          <div class="row g-2 align-items-end">
+            <div class="col-md-auto">
+              <label class="form-label" for="audio-format">Format</label>
+              <select class="form-select" id="audio-format">
+                <option value="mp3">MP3 (.mp3)</option>
+                <option value="m4a">AAC (.m4a)</option>
+                <option value="opus">Opus (.opus)</option>
+              </select>
+            </div>
+            <div class="col-md-auto">
+              <label class="form-label" for="audio-bitrate">Quality</label>
+              <select class="form-select" id="audio-bitrate"></select>
+            </div>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="audio-voice-filter">
+            <label class="form-check-label" for="audio-voice-filter">Bring the voices forward: mono, the center channel of films first, the rumble removed, and the volume brought to the loudness of speech</label>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
         <h2 class="card-header h6">Word statuses from Anki</h2>
         <div class="card-body vstack gap-3">
           <p class="small text-body-secondary m-0">At each sync, MiningCat reads the cards of these {{ study.name }} decks: a word is <em>learning</em> while its

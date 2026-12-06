@@ -9,6 +9,7 @@ from miningcat.application.library import videos
 from miningcat.application.mining import comprehension
 from miningcat.domain.languages import Language, language_key
 from miningcat.infrastructure.downloads.registry import get_handler
+from miningcat.interfaces.web.audio_clips import clip_json, requested_encoding
 from miningcat.interfaces.web.requests import json_body
 
 bp = Blueprint("player", __name__, url_prefix="/player")
@@ -174,15 +175,14 @@ def api_remove_subtitles(video_id: str, track_id: str):
     return jsonify(tracks=videos.remove_subtitles(video_id, track_id), prefs=videos.get_prefs(video_id))
 
 
-# A subtitle's audio as MP3, as a data URL for the card creator's "Sentence audio". With `exact`, the span chosen on
-# the waveform, without the settings' margins; `format` "wav" for the waveform itself.
+# A subtitle's audio in the cards' format, as a data URL for the card creator's "Sentence audio".
+# With `exact`, the span chosen on the waveform, without the settings' margins; `format` "wav" for the waveform itself.
 @bp.post("/api/videos/<video_id>/clip")
 def api_clip(video_id: str):
     body = json_body()
-    fmt = "wav" if body.get("format") == "wav" else "mp3"
-    data = videos.clip(video_id, body.get("start"), body.get("end"), exact=bool(body.get("exact")), fmt=fmt)
-    mime = "audio/wav" if fmt == "wav" else "audio/mpeg"
-    return jsonify(data=f"data:{mime};base64," + base64.b64encode(data).decode("ascii"), name=f"sentence.{fmt}")
+    encoding = requested_encoding(body)
+    data = videos.clip(video_id, body.get("start"), body.get("end"), exact=bool(body.get("exact")), encoding=encoding)
+    return jsonify(clip_json(data, encoding))
 
 
 # A screenshot for the card creator, as a data URL.

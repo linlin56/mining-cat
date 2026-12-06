@@ -260,8 +260,8 @@ function sentenceRange(_text, node) {
   };
 }
 
-// …and any span of the clip: WAV for the waveform, MP3 for the card.
-async function audioSpan(start, end, format = "mp3") {
+// …and any span of the clip: WAV for the waveform, the format of the settings for the card.
+async function audioSpan(start, end, format = "card") {
   const data = await MiningCatMining.api(`/api/game/audio/${encodeURIComponent(G.lookedUp)}`, { start, end, format });
   return { data: data.data, name: data.name };
 }

@@ -13,7 +13,7 @@ from miningcat.domain.subtitles import sentence_search
 from miningcat.domain.subtitles.sentence_search import SubtitleTrack
 from miningcat.domain.subtitles.srt import parse_srt
 from miningcat.infrastructure.files.json_files import read_json
-from miningcat.infrastructure.media.audio_clip import cut_mp3
+from miningcat.infrastructure.media.audio_clip import DEFAULT_ENCODING, Encoding, cut_audio
 from miningcat.infrastructure.media.audio_files import glob_audio_files
 
 AUDIO_DIR_NAME = "audio"
@@ -139,5 +139,6 @@ def find_sentence(book_id: str, sentence: str, chapter: int | None = None, langu
     return {"track": track, "start": round(start, 3), "end": round(end, 3)}
 
 
-def clip(book_id: str, track: int, start: float, end: float) -> bytes:
-    return cut_mp3(track_path(book_id, track), start, end)
+def clip(book_id: str, track: int, start: float, end: float, encoding: Encoding = DEFAULT_ENCODING) -> bytes:
+    """A span of a track, written as the cards' `encoding` says."""
+    return cut_audio(track_path(book_id, track), start, end, encoding=encoding)

@@ -873,6 +873,36 @@ def test_config_validation():
     assert anki.save_config({"known_interval": 99999})["known_interval"] == 3650
 
 
+def test_sentence_audio_format():
+    assert anki.card_audio() == ("mp3", 96, True)  # as before the setting
+    assert anki.save_config({"audio_format": "opus"})["audio_bitrate"] == 64  # a new format starts at its default
+    assert anki.save_config({"audio_bitrate": 48})["audio_format"] == "opus"
+    assert anki.card_audio() == ("opus", 48, True)
+    with pytest.raises(anki.AnkiError, match="Unknown audio format"):
+        anki.save_config({"audio_format": "flac"})
+    with pytest.raises(anki.AnkiError, match="bitrate"):
+        anki.save_config({"audio_format": "mp3", "audio_bitrate": 48})
+    assert anki.save_config({"audio_voice_filter": False})["audio_bitrate"] == 48
+    for wrong in (
+        {"audio_bitrate": 96.9},
+        {"audio_bitrate": "48"},
+        {"audio_bitrate": True},
+        {"audio_voice_filter": "false"},
+    ):
+        with pytest.raises(anki.AnkiError):
+            anki.save_config(wrong)
+    assert anki.card_audio() == ("opus", 48, False)
+
+
+def test_an_unknown_sentence_audio_format_falls_back_to_the_default():
+    from miningcat.infrastructure.persistence.settings_store import settings
+
+    settings.set("anki", {**anki.get_config(), "audio_format": "flac", "audio_bitrate": 999})
+    assert anki.card_audio() == ("mp3", 96, True)
+    settings.set("anki", {**anki.get_config(), "audio_format": "opus", "audio_bitrate": 320})
+    assert anki.card_audio() == ("opus", 64, True)  # a bitrate the format doesn't have
+
+
 def test_apkg_export(tmp_path):
     pytest.importorskip("genanki")
     card = anki.create_card(

@@ -1,11 +1,11 @@
 """The audio of a converted book in the reader: a sentence played, or cut for the card creator."""
 
-import base64
-
 from flask import Blueprint, jsonify, send_file
 
+from miningcat.application import anki
 from miningcat.application.library import book_audio, books
 from miningcat.domain.languages import language_key
+from miningcat.interfaces.web.audio_clips import clip_json
 from miningcat.interfaces.web.requests import json_body
 
 bp = Blueprint("book_audio", __name__, url_prefix="/reader")
@@ -52,7 +52,7 @@ def api_audio_find(book_id: str):
     return jsonify(found=True, url=f"/reader/api/books/{book_id}/audio/{span['track']}", **span)
 
 
-# The sentence's audio cut as MP3, as a data URL for the card creator's "Sentence audio".
+# The sentence's audio cut in the cards' format, as a data URL for the card creator's "Sentence audio".
 @bp.post("/api/books/<book_id>/audio/clip")
 def api_audio_clip(book_id: str):
     body = json_body()
@@ -61,7 +61,6 @@ def api_audio_clip(book_id: str):
     )
     if span is None:
         return jsonify(found=False)
-    data = book_audio.clip(book_id, span["track"], span["start"], span["end"])
-    return jsonify(
-        found=True, data="data:audio/mpeg;base64," + base64.b64encode(data).decode("ascii"), name="sentence.mp3", **span
-    )
+    encoding = anki.card_audio()
+    data = book_audio.clip(book_id, span["track"], span["start"], span["end"], encoding)
+    return jsonify(found=True, **clip_json(data, encoding), **span)

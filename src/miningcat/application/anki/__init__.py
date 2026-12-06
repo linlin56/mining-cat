@@ -10,7 +10,7 @@ from miningcat.application.anki.cards import (
     send_card,
     send_pending,
 )
-from miningcat.application.anki.config import DEFAULT_TAG, get_config, save_config
+from miningcat.application.anki.config import AUDIO_FORMATS, DEFAULT_TAG, card_audio, get_config, save_config
 from miningcat.application.anki.connection import deck_fields, model_fields, status
 from miningcat.application.anki.deck import create_deck
 from miningcat.application.anki.note_fields import derived_fields, note_fields
@@ -20,12 +20,14 @@ from miningcat.domain.cards.errors import AnkiError, AnkiUnavailable
 from miningcat.domain.cards.fields import CARD_FIELDS, MEDIA_FIELDS, guess_field_templates
 
 __all__ = [
+    "AUDIO_FORMATS",
     "CARD_FIELDS",
     "DEFAULT_TAG",
     "MEDIA_FIELDS",
     "AnkiError",
     "AnkiUnavailable",
     "auto_sync",
+    "card_audio",
     "card_media_dir",
     "create_card",
     "create_deck",

@@ -1,7 +1,6 @@
 """The Video game / Screen share source of the converter: the window and areas saved in sources/game_ocr.json (window
 list, a fresh capture for the area picker), and the capture run as a job."""
 
-import base64
 import io
 import threading
 
@@ -26,6 +25,7 @@ from miningcat.infrastructure.capture.android.adb import Adb
 from miningcat.infrastructure.hotkeys import DEFAULT_HOTKEY, HOTKEYS
 from miningcat.infrastructure.system import components, desktop
 from miningcat.interfaces.game_page.address import page_url
+from miningcat.interfaces.web.audio_clips import clip_json, requested_encoding
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import AppState, JobBusyError, current_state
 from miningcat.interfaces.web.requests import converter_language, json_body
@@ -505,11 +505,10 @@ def api_audio_info(capture_id: str):
     return jsonify(line_audio.info(_capture_url(), capture_id))
 
 
-# A span of a capture's clip as a data URL for the card creator: MP3 for the card, `format` "wav" for the waveform.
+# A span of a capture's clip as a data URL for the card creator: in the cards' format, `format` "wav" for the waveform.
 @bp.post("/audio/<capture_id>")
 def api_audio(capture_id: str):
     body = json_body()
-    fmt = "wav" if body.get("format") == "wav" else "mp3"
-    data = line_audio.clip(_capture_url(), capture_id, body.get("start"), body.get("end"), fmt)
-    mime = "audio/wav" if fmt == "wav" else "audio/mpeg"
-    return jsonify(data=f"data:{mime};base64," + base64.b64encode(data).decode("ascii"), name=f"sentence.{fmt}")
+    encoding = requested_encoding(body)
+    data = line_audio.clip(_capture_url(), capture_id, body.get("start"), body.get("end"), encoding)
+    return jsonify(clip_json(data, encoding))

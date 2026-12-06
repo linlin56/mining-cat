@@ -9,6 +9,9 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 The screenshots put in the folder while the capture runs are read too, as they arrive.
 - **Names replaced in a game's lines.** Each game profile can replace its characters' names in the lines it reads, by a pronoun of the language or your own text, so that the cards teach the language rather than the names.
 The names stay on your computer, with the profile.
+- **Sentence audio format.** In **Settings › Anki › Sentence audio**, choose the format of the sentence cut from a video, an audiobook or a game for your cards: MP3, AAC (.m4a) or Opus, and its quality.
+Nothing changes until you pick one: the default stays MP3 at 96 kb/s.
+You can also turn off the voice filter (mono, voices forward, volume brought to the loudness of speech) to keep the sound as it is in the source.
 
 ### Changed
 - **Faster dictionary lookup.**

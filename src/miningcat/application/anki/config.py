@@ -4,6 +4,7 @@ from miningcat.domain.cards.errors import AnkiError
 from miningcat.domain.languages import LANGUAGES
 from miningcat.domain.words.status import DEFAULT_KNOWN_INTERVAL
 from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
+from miningcat.infrastructure.media.audio_clip import CARD_FORMATS, CODECS, Encoding
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.speech import omnivoice_tts
 from miningcat.infrastructure.translation.install import DEFAULT_MODEL as DEFAULT_TRANSLATION_MODEL
@@ -13,6 +14,8 @@ DEFAULT_URL = "http://127.0.0.1:8765"
 DEFAULT_TAG = "mining-cat"
 OLD_DEFAULT_TAG = "miningcat"
 _SETTING = "anki"
+# The choices of the sentence audio's format: {format: {bitrates (kb/s), default bitrate}}
+AUDIO_FORMATS = {f: {"bitrates": list(CODECS[f].bitrates), "default": CODECS[f].default_bitrate} for f in CARD_FORMATS}
 
 
 def get_config() -> dict:
@@ -31,6 +34,12 @@ def get_config() -> dict:
     config.setdefault("translation_model", DEFAULT_TRANSLATION_MODEL)  # the model translating them (install.MODELS)
     # Qwen3 also translates the cards' sentences, when it's the model (else NLLB-200 does)
     config.setdefault("translation_cards_with_context", False)
+    # The sentence audio cut from a video, an audiobook or a game: its format (audio_clip.CARD_FORMATS) and bitrate (kb/s)
+    if config.get("audio_format") not in CARD_FORMATS:  # unset, or a format that no longer exists
+        config["audio_format"] = "mp3"
+    if config.get("audio_bitrate") not in CODECS[config["audio_format"]].bitrates:
+        config["audio_bitrate"] = CODECS[config["audio_format"]].default_bitrate
+    config.setdefault("audio_voice_filter", True)  # mono, the voices first, at the loudness of speech
     config.pop("translation_engine", None)  # Argos Translate or NLLB-200, before Argos was removed
     for setup in config["notes"].values():
         if setup.get("tags") == OLD_DEFAULT_TAG:  # the default tag was "miningcat" before
@@ -91,6 +100,19 @@ def save_config(values: dict) -> dict:
         if steps not in omnivoice_tts.STEPS:
             raise AnkiError(f"The voice quality must be one of {', '.join(map(str, omnivoice_tts.STEPS))} steps.")
         config["tts_steps"] = steps
+    if "audio_format" in values or "audio_bitrate" in values:
+        fmt = str(values.get("audio_format") or config["audio_format"])
+        if fmt not in CARD_FORMATS:
+            raise AnkiError(f"Unknown audio format: {fmt!r}")
+        codec = CODECS[fmt]
+        bitrate = values.get("audio_bitrate", codec.default_bitrate)  # a new format starts at its default
+        if type(bitrate) is not int or bitrate not in codec.bitrates:
+            raise AnkiError(f"The audio bitrate must be one of {', '.join(map(str, codec.bitrates))} kb/s.")
+        config["audio_format"], config["audio_bitrate"] = fmt, bitrate
+    if "audio_voice_filter" in values:
+        if not isinstance(values["audio_voice_filter"], bool):
+            raise AnkiError("The voice filter must be on (true) or off (false).")
+        config["audio_voice_filter"] = values["audio_voice_filter"]
     for language, sources in (values.get("sync") or {}).items():
         if language not in LANGUAGES:
             continue
@@ -105,6 +127,12 @@ def save_config(values: dict) -> dict:
         ]
     settings.set(_SETTING, config)
     return config
+
+
+def card_audio() -> Encoding:
+    """How the sentence audio cut for the cards is written: its format, bitrate (kb/s) and voice filter."""
+    config = get_config()
+    return Encoding(config["audio_format"], config["audio_bitrate"], config["audio_voice_filter"])
 
 
 def note_setup(language: str) -> dict:

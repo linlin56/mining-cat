@@ -8,7 +8,7 @@ import urllib.parse
 import urllib.request
 
 from miningcat.domain.library.errors import AudioError
-from miningcat.infrastructure.media.audio_clip import encode
+from miningcat.infrastructure.media.audio_clip import DEFAULT_ENCODING, Encoding, encode
 
 _TIMEOUT_S = 10
 
@@ -34,8 +34,8 @@ def info(base_url: str, capture_id: str) -> dict:
     return json.loads(_request(base_url, f"audio/{urllib.parse.quote(capture_id)}", method="POST"))
 
 
-def clip(base_url: str, capture_id: str, start, end, fmt: str = "mp3") -> bytes:
-    """A span of the capture's clip (s, from its start), as MP3 for the card, or WAV for the waveform."""
+def clip(base_url: str, capture_id: str, start, end, encoding: Encoding = DEFAULT_ENCODING) -> bytes:
+    """A span of the capture's clip (s, from its start), written as the cards' `encoding` says, or in WAV for the waveform."""
     try:
         start, end = float(start), float(end)
     except TypeError, ValueError:
@@ -43,4 +43,4 @@ def clip(base_url: str, capture_id: str, start, end, fmt: str = "mp3") -> bytes:
     if not (math.isfinite(start) and math.isfinite(end)) or end <= start:
         raise AudioError("Invalid time span.")
     query = urllib.parse.urlencode({"start": f"{start:.3f}", "end": f"{end:.3f}"})
-    return encode(_request(base_url, f"audio/{urllib.parse.quote(capture_id)}.wav?{query}"), fmt)
+    return encode(_request(base_url, f"audio/{urllib.parse.quote(capture_id)}.wav?{query}"), encoding)

@@ -602,11 +602,13 @@ async function loadWords() {
 // ---------------------------------------------------------------- Anki
 
 async function refreshAnki() {
-  const { config, card_fields } = await api("/api/anki/config");
+  const { config, card_fields, audio_formats } = await api("/api/anki/config");
   S.config = config;
   S.cardFields = card_fields;
+  S.audioFormats = audio_formats;
   $("anki-url").value = config.url;
   $("known-interval").value = config.known_interval;
+  renderCardAudio();
   $("anki-state").textContent = "Checking Anki…";
   $("anki-state").className = "small text-body-secondary m-0";
   S.anki = await api("/api/anki/status");
@@ -791,6 +793,31 @@ async function saveTaigiVoice() {
   } catch (err) {
     showError(err);
   }
+}
+
+// The sentence audio's format, and the bitrates of that format (its default marked).
+function renderCardAudio() {
+  const fmt = S.config.audio_format;
+  const { bitrates, default: standard } = S.audioFormats[fmt];
+  $("audio-format").value = fmt;
+  $("audio-voice-filter").checked = S.config.audio_voice_filter;
+  options(
+    $("audio-bitrate"),
+    bitrates.map((b) => [String(b), b === standard ? `${b} kb/s (default)` : `${b} kb/s`]),
+    String(S.config.audio_bitrate),
+  );
+}
+
+// A new format starts at its default bitrate.
+async function saveCardAudio(event) {
+  const values = { audio_format: $("audio-format").value, audio_voice_filter: $("audio-voice-filter").checked };
+  if (event.target.id !== "audio-format") values.audio_bitrate = Number($("audio-bitrate").value);
+  try {
+    S.config = (await api("/api/anki/config", values)).config;
+  } catch (err) {
+    showError(err);
+  }
+  renderCardAudio();
 }
 
 async function saveLocalVoice() {
@@ -1954,6 +1981,9 @@ async function init() {
     $("note-save").addEventListener("click", saveNoteSetup);
     $("tts-use-edge").addEventListener("change", saveLocalVoice);
     $("tts-steps").addEventListener("change", saveLocalVoice);
+    $("audio-format").addEventListener("change", saveCardAudio);
+    $("audio-bitrate").addEventListener("change", saveCardAudio);
+    $("audio-voice-filter").addEventListener("change", saveCardAudio);
     $("taigi-voice").addEventListener("change", saveTaigiVoice);
     $("tts-new-voice").addEventListener("click", newLocalVoice);
     $("tts-install").addEventListener("click", installOmniVoice);

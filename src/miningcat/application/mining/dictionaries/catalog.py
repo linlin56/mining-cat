@@ -87,6 +87,8 @@ def set_display(dict_id: int, popup=None, card=None) -> dict:
 def delete_dictionary(dict_id: int) -> None:
     with database.session() as conn:
         DictionaryRepository(conn).delete(dict_id)
+    with database.session() as conn:  # once the deletion is committed: refreshing the statistics can't undo it
+        DictionaryRepository(conn).refresh_statistics()
     with _display_lock:  # once the dictionary is gone: its choices stay when the deletion fails
         stored = settings.get(_DISPLAY_SETTING, {}) or {}
         if str(dict_id) in stored:

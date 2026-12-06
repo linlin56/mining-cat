@@ -43,7 +43,10 @@ class DictionaryImporter(ABC):
             raise DictionaryError(self._unknown_language_message)
         if language not in LANGUAGES:
             raise DictionaryError(f"Unsupported language: {language}")
-        return self.import_into(language, progress or _no_progress)
+        dict_id = self.import_into(language, progress or _no_progress)
+        with database.session() as conn:
+            DictionaryRepository(conn).refresh_statistics()
+        return dict_id
 
     _unknown_language_message = "Couldn't tell which language this dictionary is for: pick it in the list."
 

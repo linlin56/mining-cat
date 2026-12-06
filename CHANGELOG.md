@@ -5,18 +5,22 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Folder of screenshots (video game).** Pick **Folder of screenshots** in the **Capture** list to mine a console without a capture card: every screenshot of the folder you pick is read, in the order they were taken, and the page shows them all, ready to be mined.
+The screenshots put in the folder while the capture runs are read too, as they arrive.
+- **Names replaced in a game's lines.** Each game profile can replace its characters' names in the lines it reads, by a pronoun of the language or your own text, so that the cards teach the language rather than the names.
+The names stay on your computer, with the profile.
 
 ### Changed
 - **Faster dictionary lookup.**
-Until now, it read through every word of your dictionaries each time, so the more dictionaries you had, the slower the popup opened.
-It now uses SQLite ANALYZE to optimize queries.
-The bigger your dictionaries, the bigger the difference!
-There is nothing to do: MiningCat sets it up by itself the first time you open it after updating, and again each time you add or remove a dictionary.
-Here's the before/after based on tests
+Until now, it read through every word of your dictionaries each time, so the more dictionaries you had, the slower the popup opened.  
+It now uses SQLite ANALYZE to optimize queries.  
+The bigger your dictionaries, the bigger the difference!  
+There is nothing to do: MiningCat sets it up by itself the first time you open it after updating, and again each time you add or remove a dictionary.  
+Here's the before/after based on tests:
   - Japanese: (tested on 1,4 M entries) 358 ms -> **15 ms, ×24**
   - French: (550 k entries) 115 ms -> **11 ms, ×10**
   - Korean: (390 k entries) 82 ms -> **9 ms, ×9**
-  - Mandarin: 400 k entries) 80 ms -> **19 ms , ×4**
+  - Mandarin: (400 k entries) 80 ms -> **19 ms , ×4**
 
 ### Fixed
 
@@ -27,10 +31,6 @@ Here's the before/after based on tests
 Its sound plays on the device or on the computer, as you choose.
 It needs the device's Developer options, turned on once (Android has no open equivalent of AirPlay), and the new **Android mirroring** component (Google's adb and scrcpy's server); nothing is installed on the device.
 Pair it over the Wi-Fi from **Select device…** with the code shown in **Wireless debugging**.
-- **Folder of screenshots (video game).** Pick **Folder of screenshots** in the **Capture** list to mine a console without a capture card: every screenshot of the folder you pick is read, in the order they were taken, and the page shows them all, ready to be mined.
-The screenshots put in the folder while the capture runs are read too, as they arrive.
-- **Names replaced in a game's lines.** Each game profile can replace its characters' names in the lines it reads, by a pronoun of the language or your own text, so that the cards teach the language rather than the names.
-The names stay on your computer, with the profile.
 
 ### Changed
 - **All your data in one folder, `my-data/`.** Your books, videos, dictionaries, words, cards and settings were spread over four folders of MiningCat (`sources/`, `output/`, `library/` and `user/`): they're now all in `my-data/`.

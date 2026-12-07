@@ -22,7 +22,7 @@ from aiohttp import WSMsgType, web
 from PIL import Image
 
 from miningcat.application.game_ocr.capture_audio import CaptureAudio
-from miningcat.application.game_ocr.live_lines import LiveLine, LiveLines
+from miningcat.application.game_ocr.live_lines import LiveLine, LiveLines, SteadyText
 from miningcat.application.game_ocr.session import CaptureResult, GameOcrSession
 from miningcat.domain.ocr.frame_similarity import frames_are_similar
 from miningcat.domain.ocr.regions import FULL_REGION, Region, region_to_pixels
@@ -217,6 +217,7 @@ class LiveVideo:
     async def _read_text(self, stream: VideoStream) -> None:
         loop = asyncio.get_running_loop()
         number, last_crop, boxes, read_at, told = 0, None, [], 0.0, None
+        steady = SteadyText()  # what's shown and followed as lines: not the slips of the OCR
         looked = previous = time.monotonic()  # the last two times the images were looked at
         while True:
             try:
@@ -224,11 +225,14 @@ class LiveVideo:
                 previous, looked = looked, time.monotonic()
                 self._tell(self._lines.settled(time.monotonic()))
                 if frame is None:
+                    if steady.unsure:
+                        number -= 1  # a still image: what it shows is read again, to be sure of it
                     continue
                 number = frame.number
                 screenshot, crop = await asyncio.to_thread(self._session.crop, frame)
                 if (
                     last_crop is not None
+                    and not steady.unsure  # a text read once: the next image tells whether it's a slip
                     and time.monotonic() - read_at < _READ_AGAIN_S
                     and not await asyncio.to_thread(text_changed, crop, last_crop, boxes)
                 ):
@@ -236,12 +240,13 @@ class LiveVideo:
                     number -= 1
                     await asyncio.sleep(_READ_PAUSE_S)
                     continue
-                blocks = await loop.run_in_executor(self._executor, self._session.read_blocks, screenshot)
+                read = await loop.run_in_executor(self._executor, self._session.read_blocks, screenshot)
                 last_crop, read_at, told = crop, time.monotonic(), None
-                for line in self._lines.update(blocks, previous, time.monotonic(), screenshot):
+                blocks, followed = steady.update(read)
+                for line in self._lines.update(followed, previous, time.monotonic(), screenshot):
                     if self.audio is not None:
                         self.audio.end_line(line.id, line.end)
-                boxes = self._session.text_boxes(blocks, screenshot)
+                boxes = self._session.text_boxes(read, screenshot)  # where the text really is, to see it change
                 if not same_blocks(blocks, self.blocks):
                     self.blocks, self.version = blocks, self.version + 1
             except Exception as exc:  # the video goes on without its text

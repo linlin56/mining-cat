@@ -48,10 +48,14 @@ def _grown(old: str, new: str) -> bool:
     return len(new) > len(old) and new.startswith(old)
 
 
+def _overlap(a: list[float], b: list[float]) -> bool:
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    return min(ax + aw, bx + bw) > max(ax, bx) and min(ay + ah, by + bh) > max(ay, by)
+
+
 def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
-    ax, ay, aw, ah = line.box
-    bx, by, bw, bh = box
-    if min(ax + aw, bx + bw) <= max(ax, bx) or min(ay + ah, by + bh) <= max(ay, by):
+    if not _overlap(line.box, box):
         return False
     # In the history already: other letters are another line in its place, not the line still being drawn.
     if line.told and _letters(text) != _letters(line.text) and not _grown(line.text, text):
@@ -140,3 +144,57 @@ class LiveLines:
         """The history was cleared: its lines can go in it again when they come back (not those still shown, which
         would come back at once)."""
         self._recent.clear()
+
+
+@dataclass
+class _Shown:
+    block: dict
+    pending: str | None = None  # another text read once in its place: shown if it's read again
+    missed: bool = False  # missing from the last reading
+
+
+class SteadyText:
+    """The blocks to show, steadier than the readings: a slip of the OCR (a character misread, a block missed) in one reading isn't shown, nor followed as a line.
+    A text close to the one shown in its place replaces it only when the next reading agrees (the same text, or one close to it), unless it's that text and more of it (drawn letter by letter).
+    A block missing from one reading is shown until the next one, unless a new text took its place.
+    Another text in its place (the next line) is shown at once."""
+
+    def __init__(self):
+        self._shown: list[_Shown] = []
+
+    @property
+    def unsure(self) -> bool:
+        """Whether a text read once waits for the next reading: it's best read again at once."""
+        return any(s.pending is not None or s.missed for s in self._shown)
+
+    def update(self, blocks: list[dict]) -> tuple[list[dict], list[dict]]:
+        """(the blocks to show, those to follow as lines): a block missed is shown, but gone as a line, when it went."""
+        free = list(self._shown)
+        shown = []
+        for block in blocks:
+            match = next((s for s in free if _slip(s.block, block)), None)
+            if match is None:
+                shown.append(_Shown(block))
+                continue
+            free.remove(match)
+            text, old = block["text"], match.block["text"]
+            if text == old or _grown(old, text) or (match.pending is not None and _close(match.pending, text)):
+                shown.append(_Shown(block))
+            else:
+                shown.append(_Shown(match.block, pending=text))
+        followed = [s.block for s in shown]
+        # where they were: the same blocks in the same order are the same text, sent to the page again for nothing
+        for missing in free:
+            if not missing.missed and not any(_overlap(missing.block["box"], s.block["box"]) for s in shown):
+                shown.insert(min(self._shown.index(missing), len(shown)), _Shown(missing.block, missed=True))
+        self._shown = shown
+        return [s.block for s in shown], followed
+
+
+def _close(a: str, b: str) -> bool:
+    return SequenceMatcher(None, a, b, autojunk=False).ratio() >= _MIN_RATIO
+
+
+def _slip(shown: dict, block: dict) -> bool:
+    """Whether `block` can be `shown` read again, misread or not: in its place, with a text close to it."""
+    return _overlap(shown["box"], block["box"]) and _close(shown["text"], block["text"])

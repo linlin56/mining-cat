@@ -16,6 +16,7 @@ The counter still gives the total.
 ### Fixed
 - **Live view: the word colours no longer flicker.** The words on screen kept losing their colours for a moment each time the text was read again, even when it hadn't changed.
 They now keep them: only a line whose text changes is coloured again.
+A character misread or a line missed in one reading no longer shows either, nor goes in the history: a line's new text is shown once the next reading confirms it.
 
 ## 0.6.0 (2026-12-06)
 

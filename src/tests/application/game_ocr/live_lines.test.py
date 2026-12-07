@@ -1,4 +1,4 @@
-from miningcat.application.game_ocr.live_lines import LiveLines
+from miningcat.application.game_ocr.live_lines import LiveLines, SteadyText
 
 BOX = [0.1, 0.8, 0.5, 0.1]
 
@@ -126,3 +126,64 @@ def test_closing_tells_the_lines_left_once():
     assert [(l.id, l.end) for l in gone] == [(block["id"], 10.5)]
     assert [l.text for l in told] == ["我們去圖書館吧"]
     assert lines.settled(700.0) == []
+
+
+def _shown(steady, blocks):
+    return steady.update(blocks)[0]
+
+
+def test_a_character_misread_once_is_not_shown():
+    steady = SteadyText()
+    right = _block("我們去圖書館吧")
+    assert _shown(steady, [right]) == [right]
+    assert _shown(steady, [_block("我們去圖書館巴")]) == [right]
+    assert steady.unsure  # to be read again at once
+    again = _block("我們去圖書館吧")
+    assert _shown(steady, [again]) == [again]
+    assert not steady.unsure
+
+
+def test_a_text_read_twice_in_a_row_is_shown():
+    steady = SteadyText()
+    steady.update([_block("他走了嗎")])
+    assert _shown(steady, [_block("她走了嗎")])[0]["text"] == "他走了嗎"
+    assert _shown(steady, [_block("她走了嗎")])[0]["text"] == "她走了嗎"
+
+
+def test_a_new_text_read_two_ways_is_shown_all_the_same():
+    steady = SteadyText()
+    steady.update([_block("我們去圖書館吧")])
+    assert _shown(steady, [_block("我們去書店吧")])[0]["text"] == "我們去圖書館吧"
+    assert _shown(steady, [_block("我們去書店巴")])[0]["text"] == "我們去書店巴"
+
+
+def test_a_line_drawn_letter_by_letter_is_shown_at_once():
+    steady = SteadyText()
+    steady.update([_block("我們去圖書")])
+    more = _block("我們去圖書館吧")
+    assert _shown(steady, [more]) == [more]
+
+
+def test_the_next_line_is_shown_at_once():
+    steady = SteadyText()
+    steady.update([_block("我們去圖書館吧")])
+    following = _block("時間不多了")
+    assert _shown(steady, [following]) == [following]
+
+
+def test_a_block_missed_once_stays_in_its_place_but_its_line_is_gone():
+    steady = SteadyText()
+    line = _block("我們去圖書館吧")
+    other = _block("時間不多了", [0.1, 0.1, 0.5, 0.1])
+    steady.update([line, other])
+    assert steady.update([other]) == ([line, other], [other])
+    assert steady.update([other]) == ([other], [other])
+
+
+def test_a_block_gone_for_good_goes_after_one_reading():
+    steady = SteadyText()
+    steady.update([_block("我們去圖書館吧")])
+    following = _block("時間不多了")
+    assert _shown(steady, [following]) == [following]
+    assert _shown(steady, []) == [following]  # missed once: stays until the next reading
+    assert _shown(steady, []) == []

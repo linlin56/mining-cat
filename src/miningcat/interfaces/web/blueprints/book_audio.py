@@ -1,12 +1,15 @@
 """The audio of a book in the reader: the audio of a conversion (a sentence played, or cut for the card creator, a
 chapter read along with it), or a voice reading the book aloud."""
 
-from flask import Blueprint, Response, jsonify, send_file
+from pathlib import Path
+
+from flask import Blueprint, Response, jsonify, request, send_file
 
 from miningcat.application import anki
-from miningcat.application.library import book_audio, book_speech, books
+from miningcat.application.library import book_audio, book_audiobook, book_speech, books
 from miningcat.domain.languages import language_key
 from miningcat.interfaces.web.audio_clips import clip_json
+from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.requests import json_body
 
 bp = Blueprint("book_audio", __name__, url_prefix="/reader")
@@ -28,6 +31,47 @@ def api_audio_info(book_id: str):
 @bp.post("/api/books/<book_id>/audio/link")
 def api_audio_link(book_id: str):
     return jsonify(audio=book_audio.attach_from_output(book_id))
+
+
+# ---------------------------------------------------------------- an audiobook added from the reader
+
+
+@bp.get("/api/books/<book_id>/audiobook")
+def api_audiobook_info(book_id: str):
+    return jsonify(addition=book_audiobook.addition(book_id), precision=book_audiobook.precisions(book_id))
+
+
+# The audiobook's files (multipart "files", and "precision"): aligned on the book in the background. Their order is that
+# of the names they're sent with (their paths in a folder picked: CD1/01.mp3, CD2/01.mp3).
+@bp.post("/api/books/<book_id>/audiobook")
+def api_audiobook_add(book_id: str):
+    folder = book_audiobook.upload_dir(book_id)
+    try:
+        files, rejected = [], []
+        uploads = sorted(request.files.getlist("files"), key=lambda u: book_audiobook.natural_key(u.filename or ""))
+        for upload in uploads:
+            name = Path(upload.filename or "").name
+            if not name or name.startswith(".") or not book_audiobook.is_audio(name):
+                rejected.append(upload.filename or "?")
+                continue
+            path = folder / f"{len(files):03d}" / name  # two files of the same name both kept
+            path.parent.mkdir()
+            upload.save(path)
+            files.append(path)
+        if not files:
+            left_out = f" (left out: {', '.join(rejected)})" if rejected else ""
+            raise UserError("Audio", f"No audio file: add the audiobook's MP3, M4A, M4B... files{left_out}.")
+        started = book_audiobook.start(book_id, files, request.form.get("precision"))
+    except BaseException:  # the upload cut, nothing to align...: the book is free again
+        book_audiobook.abandon(book_id)
+        raise
+    return jsonify(addition=started, rejected=rejected)
+
+
+@bp.post("/api/books/<book_id>/audiobook/cancel")
+def api_audiobook_cancel(book_id: str):
+    book_audiobook.cancel(book_id)
+    return jsonify(addition=book_audiobook.addition(book_id))
 
 
 @bp.post("/api/books/<book_id>/audio/delete")

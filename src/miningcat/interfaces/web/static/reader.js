@@ -878,6 +878,7 @@ async function openBook(bookId) {
   if ("mediaSession" in navigator && window.MediaMetadata) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: R.book.title, artist: R.book.author || "" });
   }
+  loadAudiobook();
   api(`/reader/api/books/${bookId}/audio`)
     .then((d) => {
       if (R.book && R.book.id === bookId) {
@@ -1383,6 +1384,21 @@ function wireSettings() {
     saveSettings();
   });
   $("audio-link").addEventListener("click", linkAudio);
+  $("audiobook-add").addEventListener("click", () => $("audiobook-files").click());
+  $("audiobook-add-folder").addEventListener("click", () => $("audiobook-folder").click());
+  for (const id of ["audiobook-files", "audiobook-folder"]) {
+    $(id).addEventListener("change", (e) => {
+      // a folder's other files (a cover, a PDF) aren't sent
+      const files = [...e.target.files].filter((f) => /\.(mp3|m4a|m4b|aac|ogg|opus|wav|flac)$/i.test(f.name));
+      e.target.value = "";
+      if (files.length) addAudiobook(files);
+    });
+  }
+  $("audiobook-stop").addEventListener("click", () => {
+    $("audiobook-stop").disabled = true;
+    $("audiobook-status").textContent = "Stopping once the file it's at is done…";
+    api(`/reader/api/books/${R.book.id}/audiobook/cancel`, {}).catch(showError);
+  });
   $("audio-remove").addEventListener("click", removeAudio);
   $("set-colors").addEventListener("change", (e) => {
     R.settings.colors = e.target.value;
@@ -1433,7 +1449,7 @@ function renderAudio() {
   const has = Boolean(R.audio);
   $("audio-status").textContent = has
     ? `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: read the book along with it (🎧, P), or click a word, then ▶ Sentence to hear it.`
-    : "No audio: a voice reads the book aloud (🎧, P). If you converted this book with MiningCat, link the conversion's audio to read along with it.";
+    : "No audio: a voice reads the book aloud (🎧, P). Add its audiobook to read along with it.";
   READ.syncs.clear();
   READ.spans = null;
   READ.loaded = -1;
@@ -1444,6 +1460,133 @@ function renderAudio() {
     ? "Link the last conversion again"
     : "Link the last conversion's audio";
   $("audio-remove").hidden = !has;
+}
+
+// ---------------------------------------------------------------- an audiobook added
+//
+// Its files are sent, then aligned on the book by the server in the background (application/library/book_audiobook.py):
+// the page asks how it goes until it's done, then the audiobook is the book's audio.
+
+const AUDIOBOOK = { timer: 0, sending: "" }; // sending: the book whose files are being sent
+
+async function loadAudiobook() {
+  clearTimeout(AUDIOBOOK.timer);
+  const book = R.book.id;
+  try {
+    const d = await api(`/reader/api/books/${book}/audiobook`);
+    if (!R.book || R.book.id !== book) return;
+    const select = $("audiobook-precision");
+    select.replaceChildren(...d.precision.values.map((v) => new Option(v, v)));
+    select.value = d.precision.default;
+    select.hidden = d.precision.values.length < 2;
+    $("audiobook-add").disabled = Boolean(d.precision.missing);
+    $("audiobook-hint").textContent =
+      d.precision.missing ||
+      "Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.";
+    showAudiobook(d.addition, true);
+  } catch {
+    showAudiobook(null);
+  }
+}
+
+// What the server is at (null: nothing). quiet: an addition already over isn't told again (the book just opened).
+function showAudiobook(addition, quiet = false) {
+  // (uploading: its files are being sent by another page)
+  const running = Boolean(addition && (addition.state === "running" || addition.state === "uploading"));
+  const sending = Boolean(R.book && AUDIOBOOK.sending === R.book.id);
+  const shown = sending || running || Boolean(addition && !quiet);
+  $("audiobook-progress").hidden = !shown;
+  $("audiobook-add").hidden = $("audiobook-add-folder").hidden = running || sending;
+  $("audiobook-stop").hidden = !running || addition.state === "uploading";
+  if (!running) $("audiobook-stop").disabled = false;
+  $("audiobook-bar").parentElement.hidden = !running && !sending;
+  if (!shown || sending) return;
+  const status = $("audiobook-status");
+  status.classList.toggle("text-danger", addition.state === "error");
+  const share = addition.total ? addition.done / addition.total : 0;
+  $("audiobook-bar").style.width = `${Math.round((running ? share : 1) * 100)}%`;
+  if (running) {
+    if (!$("audiobook-stop").disabled)
+      status.textContent = `${addition.step}${addition.total ? ` (${addition.done}/${addition.total})` : ""}…`;
+    clearTimeout(AUDIOBOOK.timer);
+    const book = R.book.id;
+    AUDIOBOOK.timer = setTimeout(async () => {
+      if (!R.book || R.book.id !== book) return;
+      try {
+        showAudiobook((await api(`/reader/api/books/${book}/audiobook`)).addition);
+      } catch {
+        AUDIOBOOK.timer = setTimeout(() => showAudiobook(addition), 5000);
+      }
+    }, 2000);
+    return;
+  }
+  if (addition.state === "error") status.textContent = `The audiobook couldn't be added: ${addition.error}`;
+  else if (addition.state === "cancelled") status.textContent = "Stopped: the audiobook wasn't added.";
+  else {
+    const t = addition.transcribed;
+    status.textContent =
+      "The audiobook is added: 🎧 reads the book along with it." +
+      (t ? ` ${t} of its files weren't found in the book: they were transcribed instead.` : "");
+    if (!quiet) {
+      api(`/reader/api/books/${R.book.id}/audio`)
+        .then((d) => {
+          R.audio = d.audio;
+          renderAudio();
+        })
+        .catch(() => {});
+    }
+  }
+}
+
+async function addAudiobook(files) {
+  if (R.audio) {
+    const ok = await showDialog("Add an audiobook", "It replaces the audio linked to this book.", [
+      { label: "Cancel", value: false },
+      { label: "Add", value: true, primary: true },
+    ]);
+    if (!ok) return;
+  }
+  const book = R.book.id;
+  const form = new FormData();
+  // a folder picked: the files' paths in it, to put them in order (CD1/01.mp3, CD2/01.mp3)
+  for (const f of files) form.append("files", f, f.webkitRelativePath || f.name);
+  form.append("precision", $("audiobook-precision").value);
+  AUDIOBOOK.sending = book;
+  showAudiobook(null);
+  $("audiobook-progress").hidden = false;
+  $("audiobook-stop").hidden = true;
+  const status = $("audiobook-status");
+  status.classList.remove("text-danger");
+  // sent with XMLHttpRequest to show how far: an audiobook is big
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", `/reader/api/books/${book}/audiobook`);
+  xhr.setRequestHeader("X-MiningCat", "1");
+  xhr.responseType = "json";
+  xhr.upload.onprogress = (e) => {
+    if (!R.book || R.book.id !== book) return;
+    const share = e.lengthComputable ? e.loaded / e.total : 0;
+    status.textContent = `Sending ${files.length} file${files.length > 1 ? "s" : ""}… ${Math.round(share * 100)}%`;
+    $("audiobook-bar").style.width = `${Math.round(share * 100)}%`;
+  };
+  const done = new Promise((resolve) => {
+    xhr.onloadend = () => resolve(xhr);
+  });
+  xhr.send(form);
+  await done;
+  AUDIOBOOK.sending = "";
+  const data = xhr.response || {};
+  if (!R.book || R.book.id !== book) {
+    if (R.book) loadAudiobook(); // another book opened meanwhile: shown as it is
+    return;
+  }
+  if (xhr.status !== 200) {
+    showAudiobook(null);
+    showError({ title: data.title || "Audio", message: data.error || "The files couldn't be sent." });
+    return;
+  }
+  if (data.rejected && data.rejected.length)
+    MiningCatUI.toast(`Not audio, left out: ${data.rejected.join(", ")}`, "info");
+  showAudiobook(data.addition);
 }
 
 async function linkAudio() {

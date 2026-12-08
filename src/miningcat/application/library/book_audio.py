@@ -35,8 +35,9 @@ class _SubtitleIndex:
     def forget(self, book_id: str) -> None:
         with self._lock:
             self._tracks.pop(book_id, None)
-            for key in [k for k in self.chapter_track if k[0] == book_id]:
-                del self.chapter_track[key]
+            # a copy: the chapters' tracks are written by the requests meanwhile
+            for key in [k for k in list(self.chapter_track) if k[0] == book_id]:
+                self.chapter_track.pop(key, None)
 
     def tracks(self, book_id: str, language: str) -> list[SubtitleTrack]:
         path = _audio_dir(book_id) / "audio.json"

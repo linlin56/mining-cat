@@ -2,6 +2,9 @@
 
 Select **Audiobook / Ebook** in the **Source** dropdown. You get one `.mp4` video per chapter in `my-data/output/final/`, with the audio and embedded subtitles.
 
+!!! tip "To read a book along with its audiobook"
+    You don't need the converter: open the book in the [reader](reader.md#its-audiobook) and add its audiobook there.
+
 ![The converter with an EPUB selected: its chapters are listed and ticked](../assets/screenshots/converter-audiobook.png)
 
 ## Pick a mode
@@ -90,6 +93,6 @@ For Mandarin and Cantonese, **Convert to** converts the subtitles between simpli
 
 ## Next steps
 
-- Read the book in MiningCat's [reader, with its audio](reader.md#audio-of-a-converted-book): click **Read with audio** when the conversion is done.
+- Read the book in MiningCat's [reader, with its audio](reader.md#the-audio-of-a-conversion): click **Read with audio** when the conversion is done.
 - Build a [frequency list](frequency-lists.md) of the words or characters of the selected chapters.
 - Prefer the terminal? Everything is also available in the [CLI](cli.md).

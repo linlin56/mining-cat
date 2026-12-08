@@ -110,7 +110,7 @@ The rank is also shown:
 
 - tick other dictionaries to add their definitions;
 - add an image: *Choose a file*, drop one on the window, paste one with Ctrl+V, or paste a link;
-- add the word's audio or the sentence's audio the same way. The word's audio is filled in when an online recording exists (when there are several, pick another one under *Recording*); when there's none, the word is read by the voice of the settings, as below (pick another voice under *Word audio* and click **Generate**), and for a book [converted with its audio](reader.md#audio-of-a-converted-book), so is the sentence's;
+- add the word's audio or the sentence's audio the same way. The word's audio is filled in when an online recording exists (when there are several, pick another one under *Recording*); when there's none, the word is read by the voice of the settings, as below (pick another voice under *Word audio* and click **Generate**), and for a book [converted with its audio](reader.md#the-audio-of-a-conversion), so is the sentence's;
 - when the sentence has no audio, it is read by the voice chosen for its language in **Settings › Anki** (*Voice reading sentences without audio*), with the same voices as for generating a book's audio (Edge-TTS needs an Internet connection; OmniVoice and Taigi's voice are local; [ElevenLabs](index.md#elevenlabs-optional-paid) uses your credits). Pick another voice under *Sentence audio* and click **Generate** to try it; choose *None* in the settings to only generate by hand;
 - the sentence's translation is filled in, offline, in the language chosen in **Settings › Translation** (English by default, *None* to turn it off), see [Translation](#translation);
 - edit the translation, add notes and tags.

@@ -14,13 +14,16 @@ _MIN_RATIO = 0.7
 # ...and the second one isn't much shorter.
 _MIN_LENGTH_RATIO = 0.6
 _KEEP = 200
+# A text read differently this many times in a row is shown all the same (the last one): it changed, the OCR can't agree.
+_MAX_WAITS = 2
 # A line goes in the history once its text stays the same this long (it isn't being drawn any more): longer than the
 # time between two readings of an area that hardly changes (game_page/live.py), for its final punctuation to be read...
 _SETTLED_S = 1.5
 # ...or once it's gone for this long, if it was skipped before: sooner, for the lines to stay in order.
 _GONE_S = 0.8
 # One of the last lines told that comes back (a screen scrolled, the page opened again...) isn't told again. Only the
-# very same text: two real lines can differ by a character (他 / 她, a number...).
+# very same text: two real lines can differ by a character (他 / 她...).
+# A line still shown whose numbers alone change (a distance, a counter...) is the same line, not told again (_same_line).
 _RECENT = 30
 
 
@@ -42,6 +45,11 @@ def _letters(text: str) -> str:
     return "".join(c for c in text if c.isalnum()) or text
 
 
+def _words(text: str) -> str:
+    """Its letters without its digits: a line in the history whose numbers change (a distance, a counter...) is still the same one."""
+    return "".join(c for c in _letters(text) if not c.isdigit())
+
+
 def _grown(old: str, new: str) -> bool:
     """Whether `new` is `old` and more of it."""
     old, new = _letters(old), _letters(new)
@@ -57,8 +65,10 @@ def _overlap(a: list[float], b: list[float]) -> bool:
 def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
     if not _overlap(line.box, box):
         return False
+    if _words(text) == _words(line.text):
+        return True  # only its numbers changed
     # In the history already: other letters are another line in its place, not the line still being drawn.
-    if line.told and _letters(text) != _letters(line.text) and not _grown(line.text, text):
+    if line.told and not _grown(line.text, text):
         return False
     if len(text) < _MIN_LENGTH_RATIO * len(line.text):
         return False
@@ -89,7 +99,7 @@ class LiveLines:
                 del free[line.id]
                 if line.text != block["text"]:
                     line.changed = now
-                    if line.told and _letters(line.text) != _letters(block["text"]):
+                    if line.told and _words(line.text) != _words(block["text"]):
                         line.told = False  # it went on after a pause: its entry is told again, whole
                 line.text, line.box, line.seen, line.end = block["text"], block["box"], now, None
             block["id"] = line.id
@@ -151,11 +161,13 @@ class _Shown:
     block: dict
     pending: str | None = None  # another text read once in its place: shown if it's read again
     missed: bool = False  # missing from the last reading
+    waits: int = 0  # the readings in a row whose text wasn't shown
 
 
 class SteadyText:
     """The blocks to show, steadier than the readings: a slip of the OCR (a character misread, a block missed) in one reading isn't shown, nor followed as a line.
-    A text close to the one shown in its place replaces it only when the next reading agrees (the same text, or one close to it), unless it's that text and more of it (drawn letter by letter).
+    A text close to the one shown in its place replaces it only when the next reading agrees, unless it's that text and more of it (drawn letter by letter), or only its numbers changed (a distance, a counter).
+    A text read differently each time (the game's image moves behind it) is shown at the third reading in a row that differs from the one shown.
     A block missing from one reading is shown until the next one, unless a new text took its place.
     Another text in its place (the next line) is shown at once."""
 
@@ -178,10 +190,11 @@ class SteadyText:
                 continue
             free.remove(match)
             text, old = block["text"], match.block["text"]
-            if text == old or _grown(old, text) or (match.pending is not None and _close(match.pending, text)):
+            confirmed = match.pending is not None and _words(match.pending) == _words(text)
+            if _words(text) == _words(old) or _grown(old, text) or confirmed or match.waits >= _MAX_WAITS:
                 shown.append(_Shown(block))
             else:
-                shown.append(_Shown(match.block, pending=text))
+                shown.append(_Shown(match.block, pending=text, waits=match.waits + 1))
         followed = [s.block for s in shown]
         # where they were: the same blocks in the same order are the same text, sent to the page again for nothing
         for missing in free:
@@ -192,9 +205,14 @@ class SteadyText:
 
 
 def _close(a: str, b: str) -> bool:
-    return SequenceMatcher(None, a, b, autojunk=False).ratio() >= _MIN_RATIO
+    """Whether two texts are alike: mostly the same characters, or only one character apart (a short name: 砂糖 / 砂粗)."""
+    matcher = SequenceMatcher(None, a, b, autojunk=False)
+    if matcher.ratio() >= _MIN_RATIO:
+        return True
+    same = sum(block.size for block in matcher.get_matching_blocks())
+    return same > 0 and max(len(a), len(b)) - same <= 1
 
 
 def _slip(shown: dict, block: dict) -> bool:
     """Whether `block` can be `shown` read again, misread or not: in its place, with a text close to it."""
-    return _overlap(shown["box"], block["box"]) and _close(shown["text"], block["text"])
+    return _overlap(shown["box"], block["box"]) and _close(_words(shown["text"]), _words(block["text"]))

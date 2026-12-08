@@ -180,15 +180,16 @@ async function hasNewWord(text) {
 // A capture made by itself (a live line, continuous capture) only goes in the history with a new word in it.
 // A game shows text everywhere (menus, names, numbers...), and only the lines with something to learn are worth keeping.
 // A capture asked for (the capture key, the button) always does, as a live line already there that went on.
-async function receiveCapture(data) {
+// `newWord`: the check, asked as soon as the capture came (the captures replayed when the page opens are checked at once).
+async function receiveCapture(data, newWord) {
   if (replaceLine(data)) return;
-  if ((data.live || data.auto) && !(await hasNewWord(data.text))) return;
+  if (newWord && !(await newWord)) return;
   addCapture(data);
 }
 
-function receive(data) {
+function receive(data, newWord) {
   if (data.type === "clear") resetFeed();
-  else if (data.type === "capture") return receiveCapture(data);
+  else if (data.type === "capture") return receiveCapture(data, newWord);
   else if (data.type === "audio" && G.audio.has(data.id)) G.audio.set(data.id, data);
   else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
   else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
@@ -205,7 +206,8 @@ function connect() {
   socket.onopen = () => setStatus("listening", true);
   socket.onmessage = (e) => {
     const data = JSON.parse(e.data);
-    arrivals = arrivals.then(() => receive(data)).catch((err) => console.error(err));
+    const newWord = data.type === "capture" && (data.live || data.auto) ? hasNewWord(data.text) : null;
+    arrivals = arrivals.then(() => receive(data, newWord)).catch((err) => console.error(err));
   };
   socket.onclose = () => {
     setStatus("capture stopped - waiting for it to start again");

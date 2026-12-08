@@ -110,6 +110,27 @@ def test_another_line_in_place_of_one_told_is_told_too():
     assert (second.id != first.id, second.text, second.at) == (True, "我昨天在圖書館看到她了", 15.0)
 
 
+def test_a_line_told_whose_numbers_change_is_not_told_again():
+    lines = LiveLines()
+    first = _block("追上小女孩布蘭奇1161m")
+    lines.update([first], 10.0, 10.0, "a")
+    lines.settled(12.0)
+    again = _block("追上小女孩布蘭奇1163m")
+    lines.update([again], 12.5, 12.6, "b")
+    assert again["id"] == first["id"]
+    assert lines.settled(15.0) == []
+
+
+def test_a_line_whose_numbers_all_change_is_the_same_line():
+    lines = LiveLines()
+    first = _block("追上小女孩布蘭奇2000m")
+    lines.update([first], 10.0, 10.0, "a")
+    lines.settled(12.0)
+    again = _block("追上小女孩布蘭奇1998m")
+    lines.update([again], 12.5, 12.6, "b")
+    assert again["id"] == first["id"]
+
+
 def test_punctuation_read_again_is_not_another_line():
     lines = LiveLines()
     lines.update([_block("我們去圖書館吧")], 10.0, 10.0, "a")
@@ -143,6 +164,15 @@ def test_a_character_misread_once_is_not_shown():
     assert not steady.unsure
 
 
+def test_a_short_name_misread_once_is_not_shown():
+    steady = SteadyText()
+    name = _block("砂糖")
+    steady.update([name])
+    assert _shown(steady, [_block("砂粗")]) == [name]
+    assert _shown(steady, [_block("砂糖")]) == [_block("砂糖")]
+    assert _shown(steady, [_block("砂")]) == [_block("砂糖")]
+
+
 def test_a_text_read_twice_in_a_row_is_shown():
     steady = SteadyText()
     steady.update([_block("他走了嗎")])
@@ -152,9 +182,27 @@ def test_a_text_read_twice_in_a_row_is_shown():
 
 def test_a_new_text_read_two_ways_is_shown_all_the_same():
     steady = SteadyText()
-    steady.update([_block("我們去圖書館吧")])
-    assert _shown(steady, [_block("我們去書店吧")])[0]["text"] == "我們去圖書館吧"
-    assert _shown(steady, [_block("我們去書店巴")])[0]["text"] == "我們去書店巴"
+    steady.update([_block("我昨天在圖書館看到他了")])
+    assert _shown(steady, [_block("我昨天在圖書館看到她了")])[0]["text"] == "我昨天在圖書館看到他了"
+    assert _shown(steady, [_block("我昨天在圖書館看到她子")])[0]["text"] == "我昨天在圖書館看到他了"
+    assert _shown(steady, [_block("我昨天在圖書舘看到她了")])[0]["text"] == "我昨天在圖書舘看到她了"
+
+
+def test_a_number_that_changes_is_shown_at_once():
+    steady = SteadyText()
+    steady.update([_block("追上小女孩布蘭奇1181m")])
+    nearer = _block("追上小女孩布蘭奇1179m")
+    assert _shown(steady, [nearer]) == [nearer]
+    assert not steady.unsure
+
+
+def test_a_misread_next_to_a_number_that_changes_is_not_shown():
+    steady = SteadyText()
+    steady.update([_block("追上小女孩布蘭奇1181m")])
+    assert _shown(steady, [_block("温上小女孩布蘭奇1179m")])[0]["text"] == "追上小女孩布蘭奇1181m"
+    assert _shown(steady, [_block("追上小女孩布園草1177m")])[0]["text"] == "追上小女孩布蘭奇1181m"
+    right = _block("追上小女孩布蘭奇1176m")
+    assert _shown(steady, [right]) == [right]
 
 
 def test_a_line_drawn_letter_by_letter_is_shown_at_once():

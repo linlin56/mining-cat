@@ -284,6 +284,60 @@ const MiningCatLive = (() => {
       Boolean(block.vertical),
       block.lines.map((line) => [line.text, Boolean(line.converted)]),
     ]);
+  // What a block's text is written in: a block written otherwise is never another one's, changed.
+  const frameKey = (block, lang) => JSON.stringify([options.language(), lang, Boolean(block.vertical)]);
+
+  // Whether a block shown has one of a new block's lines, in its place: a line of it changed (a distance, a counter...), or came or went.
+  // Not another block elsewhere with the same line (a name, "……"): it would be moved, out of the order read.
+  const sharesLine = (div, block) => {
+    const at = JSON.parse(div.dataset.at || "null");
+    const [ax, ay, aw, ah] = at || [0, 0, 0, 0];
+    const [bx, by, bw, bh] = block.box;
+    if (!at || Math.min(ax + aw, bx + bw) <= Math.max(ax, bx) || Math.min(ay + ah, by + bh) <= Math.max(ay, by))
+      return false;
+    const shown = new Set([...div.querySelectorAll(".cl")].map((span) => span.textContent));
+    return block.lines.some((line) => shown.has(line.text));
+  };
+
+  // Whether a box read again is where it was shown, give or take the OCR's few pixels.
+  const still = (at, box, margin) => Boolean(at) && box.every((v, i) => Math.abs(v - at[i]) < margin);
+
+  // A block's lines written in it: a line still there keeps its text node, and so the colours of its words.
+  // A line kept is never moved (that's removing it first, its colours with it): the lines before or after it are added or removed around it.
+  function setLines(div, lines, spaced) {
+    const spans = [...div.querySelectorAll(".cl")];
+    let next = 0; // the first line shown not used yet
+    lines.forEach((line, i) => {
+      const same = spans.findIndex((span, j) => j >= next && span.textContent === line.text);
+      let span;
+      if (same >= 0) {
+        for (const skipped of spans.slice(next, same)) skipped.remove();
+        span = spans[same];
+        next = same + 1;
+      } else if (next < spans.length && !lines.slice(i + 1).some((l) => l.text === spans[next].textContent)) {
+        span = spans[next++]; // this line, read otherwise
+        span.textContent = line.text;
+        delete span.dataset.at; // placed anew
+      } else {
+        span = document.createElement("span");
+        span.className = "cl";
+        span.textContent = line.text;
+        div.insertBefore(span, spans[next] || null);
+      }
+      span.classList.toggle("converted", Boolean(line.converted));
+    });
+    for (const gone of spans.slice(next)) gone.remove();
+    // the spaces between the lines, written again: no word is in them
+    for (const sep of div.querySelectorAll(".sep")) sep.remove();
+    if (spaced)
+      div.querySelectorAll(".cl").forEach((span, i) => {
+        if (!i) return;
+        const sep = document.createElement("span");
+        sep.className = "sep";
+        sep.textContent = " ";
+        div.insertBefore(sep, span);
+      });
+  }
 
   // Every word coloured again, its status asked anew: the cards may have changed elsewhere (in Anki...).
   function recolour() {
@@ -306,44 +360,64 @@ const MiningCatLive = (() => {
       kept.get(div.dataset.text).push(div);
     }
     const added = new Set();
-    const order = []; // the blocks in the order read
-    for (const block of blocks) {
-      const [bx, by, bw, bh] = block.box;
+    const rewritten = new Set(); // the blocks shown whose lines changed
+    // The blocks with the same text first, then those with a line of a block left (the others changed), then new ones.
+    const found = blocks.map((block) => {
       const key = textKey(block, lang);
-      let div = kept.has(key) ? kept.get(key).shift() : null;
+      return { block, key, div: kept.has(key) ? kept.get(key).shift() || null : null };
+    });
+    const left = [...kept.values()].flat();
+    for (const item of found) {
+      if (item.div) continue;
+      const frame = frameKey(item.block, lang);
+      const i = left.findIndex((div) => div.dataset.frame === frame && sharesLine(div, item.block));
+      if (i < 0) continue;
+      [item.div] = left.splice(i, 1);
+      item.div.dataset.text = item.key;
+      setLines(item.div, item.block.lines, spaced);
+      rewritten.add(item.div);
+    }
+    const order = []; // the blocks in the order read
+    for (const { block, key, div: shownDiv } of found) {
+      const [bx, by, bw, bh] = block.box;
+      let div = shownDiv;
       if (!div) {
         div = document.createElement("div");
         div.className = `cb mc-live-line${block.vertical ? " vertical" : ""}`;
         div.dataset.text = key;
+        div.dataset.frame = frameKey(block, lang);
         div.lang = lang;
-        block.lines.forEach((line, i) => {
-          const span = document.createElement("span");
-          span.className = "cl";
-          if (line.converted) span.classList.add("converted");
-          span.textContent = line.text;
-          if (spaced && i) {
-            const sep = document.createElement("span");
-            sep.className = "sep";
-            sep.textContent = " ";
-            div.append(sep);
-          }
-          div.append(span);
-        });
+        setLines(div, block.lines, spaced);
         added.add(div);
       } else images.delete(div); // the image it was clicked on is another one's, maybe long ago
       order.push(div);
       if (block.id) div.dataset.capture = block.id;
       else delete div.dataset.capture;
-      place(div, bx, by, bw, bh);
+      // The same text read again is somewhere else by a few pixels: it stays where it is, its words with their colours.
+      // Still: less than half its smallest line away.
+      const margin = Math.min(...block.lines.map((line) => line.box[block.vertical ? 2 : 3])) / 2;
+      const at = JSON.parse(div.dataset.at || "null");
+      const stays = still(at, block.box, margin);
+      const [fx, fy, fw, fh] = stays ? at : block.box; // where the block is
+      if (!stays) {
+        div.dataset.at = JSON.stringify(block.box);
+        place(div, bx, by, bw, bh);
+      }
       div.querySelectorAll(".cl").forEach((span, i) => {
         const line = block.lines[i];
-        const [lx, ly, lw, lh] = line.box;
-        const box = [(lx - bx) / bw, (ly - by) / bh, lw / bw, lh / bh];
-        span.dataset.box = JSON.stringify(box);
-        place(span, ...box);
+        if (!stays || !still(JSON.parse(span.dataset.at || "null"), line.box, margin)) {
+          span.dataset.at = JSON.stringify(line.box);
+          const [lx, ly, lw, lh] = line.box;
+          const box = [(lx - fx) / fw, (ly - fy) / fh, lw / fw, lh / fh];
+          span.dataset.box = JSON.stringify(box);
+          place(span, ...box);
+        }
         if (line.converted) {
           span.style.setProperty("--mc-live-bg", line.bg);
           span.style.setProperty("--mc-live-fg", line.fg);
+        } else {
+          span.style.removeProperty("--mc-live-bg");
+          span.style.removeProperty("--mc-live-fg");
         }
       });
     }
@@ -356,7 +430,7 @@ const MiningCatLive = (() => {
     for (let i = order.length - 1; i >= 0; i--)
       if (added.has(order[i])) $("live-text").insertBefore(order[i], order[i + 1] || null);
     fit();
-    if (added.size || gone.length) recolour(); // else the same text: its colours are right
+    if (added.size || rewritten.size || gone.length) recolour(); // else the same text: its colours are right
   }
 
   function hold(reading = false) {

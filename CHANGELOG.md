@@ -5,6 +5,11 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Reading aloud in the reader.** Click 🎧 (or press **P**) to hear the book read aloud: by its own audio, when a conversion is linked to it, or by a voice.
+The sentence read is highlighted, the pages turn by themselves, and the reading goes on into the next chapter.
+Go to the previous or next sentence (**Shift + ← →**), pause with **Space**, change the speed from 0.5× to 2× with a slider without making the audio again, or click **▶ Read from here** in a word's popup to read from its sentence.
+With a voice, read a chapter or the whole book ahead of time, to listen without waiting; a voice that uses credits is never chosen for you.
+A card made while a voice reads the book gets the audio you heard.
 
 ### Changed
 

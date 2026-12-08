@@ -9,7 +9,7 @@ from pathlib import Path
 from miningcat.application.library.books import book_folder, get_meta
 from miningcat.config.paths import paths
 from miningcat.domain.library.errors import AudioError
-from miningcat.domain.subtitles import sentence_search
+from miningcat.domain.subtitles import read_along, sentence_search
 from miningcat.domain.subtitles.sentence_search import SubtitleTrack
 from miningcat.domain.subtitles.srt import parse_srt
 from miningcat.infrastructure.files.json_files import read_json
@@ -137,6 +137,23 @@ def find_sentence(book_id: str, sentence: str, chapter: int | None = None, langu
     if chapter is not None:
         _index.chapter_track[(book_id, chapter)] = track
     return {"track": track, "start": round(start, 3), "end": round(end, 3)}
+
+
+def sync(book_id: str, chapter: int, sentences: list[str], language: str = "") -> list[dict | None]:
+    """The time span of each sentence of a chapter of the reader in the book's audio, {"track", "start", "end"} (None:
+    not found), to read the chapter along with its audio."""
+    tracks = _index.tracks(book_id, language)
+    order = list(range(len(tracks)))
+    # the chapter is most likely where it was found last, else where the chapter before it ended
+    hint = _index.chapter_track.get((book_id, chapter), _index.chapter_track.get((book_id, chapter - 1)))
+    if hint is not None and hint < len(tracks):
+        order.remove(hint)
+        order.insert(0, hint)
+    spans = read_along.sync([sentence_search.normalize(s, language) for s in sentences], tracks, order)
+    found = [s for s in spans if s is not None]
+    if found:
+        _index.chapter_track[(book_id, chapter)] = found[-1].track
+    return [None if s is None else {"track": s.track, "start": s.start, "end": s.end} for s in spans]
 
 
 def clip(book_id: str, track: int, start: float, end: float, encoding: Encoding = DEFAULT_ENCODING) -> bytes:

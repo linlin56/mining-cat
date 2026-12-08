@@ -9,7 +9,8 @@
 // the card creator gets the sentence's audio. With sentenceRange(text, node) -> {start, end, before, after, key} and
 // audioSpan(start, end, format) -> {data, name} too (a video), the card creator shows the sentence's waveform
 // to choose the span of its audio (`key`, optional: the recording the times are in, when there are several). playSentence(text, node) plays it instead of the popup's own player
-// (e.g. in the video). getImage(node) -> {data, name} (or a promise of it): an image for the card, from
+// (e.g. in the video): canPlaySentence() -> whether it can (instead of hasAudio()), playSentenceLabel() -> the button's text.
+// getImage(node) -> {data, name} (or a promise of it): an image for the card, from
 // the text node that was looked up (e.g. the screenshot of a video game capture). blockSentence: the sentence
 // is the whole block that was clicked (a subtitle), not the sentence around the word. onLookup(): a word was
 // looked up. Elements marked data-mc-ignore aren't looked up nor coloured (e.g. a translation under a subtitle).
@@ -1166,11 +1167,13 @@
     }
     box.append(close);
     const sentence = current && current.sentence && current.sentence.text;
-    if (sentence && (options.sentenceAudio || options.playSentence) && options.hasAudio && options.hasAudio()) {
+    const canPlay = options.canPlaySentence ? options.canPlaySentence() : options.hasAudio && options.hasAudio();
+    if (sentence && (options.sentenceAudio || options.playSentence) && canPlay) {
+      const label = options.playSentenceLabel ? options.playSentenceLabel() : "Sentence";
       const play = el(
         "button",
         { type: "button", class: "btn btn-sm btn-outline-primary mb-2 mc-play", title: "Play the sentence" },
-        ...withIcon("play-fill", "Sentence"),
+        ...withIcon("play-fill", label),
       );
       const node = current.node;
       play.addEventListener("click", () => playSentence(sentence, node, play));

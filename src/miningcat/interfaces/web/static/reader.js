@@ -87,6 +87,7 @@ function placeholderColor(text) {
 }
 
 async function showLibrary() {
+  readReset();
   R.book = null;
   applyTheme();
   if (window.MiningCatMining) MiningCatMining.clearColours();
@@ -868,10 +869,15 @@ async function openBook(bookId) {
   ]);
   if (token !== R.token) return;
   if (folders) R.places = folders.items;
+  readReset();
   R.book = data.book;
   applyTheme();
   R.audio = null;
   renderAudio();
+  readLoadVoices();
+  if ("mediaSession" in navigator && window.MediaMetadata) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: R.book.title, artist: R.book.author || "" });
+  }
   api(`/reader/api/books/${bookId}/audio`)
     .then((d) => {
       if (R.book && R.book.id === bookId) {
@@ -976,6 +982,7 @@ async function renderChapter(i) {
   colourWords();
   await waitForMedia(content);
   layout();
+  readChapterShown();
   // prefetch the neighbours
   if (i + 1 < R.book.chapters.length) chapterHtml(i + 1).catch(() => {});
   if (i > 0) chapterHtml(i - 1).catch(() => {});
@@ -1317,6 +1324,7 @@ function syncSettingsForm() {
   $("set-lookup").value = s.lookup || "click";
   $("set-colors").value = s.colors || "status";
   $("set-i1").checked = s.i1 !== false;
+  $("set-read-pause").checked = s.read_pause !== false;
   for (const [id, value] of [
     ["set-font", s.font],
     ["set-theme", s.theme],
@@ -1409,6 +1417,13 @@ function wireSettings() {
     decorate($("content"));
     relayout();
     colourWords();
+    // decorate() replaced text nodes: the sentences are cut again, found again in the audio in the new language's
+    // words, and read by its voices
+    READ.syncs.clear();
+    READ.spans = null;
+    READ.loaded = -1;
+    readChapterShown();
+    if (R.book) readLoadVoices();
   });
 }
 
@@ -1417,8 +1432,14 @@ function wireSettings() {
 function renderAudio() {
   const has = Boolean(R.audio);
   $("audio-status").textContent = has
-    ? `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: click a word, then ▶ Sentence to hear it.`
-    : "No audio. If you converted this book with MiningCat, link the conversion's audio.";
+    ? `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: read the book along with it (🎧, P), or click a word, then ▶ Sentence to hear it.`
+    : "No audio: a voice reads the book aloud (🎧, P). If you converted this book with MiningCat, link the conversion's audio to read along with it.";
+  READ.syncs.clear();
+  READ.spans = null;
+  READ.loaded = -1;
+  if (READ.track >= 0) readSourceChanged();
+  renderReadSources();
+  renderReadBar();
   $("audio-link").querySelector("span").textContent = has
     ? "Link the last conversion again"
     : "Link the last conversion's audio";
@@ -1459,6 +1480,801 @@ async function sentenceAudio(sentence, kind) {
   return data.found ? data : null;
 }
 
+// ---------------------------------------------------------------- reading aloud
+//
+// The chapter shown is read aloud sentence by sentence: by the book's own audio (the audio of a conversion linked,
+// each sentence found in its subtitles by /audio/sync), or by a voice (each sentence read once by the server, then
+// kept: application/library/book_speech.py). The sentence read is highlighted, the pages turn with it, and the
+// reading goes on into the next chapter. The speed is the audio's playback rate: nothing is made again.
+
+const READ_AHEAD = 3; // sentences read by the voice before they're reached
+const READ_SPEECH_KEPT = 40; // sentences read by the voice kept in memory
+// The book's audio jumps to the next sentence found when it's further than this after the one read (or before it):
+// what's between isn't the book's text (another chapter's, when a table of contents is read).
+const READ_JUMP_S = 4;
+// The elements a line of the chapter's text ends with, as the server cuts it (chapter_text() in
+// application/library/books/library.py): both must cut the chapter into the same sentences.
+const LINE_ENDS = "p, div, li, h1, h2, h3, h4, h5, h6, tr, blockquote, dd, dt, figcaption";
+const SPOKEN = /[\p{L}\p{N}]/u; // a sentence with none of these has nothing to read (＊＊＊, ……)
+
+const READ = {
+  open: false, // the bar is shown
+  playing: false,
+  once: false, // only one sentence, then stop (the popup's ▶ Sentence while the bar is closed)
+  chapter: -1, // the chapter `sentences` are of
+  sentences: [], // [{text, range}]
+  index: -1, // the sentence read, or to be read
+  loaded: -1, // the sentence the audio element is in (to resume it where it was paused)
+  spans: null, // the book's audio: [{track, start, end} | null] of each sentence, once known
+  syncs: new Map(), // "<book>:<chapter>" -> promise of its spans
+  voices: null, // {voices: [{id, label, paid}], default}
+  speech: new Map(), // "<voice>\n<text>" -> promise of an object URL of its MP3
+  generation: null, // reading ahead of time: {state, done, total, error}
+  stored: null, // {sentences, bytes} read by the voices so far
+  audio: null,
+  track: -1, // the book audio's track loaded
+  advancing: false, // the next chapter is opened by the reading itself
+  token: 0,
+  frame: 0,
+  turn: null, // {page, at}: the sentence goes on onto the next page, turned once this share of it is read
+  genTimer: 0,
+  message: "",
+};
+
+const readAudioUrl = (track) => `/reader/api/books/${R.book.id}/audio/${track}`;
+const readSpeechKey = (voice, text) => `${voice}\n${text}`;
+
+// The voice chosen for the language studied, else the default one (never a voice that uses credits).
+function readVoice() {
+  if (!READ.voices) return "";
+  const chosen = (R.settings.read_voices || {})[STUDY.id];
+  return READ.voices.voices.some((v) => v.id === chosen) ? chosen : READ.voices.default;
+}
+
+const readVoiceInfo = (id) => (READ.voices ? READ.voices.voices.find((v) => v.id === id) : null);
+
+// "audio" (the book's own), "voice", or null when the book can't be read aloud.
+function readSource() {
+  if (R.audio && (R.settings.read_source !== "voice" || !readVoice())) return "audio";
+  return readVoice() ? "voice" : null;
+}
+
+// The sentences of the chapter shown, each with its range in the page: the text nodes (ruby annotations left out),
+// a line break at each line's end, cut by mining.js as the popup cuts a sentence.
+function readSentences() {
+  const nodes = [],
+    starts = [];
+  let text = "",
+    line = null;
+  const walker = document.createTreeWalker($("content"), NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+    acceptNode(n) {
+      if (n.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
+      if (n.matches("rt, rp")) return NodeFilter.FILTER_REJECT;
+      return n.tagName === "BR" ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    },
+  });
+  while (walker.nextNode()) {
+    const n = walker.currentNode;
+    if (n.nodeType !== Node.TEXT_NODE) {
+      text += "\n";
+      continue;
+    }
+    const block = n.parentElement.closest(LINE_ENDS);
+    if (text && block !== line) text += "\n";
+    line = block;
+    nodes.push(n);
+    starts.push(text.length);
+    text += n.data;
+  }
+  const at = (offset) => {
+    let lo = 0,
+      hi = nodes.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= offset) lo = mid;
+      else hi = mid - 1;
+    }
+    return { node: nodes[lo], at: Math.max(0, Math.min(offset - starts[lo], nodes[lo].data.length)) };
+  };
+  const sentences = [];
+  if (!nodes.length || !window.MiningCatMining) return sentences;
+  for (const [a, b] of MiningCatMining.sentenceSpans(text)) {
+    const sentence = text.slice(a, b).replace(/\s+/g, " ").trim();
+    if (!SPOKEN.test(sentence)) continue;
+    const first = at(a),
+      last = at(b - 1);
+    const range = document.createRange();
+    range.setStart(first.node, first.at);
+    range.setEnd(last.node, Math.min(last.at + 1, last.node.data.length));
+    sentences.push({ text: sentence, range });
+  }
+  return sentences;
+}
+
+// The sentences of the chapter shown, cut again when the chapter changed.
+function readEnsureSentences() {
+  if (READ.chapter === R.chapter && READ.sentences.length) return;
+  READ.chapter = R.chapter;
+  READ.sentences = readSentences();
+  READ.spans = null;
+  READ.index = -1;
+  READ.loaded = -1;
+}
+
+const readRects = (i) => [...READ.sentences[i].range.getClientRects()].filter((r) => r.width || r.height);
+
+// The page a sentence ends on (-1: not laid out).
+function readEndPage(i) {
+  const rects = readRects(i);
+  return rects.length ? pageOfRect(rects[rects.length - 1]) : -1;
+}
+
+// The first sentence ending on the page shown or after (pages grow with the sentences).
+function readFirstOnPage() {
+  let lo = 0,
+    hi = READ.sentences.length - 1;
+  if (hi < 0) return -1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (readEndPage(mid) >= R.page) hi = mid;
+    else lo = mid + 1;
+  }
+  return lo;
+}
+
+function readOnPage(i) {
+  const rects = i >= 0 && i < READ.sentences.length ? readRects(i) : [];
+  return rects.some((r) => pageOfRect(r) === R.page);
+}
+
+function paintRead() {
+  if (!window.CSS || !CSS.highlights || !window.Highlight) return;
+  const s = (READ.open || READ.playing) && READ.chapter === R.chapter && READ.sentences[READ.index];
+  if (s) CSS.highlights.set("mc-read", new Highlight(s.range));
+  else CSS.highlights.delete("mc-read");
+}
+
+// Shows the page where the sentence begins; when it goes on onto the next page, that page is turned once its share of
+// the sentence is read (its lines on the first page, out of all of them).
+function readFollow() {
+  READ.turn = null;
+  if (READ.chapter !== R.chapter || READ.index < 0) return;
+  const rects = readRects(READ.index);
+  if (!rects.length) return;
+  const first = pageOfRect(rects[0]),
+    last = pageOfRect(rects[rects.length - 1]);
+  if (first !== R.page) showPage(first);
+  if (last > first)
+    READ.turn = { page: first + 1, at: rects.filter((r) => pageOfRect(r) === first).length / rects.length };
+}
+
+function readTurn(share) {
+  if (READ.turn && share >= READ.turn.at && R.page === READ.turn.page - 1) {
+    showPage(READ.turn.page);
+    READ.turn = null;
+  }
+}
+
+function readSetIndex(i) {
+  READ.index = i;
+  paintRead();
+  readFollow();
+}
+
+// The time span of each sentence of the chapter in the book's audio (asked once per chapter).
+function readSpans() {
+  const chapter = READ.chapter,
+    key = `${R.book.id}:${chapter}`;
+  if (!READ.syncs.has(key)) {
+    const texts = READ.sentences.map((s) => s.text);
+    const asked = api(`/reader/api/books/${R.book.id}/audio/sync`, { chapter, sentences: texts }).then((d) => d.spans);
+    asked.catch(() => READ.syncs.delete(key));
+    READ.syncs.set(key, asked);
+  }
+  return READ.syncs.get(key).then((spans) => {
+    if (READ.chapter === chapter) READ.spans = spans;
+    return spans;
+  });
+}
+
+const readNextSpan = (from, step = 1) => {
+  for (let j = from; READ.spans && j >= 0 && j < READ.spans.length; j += step) if (READ.spans[j]) return j;
+  return -1;
+};
+
+// A sentence read by the voice: an object URL of its MP3 (the last ones kept in memory).
+function readSpeech(text, voice = readVoice()) {
+  const key = readSpeechKey(voice, text);
+  if (!READ.speech.has(key)) {
+    const book = R.book.id;
+    const made = fetch(`/reader/api/books/${book}/speech/sentence`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
+      body: JSON.stringify({ voice, text }),
+    }).then(async (res) => {
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw Object.assign(new Error(data.error || `The voice couldn't read it (${res.status})`), {
+          title: data.title || "Text-to-speech",
+        });
+      }
+      const notice = res.headers.get("X-MiningCat-Notice");
+      if (notice) MiningCatUI.toast(notice);
+      return URL.createObjectURL(await res.blob());
+    });
+    made.catch(() => READ.speech.delete(key));
+    READ.speech.set(key, made);
+    for (const [old, url] of READ.speech) {
+      if (READ.speech.size <= READ_SPEECH_KEPT) break;
+      READ.speech.delete(old);
+      url.then((u) => READ.audio.src !== u && URL.revokeObjectURL(u)).catch(() => {});
+    }
+  }
+  return READ.speech.get(key);
+}
+
+function readForgetSpeech() {
+  for (const url of READ.speech.values()) url.then((u) => URL.revokeObjectURL(u)).catch(() => {});
+  READ.speech.clear();
+}
+
+// The next sentences read by the voice before they're reached, one after the other.
+async function readAhead(i) {
+  const voice = readVoice(),
+    chapter = READ.chapter;
+  for (let k = i + 1; k <= i + READ_AHEAD && k < READ.sentences.length; k++) {
+    if (READ.chapter !== chapter || readVoice() !== voice) return;
+    try {
+      await readSpeech(READ.sentences[k].text, voice);
+    } catch {
+      return;
+    }
+  }
+}
+
+function readRate() {
+  const rate = Number(R.settings.read_rate) || 1;
+  return Math.min(2, Math.max(0.5, rate));
+}
+
+function renderReadRate() {
+  const rate = readRate();
+  $("read-rate").value = String(rate);
+  $("read-rate-value").textContent = `${Number(rate.toFixed(2))}×`;
+}
+
+// The sentence read by the voice, for the card creator: the audio heard, as a data URL (read now if it wasn't yet).
+async function readClip(text) {
+  const blob = await (await fetch(await readSpeech(text))).blob();
+  const data = await new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+  return { data, name: "sentence.mp3" };
+}
+
+// Who gives the card its sentence's audio: the voice reading the book aloud, else the book's own audio.
+const readCardVoice = () => READ.open && readSource() === "voice";
+
+function readStatus(message) {
+  READ.message = message || "";
+  renderReadBar();
+}
+
+// Reads from sentence i of the chapter shown on. once: that sentence only (the popup's ▶, the bar closed: what goes
+// wrong is told by a toast). going: the reading itself opened this chapter (a chapter without any sentence found is
+// passed over).
+async function readAt(i, { once = false, going = false } = {}) {
+  const token = ++READ.token;
+  const a = READ.audio;
+  READ.once = once;
+  READ.message = "";
+  const fail = (message, kind = "error") =>
+    once && !READ.open ? MiningCatUI.toast(message, kind) : readStatus(message);
+  const source = readSource();
+  if (!source) {
+    fail("No voice reads this language: link the audio of a conversion in Settings › Audio.");
+    return;
+  }
+  if (i < 0 || i >= READ.sentences.length) {
+    // nothing to read in this chapter (a cover, a picture): the reading goes on with the next one
+    if (going && !once) readNextChapter(source === "audio");
+    return;
+  }
+  READ.playing = true;
+  renderReadBar();
+  try {
+    if (source === "audio") {
+      const spans = READ.spans || (await readSpans());
+      if (token !== READ.token) return;
+      // once: that sentence or none (not the next one found, nor the next chapter)
+      const j = once ? (spans[i] ? i : -1) : readNextSpan(i);
+      if (j < 0 && once) {
+        readPause();
+        fail("This sentence wasn't found in the book's audio.", "info");
+        return;
+      }
+      if (j < 0) {
+        // the chapter isn't in the audio (a table of contents...): the reading goes on with the next one
+        if (going || i > 0) readNextChapter(true);
+        else {
+          readPause();
+          readStatus("This chapter wasn't found in the book's audio.");
+        }
+        return;
+      }
+      readSetIndex(j);
+      if (READ.track !== spans[j].track) {
+        a.src = readAudioUrl(spans[j].track);
+        READ.track = spans[j].track;
+      }
+      a.currentTime = spans[j].start;
+    } else {
+      readSetIndex(i);
+      const voice = readVoice();
+      if (!READ.speech.has(readSpeechKey(voice, READ.sentences[i].text))) readStatus("The voice is reading…");
+      const url = await readSpeech(READ.sentences[i].text, voice);
+      if (token !== READ.token) return;
+      READ.message = "";
+      a.src = url;
+      READ.track = -1;
+      readAhead(i);
+    }
+    READ.loaded = READ.index;
+    a.defaultPlaybackRate = readRate();
+    a.playbackRate = readRate();
+    a.preservesPitch = true;
+    await a.play();
+    readTick();
+  } catch (err) {
+    if (token !== READ.token || err.name === "AbortError") return;
+    readPause();
+    fail(err.message || String(err));
+  }
+  renderReadBar();
+}
+
+function readPause() {
+  READ.token++;
+  READ.playing = false;
+  if (READ.audio) READ.audio.pause();
+  cancelAnimationFrame(READ.frame);
+  READ.frame = 0;
+  if (READ.once && !READ.open) {
+    READ.once = false;
+    paintRead();
+  }
+  renderReadBar();
+}
+
+// Follows the audio while it plays: the sentence whose time has come is highlighted (the book's audio), the page
+// turned in the middle of a sentence, the next track or chapter opened.
+function readTick() {
+  cancelAnimationFrame(READ.frame);
+  READ.frame = 0;
+  if (!READ.playing || READ.audio.paused) return;
+  const a = READ.audio,
+    t = a.currentTime;
+  if (READ.track >= 0 && READ.spans && READ.chapter === R.chapter && !READ.advancing) {
+    let k = READ.index;
+    for (let j = k + 1; j < READ.spans.length; j++) {
+      const span = READ.spans[j];
+      if (!span) continue;
+      if (span.track !== READ.track || span.start > t + 0.02) break;
+      k = j;
+    }
+    if (k !== READ.index && !READ.once) {
+      readSetIndex(k);
+      READ.loaded = k;
+    }
+    const current = READ.spans[READ.index];
+    if (current && t >= current.end) {
+      const next = readNextSpan(READ.index + 1);
+      if (READ.once) return readPause();
+      const gap = next < 0 ? 0 : READ.spans[next].start - current.end;
+      if (next < 0) readNextChapter(true);
+      else if (READ.spans[next].track !== READ.track || gap > READ_JUMP_S || gap < -0.5) return readAt(next);
+    }
+    if (current) readTurn((t - current.start) / Math.max(0.01, current.end - current.start));
+  } else if (READ.track < 0 && a.duration) readTurn(t / a.duration);
+  READ.frame = requestAnimationFrame(readTick);
+}
+
+function readEnded() {
+  if (!READ.playing) return;
+  if (READ.once) return readPause();
+  if (READ.track < 0) {
+    if (READ.index + 1 < READ.sentences.length) readAt(READ.index + 1);
+    else readNextChapter(false);
+    return;
+  }
+  // the end of a track of the book's audio
+  const next = readNextSpan(READ.index + 1);
+  if (next >= 0) readAt(next);
+  else readNextChapter(false);
+}
+
+// The reading goes on with the next chapter. keepAudio: the book's audio plays on meanwhile (the next chapter
+// usually follows in the same track).
+function readNextChapter(keepAudio) {
+  if (READ.advancing) return;
+  if (!R.book || R.chapter !== READ.chapter || R.chapter >= R.book.chapters.length - 1) {
+    readPause();
+    readStatus(R.book && R.chapter >= R.book.chapters.length - 1 ? "The end of the book." : "");
+    return;
+  }
+  if (!keepAudio && READ.audio) READ.audio.pause();
+  READ.advancing = true;
+  goTo(R.chapter + 1, { page: 0 });
+}
+
+// A chapter was rendered: its sentences are cut again; the reading goes on in it when it opened it.
+async function readChapterShown() {
+  const advancing = READ.advancing;
+  READ.chapter = -1;
+  READ.sentences = [];
+  if (!READ.open && !READ.playing) {
+    READ.advancing = false;
+    return;
+  }
+  readEnsureSentences();
+  if (!advancing) {
+    if (READ.playing) readPause();
+    paintRead();
+    renderReadBar();
+    return;
+  }
+  if (!READ.playing) {
+    READ.advancing = false;
+    return;
+  }
+  const a = READ.audio;
+  if (readSource() === "audio" && READ.track >= 0 && !a.paused) {
+    // the book's audio still plays: on from where it is, when this chapter follows in the same track
+    const token = READ.token;
+    try {
+      await readSpans();
+    } catch {
+      // read again from its first sentence below
+    }
+    READ.advancing = false;
+    if (token !== READ.token) return;
+    const first = readNextSpan(0);
+    if (first >= 0 && READ.spans[first].track === READ.track && Math.abs(a.currentTime - READ.spans[first].start) < 3) {
+      readSetIndex(first);
+      READ.loaded = first;
+      readTick();
+      return;
+    }
+    await readAt(0, { going: true }); // a chapter not in the audio is passed over
+    return;
+  }
+  READ.advancing = false;
+  await readAt(0, { going: true });
+}
+
+function readTogglePlay() {
+  if (!R.book) return;
+  if (!READ.open) readOpen();
+  if (READ.playing) return readPause();
+  readEnsureSentences();
+  if (!READ.sentences.length) return readStatus("Nothing to read on this page.");
+  // the reader went to another page meanwhile: from the first sentence of the page shown
+  if (!readOnPage(READ.index)) {
+    READ.index = readFirstOnPage();
+    READ.loaded = -1;
+  }
+  const a = READ.audio;
+  if (READ.loaded === READ.index && a.src && !a.ended && readSource() === (READ.track >= 0 ? "audio" : "voice")) {
+    READ.token++;
+    READ.playing = true;
+    READ.once = false;
+    a.playbackRate = readRate();
+    a.play()
+      .then(readTick)
+      .catch((err) => readStatus(err.message));
+    renderReadBar();
+    return;
+  }
+  readAt(READ.index);
+}
+
+// The previous (step -1) or next (+1) sentence: read at once while reading, else only highlighted.
+function readStep(step) {
+  if (!R.book) return;
+  if (!READ.open) readOpen();
+  readEnsureSentences();
+  if (!READ.sentences.length) return;
+  let i = READ.index < 0 || !readOnPage(READ.index) ? readFirstOnPage() : READ.index + step;
+  if (readSource() === "audio" && READ.spans) {
+    const found = readNextSpan(i, step);
+    if (found >= 0) i = found;
+  }
+  if (i >= READ.sentences.length) {
+    if (READ.playing) readNextChapter(false);
+    return;
+  }
+  i = Math.max(0, i);
+  if (READ.playing) {
+    readAt(i);
+    return;
+  }
+  READ.loaded = -1;
+  readSetIndex(i);
+  renderReadBar();
+}
+
+// The sentence of a word looked up (the popup's ▶ button), read: from there on while the bar is shown, else alone.
+async function readFrom(node, text) {
+  if (!R.book) return;
+  readEnsureSentences();
+  const hits = READ.sentences.map((s, i) => [s, i]).filter(([s]) => s.range.intersectsNode(node));
+  const wanted = text.replace(/\s+/g, " ").trim();
+  const hit = hits.find(([s]) => s.text.includes(wanted) || wanted.includes(s.text)) || hits[0];
+  if (!hit) throw new Error("This sentence couldn't be found on the page.");
+  await readAt(hit[1], { once: !READ.open });
+}
+
+async function readLoadVoices() {
+  const book = R.book.id;
+  try {
+    const d = await api(`/reader/api/books/${book}/speech`);
+    if (!R.book || R.book.id !== book) return;
+    READ.voices = { voices: d.voices, default: d.default };
+    READ.stored = d.stored;
+    READ.generation = d.generation;
+    if (d.generation && d.generation.state === "running") readPollGeneration();
+  } catch {
+    READ.voices = { voices: [], default: "" };
+  }
+  renderReadSources();
+  renderReadBar();
+}
+
+function readOpen() {
+  READ.open = true;
+  readEnsureSentences();
+  if (READ.index < 0 || !readOnPage(READ.index)) READ.index = readFirstOnPage();
+  paintRead();
+  renderReadBar();
+}
+
+function readClose() {
+  readPause();
+  READ.open = false;
+  READ.message = "";
+  paintRead();
+  renderReadBar();
+}
+
+// Everything of the book left (another book opened, the library shown).
+function readReset() {
+  readPause();
+  clearTimeout(READ.genTimer);
+  READ.open = false;
+  READ.once = false;
+  READ.advancing = false;
+  READ.chapter = -1;
+  READ.sentences = [];
+  READ.spans = null;
+  READ.index = -1;
+  READ.loaded = -1;
+  READ.track = -1;
+  READ.syncs.clear();
+  READ.voices = null;
+  READ.generation = null;
+  READ.stored = null;
+  READ.message = "";
+  readForgetSpeech();
+  if (READ.audio) READ.audio.removeAttribute("src");
+  paintRead();
+  renderReadBar();
+}
+
+// Who reads changed: the book's audio or another voice.
+function readSourceChanged() {
+  const wasPlaying = READ.playing;
+  readPause();
+  READ.loaded = -1;
+  READ.track = -1;
+  if (READ.audio) READ.audio.removeAttribute("src");
+  if (wasPlaying && READ.index >= 0) readAt(READ.index);
+  renderReadBar();
+}
+
+function renderReadSources() {
+  const select = $("read-source");
+  const options = [];
+  if (R.audio) options.push(new Option("Book audio", "audio"));
+  if (READ.voices) {
+    for (const v of READ.voices.voices) {
+      options.push(new Option(v.paid ? `${v.label} (uses credits)` : v.label, `voice:${v.id}`));
+    }
+  }
+  select.replaceChildren(...options);
+  const source = readSource();
+  select.value = source === "audio" ? "audio" : `voice:${readVoice()}`;
+  select.disabled = options.length < 2;
+}
+
+function renderReadBar() {
+  const bar = $("read-bar");
+  if (!bar) return;
+  bar.hidden = !READ.open;
+  $("read-btn").classList.toggle("text-primary", READ.open);
+  $("read-btn").setAttribute("aria-pressed", String(READ.open));
+  const icon = $("read-play").querySelector("i");
+  icon.className = `bi ${READ.playing ? "bi-pause-fill" : "bi-play-fill"}`;
+  $("read-play").title = READ.playing ? "Pause (Space, P)" : "Play (Space, P)";
+  $("read-play").setAttribute("aria-label", READ.playing ? "Pause" : "Play");
+  renderReadRate();
+  const source = readSource();
+  $("read-ahead").hidden = source !== "voice";
+  const g = READ.generation;
+  const running = Boolean(g && g.state === "running");
+  $("read-ahead-stop").hidden = !running;
+  $("read-ahead-delete").disabled = !READ.stored || !READ.stored.sentences;
+  for (const b of document.querySelectorAll("[data-ahead=chapter], [data-ahead=book]")) b.disabled = running;
+  let status = READ.message;
+  if (!status && running) status = `Reading ahead: ${g.done} / ${g.total || "…"} sentences`;
+  else if (!status && g && g.state === "error") status = `Reading ahead stopped: ${g.error}`;
+  else if (!status && !source && READ.voices) status = "No voice reads this language, and the book has no audio.";
+  $("read-status").textContent = status;
+  $("read-status").title = status;
+  if ("mediaSession" in navigator && R.book && READ.open) {
+    navigator.mediaSession.playbackState = READ.playing ? "playing" : "paused";
+  }
+}
+
+function readPollGeneration() {
+  clearTimeout(READ.genTimer);
+  const book = R.book && R.book.id;
+  if (!book) return;
+  api(`/reader/api/books/${book}/speech/generate`)
+    .then((d) => {
+      if (!R.book || R.book.id !== book) return;
+      READ.generation = d.generation;
+      READ.stored = d.stored;
+      renderReadBar();
+      if (d.generation && d.generation.state === "running") READ.genTimer = setTimeout(readPollGeneration, 1500);
+    })
+    .catch(() => {});
+}
+
+// The chapter shown, or the whole book, read by the voice ahead of time (on the server, in the background).
+async function readAheadOfTime(what) {
+  const voice = readVoice();
+  if (!voice) return;
+  const chapters = what === "chapter" ? [R.chapter] : null;
+  const info = readVoiceInfo(voice);
+  if (info && info.paid) {
+    const chars = what === "chapter" ? R.book.chapters[R.chapter].chars : R.book.total_chars;
+    const ok = await showDialog(
+      "Read ahead of time",
+      `${info.label} uses credits: reading ${what === "chapter" ? "this chapter" : "the whole book"} ahead of time takes about ${chars.toLocaleString(UI_LOCALE)} characters of them. Go on?`,
+      [
+        { label: "Cancel", value: false },
+        { label: "Read it", value: true, primary: true },
+      ],
+    );
+    if (!ok) return;
+  }
+  try {
+    READ.generation = (await api(`/reader/api/books/${R.book.id}/speech/generate`, { voice, chapters })).generation;
+    READ.message = "";
+    renderReadBar();
+    readPollGeneration();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+async function readDeleteSpeech() {
+  const ok = await showDialog(
+    "Delete the voices' audio",
+    `Delete the ${READ.stored.sentences.toLocaleString(UI_LOCALE)} sentences of this book read by the voices (${(READ.stored.bytes / 1e6).toFixed(1)} MB)? They're read again when they're played.`,
+    [
+      { label: "Cancel", value: false },
+      { label: "Delete", value: true, primary: true },
+    ],
+  );
+  if (!ok) return;
+  try {
+    readPause();
+    READ.stored = (await api(`/reader/api/books/${R.book.id}/speech/delete`, {})).stored;
+    READ.generation = null;
+    readForgetSpeech();
+    READ.loaded = -1;
+    renderReadBar();
+  } catch (err) {
+    showError(err);
+  }
+}
+
+function wireReadAloud() {
+  READ.audio = new Audio();
+  READ.audio.preload = "auto";
+  READ.audio.addEventListener("ended", readEnded);
+  READ.audio.addEventListener("play", readTick);
+  READ.audio.addEventListener("error", () => {
+    if (READ.playing && READ.audio.getAttribute("src")) {
+      readPause();
+      readStatus("The audio couldn't be played.");
+    }
+  });
+  $("read-btn").addEventListener("click", () => (READ.open ? readClose() : readOpen()));
+  $("read-play").addEventListener("click", readTogglePlay);
+  $("read-prev").addEventListener("click", () => readStep(-1));
+  $("read-next").addEventListener("click", () => readStep(1));
+  $("read-close").addEventListener("click", readClose);
+  // The speed changes while the slider is moved, and is saved when it's let go.
+  const setRate = (rate, save) => {
+    R.settings.read_rate = rate;
+    READ.audio.playbackRate = readRate();
+    READ.audio.defaultPlaybackRate = readRate();
+    renderReadRate();
+    if (save) saveSettings();
+  };
+  $("read-rate").addEventListener("input", (e) => setRate(Number(e.target.value), false));
+  $("read-rate").addEventListener("change", (e) => setRate(Number(e.target.value), true));
+  $("read-rate").addEventListener("dblclick", () => setRate(1, true));
+  $("read-source").addEventListener("change", (e) => {
+    const value = e.target.value;
+    if (value === "audio") R.settings.read_source = "audio";
+    else {
+      R.settings.read_source = "voice";
+      R.settings.read_voices = { ...(R.settings.read_voices || {}), [STUDY.id]: value.slice(6) };
+    }
+    saveSettings();
+    readSourceChanged();
+  });
+  for (const b of document.querySelectorAll("[data-ahead]")) {
+    b.addEventListener("click", () => {
+      const what = b.dataset.ahead;
+      if (what === "stop") {
+        api(`/reader/api/books/${R.book.id}/speech/generate/cancel`, {}).then(readPollGeneration).catch(showError);
+      } else if (what === "delete") readDeleteSpeech();
+      else readAheadOfTime(what);
+    });
+  }
+  $("set-read-pause").addEventListener("change", (e) => {
+    R.settings.read_pause = e.target.checked;
+    saveSettings();
+  });
+  // With the bar shown, a click on a sentence reads from there, when a click doesn't look words up.
+  $("content").addEventListener("click", (e) => {
+    // (Shift + click looks a word up when words are looked up with Shift)
+    if (!READ.open || (R.settings.lookup || "click") === "click" || e.shiftKey || e.target.closest("a")) return;
+    if (window.getSelection && String(window.getSelection())) return;
+    const pos = document.caretPositionFromPoint
+      ? document.caretPositionFromPoint(e.clientX, e.clientY)
+      : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+    const node = pos && (pos.offsetNode || pos.startContainer);
+    const offset = pos && (pos.offset ?? pos.startOffset);
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    readEnsureSentences();
+    const i = READ.sentences.findIndex((s) => s.range.isPointInRange(node, offset));
+    if (i >= 0) readAt(i);
+  });
+  if ("mediaSession" in navigator) {
+    const handlers = {
+      play: () => !READ.playing && readTogglePlay(),
+      pause: () => READ.playing && readPause(),
+      previoustrack: () => readStep(-1),
+      nexttrack: () => readStep(1),
+    };
+    for (const [action, handler] of Object.entries(handlers)) {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {
+        // an action the browser doesn't have
+      }
+    }
+  }
+}
+
 // ---------------------------------------------------------------- input
 
 function isEditing(target) {
@@ -1487,8 +2303,30 @@ function wireReading() {
   });
 
   document.addEventListener("keydown", (e) => {
-    if ($("reading").hidden || isEditing(e.target) || e.ctrlKey || e.metaKey || e.altKey || MiningCatUI.isModalOpen())
+    const slider = e.key === " " && e.target && e.target.matches && e.target.matches("input[type=range]");
+    if (
+      $("reading").hidden ||
+      (isEditing(e.target) && !slider) ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      MiningCatUI.isModalOpen()
+    )
       return;
+    // Shift + arrows: the previous or next sentence read aloud (the next one is on the left in vertical books)
+    if (e.shiftKey && ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) {
+      e.preventDefault();
+      const forward =
+        e.key === "ArrowDown" || (e.key === "ArrowRight" && !R.vertical) || (e.key === "ArrowLeft" && R.vertical);
+      readStep(forward ? 1 : -1);
+      return;
+    }
+    // Space: play or pause the reading aloud while its bar is open (the speed slider focused too), else turn the page
+    if (e.key === " " && !e.shiftKey && READ.open) {
+      e.preventDefault();
+      readTogglePlay();
+      return;
+    }
     const keys = {
       ArrowLeft: leftAction,
       ArrowRight: rightAction,
@@ -1502,6 +2340,8 @@ function wireReading() {
       t: () => togglePanel("toc-panel"),
       s: () => togglePanel("settings-panel"),
       r: () => togglePanel("i1-panel"),
+      p: readTogglePlay,
+      P: readTogglePlay,
       Escape: () => {
         if (panelOpen()) togglePanel("toc-panel", false);
         else $("back").click();
@@ -1689,15 +2529,26 @@ async function init() {
   wireLibrary();
   wireReading();
   wireSettings();
+  wireReadAloud();
   if (window.MiningCatMining) {
     MiningCatMining.attach($("content"), {
       getLanguage: effectiveLanguage,
       getSource: () => (R.book ? R.book.title : ""),
       getMode: () => R.settings.lookup || "click",
       isVertical: () => R.vertical,
-      hasAudio: () => Boolean(R.audio),
+      hasAudio: () => Boolean(R.audio) || readCardVoice(),
       sentenceAudio: (text) => sentenceAudio(text, "find"),
-      sentenceClip: (text) => sentenceAudio(text, "clip").then((d) => (d ? { data: d.data, name: d.name } : null)),
+      sentenceClip: (text) =>
+        readCardVoice()
+          ? readClip(text)
+          : sentenceAudio(text, "clip").then((d) => (d ? { data: d.data, name: d.name } : null)),
+      // the popup's ▶ reads the sentence aloud (the book's audio or a voice): from there on while the bar is shown
+      canPlaySentence: () => Boolean(R.book && readSource()),
+      playSentence: (text, node) => readFrom(node, text),
+      playSentenceLabel: () => (READ.open ? "Read from here" : "Sentence"),
+      onLookup: () => {
+        if (READ.playing && !READ.once && R.settings.read_pause !== false) readPause();
+      },
     });
   }
   window.addEventListener("popstate", () => {
@@ -1710,4 +2561,4 @@ async function init() {
 document.addEventListener("DOMContentLoaded", init);
 
 // exposed for debugging and tests
-window.MiningCatReader = { state: R, goTo, next, prev, pageOfOffset, offsetForPage };
+window.MiningCatReader = { state: R, read: READ, goTo, next, prev, pageOfOffset, offsetForPage, readSentences };

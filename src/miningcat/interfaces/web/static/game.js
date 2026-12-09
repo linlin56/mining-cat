@@ -6,6 +6,12 @@
 
 const $ = (id) => document.getElementById(id);
 
+// The captures shown, as many as the capture server keeps (_HISTORY_MAX in game_page/server.py).
+// The sound of older ones is gone already, and a page opened again gets no more of them either.
+const FEED_MAX = 200;
+// A capture made by itself waits this long at most for its words' statuses: the next messages wait behind it.
+const STATUS_WAIT_MS = 3000;
+
 const G = {
   pageUrl: null, // the capture server, e.g. http://127.0.0.1:6677/
   language: null, // BCP-47 tag of the game's language
@@ -39,6 +45,7 @@ function notice(text) {
 
 function resetFeed() {
   for (const el of document.querySelectorAll(".mc-capture")) el.remove();
+  MiningCatMining.clearColours("main");
   G.count = 0;
   G.audio.clear();
   $("count").textContent = "";
@@ -49,9 +56,10 @@ function resetFeed() {
 }
 
 // Colours every line again once captures stop arriving (cheap: segmentations are cached by the server).
+// The lines already there keep their colours meanwhile.
 function scheduleColours() {
   clearTimeout(G.colourTimer);
-  G.colourTimer = setTimeout(() => MiningCatMining.colourWords($("feed"), G.language), 300);
+  G.colourTimer = setTimeout(() => MiningCatMining.colourWords($("feed"), G.language, "main", { keep: true }), 300);
 }
 
 // Captures whose every word is known but one new word (i+1) are marked: the best ones to make a card with.
@@ -86,7 +94,6 @@ function replaceLine(data) {
 }
 
 function addCapture(data) {
-  if (replaceLine(data)) return;
   $("empty").hidden = true;
   // A card: the time on top, the screenshot as a thumbnail (a click opens it wide) and the line, which is what's mined.
   const article = document.createElement("article");
@@ -130,10 +137,68 @@ function addCapture(data) {
   const stick = $("live").hidden && window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
   $("feed").append(article);
   G.count += 1;
+  trimFeed(stick);
   $("count").textContent = `${G.count} capture${G.count > 1 ? "s" : ""}`;
+  if (G.count > FEED_MAX) $("count").textContent += ` (the last ${FEED_MAX} shown)`;
   if (stick) article.scrollIntoView({ behavior: "smooth", block: "end" });
   scheduleColours();
 }
+
+// Only the last FEED_MAX captures stay, their screenshots with them (G.images holds them weakly), and their colours.
+// The capture being read stays where it is on the screen, as the ones above it go.
+function trimFeed(stick) {
+  const shown = [...$("feed").querySelectorAll(".mc-capture")];
+  const old = shown.slice(0, Math.max(0, shown.length - FEED_MAX));
+  if (!old.length) return;
+  const anchor = stick ? null : shown.slice(old.length).find((a) => a.getBoundingClientRect().bottom > 0);
+  const top = anchor ? anchor.getBoundingClientRect().top : 0;
+  for (const article of old) {
+    G.audio.delete(article.dataset.capture || article.dataset.live);
+    article.remove();
+  }
+  if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+}
+
+// Whether a text has a word that's new to the user, as the colours tell (a word missing from the dictionaries isn't).
+// When it can't be told (no dictionary, MiningCat too slow...): true, the capture is kept as without this check.
+async function hasNewWord(text) {
+  const asked = MiningCatMining.api("/api/words/segment", { language: G.language, text }).then(
+    (data) => data.tokens.some(([, , index]) => index >= 0 && data.words[index].status === "new"),
+    () => true,
+  );
+  let timer = null;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(true), STATUS_WAIT_MS);
+  });
+  try {
+    return await Promise.race([asked, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// A capture made by itself (a live line, continuous capture) only goes in the history with a new word in it.
+// A game shows text everywhere (menus, names, numbers...), and only the lines with something to learn are worth keeping.
+// A capture asked for (the capture key, the button) always does, as a live line already there that went on.
+// `newWord`: the check, asked as soon as the capture came (the captures replayed when the page opens are checked at once).
+async function receiveCapture(data, newWord) {
+  if (replaceLine(data)) return;
+  if (newWord && !(await newWord)) return;
+  addCapture(data);
+}
+
+function receive(data, newWord) {
+  if (data.type === "clear") resetFeed();
+  else if (data.type === "capture") return receiveCapture(data, newWord);
+  else if (data.type === "audio" && G.audio.has(data.id)) G.audio.set(data.id, data);
+  else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
+  else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
+  // not for a capture that isn't shown (no new word in it)
+  else if (data.type === "silent" && (!data.id || G.audio.has(data.id))) notice(`No sound: ${data.reason}`);
+}
+
+// The messages are handled in the order they came: a capture waits for its words' statuses, and its sound with it.
+let arrivals = Promise.resolve();
 
 function connect() {
   const socket = new WebSocket(`${G.pageUrl.replace(/^http/, "ws")}ws`);
@@ -141,12 +206,8 @@ function connect() {
   socket.onopen = () => setStatus("listening", true);
   socket.onmessage = (e) => {
     const data = JSON.parse(e.data);
-    if (data.type === "clear") resetFeed();
-    else if (data.type === "capture") addCapture(data);
-    else if (data.type === "audio" && G.audio.has(data.id)) G.audio.set(data.id, data);
-    else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
-    else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
-    else if (data.type === "silent") notice(`No sound: ${data.reason}`);
+    const newWord = data.type === "capture" && (data.live || data.auto) ? hasNewWord(data.text) : null;
+    arrivals = arrivals.then(() => receive(data, newWord)).catch((err) => console.error(err));
   };
   socket.onclose = () => {
     setStatus("capture stopped - waiting for it to start again");

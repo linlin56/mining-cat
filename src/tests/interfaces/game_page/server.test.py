@@ -130,7 +130,7 @@ def test_a_silent_line_is_told_to_the_open_tabs(capsys):
         await client.post("/capture")
         await ws.receive_json()
         # said like a skipped capture, not kept in the clip's info
-        assert await ws.receive_json() == {"type": "silent", "reason": server.SILENT_REASON}
+        assert await ws.receive_json() == {"type": "silent", "id": first["id"], "reason": server.SILENT_REASON}
         assert await ws.receive_json() == {
             "type": "audio",
             "id": first["id"],
@@ -211,6 +211,7 @@ def test_manual_capture_broadcasts_to_websocket_and_keeps_history():
         assert await response.json() == {"ok": True, "ms": 12}
         message = await ws.receive_json()
         assert message["text"] == "你好"
+        assert "auto" not in message  # asked for: always shown
         assert app[server.HUB_KEY].history == [message]
         await ws.close()
 
@@ -305,6 +306,7 @@ def test_auto_capture_loop_pushes_changes_and_survives_errors(capsys):
         ws = await client.ws_connect("/ws")
         message = await asyncio.wait_for(ws.receive_json(), 5)
         assert message["text"] == "自動"
+        assert message["auto"]  # made by itself: the page shows it only with a new word
         await ws.close()
 
     with patch.object(server, "_ERROR_BACKOFF_S", 0.01):
@@ -443,8 +445,9 @@ def test_a_page_opened_later_gets_every_screenshot_of_a_folder():
         while len(app[server.HUB_KEY].history) < server._HISTORY_REPLAY + 5:
             await asyncio.sleep(0.01)
         ws = await client.ws_connect("/ws")
-        texts = [(await asyncio.wait_for(ws.receive_json(), 5))["text"] for _ in range(server._HISTORY_REPLAY + 5)]
-        assert texts[0] == "第0句"
+        messages = [await asyncio.wait_for(ws.receive_json(), 5) for _ in range(server._HISTORY_REPLAY + 5)]
+        assert messages[0]["text"] == "第0句"
+        assert not any("auto" in message for message in messages)  # chosen screenshots: all of them shown
         await ws.close()
 
     _run(session, check, auto=True)

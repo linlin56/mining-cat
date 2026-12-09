@@ -13,8 +13,18 @@ With a voice, read a chapter or the whole book ahead of time, to listen without 
 A card made while a voice reads the book gets the audio you heard.
 
 ### Changed
+- **Video game history: only the lines with a new word.** The lines read by the Live view and by continuous capture now go in the history only when they have at least one word you don't know yet.
+Menus, names, numbers and the lines you already understand stay out of it, even with the whole screen read.
+The captures you ask for (the capture key or the **Capture** button) and the screenshots of a folder are all kept, as before.
+- **Video game history: the last 200 captures.** The page now shows the last 200 captures, as many as MiningCat keeps, so that it doesn't use more and more memory during a long session.
+The counter still gives the total.
 
 ### Fixed
+- **Live view: the word colours no longer flicker.** The words on screen kept losing their colours for a moment each time the text was read again, even when it hadn't changed.
+They now keep them: only a line whose text changes is coloured again.
+A character misread or a line missed in one reading no longer shows either, nor goes in the history: a line's new text is shown once the next reading confirms it.
+A number that changes next to a text (a quest's distance) no longer takes the colours of its words away, and no longer puts the text in the history again each time.
+A text read again stays where it is instead of moving by a few pixels with each reading, unless it really moved.
 
 ## 0.6.0 (2026-12-06)
 

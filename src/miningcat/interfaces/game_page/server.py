@@ -135,6 +135,10 @@ async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict
         return None, reason
     audio: CaptureAudio | None = app[AUDIO_KEY]
     payload = build_payload(result, next(app[IDS_KEY]), audio is not None)
+    # Made by itself (continuous capture), not asked for: the page only shows it with a new word (as the live lines).
+    # A folder's screenshots were chosen: all of them are shown.
+    if not force and not session.takes_shots:
+        payload["auto"] = True
     await app[HUB_KEY].broadcast(payload)
     if audio is not None:
         for info in audio.add(payload["id"], result.at, result.appeared):
@@ -146,10 +150,11 @@ async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict
 
 # The clip of a capture's line, once cut. A silent one is said like a skipped capture: else the cards have no sound,
 # without anything telling why (a muted microphone records zeros).
+# With its capture's id: a page that doesn't show the capture (no new word in it) says nothing.
 async def tell_audio(app: web.Application, info: dict) -> None:
     if info.pop("silent", False):
         print(f"[capture] no sound: {SILENT_REASON}", flush=True)
-        await app[HUB_KEY].notice({"type": "silent", "reason": SILENT_REASON})
+        await app[HUB_KEY].notice({"type": "silent", "id": info["id"], "reason": SILENT_REASON})
     await app[HUB_KEY].audio(info)
 
 

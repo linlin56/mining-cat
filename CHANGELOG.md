@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.7.0 (2026-12-09)
+
+### Added
 - **An audiobook added from the reader.** In **Aa › Audio › Add its audiobook…**, pick its audio files as they are (one per chapter, CD tracks, an .m4b, one long file): MiningCat finds what each one reads in the book and aligns the book on it, in the background, without going through the converter.
 - **Reading aloud in the reader.** Click 🎧 (or press **P**) to hear the book read aloud: by its own audio (its audiobook, or a conversion linked to it), or by a voice.
 The sentence read is highlighted, the pages turn by themselves, and the reading goes on into the next chapter.

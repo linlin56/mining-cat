@@ -66,6 +66,8 @@ Limits: the OCR reads text over busy backgrounds or sound effects poorly.
 | Contents               | `T` or ☰                                                                                |
 | Recommended sentences  | `R` or *i+1* (see [comprehension and recommended sentences](mining.md#comprehension-and-recommended-sentences)) |
 | Settings               | `S` or Aa                                                                               |
+| Read aloud, pause      | `P` or 🎧 (see [reading aloud](#reading-aloud)), then `Space` while the bar is open     |
+| Previous, next sentence read aloud | `Shift` + `←` `→`                                                           |
 | Back to the library    | `Esc` or ←                                                                              |
 
 In vertical text the book reads from right to left, so `←` goes to the next page.
@@ -87,7 +89,20 @@ The library only shows the books of the language you study. A Chinese book impor
 
 For all books: font size, line spacing, margins, serif or sans-serif font, theme (light, sepia, dark, or following your system), showing or hiding furigana, how to look up words, and [word colours](mining.md#word-colours).
 
-## Audio of a converted book
+## The book's audio
+
+### Its audiobook
+
+Open **Aa** › *Audio* › **Add its audiobook…** and pick its audio files, as they are: one per chapter, one per CD track, a single `.m4b`, or the whole book in one file.
+With **or a folder**, pick the folder that holds them instead, in a folder per CD too (`CD1/01.mp3`, `CD2/01.mp3`...): its other files (a cover...) are left out.
+MiningCat finds what each file reads in the book by itself (a transcription of its first and last minute and a half), then aligns the book's text on it with Whisper, in the background: the files don't have to match the book's chapters, and their order is that of their names.
+**Precision** is the Whisper model: *Base* is quick and enough for a clear narration; a larger one is slower.
+A file that isn't found in the book (credits, a narrator's introduction) is transcribed instead.
+
+It needs *Transcription & alignment (Whisper)*, installed in Settings › Components.
+A new audiobook replaces the audio the book had.
+
+### The audio of a conversion
 
 When you convert a book with its audiobook (or generate its audio with a voice), MiningCat can bring the audio to the reader:
 
@@ -96,9 +111,34 @@ When you convert a book with its audiobook (or generate its audio with a voice),
 
 The audio and subtitles are copied next to the book in `my-data/library/`, so you can clear `my-data/output/` or convert another book afterwards.
 
+### A sentence heard, and its card
+
 Then, click a word: **▶ Sentence** in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
 
 The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (*Generate subtitles* mode), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
+
+## Reading aloud
+
+Click 🎧 (or press `P`) to read the book aloud: the sentence read is highlighted, the pages turn by themselves (in the middle of a sentence too), and the reading goes on into the next chapter.
+
+The bar at the bottom of the page has:
+
+- ⏮ ⏯ ⏭: the previous sentence, play or pause, the next sentence (`Shift` + `←` `→`, `Space` or `P`, and your headphones' buttons);
+- the speed slider, from 0.5× to 2× (double-click it to go back to 1×): the audio is played faster or slower, never made again, and the voice keeps its pitch;
+- who reads: **Book audio** (its audiobook, or the audio of a conversion, see above) or one of the voices of the language studied;
+- ☁ (with a voice): read **this chapter** or **the whole book** ahead of time, in the background, to listen without waiting between sentences; and delete what the voices read of the book.
+
+To read from another sentence, look a word of it up and click **▶ Read from here** in the popup.
+When words aren't looked up with a click (*Shift + hover*, or *Off*), a click on a sentence reads from there.
+Looking a word up pauses the reading, unless you turn off **Pause the reading aloud when looking up a word** in the settings.
+
+With **Book audio**, each sentence of the chapter is found in the conversion's subtitles, in order: subtitles aligned on the book, read by a voice, or transcribed by Whisper all work.
+A sentence that isn't in the audio is passed over, and so is a chapter that isn't in it (a table of contents...).
+
+With a voice, each sentence is read when it's reached (the next three a little before), once, then kept next to the book in `my-data/library/` (by voice), so it plays at once the next time.
+Reading a chapter or the book ahead of time only reads all its sentences in advance, so that a slow voice never makes you wait.
+While a voice reads the book, a card made from a sentence gets the audio you heard (*Sentence audio*), without reading it again.
+A voice that uses credits (ElevenLabs) is never chosen for you, even when it's your main voice: pick it in the list, and MiningCat asks before reading a chapter or the book ahead of time with it.
 
 ## Progress
 

@@ -150,3 +150,14 @@
 
 .content .flash { animation: flash 1.6s ease; border-radius: 3px; }
 @keyframes flash { 0%, 40% { background: var(--mc-hl-lookup); } 100% { background: transparent; } }
+
+/* ---------- reading aloud ---------- */
+
+/* The sentence read (CSS Custom Highlight API, reader.js) */
+::highlight(mc-read) { background-color: var(--mc-hl-read, rgba(255, 196, 0, .32)); }
+[data-bs-theme="dark"] ::highlight(mc-read) { background-color: var(--mc-hl-read, rgba(255, 210, 80, .24)); }
+#read-bar { flex-wrap: nowrap; }
+.mc-read-source { max-width: 14rem; }
+.mc-read-rate .form-range { width: 7rem; }
+.mc-read-rate output { min-width: 2.8rem; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .mc-read-source { max-width: 8rem; } }

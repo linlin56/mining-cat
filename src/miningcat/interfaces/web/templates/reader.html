@@ -101,6 +101,7 @@
         <span class="fw-semibold text-truncate" id="book-title"></span>
         <span class="text-body-secondary text-truncate flex-grow-1 d-none d-sm-inline" id="chapter-title"></span>
       </div>
+      <button type="button" class="btn btn-link link-body-emphasis" id="read-btn" title="Read aloud (P)" aria-label="Read aloud" aria-pressed="false"><i class="bi bi-headphones" aria-hidden="true"></i></button>
       <button type="button" class="btn btn-link link-body-emphasis fw-bold text-decoration-none" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
       <button type="button" class="btn btn-link link-body-emphasis" id="toc-btn" title="Contents (T)" aria-label="Contents"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
       <button type="button" class="btn btn-link link-body-emphasis" id="settings-btn" title="Settings (S)" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
@@ -115,6 +116,28 @@
       <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center gap-2 bg-body text-body-secondary" id="loading" hidden>
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading…
       </div>
+    </div>
+
+    <!-- Reading aloud (reader.js): the book's own audio or a voice, the sentence read highlighted -->
+    <div class="d-flex align-items-center gap-1 px-2 border-top small mc-bar" id="read-bar" role="toolbar" aria-label="Reading aloud" hidden>
+      <button type="button" class="btn btn-link link-body-emphasis px-2" id="read-prev" title="Previous sentence (Shift+←)" aria-label="Previous sentence"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-link link-body-emphasis px-2 fs-5 lh-1" id="read-play" title="Play (P)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-link link-body-emphasis px-2" id="read-next" title="Next sentence (Shift+→)" aria-label="Next sentence"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+      <label class="mc-read-rate d-flex align-items-center gap-1 m-0" title="Speed (double-click: 1×)"><input type="range" class="form-range" id="read-rate" min="0.5" max="2" step="0.05" aria-label="Speed"><output id="read-rate-value" class="small text-body-secondary">1×</output></label>
+      <select class="form-select form-select-sm w-auto mc-read-source" id="read-source" title="Who reads" aria-label="Who reads"></select>
+      <div class="dropdown" id="read-ahead">
+        <button type="button" class="btn btn-link link-body-emphasis px-2" data-bs-toggle="dropdown" aria-expanded="false" title="Read ahead of time" aria-label="Read ahead of time"><i class="bi bi-cloud-download" aria-hidden="true"></i></button>
+        <ul class="dropdown-menu dropdown-menu-end small">
+          <li><h3 class="dropdown-header">Read ahead of time, to listen without waiting</h3></li>
+          <li><button type="button" class="dropdown-item" data-ahead="chapter"><i class="bi bi-file-earmark-music me-2" aria-hidden="true"></i>This chapter</button></li>
+          <li><button type="button" class="dropdown-item" data-ahead="book"><i class="bi bi-book me-2" aria-hidden="true"></i>The whole book</button></li>
+          <li><button type="button" class="dropdown-item" data-ahead="stop" id="read-ahead-stop"><i class="bi bi-stop-fill me-2" aria-hidden="true"></i>Stop</button></li>
+          <li><hr class="dropdown-divider"></li>
+          <li><button type="button" class="dropdown-item text-danger" data-ahead="delete" id="read-ahead-delete"><i class="bi bi-trash me-2" aria-hidden="true"></i>Delete the voices' audio of this book</button></li>
+        </ul>
+      </div>
+      <span class="text-body-secondary text-truncate flex-grow-1 ms-1" id="read-status" aria-live="polite"></span>
+      <button type="button" class="btn-close ms-1" id="read-close" title="Stop reading aloud" aria-label="Stop reading aloud"></button>
     </div>
 
     <footer class="d-flex align-items-center gap-3 px-3 border-top small text-body-secondary text-nowrap mc-bar mc-bar-bottom">
@@ -175,9 +198,28 @@
 
         <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Audio</h3>
         <p class="small text-body-secondary" id="audio-status"></p>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <button type="button" class="btn btn-sm btn-primary" id="audiobook-add"><i class="bi bi-headphones" aria-hidden="true"></i> Add its audiobook…</button>
+          <select class="form-select form-select-sm w-auto" id="audiobook-precision" title="Precision of the alignment: more precise is slower" aria-label="Precision of the alignment"></select>
+          <button type="button" class="btn btn-sm btn-link px-1" id="audiobook-add-folder" title="A folder of audio files (in folders by CD too)">or a folder</button>
+          <input type="file" id="audiobook-files" accept="audio/*,.m4b,.opus" multiple hidden>
+          <input type="file" id="audiobook-folder" webkitdirectory hidden>
+        </div>
+        <p class="small text-body-secondary mb-2" id="audiobook-hint">Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.</p>
+        <div class="mb-3" id="audiobook-progress" hidden>
+          <div class="d-flex align-items-center gap-2">
+            <span class="small flex-grow-1" id="audiobook-status" role="status"></span>
+            <button type="button" class="btn btn-sm btn-link text-danger p-0" id="audiobook-stop">Stop</button>
+          </div>
+          <div class="progress mt-1" style="height: 4px"><div class="progress-bar" id="audiobook-bar"></div></div>
+        </div>
         <div class="d-flex flex-wrap gap-2 mb-3">
           <button type="button" class="btn btn-sm btn-outline-secondary" id="audio-link"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span>Link the last conversion's audio</span></button>
           <button type="button" class="btn btn-sm btn-outline-danger" id="audio-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove</button>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="set-read-pause">
+          <label class="form-check-label" for="set-read-pause">Pause the reading aloud when looking up a word</label>
         </div>
 
         <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Text</h3>
@@ -236,7 +278,8 @@
         </div>
         <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
 
-        <p class="small text-body-secondary mt-4 mb-0">← → / Space: turn pages · T: contents · R: recommended sentences · S: settings · Esc: library.<br>
+        <p class="small text-body-secondary mt-4 mb-0">← →: turn pages · Space: turn pages, or pause the reading aloud · T: contents · R: recommended sentences · S: settings · Esc: library.<br>
+          P: read aloud, pause · Shift + ← →: previous, next sentence.<br>
           Click the side margins or swipe to turn pages; clicks on the text are for the dictionary.</p>
       </div>
     </aside>

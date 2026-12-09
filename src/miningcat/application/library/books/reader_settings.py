@@ -13,6 +13,9 @@ DEFAULT_SETTINGS = {
     "i1": True,
     # The library: books and comics by the last one read ("recent") or by "title"; reversed: oldest first, or Z to A.
     "library_sort": "recent", "library_reversed": False,
+    # Reading aloud: the speed (0.5× to 2×, the audio isn't made again), the book's own audio ("audio") or a voice
+    # ("voice"), the voice of each language, and whether looking a word up pauses the reading.
+    "read_rate": 1.0, "read_source": "audio", "read_voices": {}, "read_pause": True,
 }
 
 
@@ -33,7 +36,7 @@ def save_settings(values: dict) -> dict:
                 value = type(default)(value)
             except (TypeError, ValueError):
                 continue
-            limits = {"font_size": (10, 48), "line_height": (1.1, 3.0), "margin": (0, 160)}[key]
+            limits = {"font_size": (10, 48), "line_height": (1.1, 3.0), "margin": (0, 160), "read_rate": (0.5, 2.0)}[key]
             settings[key] = max(limits[0], min(limits[1], value))
         elif key == "font" and value in ("serif", "sans"):
             settings[key] = value
@@ -45,5 +48,9 @@ def save_settings(values: dict) -> dict:
             settings[key] = value
         elif key == "library_sort" and value in ("recent", "title"):
             settings[key] = value
+        elif key == "read_source" and value in ("audio", "voice"):
+            settings[key] = value
+        elif key == "read_voices" and isinstance(value, dict):
+            settings[key] = {str(k)[:20]: str(v)[:120] for k, v in value.items() if isinstance(v, str)}
     write_json(paths.reader_settings, settings)
     return settings

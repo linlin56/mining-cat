@@ -17,7 +17,12 @@ def _fix_punctuation(segs: list[Segment], lang: Language) -> list[Segment]:
 def align_chapter(aligner, audio_file: Path, text_file: Path, lang: Language) -> tuple[list[Segment], int]:
     """The subtitles of a chapter: its text aligned on its audio (by speech_engines.load_aligner's model). Also
     returns the length of the text."""
-    chapter_text = prepare_text(text_file.read_text(encoding="utf-8").strip(), lang)
+    return align_text(aligner, audio_file, text_file.read_text(encoding="utf-8"), lang)
+
+
+def align_text(aligner, audio_file: Path, text: str, lang: Language) -> tuple[list[Segment], int]:
+    """The subtitles of an audio file: the text it reads aligned on it. Also returns the length of the text."""
+    chapter_text = prepare_text(text.strip(), lang)
     segs = _fix_punctuation(aligner.align(audio_file, chapter_text, lang), lang)
     return restore_opening_punct(segs, chapter_text, lang), len(chapter_text)
 

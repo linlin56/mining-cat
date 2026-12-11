@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env bash
 # Starts MiningCat from this folder: it opens in the browser. Keep this terminal open while you use it.
 cd "$(dirname "$(readlink -f "$0")")" || exit 1
 export PYTHONPATH="$PWD/src"

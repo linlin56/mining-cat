@@ -1,0 +1,32 @@
+#!/bin/sh
+# MiningCat's development environment on GNU Guix: an FHS container built from manifest.scm.
+#   ./guix-dev              a shell in the environment
+#   ./guix-dev make gui     a command in the environment
+# The first time, it creates .venv with Python 3.14; then `make install` as usual.
+# Kept outside the project, between two sessions: the downloads' caches and the models (~/.cache), and the Pythons uv installs (~/.local/share/uv), which .venv points to.
+set -e
+cd "$(dirname "$0")"
+
+mkdir -p "$HOME/.cache" "$HOME/.local/share/uv"
+
+shares="--share=$HOME/.cache --share=$HOME/.local/share/uv"
+# Git's identity, for the commits made in the container (the pre-commit hooks need .venv)
+[ -f "$HOME/.gitconfig" ] && shares="$shares --expose=$HOME/.gitconfig"
+[ -d "$HOME/.config/git" ] && shares="$shares --expose=$HOME/.config/git"
+
+# shellcheck disable=SC2086
+exec guix shell --container --emulate-fhs --network $shares \
+  --preserve='^TERM$' --preserve='^COLORTERM$' \
+  -m manifest.scm -- sh -c '
+    export SSL_CERT_DIR="$GUIX_ENVIRONMENT/etc/ssl/certs"
+    export SSL_CERT_FILE="$SSL_CERT_DIR/ca-certificates.crt"
+    export REQUESTS_CA_BUNDLE="$SSL_CERT_FILE" GIT_SSL_CAINFO="$SSL_CERT_FILE" CURL_CA_BUNDLE="$SSL_CERT_FILE"
+    export LANG=C.UTF-8 PYTHONUTF8=1
+    if [ ! -x .venv/bin/python3 ]; then
+      echo "Creating .venv (Python 3.14)..."
+      uv python install 3.14
+      uv venv --seed --python 3.14 .venv
+    fi
+    export PS1="[guix-dev] \w \$ "
+    if [ $# -eq 0 ]; then exec bash --norc; else exec "$@"; fi
+  ' guix-dev "$@"

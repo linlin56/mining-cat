@@ -9,6 +9,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Changed
 
 ### Fixed
+- **The Linux launcher on systems without `/bin/bash`.** `MiningCat.sh` now finds bash wherever it is.
 
 ## 0.7.0 (2026-12-09)
 

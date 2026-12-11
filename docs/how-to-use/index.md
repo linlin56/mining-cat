@@ -20,6 +20,20 @@ instead). Keep the window that opens while you use MiningCat.
     Settings › Privacy & Security**, click **Open Anyway** next to its name, then double-click it again. (Or, in the
     Terminal, from the MiningCat folder: `xattr -dr com.apple.quarantine .`)
 
+!!! note "Linux: GNU Guix and NixOS"
+    The portable version's Python and FFmpeg are built for the usual distributions: they look for their libraries in
+    `/lib64` and `/usr/lib`, which Guix and NixOS don't have. On Guix, start it in a container that has this layout,
+    from the MiningCat folder:
+
+    ```bash
+    guix shell --container --emulate-fhs --network --share=$HOME/.cache \
+      bash coreutils gcc-toolchain zlib nss-certs -- bash MiningCat.sh
+    ```
+
+    On NixOS, try to enable [nix-ld](https://github.com/nix-community/nix-ld) (`programs.nix-ld.enable = true;`), then run
+    `./MiningCat.sh`. To work on the code, see [Installation on GNU Guix](#installation-on-gnu-guix).
+    (Note: I haven't personally tried NixOS. Please report if it works or not.)
+
 Your books, dictionaries, words and settings are all in the `my-data/` folder of MiningCat: copy it into the new folder if you move MiningCat (see [Files and folders](files.md)).
 The [updates](#updates) never touch it.
 
@@ -155,6 +169,31 @@ The Makefile uses `.venv\Scripts\python.exe` when it exists: no need to activate
     ```
 
     Don't forget the `owocr` line: it isn't in `requirements/base.txt` (it's installed apart, without its dependencies), and the [video game](video-game.md) OCR needs it. `$env:PYTHONPATH` only lasts as long as the PowerShell window: set it again in a new one.
+
+### Installation on GNU Guix
+
+Installation procedure on GNU Guix (tested on Guix System)
+
+```bash
+git clone https://github.com/linlin56/mining-cat.git
+cd mining-cat
+
+./guix-dev      # a shell in the container: the first time, it creates .venv with Python 3.14 (uv)
+make install    # in the container, as usual
+make gui
+```
+
+Then open <http://127.0.0.1:5050/> in your browser.  
+`exit` leaves the container.  
+To run a single command without opening its shell: `./guix-dev make gui`.  
+
+`~/.cache` (the downloads and the models) and `~/.local/share/uv` (the Python of `.venv`) are shared with the container, so they're kept from one session to the next. The container only sees the `mining-cat` folder and these two.
+
+!!! note "Commits"
+    `make install` sets up the pre-commit hooks, which run with the Python of `.venv`: it only works in the container. Make your commits in `./guix-dev` (your `~/.gitconfig` is visible there); `git push` works from outside too.
+
+!!! note "Not `make venv`"
+    `make venv` looks for `python3.14`, which isn't on Guix: `./guix-dev` creates `.venv` itself.
 
 ## Launch the GUI
 

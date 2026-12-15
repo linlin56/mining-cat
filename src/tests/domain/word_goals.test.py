@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date, timedelta
 
 from pytest import approx
@@ -131,6 +132,24 @@ def test_plan_counts_the_learning_words_known_by_the_date():
     assert plan["deck_eta"] == in_days(35)
     points = goals.forecast(pipeline, TODAY, 30)
     assert points[0] == (TODAY, 1000) and points[30][1] == 1000 + 200 + 10 * 15
+    # with only 125 new cards in the decks: 12 days of 10, then 5; they're all seen on day 13
+    capped = goals.forecast(pipeline, TODAY, 40, [(125, 10)])
+    assert capped[:14] == goals.forecast(pipeline, TODAY, 13)
+    # on day 40: the 12 whole days' cards are 28 to 39 days old (all known), the last 5 are 27 days old (all known)
+    assert capped[40][1] == approx(1000 + 200 + 125)
+    end = goals.deck_end(replace(pipeline, backlog=125), TODAY, 365)
+    # then 20 days for the last ones to be known: all of them, from 20 days on
+    assert end["seen"] == in_days(13) and end["day"] == in_days(33) and end["complete"] is True
+    assert end["points"] == goals.forecast(pipeline, TODAY, 33, [(125, 10)])
+    cut = goals.deck_end(replace(pipeline, backlog=125), TODAY, 20)
+    assert cut["day"] == in_days(20) and cut["complete"] is False
+    assert goals.deck_end(pipeline, TODAY, 365) is None  # no new card waiting
+    # then 30 suspended cards at 3 a day: seen from day 14 to day 23
+    both = goals.deck_end(pipeline, TODAY, 365, [(125, 10), (30, 3)])
+    assert both["seen"] == in_days(23) and both["day"] == in_days(43)
+    assert both["points"][:14] == end["points"][:14]  # the same until the last of the others is seen
+    assert both["points"][43][1] == approx(1000 + 200 + 125 + 30)
+    assert goals.deck_end(pipeline, TODAY, 365, [(125, 10), (30, 0)])["seen"] == in_days(13)  # never seen
 
 
 def test_plan_reached():

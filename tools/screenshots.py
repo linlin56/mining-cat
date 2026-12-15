@@ -329,6 +329,8 @@ class FakeAnki(BaseHTTPRequestHandler):
             return list(deck["notes"]) if "Mining::Chinese" in query else []
         if action == "findCards":
             query = params.get("query", "")
+            if "is:new" in query and "-is:suspended" not in query and "is:suspended" in query:
+                return []  # no new card suspended
             if "is:new" in query:
                 return (
                     [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []

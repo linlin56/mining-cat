@@ -25,6 +25,8 @@ PACE_DAYS = 30
 SUCCESS_MARGIN = 30
 # The success rate is measured on the cards first seen in the last year.
 SUCCESS_WINDOW = 365
+# The decks' forecast goes on until the last cards seen are known as much as that share of the ones that ever will be.
+SETTLED = 0.98
 
 
 @dataclass(frozen=True)
@@ -171,17 +173,75 @@ def _new_known(pipeline: Pipeline, days: int) -> float:
     return sum(_known_within(pipeline, k) for k in range(days))
 
 
-def forecast(pipeline: Pipeline, today: date, days: int) -> list[tuple[date, float]] | None:
-    """The words that should be known each day of the next `days`, with the words in learning and the decks' limit
-    of new cards a day (None without Anki)."""
+def _runs(phases: list[tuple[int, int]]) -> list[tuple[int, int, int]]:
+    """The days new cards are seen, from tomorrow (day 1) on: (first day, days, cards a day), from `phases`, each (new cards, seen a day) seen after the previous ones.
+    A phase that can't be seen (no new card a day) ends them."""
+    runs, day = [], 1
+    for cards, per_day in phases:
+        if per_day <= 0:
+            break
+        full, rest = divmod(cards, per_day)
+        if full:
+            runs.append((day, full, per_day))
+            day += full
+        if rest:
+            runs.append((day, 1, rest))
+            day += 1
+    return runs
+
+
+def forecast(
+    pipeline: Pipeline, today: date, days: int, phases: list[tuple[int, int]] | None = None
+) -> list[tuple[date, float]] | None:
+    """The words that should be known each day of the next `days`, with the words in learning and the new cards (None without Anki).
+    Without `phases`, the decks' limit of new cards a day keeps coming, as if the user kept mining.
+    With them, only their cards are seen: each phase (new cards, seen a day) after the previous one."""
     p = pipeline
     if p.learning_ages is None or p.new_per_day is None:
         return None
-    points, new = [], 0.0
+    runs = [(1, days, p.new_per_day)] if phases is None else _runs(phases)
+    # seen[k]: the share of a day's new cards known within each number of days from 0 to k - 1, summed
+    seen = [0.0]
+    for k in range(days + 1):
+        seen.append(seen[-1] + _known_within(p, k))
+    points = []
     for day in range(days + 1):
-        points.append((today + timedelta(days=day), p.known + _learning_known(p, day) + p.new_per_day * new))
-        new += _known_within(p, day)  # one more day of new cards, seen from tomorrow on
+        # each run of days (first, length, cards a day): its cards seen by now, each day's known from its age
+        new = sum(
+            cards * (seen[day - first + 1] - seen[max(0, day - first - length + 1)])
+            for first, length, cards in runs
+            if day >= first
+        )
+        points.append((today + timedelta(days=day), p.known + _learning_known(p, day) + new))
     return points
+
+
+def deck_end(
+    pipeline: Pipeline, today: date, max_days: int, phases: list[tuple[int, int]] | None = None
+) -> dict | None:
+    """When all the new cards waiting in the decks are seen at the decks' limit a day (or the cards of `phases`, see forecast()), then known about as much as they ever will be (SETTLED, from the user's share of cards known within each number of days).
+    {seen: the day the last one is seen, day: the day they're known, points: the forecast() until then, complete: False when it goes past `max_days` from today, cut there}.
+    None without Anki, or without new cards or a limit to see them."""
+    p = pipeline
+    if p.learning_ages is None or p.new_per_day is None:
+        return None
+    phases = [(p.backlog or 0, p.new_per_day)] if phases is None else phases
+    runs = _runs(phases)
+    if not runs:
+        return None
+    first, length, _ = runs[-1]
+    seen = today + timedelta(days=first + length - 1)
+    final = _known_within(p, 36_500)
+    settled = next(k for k in range(36_500) if _known_within(p, k) >= SETTLED * final - 1e-9)
+    days = (seen - today).days + settled
+    complete = days <= max_days
+    days = min(days, max_days)
+    return {
+        "seen": seen,
+        "day": today + timedelta(days=days),
+        "points": forecast(p, today, days, phases),
+        "complete": complete,
+    }
 
 
 def _deck_eta(remaining: int, pipeline: Pipeline, today: date) -> date | None:

@@ -131,6 +131,38 @@ def test_with_anki(fake_anki, monkeypatch):
     assert plan["pace"] == round(1 / 30, 2)
     # the words of the new cards are in learning, but only the one seen counts (the others are in the backlog)
     assert (plan["learning"], plan["learning_later"]) == (1, 0) and plan["seen_per_day"] == round(1 / 30, 1)
+    # the backlog lasts a day; nothing suspended
+    assert summary["deck"]["seen"] == "2026-10-20" and summary["suspended"] is None
+
+
+def test_suspended_new_cards(fake_anki):
+    goals.add_goal("zh", 100, "2027-04-01", NOW.date())
+    add_note(fake_anki, "朋友", 0, new=True)
+    for word in ("電腦", "天氣", "我們"):  # new and suspended: not in the backlog
+        _, card = add_note(fake_anki, word, 0)
+        fake_anki.cards[card].update(queue=-1, new_suspended=True)
+    _, card = add_note(fake_anki, "你好", 30)
+    fake_anki.cards[card]["queue"] = -1  # suspended, but not new: not counted
+    fake_anki.new_per_day["Mining::Chinese"] = 2
+    anki.sync()
+    summary = goals.summary("zh", NOW)
+    assert summary["plans"][0]["backlog"] == 1 and summary["suspended"]["cards"] == 3
+    # 1 card waiting, seen tomorrow; then the 3 suspended ones at 2 a day, from the day after
+    assert summary["deck"]["seen"] == "2026-10-20" and summary["suspended"]["seen"] == "2026-10-22"
+    assert summary["suspended"]["points"][-1][1] > summary["deck"]["points"][-1][1]
+
+
+def test_suspended_new_cards_of_a_subdeck(fake_anki):
+    # every new card is suspended, in a subdeck with a lower limit than the top deck's
+    goals.add_goal("zh", 100, "2027-04-01", NOW.date())
+    fake_anki.decks["Mining::Chinese::Grammar"] = 9
+    for word in ("了", "的", "得", "地"):
+        note = fake_anki.add_existing("Mining::Chinese::Grammar", "Basic", {"Hanzi": word})
+        fake_anki.cards[fake_anki.notes[note]["cards"][0]].update(queue=-1, new_suspended=True)
+    fake_anki.new_per_day.update({"Mining::Chinese": 50, "Mining::Chinese::Grammar": 2})
+    summary = goals.summary("zh", NOW)
+    assert summary["deck"] is None and summary["suspended"]["cards"] == 4
+    assert summary["suspended"]["seen"] == "2026-10-21"  # 2 a day, the subdeck's limit
 
 
 def test_learning_words_seen_too_late_for_a_goal(fake_anki):

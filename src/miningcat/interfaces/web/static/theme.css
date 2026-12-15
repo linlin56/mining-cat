@@ -233,6 +233,29 @@
 [data-bs-theme="dark"][data-mc-heatmap="rainbow"] .mc-heatmap-cell,
 [data-bs-theme="dark"] [data-mc-heatmap="rainbow"].mc-sample-heatmap > span { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 75% 62%); }
 
+/* The goal chart's other line (the decks' suspended cards, home.js), set apart from the heatmap's colour (the chart's line) for every colour vision.
+   It's the colour farthest from it under deuteranopia, protanopia and tritanopia: an Okabe-Ito colour, or a dark blue for the pink. */
+:root,
+[data-mc-heatmap="orange"],
+[data-mc-heatmap="rainbow"] { --mc-chart-more: #0072b2; }
+[data-mc-heatmap="green"] { --mc-chart-more: #cc79a7; }
+[data-mc-heatmap="blue"],
+[data-mc-heatmap="purple"] { --mc-chart-more: #d55e00; }
+[data-mc-heatmap="pink"] { --mc-chart-more: #1f4e9c; }
+[data-bs-theme="dark"],
+[data-bs-theme="dark"][data-mc-heatmap="orange"],
+[data-bs-theme="dark"] [data-mc-heatmap="orange"],
+[data-bs-theme="dark"][data-mc-heatmap="rainbow"],
+[data-bs-theme="dark"] [data-mc-heatmap="rainbow"] { --mc-chart-more: #56b4e9; }
+[data-bs-theme="dark"][data-mc-heatmap="green"],
+[data-bs-theme="dark"] [data-mc-heatmap="green"] { --mc-chart-more: #cc79a7; }
+[data-bs-theme="dark"][data-mc-heatmap="blue"],
+[data-bs-theme="dark"] [data-mc-heatmap="blue"],
+[data-bs-theme="dark"][data-mc-heatmap="purple"],
+[data-bs-theme="dark"] [data-mc-heatmap="purple"] { --mc-chart-more: #e69f00; }
+[data-bs-theme="dark"][data-mc-heatmap="pink"],
+[data-bs-theme="dark"] [data-mc-heatmap="pink"] { --mc-chart-more: #f0e442; }
+
 /* Taigi's romanizations (Tâi-lô, POJ) take combining marks few fonts have (a̍ U+030D, o͘ U+0358, ⁿ U+207F): in a
    font without them the browser draws empty boxes. Taigi text starts with fonts that have them, which draw the
    Latin letters; the Chinese fonts after them draw the Hanji. */

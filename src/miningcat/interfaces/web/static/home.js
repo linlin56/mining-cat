@@ -346,6 +346,11 @@ function tooltip(box) {
 
 const LINE = "var(--mc-heatmap)",
   NEEDED = "var(--bs-secondary-color)",
+  // The decks' new cards suspended: a colour apart from LINE for every colour vision (theme.css).
+  // Their line is dotted, not dashed, so as not to be told by its colour alone.
+  SUSPENDED = "var(--mc-chart-more)",
+  DOTTED = "0.1 4.5",
+  DOTTED_WIDTH = 2.6,
   GRID = "var(--bs-border-color)",
   INK = "var(--bs-secondary-color)";
 
@@ -356,6 +361,8 @@ const currentGoal = (g) => (g.plans && g.plans.length ? g.plans[0].goal : null);
 // own measure of how long cards take, the last `lag` days before the nearest goal are shaded: a card first seen then
 // won't be known in time. The other goals, and the nearest one when it's under the grey line, are points: filled when
 // reached (on the day), hollow when missed (on their date, above the words known then) or to come.
+// When the decks hold more new cards than the goals take, the forecast goes on, fainter, past a tick where the last goal is reached, until they're all seen and known.
+// With the new cards suspended too, it goes on dotted, in another colour (SUSPENDED).
 function goalChart(box, g) {
   const W = 640,
     H = 220,
@@ -371,14 +378,10 @@ function goalChart(box, g) {
   const known = history[history.length - 1][1];
   const start = Math.max(history[0][0], today - 730 * DAY_MS);
   const active = g.goals.filter((goal) => goal.status === "active");
-  const end = Math.max(today + 14 * DAY_MS, ...active.map((goal) => dayMs(goal.by)));
   const shown = history.filter(([t]) => t >= start);
   const forecast = g.forecast ? g.forecast.map(([day, n]) => [dayMs(day), n]) : null;
-  const projected = (t) => {
-    if (!forecast) return known + (g.pace * (t - today)) / DAY_MS;
-    const i = Math.min(forecast.length - 1, Math.max(0, Math.round((t - today) / DAY_MS)));
-    return forecast[i][1];
-  };
+  const pointAt = (points, t) => points[Math.min(points.length - 1, Math.max(0, Math.round((t - today) / DAY_MS)))][1];
+  const projected = (t) => (forecast ? pointAt(forecast, t) : known + (g.pace * (t - today)) / DAY_MS);
   const projecting = forecast ? true : g.pace > 0;
   // the pace it takes to reach all the goals to come (made by the server: its first slope is needs.needed_pace)
   const steps = g.steps.map(([day, n, id]) => [dayMs(day), n, id]);
@@ -393,8 +396,36 @@ function goalChart(box, g) {
   // up to the last goal reached that way (none too far: to the chart's end)
   const ahead = g.plans.filter((plan) => !plan.reached);
   const etaOf = (plan) => (forecast ? plan.deck_eta : plan.eta);
+  const goalsEnd = Math.max(today + 14 * DAY_MS, ...active.map((goal) => dayMs(goal.by)));
   const projectionEnd =
-    ahead.length && ahead.every(etaOf) ? Math.min(end, Math.max(...ahead.map((plan) => dayMs(etaOf(plan))))) : end;
+    ahead.length && ahead.every(etaOf)
+      ? Math.min(goalsEnd, Math.max(...ahead.map((plan) => dayMs(etaOf(plan)))))
+      : goalsEnd;
+  // the rest of the decks' cards: only when they last past the goals (until then, the forecast is theirs)
+  const deck =
+    c && forecast && g.deck && ahead.length && dayMs(g.deck.seen) > projectionEnd
+      ? {
+          points: g.deck.points.map(([day, n]) => [dayMs(day), n]),
+          seen: g.deck.seen,
+          day: g.deck.day,
+          complete: g.deck.complete,
+        }
+      : null;
+  // The same with the suspended new cards too, seen once the others are.
+  // Its line starts the day before the last of the others is seen (where both still are the same), or past the goals.
+  const suspended =
+    c && forecast && g.suspended && ahead.length && dayMs(g.suspended.seen) > projectionEnd
+      ? {
+          points: g.suspended.points.map(([day, n]) => [dayMs(day), n]),
+          from: Math.max(projectionEnd, g.deck ? dayMs(g.deck.seen) - DAY_MS : projectionEnd),
+          seen: g.suspended.seen,
+          day: g.suspended.day,
+          complete: g.suspended.complete,
+          cards: g.suspended.cards,
+        }
+      : null;
+  const end = Math.max(goalsEnd, ...[deck, suspended].filter(Boolean).map((d) => dayMs(d.day)));
+  for (const d of [deck, suspended]) if (d) d.words = pointAt(d.points, dayMs(d.day));
   // where each other goal is drawn
   const markers = g.goals
     .filter((goal) => !c || goal.id !== c.id || !onLine.has(c.id))
@@ -417,11 +448,32 @@ function goalChart(box, g) {
       return { goal, t: dayMs(goal.by), text: `Next goal: ${plural(goal.words, "word")} by ${longDate(goal.by)}` };
     })
     .filter((m) => m.t >= start && m.t <= end);
+  if (deck) {
+    markers.push({
+      goal: { words: deck.words, status: "deck" },
+      t: dayMs(deck.day),
+      text: deck.complete
+        ? `All your decks' new cards seen by ${longDate(deck.seen)}: about ${plural(deck.words, "known word")} by ${longDate(deck.day)}`
+        : `Your decks' new cards, still being seen: about ${plural(deck.words, "known word")} by ${longDate(deck.day)}`,
+    });
+  }
+  if (suspended) {
+    const cards = plural(suspended.cards, "suspended new card");
+    markers.push({
+      goal: { words: suspended.words, status: "suspended" },
+      t: dayMs(suspended.day),
+      text: suspended.complete
+        ? `With your ${cards} too, all seen by ${longDate(suspended.seen)}: about ${plural(suspended.words, "known word")} by ${longDate(suspended.day)}`
+        : `With your ${cards} too, still being seen: about ${plural(suspended.words, "known word")} by ${longDate(suspended.day)}`,
+    });
+  }
   const top =
     Math.max(
       c ? c.words : 0,
       known,
       p && projecting ? projected(projectionEnd) : 0,
+      deck ? deck.words : 0,
+      suspended ? suspended.words : 0,
       ...markers.map((m) => m.goal.words),
     ) * 1.08;
   const step = niceStep(top, 5);
@@ -522,6 +574,27 @@ function goalChart(box, g) {
           "stroke-linecap": "round",
         }),
       );
+      const extension = (points, from, stroke, opacity, dashes = "5 4") =>
+        svg("polyline", {
+          points: points
+            .filter(([t]) => t >= from)
+            .map(([t, n]) => `${x(t).toFixed(1)},${y(n).toFixed(1)}`)
+            .join(" "),
+          fill: "none",
+          stroke,
+          "stroke-width": dashes === DOTTED ? DOTTED_WIDTH : 2,
+          "stroke-dasharray": dashes,
+          "stroke-linejoin": "round",
+          "stroke-linecap": "round",
+          "stroke-opacity": opacity,
+        });
+      if (deck) root.append(extension(deck.points, projectionEnd, LINE, 0.45));
+      if (suspended) root.append(extension(suspended.points, suspended.from, SUSPENDED, 1, DOTTED));
+      if (deck || suspended) {
+        // the tick: the goals end here, the decks go on
+        const [tx, ty] = [x(projectionEnd), y(projected(projectionEnd))];
+        root.append(svg("line", { x1: tx, x2: tx, y1: ty - 7, y2: ty + 7, stroke: INK, "stroke-width": 1.5 }));
+      }
     } else if (g.pace > 0) {
       root.append(
         svg("line", {
@@ -571,7 +644,17 @@ function goalChart(box, g) {
         "circle",
         status === "reached"
           ? { cx, cy, r: 6, fill: LINE, stroke: "var(--bs-body-bg)", "stroke-width": 2 }
-          : { cx, cy, r: 5, fill: "var(--bs-body-bg)", stroke: status === "missed" ? INK : LINE, "stroke-width": 2 },
+          : status === "deck" || status === "suspended"
+            ? {
+                cx,
+                cy,
+                r: 4,
+                fill: "var(--bs-body-bg)",
+                stroke: status === "deck" ? LINE : SUSPENDED,
+                "stroke-opacity": status === "deck" ? 0.6 : 1,
+                "stroke-width": 2,
+              }
+            : { cx, cy, r: 5, fill: "var(--bs-body-bg)", stroke: status === "missed" ? INK : LINE, "stroke-width": 2 },
       ),
     );
     if (status === "reached") {
@@ -587,11 +670,18 @@ function goalChart(box, g) {
       );
     }
     const anchor = cx > W - R - 16 ? "end" : cx < L + 16 ? "start" : "middle"; // kept inside the chart
+    // The decks' end, too close to the end with the suspended cards: its label goes under its point.
+    const crowded =
+      status === "deck" && suspended && Math.abs(x(dayMs(suspended.day)) - cx) < 90 && y(suspended.words) > cy - 16;
     group.append(
       svg(
         "text",
-        { x: cx, y: cy - 10, "text-anchor": anchor, style: `fill: ${INK}; font-size: 10px` },
-        fmt(m.goal.words),
+        { x: cx, y: crowded ? cy + 16 : cy - 10, "text-anchor": anchor, style: `fill: ${INK}; font-size: 10px` },
+        status === "deck"
+          ? `All cards: ~${fmt(m.goal.words)}`
+          : status === "suspended"
+            ? `With suspended: ~${fmt(m.goal.words)}`
+            : fmt(m.goal.words),
       ),
     );
     group.append(svg("circle", { cx, cy, r: 11, fill: "transparent" })); // a bigger target for the pointer
@@ -619,10 +709,22 @@ function goalChart(box, g) {
       [n, text] = [point[1], `${longDate(isoDay(point[0]))} · ${plural(point[1], "known word")}`];
       dot.setAttribute("cx", x(point[0]));
     } else {
-      n = c && projecting ? Math.min(projected(day), projected(projectionEnd)) : known;
+      const beyond = (d) => d && day > (d === suspended ? suspended.from : projectionEnd);
+      const along = (d) => pointAt(d.points, Math.min(day, dayMs(d.day)));
+      n = beyond(suspended)
+        ? along(suspended)
+        : beyond(deck)
+          ? along(deck)
+          : c && projecting
+            ? Math.min(projected(day), projected(projectionEnd))
+            : known;
       const needed = neededAt(day);
+      const parts = [];
+      if (beyond(deck)) parts.push(`with your decks' cards: ${fmt(along(deck))}`);
+      if (beyond(suspended)) parts.push(`with the suspended ones too: ${fmt(along(suspended))}`);
+      if (!parts.length) parts.push(`${forecast ? "forecast" : "current pace"}: ${fmt(n)}`);
       text = c
-        ? `${longDate(isoDay(day))} · ${forecast ? "forecast" : "current pace"}: ${fmt(n)}${needed !== null ? ` · needed: ${fmt(needed)}` : ""}`
+        ? `${longDate(isoDay(day))} · ${parts.join(" · ")}${needed !== null ? ` · needed: ${fmt(needed)}` : ""}`
         : `${longDate(isoDay(day))} · no goal in progress`;
       dot.setAttribute("cx", x(day));
     }
@@ -638,7 +740,7 @@ function goalChart(box, g) {
     dot.setAttribute("visibility", "hidden");
     tip(null);
   });
-  return shownStatuses; // of the goals drawn as points, for the legend
+  return { statuses: shownStatuses, deck: Boolean(deck), suspended: suspended ? suspended.cards : 0 }; // for the legend
 }
 
 // The words that became known each week (Monday to Sunday) of the last 26, and the pace the goal takes.
@@ -761,7 +863,8 @@ function statTile(label, value, note, rows = []) {
   return col;
 }
 
-function legendItem(color, dashed, text) {
+// A line of the legend: `dashed` is true for the dashes of the forecast, or a dash pattern (DOTTED).
+function legendItem(color, dashed, text, opacity = 1) {
   const item = Object.assign(document.createElement("span"), { className: "d-inline-flex align-items-center gap-1" });
   item.append(
     svg(
@@ -773,9 +876,10 @@ function legendItem(color, dashed, text) {
         y1: 3,
         y2: 3,
         stroke: color,
-        "stroke-width": 2,
+        "stroke-width": dashed === DOTTED ? DOTTED_WIDTH : 2,
         "stroke-linecap": "round",
-        ...(dashed ? { "stroke-dasharray": "4 3" } : {}),
+        ...(dashed ? { "stroke-dasharray": dashed === true ? "4 3" : dashed } : {}),
+        ...(opacity < 1 ? { "stroke-opacity": opacity } : {}),
       }),
     ),
     text,
@@ -1096,7 +1200,7 @@ async function loadGoal(cached = false) {
     $("goal-title").textContent = `Your ${study.name} words: ${fmt(known)} known`;
   }
   $("goal").hidden = false; // drawn once visible: the tooltips need the box's width
-  const shownStatuses = goalChart($("goal-chart"), g);
+  const { statuses: shownStatuses, deck, suspended } = goalChart($("goal-chart"), g);
   $("goal-weeks").replaceChildren();
   weeksChart($("goal-weeks"), g);
   const legend = [legendItem(LINE, false, "Known words")];
@@ -1107,6 +1211,8 @@ async function loadGoal(cached = false) {
         true,
         g.forecast ? `Forecast at ${plural(p.deck_new_per_day, "new card")} a day` : "At your current pace",
       ),
+      ...(deck ? [legendItem(LINE, true, "Then the rest of your decks' cards", 0.45)] : []),
+      ...(suspended ? [legendItem(SUSPENDED, DOTTED, `With your ${plural(suspended, "suspended new card")} too`)] : []),
       legendItem(NEEDED, false, g.plans.length > 1 ? "The pace your goals take" : "The pace your goal takes"),
     );
   if (shownStatuses.has("reached")) legend.push(legendMarker({ fill: LINE }, "Goal reached"));

@@ -29,7 +29,9 @@ MAX_WORDS = 1_000_000
 # The last plan made for each language ({language: summary()}): the home page shows it at once, then the new one.
 _PLANS = "goal_plans"
 # The shape of a summary: a cached one of another version is made again (the home page reads this one).
-SUMMARY_VERSION = 6
+SUMMARY_VERSION = 8
+# The deck's forecast goes no further than that from today.
+DECK_MAX_DAYS = 3 * 365
 
 
 def _all_goals() -> dict[str, list[dict]]:
@@ -89,7 +91,8 @@ def _day(review_id: int) -> date:
 def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: date) -> dict:
     """What Anki tells of the language's decks: when each card was first seen and became known, the day each note was
     first seen and became known, the new cards waiting, the decks' limit of new cards a day and the new cards seen a
-    day of late."""
+    day of late.
+    Also the new cards suspended, and their decks' limit of new cards a day, once they're not."""
     decks, top = existing_decks(client, language_decks(language))
     history = review_days.cards(client, decks)
     first_seen = {card: _day(h.first) for card, h in history.items()}
@@ -105,11 +108,13 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
         return earliest
 
     since = today - timedelta(days=goals.PACE_DAYS)
-    backlog = new_per_day = 0
+    backlog = new_per_day = suspended = suspended_per_day = 0
     for deck in top:
-        waiting, limit = _new_cards(client, deck, [d for d in decks if reviews.in_deck(d, deck)])
+        waiting, limit, held, held_limit = _new_cards(client, deck, [d for d in decks if reviews.in_deck(d, deck)])
         backlog += waiting
         new_per_day += limit
+        suspended += held
+        suspended_per_day += held_limit if held else 0
     return {
         "decks": top,
         "first_seen": first_seen,
@@ -117,26 +122,38 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
         "note_known": by_note(matured),
         "note_first": by_note(first_seen),
         "backlog": backlog,
+        "suspended": suspended,
+        "suspended_per_day": suspended_per_day,
         "new_per_day": new_per_day,
         "seen_per_day": sum(day > since for day in first_seen.values()) / goals.PACE_DAYS,
     }
 
 
-def _new_cards(client: AnkiConnect, top: str, decks: list[str]) -> tuple[int, int]:
-    """(new cards waiting, new cards a day) of a deck and its subdecks (`decks`, itself included), studied from it:
-    its own limit caps them all, and only the decks holding new cards count, each up to its own limit."""
+def _new_cards(client: AnkiConnect, top: str, decks: list[str]) -> tuple[int, int, int, int]:
+    """(new cards waiting, new cards a day, new cards suspended, new cards a day once they're not) of a deck and its subdecks (`decks`, itself included), studied from it.
+    Its own limit caps them all, and only the decks holding new cards count, each up to its own limit.
+    The suspended ones are counted as seen after the others: only the decks holding them count for their limit."""
     limits: dict[str, int] = {}
-    waiting = top_limit = 0
+    suspended_limits: dict[str, int] = {}
+    waiting = suspended = top_limit = 0
     for deck in decks:
         own = len(client.invoke("findCards", query=f'"deck:{deck}" -"deck:{deck}::*" is:new -is:suspended'))
+        own_suspended = len(client.invoke("findCards", query=f'"deck:{deck}" -"deck:{deck}::*" is:new is:suspended'))
         limit = int((client.invoke("getDeckConfig", deck=deck) or {}).get("new", {}).get("perDay") or 0)
         waiting += own
+        suspended += own_suspended
         if deck == top or own:
             limits[deck] = limit if own else 0
+        if deck == top or own_suspended:
+            suspended_limits[deck] = limit if own_suspended else 0
         if deck == top:
             top_limit = limit
-    holding = sum(limits.values())
-    return waiting, min(top_limit, holding) if holding else top_limit
+
+    def capped(by_deck: dict[str, int]) -> int:
+        holding = sum(by_deck.values())
+        return min(top_limit, holding) if holding else top_limit
+
+    return waiting, capped(limits), suspended, capped(suspended_limits)
 
 
 def _known_day(word: dict, note_known: dict[int, date], lag: int) -> date:
@@ -168,6 +185,18 @@ def _plan_json(goal: dict, plan: dict, measured: bool) -> dict:
     }
 
 
+def _deck_json(end: dict | None) -> dict | None:
+    """goals.deck_end() for the home page: dates as ISO, words rounded."""
+    if end is None:
+        return None
+    return {
+        "seen": end["seen"].isoformat(),
+        "day": end["day"].isoformat(),
+        "points": [[day.isoformat(), round(words)] for day, words in end["points"]],
+        "complete": end["complete"],
+    }
+
+
 def summary(language: str, now: datetime | None = None) -> dict:
     """{goals: []} without any goal. Else {goals (each with its status, settled from the history: reached or missed),
     version (SUMMARY_VERSION), today, anki: {linked, connected, error?, decks?}, pace (known words a day), plans: one
@@ -178,7 +207,9 @@ def summary(language: str, now: datetime | None = None) -> dict:
     words]] of every day, forecast: [[ISO date, known words]] of every day from today to the last goal's date (at least
     two weeks) with the words in learning and the decks' limit of new cards a day (goals.forecast(), None without
     Anki), maturity: the share of new cards known at once, within a week, a month, in the end (None when not measured
-    on the user's cards)}."""
+    on the user's cards)}.
+    Also deck: when the new cards waiting in the decks are all seen and known ({seen, day: ISO dates, points: [[ISO date, known words]] of every day from today, complete: False when cut at DECK_MAX_DAYS}, goals.deck_end(), None without Anki or new cards waiting).
+    And suspended: the same with the decks' new cards suspended too, seen after the others at their own decks' limit ({..., cards: how many are suspended}, None without Anki or new cards suspended)."""
     language_goals = _all_goals().get(language, [])
     if not language_goals:
         return {"goals": []}
@@ -216,7 +247,7 @@ def summary(language: str, now: datetime | None = None) -> dict:
             _save_goals(language, settled)
     active = [{**g, "status": goals.ACTIVE} for g in goals.active(settled)]
     current_pace = goals.pace(curve, today)
-    plans, needs, steps, forecast, maturity = [], None, [], None, None
+    plans, needs, steps, forecast, deck, suspended, maturity = [], None, [], None, None, None, None
     if active:
         # With Anki, the words in learning are the ones whose cards were seen: the others are new cards, in the
         # backlog.
@@ -250,6 +281,13 @@ def summary(language: str, now: datetime | None = None) -> dict:
         days = max(14, *((target.by - today).days for target in targets))
         points = goals.forecast(pipeline, today, days)
         forecast = None if points is None else [[day.isoformat(), round(words)] for day, words in points]
+        deck = _deck_json(goals.deck_end(pipeline, today, DECK_MAX_DAYS))
+        if state and state["suspended"] and state["suspended_per_day"]:
+            # the suspended cards, seen once the others are, at their own decks' limit
+            phases = [(pipeline.backlog or 0, pipeline.new_per_day), (state["suspended"], state["suspended_per_day"])]
+            suspended = _deck_json(goals.deck_end(pipeline, today, DECK_MAX_DAYS, phases))
+            if suspended is not None:
+                suspended["cards"] = state["suspended"]
     measured = sample >= goals.MIN_SAMPLE
     result = {
         "version": SUMMARY_VERSION,
@@ -262,6 +300,8 @@ def summary(language: str, now: datetime | None = None) -> dict:
         "steps": steps,
         "history": [[day.isoformat(), n] for day, n in curve.items()],
         "forecast": forecast,
+        "deck": deck,
+        "suspended": suspended,
         "maturity": maturity,
     }
     cache = settings.get(_PLANS, {}) or {}

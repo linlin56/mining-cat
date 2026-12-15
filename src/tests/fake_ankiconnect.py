@@ -139,12 +139,16 @@ class FakeAnki:
                     if nid in self.notes
                 ]
             if action == "findCards" and "is:new" in params["query"]:
-                deck = re.search(r'deck:([^"]+)', params["query"]).group(1)
-                own = '-"deck:' in params["query"]  # without its subdecks
+                query = params["query"]
+                decks = re.findall(r'(?<!-)"deck:([^"]+)"', query)
+                own = '-"deck:' in query  # without its subdecks
+                # suspended: a new card suspended (queue -1, never reviewed)
+                suspended = " is:suspended" in query and "-is:suspended" not in query
                 return [
                     cid
                     for cid, c in self.cards.items()
-                    if c["queue"] == 0 and (c["deck"] == deck or (not own and c["deck"].startswith(deck + "::")))
+                    if (c.get("new_suspended", False) if suspended else c["queue"] == 0)
+                    and any(c["deck"] == d or (not own and c["deck"].startswith(d + "::")) for d in decks)
                 ]
             if action == "findCards":
                 ids = {int(x) for x in re.findall(r"\d+", params["query"])}

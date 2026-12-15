@@ -5,12 +5,18 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.8.0 (2026-12-15)
+
+### Added
 - **The goal chart goes on past your goals, with the rest of your decks' cards.** When your decks hold more new cards than your goals take, the forecast goes on, fainter, past a tick where the last goal is reached, until all of them are seen and known.
 The new cards you suspended in Anki get their own dotted line, seen after the others: hover its end to see how many words you'd know with them too.
 Both lines go on until the last cards seen are known about as much as they ever will be, from your own share of cards known within each number of days.
 - **Goal chart colours for colour blindness.** The suspended cards' line takes a colour set apart from your heatmap colour for every colour vision (deuteranopia, protanopia, tritanopia), and is dotted, so as not to be told by its colour alone.
-
-### Changed
 
 ### Fixed
 - **The Linux launcher on systems without `/bin/bash`.** `MiningCat.sh` now finds bash wherever it is.

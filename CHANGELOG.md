@@ -5,6 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+
+### Changed
+
+### Fixed
+
+## 0.9.0 (2026-12-16)
+
+### Added
 - **Dictionaries and frequency lists install in one click.** The guided setup of a language now offers open dictionaries and lists, ticked for you: click **Install** and MiningCat downloads them from their makers' sites, with their size and source shown first.
 Level lists rank the easiest words first, and the popup shows their level (TBCL 3, JLPT N5, 초급).
 - **Japanese words colored by their pitch accent.** With a pitch accent dictionary, the cards of MiningCat's note type color the word and its furigana by the pattern of its accent, with colors on the card. The back also adds the reading's graph after the word (たべꜜる). The popup's pitch graphs take the same colors.

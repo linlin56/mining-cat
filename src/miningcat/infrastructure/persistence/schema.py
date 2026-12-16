@@ -146,6 +146,15 @@ CREATE TABLE IF NOT EXISTS known_history (
     PRIMARY KEY (language, day)
 );
 
+-- The Anki notes the sync read, kept while Anki doesn't change them (their mod time, in seconds): the next syncs read
+-- again only the notes changed since.
+CREATE TABLE IF NOT EXISTS anki_notes (
+    note_id INTEGER PRIMARY KEY,
+    mod     INTEGER NOT NULL,
+    fields  TEXT NOT NULL,            -- JSON {field name: value}
+    cards   TEXT NOT NULL             -- JSON [card id]
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL

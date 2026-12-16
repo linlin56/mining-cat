@@ -8,6 +8,7 @@ for the words marked known by hand, from the database."""
 
 from datetime import date, datetime, timedelta
 
+from miningcat.application.anki.cards import _search_text
 from miningcat.application.anki.config import anki, get_config
 from miningcat.application.anki.reviews import card_notes, existing_decks, language_decks, review_days
 from miningcat.application.mining import words
@@ -94,7 +95,11 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
     day of late.
     Also the new cards suspended, and their decks' limit of new cards a day, once they're not."""
     decks, top = existing_decks(client, language_decks(language))
-    history = review_days.cards(client, decks)
+    # each deck's new cards and limit, read with the reviews (AnkiConnect answers each request after a delay)
+    groups = [(deck, [d for d in decks if reviews.in_deck(d, deck)]) for deck in top]
+    history, results = review_days.cards(
+        client, decks, [call for _, members in groups for deck in members for call in _new_cards_calls(deck)]
+    )
     first_seen = {card: _day(h.first) for card, h in history.items()}
     matured = {card: _day(reached) for card, h in history.items() if (reached := h.reached(known_interval)) is not None}
     notes = card_notes.of(client, list(first_seen))
@@ -109,8 +114,9 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
 
     since = today - timedelta(days=goals.PACE_DAYS)
     backlog = new_per_day = suspended = suspended_per_day = 0
-    for deck in top:
-        waiting, limit, held, held_limit = _new_cards(client, deck, [d for d in decks if reviews.in_deck(d, deck)])
+    for deck, members in groups:
+        waiting, limit, held, held_limit = _new_cards(deck, members, results[: 3 * len(members)])
+        results = results[3 * len(members) :]
         backlog += waiting
         new_per_day += limit
         suspended += held
@@ -129,17 +135,28 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
     }
 
 
-def _new_cards(client: AnkiConnect, top: str, decks: list[str]) -> tuple[int, int, int, int]:
+def _new_cards_calls(deck: str) -> list[tuple[str, dict]]:
+    """The AnkiConnect actions telling a deck's own new cards (not its subdecks'), the suspended ones, its limit."""
+    name = _search_text(deck)
+    own = f'"deck:{name}" -"deck:{name}::*" is:new'
+    return [
+        ("findCards", {"query": f"{own} -is:suspended"}),
+        ("findCards", {"query": f"{own} is:suspended"}),
+        ("getDeckConfig", {"deck": deck}),
+    ]
+
+
+def _new_cards(top: str, decks: list[str], results: list) -> tuple[int, int, int, int]:
     """(new cards waiting, new cards a day, new cards suspended, new cards a day once they're not) of a deck and its subdecks (`decks`, itself included), studied from it.
     Its own limit caps them all, and only the decks holding new cards count, each up to its own limit.
     The suspended ones are counted as seen after the others: only the decks holding them count for their limit."""
     limits: dict[str, int] = {}
     suspended_limits: dict[str, int] = {}
     waiting = suspended = top_limit = 0
-    for deck in decks:
-        own = len(client.invoke("findCards", query=f'"deck:{deck}" -"deck:{deck}::*" is:new -is:suspended'))
-        own_suspended = len(client.invoke("findCards", query=f'"deck:{deck}" -"deck:{deck}::*" is:new is:suspended'))
-        limit = int((client.invoke("getDeckConfig", deck=deck) or {}).get("new", {}).get("perDay") or 0)
+    for index, deck in enumerate(decks):
+        new, new_suspended, config = results[3 * index : 3 * index + 3]  # see _new_cards_calls()
+        own, own_suspended = len(new), len(new_suspended)
+        limit = int((config or {}).get("new", {}).get("perDay") or 0)
         waiting += own
         suspended += own_suspended
         if deck == top or own:

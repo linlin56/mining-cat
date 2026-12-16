@@ -1,4 +1,6 @@
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 
 from miningcat.application.mining import preferences
@@ -101,6 +103,27 @@ def statuses_for(language: str, expressions: list[str]) -> dict[str, str]:
         return WordRepository(conn).statuses_for(language, expressions)
 
 
+@contextmanager
+def _repository(repository: WordRepository | None) -> Iterator[WordRepository]:
+    """The repository given, or one in a session of its own."""
+    if repository is not None:
+        yield repository
+        return
+    with database.session() as conn:
+        yield WordRepository(conn)
+
+
+def _unchanged(word: dict, status: str, reading: str, note_id: int | None, interval: int) -> bool:
+    """Whether WordRepository.update() would leave a word as it is (its last change aside)."""
+    return (
+        word["status"] == status
+        and word["source"] == "anki"
+        and (note_id is None or word["anki_note_id"] == note_id)
+        and word["anki_interval"] == interval
+        and (word["reading"] != "" or not reading)
+    )
+
+
 def apply_anki_state(
     language: str,
     expression: str,
@@ -110,16 +133,19 @@ def apply_anki_state(
     known_interval: int = DEFAULT_KNOWN_INTERVAL,
     kept: set[int] | None = None,
     normalized: bool = False,
+    repository: WordRepository | None = None,
 ) -> str:
     """Updates a word from its Anki cards. A word the user marked known or ignored stays as it is. A note edited in
     Anki takes its word along: the note's word not updated yet by this sync (`kept`: the ids of the rows it updated,
     this one added) gets the new word or reading, its own reading kept when it's the same pronunciation written another
-    way (pinyin and zhuyin). `normalized`: the reading is normalized already (see _word_key)."""
+    way (pinyin and zhuyin). `normalized`: the reading is normalized already (see _word_key). `repository`: the
+    session to write in (a sync updates thousands of words in one), else one of its own. A word Anki doesn't change
+    isn't written: its last change stays the one it had."""
     expression, reading = _word_key(language, expression, reading, normalized)
     status, now = status_from_interval(interval, known_interval), time.time()
-    with database.session() as conn:
-        repository = WordRepository(conn)
+    with _repository(repository) as repository:
         word = repository.find(language, expression, reading, anki_note_id=note_id)
+        renamed = False
         if word is None and note_id is not None:
             word = next((w for w in repository.note_words(language, note_id) if w["id"] not in (kept or ())), None)
             if word and (
@@ -127,9 +153,10 @@ def apply_anki_state(
                 or reading_key(word["reading"], language) != reading_key(reading, language)
             ):
                 repository.rename(word["id"], expression, reading)
+                renamed = True  # its last change too: the caches of the words known follow it
         if word and word["source"] == "manual" and word["status"] in ("known", "ignored"):
             status = word["status"]
-        elif word:
+        elif word and (renamed or not _unchanged(word, status, reading, note_id, interval)):
             repository.update(word["id"], status, "anki", reading, note_id, interval, now)
         word_id = (
             word["id"]

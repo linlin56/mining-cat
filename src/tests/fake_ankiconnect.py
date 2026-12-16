@@ -1,12 +1,13 @@
 import json
 import re
 import threading
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 
 class FakeAnki:
     def __init__(self):
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()  # multi handles its actions within
         self.decks = {"Default": 1, "Mining::Chinese": 2, "Mining::Japanese": 3}
         self.models = {
             "Basic": ["Front", "Back"],
@@ -24,6 +25,10 @@ class FakeAnki:
         self.new_per_day: dict[str, int] = {}  # the decks' limit of new cards a day (20 when not listed)
         self.profile: str | None = "User 1"  # None: an AnkiConnect too old to tell it
         self.review_reads: list[tuple[str, int]] = []  # the cardReviews calls: (deck, startID)
+        self.calls: list[tuple[str, dict]] = []  # every request: (action, params)
+        # the last interval logged of the cards deleted (Anki keeps their review log)
+        self.deleted_logged: dict[int, int] = {}
+        self.has_mod_times = True  # False: an AnkiConnect too old for notesModTime
 
     def _id(self) -> int:
         self.next_id += 1
@@ -37,8 +42,22 @@ class FakeAnki:
             self.cards[card_id] = {"note": note_id, "interval": interval, "queue": -1 if suspended else 2, "deck": deck}
             return note_id
 
+    def _mod(self, note_id: int) -> int:
+        """A note's mod time: it changes with its fields or cards (the tests edit them in place)."""
+        note = self.notes[note_id]
+        return zlib.crc32(json.dumps([note["fields"], note["cards"]], sort_keys=True).encode())
+
     def handle(self, action: str, params: dict):
         with self.lock:
+            if action == "multi":
+                replies = []
+                for call in params["actions"]:
+                    try:
+                        replies.append({"result": self.handle(call["action"], call.get("params") or {}), "error": None})
+                    except Exception as exc:
+                        replies.append({"result": None, "error": str(exc)})
+                return replies
+            self.calls.append((action, params))
             if action == "version":
                 return 6
             if action == "getActiveProfile":
@@ -117,8 +136,8 @@ class FakeAnki:
             if action == "findNotes" and params["query"].startswith("nid:"):
                 return [int(n) for n in params["query"][4:].split(",") if int(n) in self.notes]
             if action == "findNotes":
-                match = re.search(r'deck:([^"]+)', params["query"])
-                deck = match.group(1) if match else None
+                match = re.search(r'deck:((?:\\.|[^"])+)', params["query"])
+                deck = _unescape(match.group(1)) if match else None
                 return [
                     nid
                     for nid, n in self.notes.items()
@@ -134,13 +153,35 @@ class FakeAnki:
                             k: {"value": v, "order": i} for i, (k, v) in enumerate(self.notes[nid]["fields"].items())
                         },
                         "cards": self.notes[nid]["cards"],
+                        "mod": self._mod(nid),
                     }
                     for nid in params["notes"]
                     if nid in self.notes
                 ]
+            if action == "notesModTime":
+                if not self.has_mod_times:
+                    raise ValueError("unsupported action")
+                return [{"noteId": nid, "mod": self._mod(nid)} for nid in params["notes"] if nid in self.notes]
+            if action == "getIntervals":
+                # as AnkiConnect: 0 for a new card, else the last interval logged (a card's "logged" one when it isn't
+                # its interval: a relearning step < 0; None: no review logged, refused)
+                intervals = []
+                for cid in params["cards"]:
+                    card = self.cards.get(cid)
+                    logged = (
+                        self.deleted_logged.get(cid)
+                        if card is None
+                        else 0
+                        if card["queue"] == 0
+                        else card.get("logged", card["interval"])
+                    )
+                    if logged is None:
+                        raise ValueError("list index out of range")
+                    intervals.append(logged)
+                return intervals
             if action == "findCards" and "is:new" in params["query"]:
                 query = params["query"]
-                decks = re.findall(r'(?<!-)"deck:([^"]+)"', query)
+                decks = [_unescape(d) for d in re.findall(r'(?<!-)"deck:((?:\\.|[^"])+)"', query)]
                 own = '-"deck:' in query  # without its subdecks
                 # suspended: a new card suspended (queue -1, never reviewed)
                 suspended = " is:suspended" in query and "-is:suspended" not in query
@@ -150,6 +191,13 @@ class FakeAnki:
                     if (c.get("new_suspended", False) if suspended else c["queue"] == 0)
                     and any(c["deck"] == d or (not own and c["deck"].startswith(d + "::")) for d in decks)
                 ]
+            if action == "findCards" and params["query"] == "is:suspended":
+                return [cid for cid, c in self.cards.items() if c["queue"] == -1]
+            if action == "findCards" and params["query"] == "prop:ivl>0":
+                return [cid for cid, c in self.cards.items() if c["interval"] > 0]
+            if action == "findCards" and params["query"].startswith('"deck:'):
+                deck = _unescape(params["query"][len('"deck:') : -1])
+                return [cid for cid, c in self.cards.items() if c["deck"] == deck or c["deck"].startswith(deck + "::")]
             if action == "findCards":
                 ids = {int(x) for x in re.findall(r"\d+", params["query"])}
                 return [cid for cid, c in self.cards.items() if c["note"] in ids]
@@ -187,6 +235,11 @@ class FakeAnki:
                     for name in params["decks"]
                 }
             raise ValueError(f"unsupported action: {action}")
+
+
+def _unescape(deck: str) -> str:
+    """A deck name as written in an Anki search (_search_text: \\ before " * _ \\)."""
+    return re.sub(r"\\(.)", r"\1", deck)
 
 
 def serve(port: int = 0, anki: FakeAnki | None = None):

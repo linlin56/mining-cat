@@ -33,9 +33,24 @@ class AnkiConnect:
             raise AnkiError(str(data["error"]))
         return data["result"]
 
-    def in_batches(self, action: str, key: str, ids: list, size: int, **params) -> list:
-        """Runs an action taking a list of ids (notesInfo, cardsInfo...) on `size` ids at a time."""
+    def multi(self, calls: list[tuple[str, dict]], timeout: float = 10, allow_errors: bool = False) -> list:
+        """Runs several actions ((action, params)) in one request: AnkiConnect answers each request after a delay of
+        its own (about 50 ms), whatever it holds. `timeout`: for each action. Raises AnkiError when one is refused,
+        unless `allow_errors`: then that one's result is the AnkiError."""
+        if not calls:
+            return []
+        actions = [{"action": action, "version": self.VERSION, "params": params} for action, params in calls]
         results = []
-        for start in range(0, len(ids), size):
-            results += self.invoke(action, **params, **{key: ids[start : start + size]})
+        for reply in self.invoke("multi", timeout=timeout * len(calls), actions=actions):
+            if not isinstance(reply, dict) or "error" not in reply:
+                raise AnkiUnavailable(f"{self.url} didn't answer like AnkiConnect.")
+            error = reply["error"]
+            if error and not allow_errors:
+                raise AnkiError(str(error))
+            results.append(AnkiError(str(error)) if error else reply.get("result"))
         return results
+
+    def in_batches(self, action: str, key: str, ids: list, size: int, **params) -> list:
+        """Runs an action taking a list of ids (notesInfo, cardsInfo...) on `size` ids at a time, in one request."""
+        calls = [(action, {**params, key: ids[start : start + size]}) for start in range(0, len(ids), size)]
+        return [item for result in self.multi(calls) for item in result]

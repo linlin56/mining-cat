@@ -719,6 +719,101 @@ def test_sync_word_with_several_notes_takes_the_longest_interval(fake_anki):
     assert report == {"notes": 4, "known": 2, "learning": 0, "kept": 0}  # words, as the home page counts them
 
 
+def test_sync_reads_again_only_the_notes_changed_in_anki(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=40)
+    edited = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=3)
+    anki.sync()
+    fake_anki.notes[edited]["fields"]["Hanzi"] = "天"
+    fake_anki.calls.clear()
+    anki.sync()
+    read = [n for action, params in fake_anki.calls if action == "notesInfo" for n in params["notes"]]
+    assert read == [edited]
+    assert words.status_of("zh", "我們")["status"] == "known" and words.status_of("zh", "天")["status"] == "learning"
+    assert not any(action == "cardsInfo" for action, _ in fake_anki.calls)  # the intervals: getIntervals
+
+
+def test_sync_reads_the_notes_again_when_a_card_was_deleted_or_added_without_editing_them(fake_anki, monkeypatch):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=3)
+    first = fake_anki.notes[note]["cards"][0]
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=3)
+    anki.sync()
+    monkeypatch.setattr(fake_anki, "_mod", lambda note_id: 1)  # cards changed, the notes' mod time not
+    anki.sync()
+    # a new card type: a card the saved note doesn't have
+    fake_anki.cards[first + 1000] = {"note": note, "interval": 40, "queue": 2, "deck": "Mining::Chinese"}
+    fake_anki.notes[note]["cards"].append(first + 1000)
+    anki.sync()
+    assert words.status_of("zh", "我們")["status"] == "known"
+    # Tools › Empty Cards: the saved note still has the card, whose review log Anki keeps
+    del fake_anki.cards[first + 1000]
+    fake_anki.deleted_logged[first + 1000] = 40
+    fake_anki.notes[note]["cards"].remove(first + 1000)
+    anki.sync()
+    assert words.status_of("zh", "我們")["status"] == "learning"
+    assert words.status_of("zh", "天氣")["status"] == "learning"
+
+
+def test_sync_takes_the_interval_of_the_card_when_the_review_log_doesnt_tell_it(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+
+    def add(word: str, interval: int, logged: int | None) -> None:
+        note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": word}, interval=interval)
+        fake_anki.cards[fake_anki.notes[note]["cards"][0]]["logged"] = logged
+
+    add("我們", 30, -600)  # relearning: the log tells the step (in seconds), the card keeps its interval
+    add("天氣", 25, 0)  # rescheduled with no review logged
+    add("公園", 40, None)  # imported with its interval, no review logged: getIntervals refuses it
+    add("散步", 0, 30)  # reset without its log telling
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "暫停"})  # new: getIntervals' 0
+    anki.sync()
+    assert [words.status_of("zh", w)["status"] for w in ("我們", "天氣", "公園", "散步", "暫停")] == [
+        "known",
+        "known",
+        "known",
+        "learning",
+        "learning",
+    ]
+
+
+def test_sync_with_an_ankiconnect_too_old_for_note_mod_times(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    fake_anki.has_mod_times = False
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=3)
+    anki.sync()
+    fake_anki.notes[note]["fields"]["Hanzi"] = "天氣"
+    anki.sync()  # the notes all read again
+    assert zh_rows() == [("天氣", "", "anki", "learning")]
+
+
+def test_sync_reads_a_deck_whose_name_is_a_search_wildcard(fake_anki):
+    fake_anki.decks["Mining_Chinese"] = 9
+    anki.save_config({"sync": {"zh": [{"deck": "Mining_Chinese", "field": "Hanzi"}]}})
+    fake_anki.add_existing("Mining_Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=30)
+    anki.sync()
+    assert words.status_of("zh", "我們")["status"] == "known"
+
+
+def test_sync_leaves_the_words_anki_doesnt_change(fake_anki):
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    note = fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "我們"}, interval=3)
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=3)
+    anki.sync()
+    with database.session() as conn:
+        conn.execute("UPDATE words SET updated = 1")
+    fake_anki.cards[fake_anki.notes[note]["cards"][0]]["interval"] = 40
+    anki.sync()
+    updated = {w["expression"]: w["updated"] for w in words.list_words("zh")}
+    assert updated["天氣"] == 1 and updated["我們"] > 1
+    # a note edited in Anki: its word renamed is a change, whatever its interval
+    fake_anki.notes[note]["fields"]["Hanzi"] = "我"
+    with database.session() as conn:
+        conn.execute("UPDATE words SET updated = 1")
+    anki.sync()
+    assert {w["expression"]: w["updated"] > 1 for w in words.list_words("zh")} == {"我": True, "天氣": False}
+
+
 ZHUYIN_SYNC = {"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi", "reading_field": "Zhuyin"}]}}
 
 

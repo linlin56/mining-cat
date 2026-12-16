@@ -10,6 +10,8 @@ from miningcat.application.anki.config import anki, get_config
 from miningcat.domain.cards import reviews
 from miningcat.domain.cards.errors import AnkiError
 from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
+from miningcat.infrastructure.persistence.anki_note_repository import AnkiNoteRepository
+from miningcat.infrastructure.persistence.database import database
 
 # The first read of a deck's review log can be long (years of reviews); then only the new reviews are read.
 HISTORY_TIMEOUT = 60
@@ -58,33 +60,44 @@ class ReviewDays:
         # deck -> (id of its last review read, reviews per day, {card id: its history})
         self._decks: dict[str, tuple[int, Counter, dict[int, CardHistory]]] = {}
 
-    def _read(self, client: AnkiConnect, deck: str) -> tuple[Counter, dict[int, CardHistory]]:
-        last_id, days, cards = self._decks.get(deck, (0, Counter(), {}))
-        days = Counter(days)
-        # [review id (ms), card id, usn, button, interval, last interval, factor, duration, type]. An interval < 0 is
-        # in seconds: a learning step.
-        for row in client.invoke("cardReviews", timeout=HISTORY_TIMEOUT, deck=deck, startID=last_id):
-            last_id = max(last_id, row[0])
-            if row[8] in reviews.REVIEW_TYPES:
-                days[reviews.anki_day(datetime.fromtimestamp(row[0] / 1000))] += 1
-                cards.setdefault(row[1], CardHistory(row[0])).add(row[0], max(0, int(row[4])))
-        self._decks[deck] = (last_id, days, cards)
-        return days, cards
+    def _read(self, client: AnkiConnect, decks: list[str], also: list[tuple[str, dict]]) -> list:
+        """Reads the new reviews of the decks, and runs the actions `also` in the same request (AnkiConnect answers
+        each request after a delay): returns their results."""
+        calls = [("cardReviews", {"deck": deck, "startID": self._decks.get(deck, (0,))[0]}) for deck in decks]
+        results = client.multi([*calls, *also], timeout=HISTORY_TIMEOUT)
+        for deck, rows in zip(decks, results):
+            last_id, days, cards = self._decks.get(deck, (0, Counter(), {}))
+            days = Counter(days)
+            # [review id (ms), card id, usn, button, interval, last interval, factor, duration, type]. An interval < 0
+            # is in seconds: a learning step.
+            for row in rows:
+                last_id = max(last_id, row[0])
+                if row[8] in reviews.REVIEW_TYPES:
+                    days[reviews.anki_day(datetime.fromtimestamp(row[0] / 1000))] += 1
+                    cards.setdefault(row[1], CardHistory(row[0])).add(row[0], max(0, int(row[4])))
+            self._decks[deck] = (last_id, days, cards)
+        return results[len(decks) :]
 
-    def of(self, client: AnkiConnect, decks: list[str]) -> Counter:
+    def of(self, client: AnkiConnect, decks: list[str], also: list[tuple[str, dict]] = ()) -> tuple[Counter, list]:
+        """(the reviews of each day in the decks, the results of the actions `also`, run in the same request)."""
         total = Counter()
         with self._lock:
+            extra = self._read(client, decks, list(also))
             for deck in decks:
-                total.update(self._read(client, deck)[0])
-        return total
+                total.update(self._decks[deck][1])
+        return total, extra
 
-    def cards(self, client: AnkiConnect, decks: list[str]) -> dict[int, CardHistory]:
-        """The history of the cards reviewed in the decks: copies, the cache's own ones changing with the next reads."""
+    def cards(
+        self, client: AnkiConnect, decks: list[str], also: list[tuple[str, dict]] = ()
+    ) -> tuple[dict[int, CardHistory], list]:
+        """(the history of the cards reviewed in the decks: copies, the cache's own ones changing with the next reads;
+        the results of the actions `also`, run in the same request)."""
         result: dict[int, CardHistory] = {}
         with self._lock:
+            extra = self._read(client, decks, list(also))
             for deck in decks:
-                result.update({card: history.copy() for card, history in self._read(client, deck)[1].items()})
-        return result
+                result.update({card: history.copy() for card, history in self._decks[deck][2].items()})
+        return result, extra
 
 
 review_days = ReviewDays()
@@ -95,7 +108,7 @@ CARDS_PER_REQUEST = 1000
 
 class CardNotes:
     """The note of each card (it never changes), kept while MiningCat runs: thousands of cards are read once, most
-    of them by the sync."""
+    of them by the sync, else from the notes it kept (anki_notes), else from Anki."""
 
     def __init__(self):
         self._lock = threading.Lock()
@@ -109,6 +122,11 @@ class CardNotes:
     def of(self, client: AnkiConnect, cards: list[int]) -> dict[int, int | None]:
         with self._lock:
             unknown = [card for card in cards if card not in self._notes]
+            if unknown:
+                with database.session() as conn:
+                    kept = AnkiNoteRepository(conn).card_notes()
+                self._notes.update((card, kept[card]) for card in unknown if card in kept)
+                unknown = [card for card in unknown if card not in self._notes]
             for info in client.in_batches("cardsInfo", "cards", unknown, CARDS_PER_REQUEST):
                 if info.get("cardId"):
                     self._notes[info["cardId"]] = info.get("note")
@@ -138,8 +156,8 @@ def summary(language: str, now: datetime | None = None) -> dict:
     client = anki()
     try:
         decks, top = existing_decks(client, linked)
-        stats = client.invoke("getDeckStats", decks=top).values() if top else []
-        by_day = review_days.of(client, decks)
+        by_day, extra = review_days.of(client, decks, [("getDeckStats", {"decks": top})] if top else [])
+        stats = extra[0].values() if top else []
     except AnkiError as exc:
         return {"linked": True, "connected": False, "error": str(exc)}
     today = reviews.anki_day(now or datetime.now())

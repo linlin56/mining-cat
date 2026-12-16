@@ -15,6 +15,12 @@
   --mc-tone5: #868e96;
   --mc-tone6: #e8590c;
   --mc-teal: #0c8599;
+  /* Japanese pitch accent patterns: the tone colors, in the order Japanese learners' note types use */
+  --mc-pitch-heiban: var(--mc-tone3);
+  --mc-pitch-atamadaka: var(--mc-tone1);
+  --mc-pitch-nakadaka: var(--mc-tone6);
+  --mc-pitch-odaka: var(--mc-tone2);
+  --mc-pitch-kifuku: var(--mc-tone4);
   --mc-pink: #d6336c;
   margin: 0;
   padding: 0;
@@ -107,6 +113,17 @@
 .mc-nan-tone4, .mc-nan-tone4 rt { color: var(--mc-teal); }
 .mc-nan-tone8, .mc-nan-tone8 rt { color: var(--mc-pink); }
 .mc-nan-tone0, .mc-nan-tone0 rt { color: var(--mc-tone5); }
+
+/* Japanese: a word and its furigana colored by the pattern of its pitch accent; on the back, the reading's graph
+   after it (たべꜜる: high morae overlined) */
+.mc-pitch-graph { margin-left: .4em; font-size: .6em; white-space: nowrap; color: var(--mc-muted); }
+.mc-pitch-heiban, .mc-pitch-heiban rt { color: var(--mc-pitch-heiban); }
+.mc-pitch-atamadaka, .mc-pitch-atamadaka rt { color: var(--mc-pitch-atamadaka); }
+.mc-pitch-nakadaka, .mc-pitch-nakadaka rt { color: var(--mc-pitch-nakadaka); }
+.mc-pitch-odaka, .mc-pitch-odaka rt { color: var(--mc-pitch-odaka); }
+.mc-pitch-kifuku, .mc-pitch-kifuku rt { color: var(--mc-pitch-kifuku); }
+.mc-high { border-top: 1.5px solid currentColor; }
+.mc-low { border-top: 1.5px solid transparent; }
 
 /* on the front, a word's reading (a hint above it, out of the line) and tones only show while it's hovered or tapped */
 .mc-hint { display: none; }

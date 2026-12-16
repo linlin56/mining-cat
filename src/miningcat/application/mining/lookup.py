@@ -9,7 +9,7 @@ from miningcat.domain.dictionary.definitions import merge_definitions, move_othe
 from miningcat.domain.dictionary.deinflection import Deinflection, LanguageTransformer, transformer_for
 from miningcat.domain.languages import CHINESE_LANGUAGES, is_no_space
 from miningcat.domain.sentence_readings.card_sentence import display_pinyin
-from miningcat.domain.text import taigi
+from miningcat.domain.text import pitch_accent, taigi
 from miningcat.domain.text.chinese_script import chinese_counterpart, chinese_script
 from miningcat.domain.text.japanese_reading import kana_reading
 from miningcat.domain.text.readings import reading_key, reading_match
@@ -263,6 +263,8 @@ class DictionaryLookup:
                     "score": row["score"],
                     # found by the kana reading of the text: how it's written there (食べる for たべる), else None
                     "written": None if rank[1] else d.text,
+                    # a verb or an i-adjective, whose pitch accent moves as it conjugates (kifuku)
+                    "conjugated": bool(group and group["conjugated"]),
                 }
                 groups[key] = group
             elif readable(reading, group["reading"]):
@@ -282,6 +284,8 @@ class DictionaryLookup:
                 }
             )
             group["score"] = max(group["score"], row["score"])
+            if self.language == "ja" and pitch_accent.conjugated(row["rules"].split()):
+                group["conjugated"] = True
         return groups
 
     def _same_reading(self, item: dict, group: dict) -> bool:
@@ -306,10 +310,31 @@ class DictionaryLookup:
                 for p in sorted(sounds.get(g["expression"], []), key=lambda p: p["priority"])
                 if self._same_reading(p, g)
             ]
+            if self.language == "ja":
+                self._add_pitch_patterns(g)
             # rank in the first frequency list that has the word (smaller = more frequent)
             g["frequency_rank"] = next(
                 (f["value"] for f in g["frequencies"] if isinstance(f["value"], (int, float))), float("inf")
             )
+
+    @staticmethod
+    def _add_pitch_patterns(group: dict) -> None:
+        """The pattern of each pitch accent (heiban, kifuku...), and the card's: its first dictionary's first."""
+        group["pitch"] = ""
+        for p in group["pronunciations"]:
+            if "pitches" not in p:
+                continue
+            reading = p["reading"] or group["reading"]
+            p["patterns"] = [
+                pitch_accent.pattern(reading, position, group.get("conjugated", False))
+                if isinstance(position, int)
+                else ""
+                for position in p["pitches"]
+            ]
+            if not group["pitch"]:  # one that fits the reading
+                position = next((x for x, pattern in zip(p["pitches"], p["patterns"]) if pattern), None)
+                if position is not None:
+                    group["pitch"] = pitch_accent.marker(position, group.get("conjugated", False))
 
     @staticmethod
     def _order(groups: dict[tuple, dict]) -> list[dict]:

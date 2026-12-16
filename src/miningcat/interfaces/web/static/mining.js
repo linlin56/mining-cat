@@ -1373,9 +1373,14 @@
   }
 
   // Pitch accent with the downstep position (0: heiban, 1: atamadaka...): high morae are overlined, ꜜ marks the drop.
-  function pitchGraph(reading, position) {
+  // Colored by its pattern (lookup.py), as on the cards.
+  function pitchGraph(reading, position, pattern) {
     if (typeof position !== "number") return el("span", { class: "text-nowrap", text: `${reading} ${position}` });
-    const box = el("span", { class: "text-nowrap", title: `Pitch accent [${position}]`, lang: "ja" });
+    const box = el("span", {
+      class: `text-nowrap${pattern ? ` mc-pitch-${pattern}` : ""}`,
+      title: `Pitch accent [${position}]${pattern ? `: ${pattern}` : ""}`,
+      lang: "ja",
+    });
     morae(reading).forEach((mora, i) => {
       const n = i + 1;
       const high = position === 0 ? n > 1 : position === 1 ? n === 1 : n > 1 && n <= position;
@@ -1386,10 +1391,54 @@
     return box;
   }
 
+  // The card creator's choice of the card's pitch accent: each one the dictionaries give, drawn as in the popup, or
+  // none. The card gets its downstep position, after a k for a verb or an i-adjective with a drop (pitch_accent.py).
+  let pitchPickers = 0;
+  function pitchPicker(entry) {
+    const choices = [];
+    for (const p of entry.pronunciations || []) {
+      const reading = p.reading || (entry.reading !== entry.expression ? entry.reading : entry.expression);
+      (p.pitches || []).forEach((position, i) => {
+        const pattern = p.patterns ? p.patterns[i] : "";
+        // a position past the reading's last mora is a dictionary's mistake
+        if (typeof position !== "number" || !pattern || choices.some((c) => c.position === position)) return;
+        choices.push({ position, reading, pattern, dictionary: p.dictionary });
+      });
+    }
+    if (!choices.length) return null;
+    const name = `mc-pitch-choice-${++pitchPickers}`;
+    const root = el("div", { class: "d-flex flex-wrap gap-2", role: "radiogroup", "aria-label": "Pitch accent" });
+    let value = "";
+    const option = (marker, label, title, checked) => {
+      const id = `${name}-${marker || "none"}`;
+      const input = el("input", {
+        type: "radio",
+        class: "btn-check",
+        name,
+        id,
+        checked,
+        onchange: () => (value = marker),
+      });
+      root.append(input, el("label", { class: "mc-pitch-choice", for: id, title }, label));
+      if (checked) value = marker;
+    };
+    choices.forEach((c, i) => {
+      const marker = `${entry.conjugated && c.position > 0 ? "k" : ""}${c.position}`;
+      const label = [pitchGraph(c.reading, c.position, c.pattern)];
+      if (c.pattern) label.push(el("span", { class: "small text-body-secondary ms-2", text: c.pattern }));
+      option(marker, label, c.dictionary, i === 0);
+    });
+    option("", el("span", { class: "text-body-secondary", text: "None" }), "No pitch accent on the card", false);
+    return { root, value: () => value };
+  }
+
   function pronunciation(p, entry) {
     const reading = p.reading || (entry.reading !== entry.expression ? entry.reading : entry.expression);
     const wrap = el("span", { class: "d-inline-flex align-items-baseline gap-2", title: p.dictionary });
-    if (p.pitches) for (const position of p.pitches) wrap.append(pitchGraph(reading, position));
+    if (p.pitches)
+      p.pitches.forEach((position, i) => {
+        wrap.append(pitchGraph(reading, position, p.patterns ? p.patterns[i] : ""));
+      });
     if (p.ipa) for (const ipa of p.ipa) wrap.append(el("span", { class: "opacity-75", text: ipa }));
     return wrap;
   }
@@ -2208,6 +2257,7 @@
       placeholder: entry.frequency_list ? "Not in the list" : "No frequency list",
       title: freq ? freq.title : "",
     });
+    const pitch = language === "ja" ? pitchPicker(entry) : null;
     const source = el("input", {
       type: "text",
       class: "form-control",
@@ -2320,6 +2370,7 @@
                     field("Frequency", frequencyInput, freq && freq.frequent ? "★ frequent" : "rank"),
                   ),
                 ),
+                pitch ? el("div", {}, caption("Pitch accent", "the card's"), pitch.root) : null,
                 el(
                   "div",
                   {},
@@ -2425,6 +2476,7 @@
             notes: notes.value,
             source: source.value,
             frequency: frequencyInput.value.trim(),
+            pitch: pitch ? pitch.value() : "",
             sentence_readings: readings ? readings.field() : "",
           },
           media,

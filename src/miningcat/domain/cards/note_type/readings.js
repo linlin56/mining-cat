@@ -3,7 +3,8 @@
    everything since the last space or punctuation mark. A space before a word in characters only separates it (Anki's
    furigana: 今日は 日本[にほん]). Mandarin readings with tone numbers are shown in pinyin or zhuyin, and colored by
    tone like Cantonese ones; Taiwanese Hokkien ones (Tâi-lô or POJ) by the tone their marks tell. When the readings
-   of a word in characters are as many as its characters, each character gets its own. */
+   of a word in characters are as many as its characters, each character gets its own. A Japanese word's pitch accent
+   follows a ";" in its first brackets (食[た;k2]べる, ここ[ここ;0]): the word is colored by its pattern. */
 (() => {
   "use strict";
   const OPTIONS = __OPTIONS__;
@@ -150,6 +151,76 @@
     });
   }
 
+  // Japanese pitch accent
+
+  // The accent after a reading's ";": its downstep position (0: no drop), after a k for a verb or an i-adjective
+  // with a drop (kifuku). null when there's none.
+  function pitchOf(mark) {
+    const match = /^(k?)(\d+)$/i.exec(mark.trim());
+    return match ? { position: Number(match[2]), conjugated: match[1] !== "" } : null;
+  }
+
+  // Morae of a kana reading: small kana belong to the previous one (きょう = きょ + う).
+  function morae(kana) {
+    const out = [];
+    for (const ch of kana) {
+      if (/[ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ]/.test(ch) && out.length) out[out.length - 1] += ch;
+      else out.push(ch);
+    }
+    return out;
+  }
+
+  // heiban (no drop), atamadaka (after the first mora), nakadaka (inside the word), odaka (after its last mora),
+  // kifuku (a verb or an i-adjective with a drop); "" when the position doesn't fit the reading.
+  function pitchPattern(reading, { position, conjugated }) {
+    const count = morae(reading).length;
+    if (count && position > count) return "";
+    if (position === 0) return "heiban";
+    if (conjugated) return "kifuku";
+    if (position === 1) return "atamadaka";
+    return position === count ? "odaka" : "nakadaka";
+  }
+
+  // The reading of a pitched word: its rubies' readings and its kana (お姉[ねえ]さん: おねえさん).
+  function readingOf(node) {
+    if (node.nodeType === Node.TEXT_NODE) return node.nodeValue;
+    if (node.nodeName === "RUBY") return node.querySelector("rt").textContent;
+    return Array.from(node.childNodes, readingOf).join("");
+  }
+
+  // The reading with its high morae overlined and ꜜ at the drop: たべꜜる.
+  function pitchGraph(reading, { position }) {
+    const graph = document.createElement("span");
+    graph.className = "mc-pitch-graph";
+    morae(reading).forEach((mora, i) => {
+      const n = i + 1;
+      const part = document.createElement("span");
+      const high = position === 0 ? n > 1 : position === 1 ? n === 1 : n > 1 && n <= position;
+      part.className = high ? "mc-high" : "mc-low";
+      part.textContent = mora;
+      graph.appendChild(part);
+      if (n === position) graph.appendChild(document.createTextNode("ꜜ"));
+    });
+    return graph;
+  }
+
+  // Colors the pitched words of an element by their pattern; on the back, the word's graph follows it.
+  function pitchAccents(elem) {
+    elem.querySelectorAll(".mc-pitched").forEach((word) => {
+      const pitch = pitchOf(word.dataset.mcPitch);
+      const reading = readingOf(word).trim();
+      const pattern = pitchPattern(reading, pitch);
+      if (!pattern) return; // a position past the reading's last mora: nothing true to show
+      word.title = `${pattern} [${pitch.position}]`;
+      if (OPTIONS.toneColors) word.classList.add(`mc-pitch-${pattern}`);
+      if (elem.matches(".mc-back .mc-word-field")) {
+        const graph = pitchGraph(reading, pitch);
+        if (OPTIONS.toneColors) graph.classList.add(`mc-pitch-${pattern}`);
+        elem.after(graph);
+      }
+    });
+  }
+
   function rubyOf(base, reading, tone) {
     const ruby = document.createElement("ruby");
     ruby.appendChild(document.createTextNode(base));
@@ -215,9 +286,27 @@
   function annotateText(node, lang) {
     const text = node.nodeValue;
     const out = document.createDocumentFragment();
+    // a word with a pitch accent: its parts (食, べる; 取, り, 扱, い) go in it until a space or a punctuation mark
+    let pitched = null;
+    const put = (plain) => {
+      let rest = plain;
+      if (pitched) {
+        const chars = Array.from(rest);
+        const end = chars.findIndex((c) => WORD_END.test(c));
+        const inside = end < 0 ? rest : chars.slice(0, end).join("");
+        if (inside) pitched.appendChild(document.createTextNode(inside));
+        if (end < 0) return;
+        pitched = null;
+        rest = chars.slice(end).join("");
+      }
+      if (rest) out.appendChild(document.createTextNode(rest));
+    };
     let pos = 0;
     for (const match of text.matchAll(BRACKETS)) {
-      const reading = match[1].split(";")[0].trim(); // 漢字[かんじ;h]: what follows a ";" isn't the reading
+      // 漢字[かんじ;h]: what follows a ";" isn't the reading, a Japanese word's pitch accent when it's a number
+      const [written, mark = ""] = match[1].split(";");
+      const reading = written.trim();
+      const pitch = lang === "ja" || !lang ? pitchOf(mark) : null;
       const before = Array.from(text.slice(pos, match.index));
       let start = before.length;
       if (start && HAN.test(before[start - 1])) {
@@ -227,13 +316,35 @@
       }
       if (start === before.length || /^\d*$/.test(reading)) continue; // no word before it, or a note call ([1])
       let lead = before.slice(0, start).join("");
-      if (NO_SPACE.test(before[start]) && lead.endsWith(" ")) lead = lead.slice(0, -1);
-      out.appendChild(document.createTextNode(lead));
-      out.appendChild(wordWithReading(before.slice(start).join(""), reading, lang));
+      const spaced = lead.endsWith(" ");
+      if (NO_SPACE.test(before[start]) && spaced) lead = lead.slice(0, -1);
+      const base = before.slice(start).join("");
+      let word;
+      if (pitch && reading === base) {
+        word = document.createElement("span"); // ここ[ここ;0]: a word in kana, its accent only
+        word.className = "mc-word";
+        word.textContent = base;
+      } else {
+        word = wordWithReading(base, reading, lang);
+      }
+      if (pitch) {
+        // the kana before its first kanji are the word's too (お姉[ねえ;0]さん)
+        const kana = /[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.exec(lead);
+        put(kana ? lead.slice(0, kana.index) : lead);
+        pitched = document.createElement("span");
+        pitched.className = "mc-pitched";
+        pitched.dataset.mcPitch = mark.trim();
+        if (kana) pitched.appendChild(document.createTextNode(kana[0]));
+        out.appendChild(pitched);
+      } else {
+        put(lead);
+        if (spaced) pitched = null; // 今日[きょう;1]は 日本[にほん]: the space ends the word, though not shown
+      }
+      (pitched || out).appendChild(word);
       pos = match.index + match[0].length;
     }
     if (pos === 0) return;
-    out.appendChild(document.createTextNode(text.slice(pos)));
+    put(text.slice(pos));
     node.parentNode.replaceChild(out, node);
   }
 
@@ -255,6 +366,7 @@
     nodes.forEach((node) => {
       annotateText(node, lang);
     });
+    pitchAccents(elem);
   }
 
   document.querySelectorAll(".mc-card .mc-readings").forEach(annotate);
@@ -356,6 +468,13 @@
     addCopyButton(sentence, (button) => sentence.appendChild(button));
   });
   document.querySelectorAll(".mc-back .mc-word-field").forEach((word) => {
-    addCopyButton(word, (button) => word.after(button));
+    // after the word's pitch accent graph, when it has one
+    addCopyButton(word, (button) => {
+      let last = word;
+      while (last.nextElementSibling && last.nextElementSibling.classList.contains("mc-pitch-graph")) {
+        last = last.nextElementSibling;
+      }
+      last.after(button);
+    });
   });
 })();

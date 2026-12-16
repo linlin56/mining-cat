@@ -24,7 +24,7 @@ def test_sources_say_where_they_come_from_and_their_license():
         assert sum(bool(x) for x in (download.url, download.index_url, download.github)) == 1, source.id
         # the lists MiningCat builds carry their makers' names, as their licenses ask
         if source.format != recommended.YOMITAN:
-            assert source.kind == recommended.FREQUENCY and source.attribution, source.id
+            assert source.attribution, source.id
         assert set(source.as_dict()) == {"id", "kind", "title", "description", "size_mb", "source_url", "note"}
     assert recommended.get("tbcl-levels").languages == ("zh",)
     assert recommended.get("nothing") is None

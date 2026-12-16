@@ -6,7 +6,6 @@ words keep the list's order."""
 
 import csv
 import io
-import json
 import re
 import zipfile
 from dataclasses import dataclass
@@ -16,10 +15,9 @@ from pathlib import Path
 from miningcat.domain.dictionary import recommended
 from miningcat.domain.dictionary.errors import DictionaryError
 from miningcat.domain.text.scripts import HAN
+from miningcat.infrastructure.dictionaries import unihan, yomitan_zip
 from miningcat.infrastructure.dictionaries.yomitan_archive import YomitanArchive
 from miningcat.infrastructure.files import xlsx
-
-BANK_SIZE = 10_000
 
 
 @dataclass(frozen=True)
@@ -150,17 +148,16 @@ def write_frequency_list(
         frequency = {"value": rank, "displayValue": word.label} if word.label else rank
         data = {"reading": word.reading, "frequency": frequency} if word.reading else frequency
         rows.append([word.word, "freq", data])
-    with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED) as archive:
-        archive.writestr("index.json", json.dumps(index, ensure_ascii=False))
-        for start in range(0, len(rows), BANK_SIZE):
-            bank = rows[start : start + BANK_SIZE]
-            archive.writestr(f"term_meta_bank_{start // BANK_SIZE + 1}.json", json.dumps(bank, ensure_ascii=False))
+    yomitan_zip.write(target, index, "term_meta_bank", rows)
 
 
 def convert(source: recommended.RecommendedSource, downloaded: Path, language: str, target: Path) -> Path:
     """The file to import for a source: the download itself (a Yomitan zip), or the list built from it at `target`."""
     if source.format == recommended.YOMITAN:
         return downloaded
+    if source.format == recommended.UNIHAN:
+        unihan.write_character_dictionary(source, downloaded, language, target)
+        return target
     try:
         words = CONVERTERS[source.format](downloaded)
     except DictionaryError:

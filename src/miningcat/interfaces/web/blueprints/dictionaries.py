@@ -44,6 +44,15 @@ def api_lookup():
     return jsonify(result)
 
 
+@bp.get("/api/dict/strokes")
+def api_strokes():
+    """The strokes a character's sheet draws: {"data", "credit"}, or {} without a stroke order for it."""
+    character = request.args.get("character", "")
+    if len(character) != 1:
+        raise UserError("Stroke order", "One character, please.")
+    return jsonify(lookup.stroke_order(study_language(request.args.get("language")), character) or {})
+
+
 @bp.get("/api/frequency/lists")
 def api_frequency_lists():
     language = study_language(request.args.get("language"))

@@ -110,13 +110,15 @@ window.MiningCatUI = (() => {
     }
   }
 
-  // "12,345 terms" (or characters, or frequencies) of a dictionary imported.
+  // "12,345 terms" (or characters, stroke orders, or frequencies) of a dictionary imported.
   function importedCount(d) {
     const [count, unit] = d.term_count
       ? [d.term_count, "terms"]
       : d.kanji_count
         ? [d.kanji_count, "characters"]
-        : [d.meta_count, "frequencies"];
+        : d.stroke_count
+          ? [d.stroke_count, "stroke orders"]
+          : [d.meta_count, "frequencies"];
     return `${count.toLocaleString(UI_LOCALE)} ${unit}`;
   }
 

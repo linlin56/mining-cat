@@ -2,6 +2,7 @@
 {% from "_macros.html" import navbar with context %}
 {% block title %}Settings · MiningCat{% endblock %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='recommended.js') }}" defer></script>
   <script src="{{ url_for('static', filename='settings.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study="{{ study.id if study else "" }}"{% endblock %}
@@ -54,6 +55,10 @@
               <div id="dict-list"></div>
             </div>
           </div>
+          <div class="card">
+            <h3 class="card-header h6">Install in one click</h3>
+            <div class="card-body vstack gap-2" id="dictionary-recommended" data-recommended="settings-dictionary"></div>
+          </div>
         </div>
 
         <!-- Frequency lists -->
@@ -93,6 +98,10 @@
               </div>
             </div>
           </div>
+          <div class="card">
+            <h3 class="card-header h6">Install in one click</h3>
+            <div class="card-body vstack gap-2" id="frequency-recommended" data-recommended="settings-frequency"></div>
+          </div>
         </div>
       </div>
     </section>
@@ -107,6 +116,10 @@
             same in both scripts counts for both. When you know a word in the other script, the dictionary tells you.</p>
           <div id="script-settings"></div>
           {% if study.id == "zh" %}
+          <p class="small text-body-secondary m-0">Stroke order: how the character sheets of the popup draw the characters, with
+            the stroke order installed for it (Settings › Dictionaries). Taiwan and China write some characters in a
+            different order.</p>
+          <div id="stroke-order-settings"></div>
           <p class="small text-body-secondary m-0">Readings: how Mandarin pronunciation is shown in the popup and written in the cards' reading
             field. Your words keep the same status whichever you choose.</p>
           <div id="reading-settings"></div>

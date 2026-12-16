@@ -5,6 +5,7 @@ it: MiningCat never hosts a copy. The guided setup shows each one's source and a
 downloaded. Definitions are in English (Wiktionary, KRDICT and JMdict also exist in other languages, imported by
 hand)."""
 
+import re
 from dataclasses import dataclass
 
 from miningcat.domain.languages import LANGUAGES
@@ -19,11 +20,19 @@ NGSL = "ngsl"  # NGSL's CSV: lemma, rank...
 TBCL_LEVELS = "tbcl_levels"  # TBCL's word list (.xlsx): words by level
 TBCL_FREQUENCY = "tbcl_frequency"  # NAER's general word frequency list (.xlsx)
 KRDICT_LEVELS = "krdict_levels"  # KRDICT's own levels (beginner, intermediate, advanced), from its Yomitan zip
+UNIHAN = "unihan"  # Unicode's Unihan database (Unihan.zip): a character dictionary for each language
+UNIHAN_TAG = "unihan"  # the tag of its entries, which the popup only shows for the characters no other dictionary has
+# Stroke orders (infrastructure/dictionaries/strokes.py), shown on the character sheets:
+HANZI_WRITER = "hanzi_writer"  # a line of JSON a character, Hanzi Writer's {"character", "strokes", "medians"}
+KANJIVG = "kanjivg"  # KanjiVG's kanjivg-*.xml.gz: the strokes of each kanji, in order
 
 CC_BY_SA_4 = ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 CC_BY_SA_3 = ("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/")
 CC_BY_4 = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
 CC_BY_SA_2_KR = ("CC BY-SA 2.0 KR", "https://creativecommons.org/licenses/by-sa/2.0/kr/")
+UNICODE_LICENSE = ("Unicode License v3", "https://www.unicode.org/license.txt")
+CC_BY_NC_ND_3_TW = ("CC BY-NC-ND 3.0 TW", "https://creativecommons.org/licenses/by-nc-nd/3.0/tw/")
+ARPHIC = ("Arphic Public License", "https://ftp.gnu.org/non-gnu/chinese-fonts-truetype/LICENSE")
 
 
 @dataclass(frozen=True)
@@ -54,6 +63,17 @@ class RecommendedSource:
     reading_system: str = ""
     note: str = ""  # a warning shown under it (a non-commercial license...)
     attribution: str = ""  # written in the lists MiningCat builds (index.json), as their license asks
+    # The title in a Yomitan zip's index.json, without its revision ("CC-CEDICT [2026-12-15]"): how the source is
+    # recognized when it was imported by hand. The lists MiningCat builds are titled `title`.
+    index_title: str = ""
+    # A stroke order: the standard it follows (stroke_standards()), ticked only for the users who chose it, and
+    # its makers' name, shown under its drawings as its license asks.
+    stroke_standard: str = ""
+    credit: str = ""
+
+    @property
+    def imported_title(self) -> str:
+        return self.index_title or self.title
 
     def as_dict(self) -> dict:
         """What the guided setup shows."""
@@ -77,12 +97,31 @@ def _wiktionary(language: str, size_mb: float, checked: bool = True, note: str =
         languages=(language,),
         kind=DICTIONARY,
         title="Wiktionary",
+        index_title=f"wty-{language}-en",
         description="English Wiktionary's entries, with their forms and inflections (wiktionary-to-yomitan).",
         size_mb=size_mb,
         source_url=_WIKTIONARY_URL,
         download=Download(index_url=_WIKTIONARY_INDEX.format(language)),
         checked=checked,
         note=note,
+    )
+
+
+def _unihan(language: str) -> RecommendedSource:
+    return RecommendedSource(
+        id=f"unihan-{language}",
+        languages=(language,),
+        kind=DICTIONARY,
+        title=f"Unihan ({LANGUAGES[language]})",
+        description="Unicode's database of Chinese characters: their readings, an English meaning, stroke counts "
+        "and traditional or simplified forms. Completes the other character dictionaries.",
+        size_mb=8.3,
+        license=UNICODE_LICENSE,
+        source_url="https://www.unicode.org/charts/unihan.html",
+        download=Download(url="https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip"),
+        format=UNIHAN,
+        attribution="Unicode Han Database (Unihan), © Unicode, Inc., Unicode License v3: "
+        "https://www.unicode.org/license.txt",
     )
 
 
@@ -109,6 +148,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         languages=("zh",),
         kind=DICTIONARY,
         title="CC-CEDICT (pinyin)",
+        index_title="CC-CEDICT",
         description="The open Chinese-English dictionary, updated every day; its definitions write readings in pinyin.",
         size_mb=7.4,
         source_url=_CEDICT,
@@ -120,6 +160,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         languages=("zh",),
         kind=DICTIONARY,
         title="CC-CEDICT (zhuyin)",
+        index_title="CC-CEDICT Zhuyin",
         description="The same dictionary, its definitions writing readings in zhuyin.",
         size_mb=7.5,
         source_url=_CEDICT,
@@ -135,6 +176,43 @@ SOURCES: tuple[RecommendedSource, ...] = (
         size_mb=4.2,
         source_url=_CEDICT,
         download=Download(url=_CEDICT_FILE + "CC-CEDICT.Hanzi.zip"),
+    ),
+    _unihan("zh"),
+    RecommendedSource(
+        id="strokes-taiwan",
+        languages=("zh",),
+        kind=DICTIONARY,
+        title="Stroke order (Taiwan)",
+        description="The stroke order of Taiwan's Ministry of Education (國字標準字體筆順學習網) for its 6,063 "
+        "characters: their sheets draw them stroke by stroke.",
+        size_mb=33.0,
+        license=CC_BY_NC_ND_3_TW,
+        source_url="https://github.com/taiwancards/taiwan-strokes",
+        download=Download(github=("taiwancards/taiwan-strokes", r"^graphics\.jsonl$")),
+        format=HANZI_WRITER,
+        note="Free for non-commercial use only. © 中華民國教育部《國字標準字體筆順學習網》: "
+        "https://stroke-order.learningweb.moe.edu.tw/",
+        attribution="中華民國教育部《國字標準字體筆順學習網》, CC BY-NC-ND 3.0 TW: "
+        "https://stroke-order.learningweb.moe.edu.tw/",
+        stroke_standard="taiwan",
+        credit="中華民國教育部《國字標準字體筆順學習網》",
+    ),
+    RecommendedSource(
+        id="strokes-china",
+        languages=("zh",),
+        kind=DICTIONARY,
+        title="Stroke order (China)",
+        description="Make Me a Hanzi's stroke order (Hanzi Writer's), as written in China, for 9,500 "
+        "characters: their sheets draw them stroke by stroke.",
+        size_mb=30.8,
+        license=ARPHIC,
+        source_url="https://github.com/skishore/makemeahanzi",
+        download=Download(url="https://raw.githubusercontent.com/skishore/makemeahanzi/master/graphics.txt"),
+        format=HANZI_WRITER,
+        attribution="Make Me a Hanzi (graphics.txt), derived from Arphic Technology's fonts, Arphic Public License: "
+        "https://github.com/skishore/makemeahanzi",
+        stroke_standard="china",
+        credit="Make Me a Hanzi",
     ),
     _wiktionary("zh", 20.5),
     RecommendedSource(
@@ -188,6 +266,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         languages=("yue",),
         kind=DICTIONARY,
         title="CC-CEDICT with Cantonese readings",
+        index_title="CC-CEDICT Canto",
         description="CC-CEDICT's words, read in jyutping.",
         size_mb=6.0,
         license=("CC BY-SA (CC-CEDICT 4.0, CC-Canto 3.0)", CC_BY_SA_4[1]),
@@ -208,12 +287,14 @@ SOURCES: tuple[RecommendedSource, ...] = (
         ),
         note="Free for non-commercial use only. © Words.hk and its contributors: https://words.hk/",
     ),
+    _unihan("yue"),
     # Japanese
     RecommendedSource(
         id="jitendex",
         languages=("ja",),
         kind=DICTIONARY,
         title="Jitendex",
+        index_title="Jitendex.org",
         description="JMdict's Japanese-English dictionary, rewritten for learners, with example sentences.",
         size_mb=37.1,
         source_url="https://jitendex.org/",
@@ -234,11 +315,28 @@ SOURCES: tuple[RecommendedSource, ...] = (
         ),
     ),
     _wiktionary("ja", 16.0, checked=False),
+    _unihan("ja"),
+    RecommendedSource(
+        id="kanjivg",
+        languages=("ja",),
+        kind=DICTIONARY,
+        title="KanjiVG stroke order",
+        description="The stroke order of kanji and kana: their sheets draw them stroke by stroke.",
+        size_mb=3.6,
+        license=("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
+        source_url="https://kanjivg.tagaini.net/",
+        download=Download(github=("KanjiVG/kanjivg", r"^kanjivg-\d+\.xml\.gz$")),
+        format=KANJIVG,
+        attribution="KanjiVG, © Ulrich Apel, CC BY-SA 3.0: https://kanjivg.tagaini.net/",
+        stroke_standard="japan",
+        credit="KanjiVG",
+    ),
     RecommendedSource(
         id="jlpt-levels",
         languages=("ja",),
         kind=FREQUENCY,
         title="JLPT levels",
+        index_title="JLPT",
         description="Jonathan Waller's JLPT lists (N5 to N1), matched to JMdict: the words of N5 come first. "
         "The JLPT publishes no official list.",
         size_mb=0.1,
@@ -251,6 +349,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         languages=("ko",),
         kind=DICTIONARY,
         title="KRDICT (Korean-English)",
+        index_title="KRDICT EN",
         description="The National Institute of Korean Language's dictionary for learners (한국어기초사전), "
         "with example sentences.",
         size_mb=17.5,
@@ -259,6 +358,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         download=Download(github=("Lyroxide/yomitan-ko-dic", r"^KO-EN\.KRDICT\.\d+\.zip$")),
     ),
     _wiktionary("ko", 7.2),
+    _unihan("ko"),
     RecommendedSource(
         id="krdict-levels",
         languages=("ko",),
@@ -280,6 +380,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         languages=("ru",),
         kind=DICTIONARY,
         title="OpenRussian",
+        index_title="opr-ru-en",
         description="OpenRussian's Russian-English dictionary, with the stress of every form.",
         size_mb=26.9,
         license=("CC BY-SA", "https://en.openrussian.org/dictionary-data"),
@@ -332,3 +433,16 @@ def for_language(language: str) -> list[RecommendedSource]:
 
 def get(source_id: str) -> RecommendedSource | None:
     return _BY_ID.get(source_id)
+
+
+def stroke_standards(language: str) -> tuple[str, ...]:
+    """The standards of the language's stroke orders (zh: taiwan, china)."""
+    return tuple(dict.fromkeys(s.stroke_standard for s in for_language(language) if s.stroke_standard))
+
+
+_REVISION = re.compile(r"\s*\[[^\]]*\]$")
+
+
+def bare_title(title: str) -> str:
+    """A dictionary's title without the revision some add to it ("Jitendex.org [2024-05-01]")."""
+    return _REVISION.sub("", title)

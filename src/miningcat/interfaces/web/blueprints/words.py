@@ -26,6 +26,7 @@ def api_languages():
         ],
         scripts={lang: preferences.chinese_script_preference(lang) for lang in CHINESE_LANGUAGES},
         readings={language: preferences.reading_system(language) for language in READING_SYSTEMS},
+        stroke_orders={language: preferences.stroke_order(language) for language in preferences.STROKE_ORDERS},
         taiwan_readings=preferences.taiwan_readings(),
         counts=counts,
     )
@@ -48,6 +49,13 @@ def api_taiwan_readings():
 def api_reading_system():
     body = json_body()
     preferences.set_reading_system(study_language(body.get("language")), str(body.get("system")))
+    return jsonify(ok=True)
+
+
+@bp.post("/api/mining/stroke-order")
+def api_stroke_order():
+    body = json_body()
+    preferences.set_stroke_order(study_language(body.get("language")), str(body.get("standard")))
     return jsonify(ok=True)
 
 

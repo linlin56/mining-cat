@@ -6,9 +6,10 @@ import threading
 from pathlib import Path
 
 from miningcat.application.mining import preferences
-from miningcat.application.mining.dictionaries.catalog import installed_sources, record_source
+from miningcat.application.mining.dictionaries.catalog import installed_sources, list_dictionaries, record_source
 from miningcat.application.mining.dictionaries.import_jobs import import_jobs, import_list_or_dictionary
 from miningcat.application.mining.dictionaries.importer import Progress
+from miningcat.application.mining.dictionaries.stroke_orders import import_stroke_order
 from miningcat.domain.dictionary import recommended
 from miningcat.domain.dictionary.errors import DictionaryError
 from miningcat.infrastructure.dictionaries import remote, word_lists
@@ -21,15 +22,25 @@ _running_lock = threading.Lock()
 
 def _ticked(source: recommended.RecommendedSource, language: str) -> bool:
     """Ticked in the guided setup: a dictionary made for a reading system (CC-CEDICT in zhuyin) only when the user
-    reads in it."""
+    reads in it, a stroke order only when it's the standard the user chose."""
     if source.reading_system:
         return source.reading_system == preferences.reading_system(language)
+    if source.stroke_standard:
+        return source.stroke_standard == preferences.stroke_order(language)
     return source.checked
+
+
+def _installed(language: str) -> set[str]:
+    """The ids of the language's sources installed: in one click, or imported by hand (recognized by their title)."""
+    dictionaries = list_dictionaries()
+    titles = {recommended.bare_title(d["title"]) for d in dictionaries if d["language"] == language}
+    by_hand = {s.id for s in recommended.for_language(language) if s.imported_title in titles}
+    return installed_sources(dictionaries) | by_hand
 
 
 def sources(language: str) -> list[dict]:
     """The language's sources, each saying whether it's installed and whether the guided setup ticks it."""
-    installed = installed_sources()
+    installed = _installed(language)
     return [
         {**source.as_dict(), "checked": _ticked(source, language), "installed": source.id in installed}
         for source in recommended.for_language(language)
@@ -50,7 +61,7 @@ def install(source_id: str, language: str, progress: Progress) -> dict:
     """Downloads, converts if need be and imports a source. Returns the dictionary imported."""
     with _running_lock:
         source = _source(source_id, language)
-        if source_id in installed_sources():
+        if source_id in _installed(language):
             raise DictionaryError(f"“{source.title}” is already installed.")
         _running.add(source_id)
     try:
@@ -63,12 +74,16 @@ def install(source_id: str, language: str, progress: Progress) -> dict:
 
             remote.fetch(source.download, downloaded, downloading)
             progress(DOWNLOAD_SHARE, "Preparing…")
-            dictionary = import_list_or_dictionary(
-                word_lists.convert(source, downloaded, language, Path(folder) / "list.zip"),
-                language,
-                lambda fraction, message: progress(DOWNLOAD_SHARE + (1 - DOWNLOAD_SHARE) * fraction, message),
-                f"{source.title}.zip",
-            )
+            importing = lambda fraction, message: progress(DOWNLOAD_SHARE + (1 - DOWNLOAD_SHARE) * fraction, message)
+            if source.stroke_standard:
+                dictionary = import_stroke_order(source, downloaded, language, importing)
+            else:
+                dictionary = import_list_or_dictionary(
+                    word_lists.convert(source, downloaded, language, Path(folder) / "list.zip"),
+                    language,
+                    importing,
+                    f"{source.title}.zip",
+                )
         record_source(source_id, dictionary["id"])
         return dictionary
     finally:

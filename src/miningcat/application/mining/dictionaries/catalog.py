@@ -35,9 +35,9 @@ def get_dictionary(dict_id: int) -> dict:
     return dictionary
 
 
-def installed_sources() -> set[str]:
-    """The recommended sources installed, and not deleted since."""
-    existing = {d["id"] for d in list_dictionaries()}
+def installed_sources(dictionaries: list[dict] | None = None) -> set[str]:
+    """The recommended sources installed, and not deleted since (`dictionaries`: list_dictionaries(), when read)."""
+    existing = {d["id"] for d in (list_dictionaries() if dictionaries is None else dictionaries)}
     return {source for source, dict_id in (settings.get(_SOURCES_SETTING, {}) or {}).items() if dict_id in existing}
 
 

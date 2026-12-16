@@ -193,6 +193,13 @@ def _find(node, wanted):
     return None
 
 
+def origin(glossary: list) -> str:
+    """The origin a dictionary writes in a node of class "origin": KRDICT's hanja (學校 for 학교) or source word."""
+    contents = [item.get("content") for item in glossary if isinstance(item, dict)]
+    found = _find(contents, lambda node: _marker(node).get("class") == "origin")
+    return plain_text(found).strip() if found else ""
+
+
 def _lang_nodes(node, found: list) -> list:
     """The outermost nodes of `node`'s content that tell their language."""
     for child in node if isinstance(node, list) else [node]:

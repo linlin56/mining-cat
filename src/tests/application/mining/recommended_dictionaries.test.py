@@ -8,6 +8,7 @@ import pytest
 from miningcat.application.mining import dictionaries, frequency, preferences
 from miningcat.application.mining.dictionaries import recommended
 from miningcat.domain.dictionary import recommended as catalog
+from miningcat.domain.words.status import WordError
 from miningcat.infrastructure.dictionaries import remote
 
 HEADERS = {"X-MiningCat": "1"}
@@ -77,6 +78,21 @@ def test_install_a_dictionary_and_a_list(tmp_path, downloads):
         recommended.install("cc-cedict", "ja", lambda *_: None)
 
 
+def test_sources_imported_by_hand_are_installed(tmp_path):
+    path = tmp_path / "zhuyin.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        index = {"title": "CC-CEDICT Zhuyin [2026-10-04]", "revision": "2026-10-04", "format": 3}
+        z.writestr("index.json", json.dumps(index))
+        z.writestr("term_bank_1.json", json.dumps([["愛", "ㄞˋ", "", "", 0, ["love"], 1, ""]], ensure_ascii=False))
+    dictionaries.import_dictionary(path, "zh")
+    installed = {s["id"] for s in recommended.sources("zh") if s["installed"]}
+    assert installed == {"cc-cedict-zhuyin"}  # not the pinyin CC-CEDICT, titled "CC-CEDICT"
+    assert not any(s["installed"] for s in recommended.sources("yue"))
+    # installing it again would import a second copy
+    with pytest.raises(dictionaries.DictionaryError, match="already installed"):
+        recommended.install("cc-cedict-zhuyin", "zh", lambda *_: None)
+
+
 def test_lists_chosen_but_disabled_stay_chosen(tmp_path, downloads):
     first = dictionaries.import_dictionary(yomitan(tmp_path / "a.zip", "A", meta=[["the", "freq", 1]]), "en")
     second = dictionaries.import_dictionary(yomitan(tmp_path / "b.zip", "B", meta=[["cat", "freq", 1]]), "en")
@@ -131,6 +147,91 @@ def test_the_cc_cedict_ticked_follows_the_reading_system():
     preferences.set_reading_system("zh", "zhuyin")
     assert ticked() == {"cc-cedict": False, "cc-cedict-zhuyin": True, "cc-cedict-hanzi": True}
     assert recommended.sources("nan") == []
+
+
+def test_the_stroke_order_ticked_follows_the_standard_chosen():
+    def ticked():
+        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["id"].startswith("strokes-")}
+
+    assert preferences.stroke_order("zh") == "china" and ticked() == {"strokes-taiwan": False, "strokes-china": True}
+    # by default, Taiwan's for those who learn traditional characters
+    preferences.set_chinese_script_preference("zh", "traditional")
+    assert ticked() == {"strokes-taiwan": True, "strokes-china": False}
+    preferences.set_stroke_order("zh", "china")
+    assert ticked() == {"strokes-taiwan": False, "strokes-china": True}
+    with pytest.raises(WordError, match="stroke order"):
+        preferences.set_stroke_order("zh", "japan")
+    assert preferences.stroke_order("ja") == "japan" and preferences.stroke_order("yue") == ""
+
+
+def test_stroke_orders_are_drawn_in_the_standard_chosen(tmp_path, downloads):
+    from miningcat.application.mining import lookup
+
+    def graphics(name, strokes):
+        path = tmp_path / name
+        line = {"character": "十", "strokes": strokes, "medians": [[[0, 0]]] * len(strokes)}
+        path.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
+        return path
+
+    downloads["strokes-taiwan"] = graphics("tw.jsonl", ["M 1 1 Z", "M 2 2 Z"])
+    downloads["strokes-china"] = graphics("cn.jsonl", ["M 9 9 Z", "M 8 8 Z"])
+    dictionaries.import_dictionary(
+        yomitan(tmp_path / "w.zip", "Words", [["十", "shí", "", "", 0, ["ten"], 1, ""]]), "zh"
+    )
+    hanzi = tmp_path / "hanzi.zip"
+    with zipfile.ZipFile(hanzi, "w") as z:
+        z.writestr("index.json", json.dumps({"title": "Hanzi", "revision": "1", "format": 3}))
+        z.writestr("kanji_bank_1.json", json.dumps([["十", "shí", "", "", ["ten"], {}]], ensure_ascii=False))
+    dictionaries.import_dictionary(hanzi, "zh")
+
+    taiwan = recommended.install("strokes-taiwan", "zh", lambda *_: None)
+    assert taiwan["stroke_count"] == 1 and taiwan["term_count"] == 0 and taiwan["author"].startswith("中華民國教育部")
+    recommended.install("strokes-china", "zh", lambda *_: None)
+    installed = {s["id"] for s in recommended.sources("zh") if s["installed"]}
+    assert {"strokes-taiwan", "strokes-china"} <= installed
+
+    def sheet():
+        (found,) = lookup.lookup("zh", "十")["entries"][0]["characters"]
+        return found
+
+    # the lookup only says which stroke order draws the character: its strokes come when its sheet opens
+    preferences.set_stroke_order("zh", "taiwan")
+    assert sheet()["strokes"]
+    order = lookup.stroke_order("zh", "十")
+    assert order["data"]["strokes"] == ["M 1 1 Z", "M 2 2 Z"] and order["credit"].startswith("中華民國教育部")
+    preferences.set_stroke_order("zh", "china")
+    assert sheet()["strokes"]
+    assert lookup.stroke_order("zh", "十") == {
+        "data": {"strokes": ["M 9 9 Z", "M 8 8 Z"], "medians": [[[0, 0]]] * 2},
+        "credit": "Make Me a Hanzi",
+    }
+    # the other standard's never stands in: no drawing when the one chosen is disabled or deleted
+    china = next(d for d in dictionaries.list_dictionaries() if d["title"] == "Stroke order (China)")
+    dictionaries.update_dictionary(china["id"], enabled=False)
+    assert "strokes" not in sheet() and lookup.stroke_order("zh", "十") is None
+    dictionaries.delete_dictionary(china["id"])
+    assert lookup.stroke_order("zh", "十") is None
+    # without a character dictionary, a character with strokes still gets a sheet: its drawing
+    preferences.set_stroke_order("zh", "taiwan")
+    hanzi_id = next(d["id"] for d in dictionaries.list_dictionaries() if d["title"] == "Hanzi")
+    dictionaries.delete_dictionary(hanzi_id)
+    assert sheet() == {"character": "十", "entries": [], "stats": {}, "frequencies": [], "strokes": True}
+    # the onboarding doesn't take a stroke order for a dictionary
+    from miningcat.application import onboarding
+
+    assert onboarding.status("zh")["dictionaries"] == 1
+
+
+def test_web_strokes():
+    pytest.importorskip("flask")
+    from miningcat.interfaces.web import app as web_app
+    from miningcat.interfaces.web.jobs import AppState
+
+    app = web_app.create_app(AppState())
+    app.testing = True
+    client = app.test_client()
+    assert client.get("/api/dict/strokes?language=zh&character=十").get_json() == {}
+    assert client.get("/api/dict/strokes?language=zh&character=十十").status_code == 400
 
 
 def test_web_install_is_followed_like_an_import(tmp_path, downloads):

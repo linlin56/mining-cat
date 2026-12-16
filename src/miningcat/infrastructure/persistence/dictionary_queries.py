@@ -1,10 +1,12 @@
 import json
 import sqlite3
 
+from miningcat.domain.dictionary.recommended import bare_title
 from miningcat.domain.text.scripts import HAN_CHARACTER
 
 # Character details kept for the popup: the rest of a kanji dictionary's stats are reference numbers.
-_KANJI_STATS = ("strokes", "grade", "jlpt", "freq")
+# KANJIDIC's (its jlpt: the levels before 2010, 4 the easiest) and Unihan's (infrastructure/dictionaries/unihan.py)
+_KANJI_STATS = ("strokes", "grade", "jlpt", "freq", "traditional", "simplified", "hanja")
 
 
 class DictionaryQueries:
@@ -15,10 +17,11 @@ class DictionaryQueries:
 
     def enabled_dictionaries(self, language: str) -> dict[int, dict]:
         rows = self._conn.execute(
-            "SELECT id, title, priority FROM dictionaries WHERE enabled = 1 AND language = ? ORDER BY priority, id",
+            "SELECT id, title, priority, author, stroke_standard FROM dictionaries WHERE enabled = 1 AND language = ?"
+            " ORDER BY priority, id",
             (language,),
         ).fetchall()
-        return {r["id"]: {"id": r["id"], "title": r["title"], "priority": r["priority"]} for r in rows}
+        return {r["id"]: dict(r) for r in rows}
 
     def terms(self, dict_ids: list[int], texts: list[str]):
         dict_marks = ",".join("?" * len(dict_ids))
@@ -117,7 +120,7 @@ class DictionaryQueries:
         ):
             data = json.loads(r["data"])
             value = data.get("displayValue", data.get("value")) if isinstance(data, dict) else data
-            freqs.setdefault(r["character"], []).append(f"{dict_ids[r['dict_id']]['title'].split(' [')[0]} {value}")
+            freqs.setdefault(r["character"], []).append(f"{bare_title(dict_ids[r['dict_id']]['title'])} {value}")
         result: dict[str, list[dict]] = {}
         rows = self._conn.execute(
             f"SELECT * FROM kanji WHERE dict_id IN ({id_marks}) AND character IN ({char_marks})",
@@ -127,7 +130,7 @@ class DictionaryQueries:
             stats = json.loads(r["stats"])
             result.setdefault(r["character"], []).append(
                 {
-                    "dictionary": dict_ids[r["dict_id"]]["title"],
+                    "tags": r["tags"].split(),
                     "onyomi": r["onyomi"].split(),
                     "kunyomi": r["kunyomi"].split(),
                     "meanings": json.loads(r["meanings"]),
@@ -136,6 +139,35 @@ class DictionaryQueries:
                 }
             )
         return result
+
+    def stroked_characters(self, dict_ids: dict[int, dict], characters: list[str], standard: str) -> set[str]:
+        """Those of the characters that a stroke order of a standard draws."""
+        ids = [i for i, d in dict_ids.items() if standard and d["stroke_standard"] == standard]
+        if not characters or not ids:
+            return set()
+        id_marks, char_marks = ",".join("?" * len(ids)), ",".join("?" * len(characters))
+        return {
+            r["character"]
+            for r in self._conn.execute(
+                f"SELECT DISTINCT character FROM strokes WHERE character IN ({char_marks}) AND dict_id IN ({id_marks})",
+                [*characters, *ids],
+            )
+        }
+
+    def stroke_order(self, dict_ids: dict[int, dict], character: str, standard: str) -> dict | None:
+        """{"data", "credit"}: the strokes of a character in the stroke orders of a standard (the first dictionary's
+        when several have it), with the name of their makers."""
+        ids = [i for i, d in dict_ids.items() if standard and d["stroke_standard"] == standard]
+        if not ids:
+            return None
+        rows = self._conn.execute(
+            f"SELECT dict_id, data FROM strokes WHERE character = ? AND dict_id IN ({','.join('?' * len(ids))})",
+            [character, *ids],
+        ).fetchall()
+        if not rows:
+            return None
+        first = min(rows, key=lambda r: dict_ids[r["dict_id"]]["priority"])
+        return {"data": json.loads(first["data"]), "credit": dict_ids[first["dict_id"]]["author"] or ""}
 
     def signature(self, language: str) -> tuple:
         """Changes whenever a dictionary of the language is imported, removed, enabled or disabled."""

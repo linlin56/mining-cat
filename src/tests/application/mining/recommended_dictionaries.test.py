@@ -1,0 +1,135 @@
+import json
+import shutil
+import time
+import zipfile
+
+import pytest
+
+from miningcat.application.mining import dictionaries, frequency, preferences
+from miningcat.application.mining.dictionaries import recommended
+from miningcat.domain.dictionary import recommended as catalog
+from miningcat.infrastructure.dictionaries import remote
+
+HEADERS = {"X-MiningCat": "1"}
+
+
+@pytest.fixture
+def downloads(tmp_path, monkeypatch):
+    """The files the sources would download, by source id: never the network."""
+    files = {}
+
+    def fetch(download, target, progress=None):
+        for source_id, path in files.items():
+            if catalog.get(source_id).download == download:
+                if progress:
+                    progress(5, 10)
+                    progress(10, 0)
+                shutil.copy(path, target)
+                return
+        raise AssertionError("no such download")
+
+    monkeypatch.setattr(remote, "fetch", fetch)
+    return files
+
+
+def yomitan(path, title, terms=(), meta=()):
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
+        if terms:
+            z.writestr("term_bank_1.json", json.dumps(list(terms), ensure_ascii=False))
+        if meta:
+            z.writestr("term_meta_bank_1.json", json.dumps(list(meta), ensure_ascii=False))
+    return path
+
+
+def test_install_a_dictionary_and_a_list(tmp_path, downloads):
+    downloads["cc-cedict"] = yomitan(tmp_path / "cedict.zip", "CC-CEDICT", [["愛", "ài", "", "", 0, ["love"], 1, ""]])
+    words = tmp_path / "ko_50k.txt"
+    words.write_text("내가 39801\n그 35563\n", encoding="utf-8")
+    downloads["frequency-words-ko"] = words
+
+    steps = []
+    d = recommended.install("cc-cedict", "zh", lambda fraction, message: steps.append((fraction, message)))
+    assert d["title"] == "CC-CEDICT" and d["language"] == "zh" and d["term_count"] == 1
+    assert steps[0] == (0.25, "Downloading… 0.0 / 0.0 MB") and steps[-1][0] == 1.0
+    assert [s["installed"] for s in recommended.sources("zh") if s["id"] == "cc-cedict"] == [True]
+    with pytest.raises(dictionaries.DictionaryError, match="already installed"):
+        recommended.install("cc-cedict", "zh", lambda *_: None)
+
+    # a list is added to the lists the recommendations combine
+    frequency.choose("ko", [])
+    listed = recommended.install("frequency-words-ko", "ko", lambda *_: None)
+    assert listed["title"] == "Korean subtitle frequencies" and listed["meta_count"] == 2
+    assert [ref["id"] for ref in frequency.references("ko")] == [listed["id"]]
+    assert frequency.ranks(listed["id"], listed["imported"]) == {"내가": 1, "그": 2}
+
+    # deleted since: it can be installed again, even when another dictionary took its id (SQLite reuses it)
+    dictionaries.delete_dictionary(d["id"])
+    dictionaries.delete_dictionary(listed["id"])
+    assert not next(s for s in recommended.sources("zh") if s["id"] == "cc-cedict")["installed"]
+    other = dictionaries.import_dictionary(
+        yomitan(tmp_path / "other.zip", "Other", [["好", "hǎo", "", "", 0, ["good"], 1, ""]]), "zh"
+    )
+    assert other["id"] == d["id"]
+    assert not next(s for s in recommended.sources("zh") if s["id"] == "cc-cedict")["installed"]
+
+    with pytest.raises(dictionaries.DictionaryError, match="Unknown"):
+        recommended.install("cc-cedict", "ja", lambda *_: None)
+
+
+def test_lists_chosen_but_disabled_stay_chosen(tmp_path, downloads):
+    first = dictionaries.import_dictionary(yomitan(tmp_path / "a.zip", "A", meta=[["the", "freq", 1]]), "en")
+    second = dictionaries.import_dictionary(yomitan(tmp_path / "b.zip", "B", meta=[["cat", "freq", 1]]), "en")
+    frequency.choose("en", [first["id"], second["id"]])
+    dictionaries.update_dictionary(first["id"], enabled=False)
+    words = tmp_path / "en_50k.txt"
+    words.write_text("you 100\n", encoding="utf-8")
+    downloads["frequency-words-en"] = words
+    listed = recommended.install("frequency-words-en", "en", lambda *_: None)
+    assert frequency.chosen_ids("en") == [first["id"], second["id"], listed["id"]]
+
+
+def test_a_source_is_installed_once_at_a_time(monkeypatch):
+    monkeypatch.setattr(recommended, "_running", {"ngsl"})
+    for start in (recommended.install, lambda source, language: recommended.start_install(source, language)):
+        with pytest.raises(dictionaries.DictionaryError, match="being installed"):
+            start("ngsl", "en", *([lambda *_: None] if start is recommended.install else []))
+
+
+def test_the_cc_cedict_ticked_follows_the_reading_system():
+    def ticked():
+        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["group"]}
+
+    assert ticked() == {"cc-cedict": True, "cc-cedict-zhuyin": False}
+    preferences.set_reading_system("zh", "zhuyin")
+    assert ticked() == {"cc-cedict": False, "cc-cedict-zhuyin": True}
+    assert recommended.sources("nan") == []
+
+
+def test_web_install_is_followed_like_an_import(tmp_path, downloads):
+    pytest.importorskip("flask")
+    from miningcat.interfaces.web import app as web_app
+    from miningcat.interfaces.web.jobs import AppState
+
+    downloads["jlpt-levels"] = yomitan(
+        tmp_path / "jlpt.zip",
+        "JLPT",
+        meta=[["会う", "freq", {"reading": "あう", "frequency": {"value": -5, "displayValue": "N5"}}]],
+    )
+    app = web_app.create_app(AppState())
+    app.testing = True
+    client = app.test_client()
+
+    listed = client.get("/api/dict/recommended?language=ja").get_json()["sources"]
+    assert {s["id"] for s in listed} >= {"jitendex", "jlpt-levels"}
+    job = client.post("/api/dict/recommended/install", json={"language": "ja", "id": "jlpt-levels"}, headers=HEADERS)
+    job_id = job.get_json()["job"]
+    for _ in range(100):
+        status = client.get(f"/api/dict/import/{job_id}").get_json()
+        if status["done"]:
+            break
+        time.sleep(0.05)
+    assert status["error"] is None and status["dictionary"]["title"] == "JLPT levels"
+
+    refused = client.post("/api/dict/recommended/install", json={"language": "ja", "id": "nope"}, headers=HEADERS)
+    assert refused.status_code == 400 and "Unknown" in refused.get_json()["error"]

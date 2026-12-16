@@ -162,7 +162,9 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
 - `infrastructure/persistence/`: the SQLite database `my-data/library/miningcat.db` (dictionaries, words, cards, settings).
   The SQL lives in the repositories and in `DictionaryQueries`, never in the use cases.
 - `application/mining/dictionaries/`: imports Yomitan-format dictionaries and frequency lists (a `DictionaryImporter`
-  per kind of file), in the background.
+  per kind of file), in the background. `recommended.py` installs the open dictionaries and lists listed in
+  `domain/dictionary/recommended.py` (their licenses checked by hand): downloaded by `infrastructure/dictionaries/remote.py`,
+  and made Yomitan frequency lists by `word_lists.py` when published as spreadsheets, CSV or level lists.
 - `domain/dictionary/deinflection.py` and `transforms/`: Yomitan's deinflection rules, ported to Python (exported by
   `tools/export_yomitan_transforms.mjs`).
 - `application/mining/lookup.py`: `DictionaryLookup` finds the entries for the text at the cursor, longest match

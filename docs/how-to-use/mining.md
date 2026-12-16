@@ -4,11 +4,29 @@ MiningCat has its own dictionary popup and card creator, so you don't need to in
 
 ## 1. Import dictionaries
 
+The guided setup of a language (home page › **Guided setup**, opened by itself while the language has no dictionary)
+installs open dictionaries and frequency lists in one click: tick them and click **Install**. MiningCat downloads them
+from their makers' sites; each one shows its size and a link to its source. Their definitions are in
+English.
+
+| Language | Dictionaries | Frequency and level lists |
+|---|---|---|
+| Mandarin | CC-CEDICT (pinyin or zhuyin), CC-CEDICT Hanzi, Wiktionary | TBCL word list 2026 (levels 1-7), NAER's general word frequency (通用詞頻表) |
+| Cantonese | CC-Canto, CC-CEDICT with Cantonese readings, Words.hk (non-commercial license) | |
+| Japanese | Jitendex, KANJIDIC, Wiktionary | JLPT levels (Jonathan Waller's lists) |
+| Korean | KRDICT, Wiktionary | KRDICT levels (beginner, intermediate, advanced), subtitle frequencies |
+| Russian | OpenRussian, Wiktionary | subtitle frequencies |
+| English | Wiktionary (English definitions) | NGSL, subtitle frequencies |
+| French, German, Spanish, Italian, Portuguese, Polish, Vietnamese | Wiktionary | subtitle frequencies (FrequencyWords) |
+
+A level list ranks its words by level, the easiest first: the popup shows the level (TBCL 3, JLPT N5, 초급) instead
+of a rank. For other dictionaries, search the web for dictionaries made for Yomitan, and import them yourself:
+
 Settings › **Dictionaries** › *Choose a .zip…*
 
 ![Settings › Dictionaries](../assets/screenshots/settings-dictionaries.png)
 
-MiningCat reads dictionaries in [Yomitan's format](https://github.com/yomidevs/yomitan), so the dictionaries made for Yomitan work as they are: for example [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan/releases) (Mandarin, also in a zhuyin version), words.hk (Cantonese), [JMdict](https://github.com/yomidevs/jmdict-yomitan/releases) (Japanese), [Wiktionary dictionaries](https://github.com/yomidevs/kaikki-to-yomitan) (Korean and many more), and frequency lists.
+MiningCat reads dictionaries in [Yomitan's format](https://github.com/yomidevs/yomitan), so the dictionaries made for Yomitan work as they are: for example [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan/releases) (Mandarin, also in a zhuyin version), words.hk (Cantonese), [JMdict](https://github.com/yomidevs/jmdict-yomitan/releases) (Japanese), [Wiktionary dictionaries](https://github.com/yomidevs/wiktionary-to-yomitan) (Korean and many more), and frequency lists.
 
 Character dictionaries work too: KANJIDIC (Japanese) or CC-CEDICT Hanzi (Chinese). The popup then has a **Characters** section under each word, with the readings and meanings of each kanji / hanzi.
 

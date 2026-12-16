@@ -42,7 +42,7 @@ def lists(language: str) -> list[dict]:
         return DictionaryQueries(conn).frequency_lists(language)
 
 
-def _chosen_ids(language: str) -> list[int] | None:
+def chosen_ids(language: str) -> list[int] | None:
     """The lists chosen in the settings (None: never chosen)."""
     chosen = (settings.get(SETTING, {}) or {}).get(language)
     if chosen is None:
@@ -54,7 +54,7 @@ def references(language: str) -> list[dict]:
     """The enabled frequency lists used for the language, combined: the ones chosen in the settings, else the first one
     (none when the user unticked them all)."""
     available = [d for d in lists(language) if d["enabled"]]
-    chosen = _chosen_ids(language)
+    chosen = chosen_ids(language)
     if chosen is None:
         return available[:1]
     return [d for d in available if d["id"] in chosen]

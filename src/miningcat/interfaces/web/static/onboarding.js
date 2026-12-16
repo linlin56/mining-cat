@@ -14,14 +14,16 @@ window.MiningCatOnboarding = (() => {
     ["deck", "Deck"],
     ["components", "Components"],
   ];
-  const WIKTIONARY = ["Wiktionary dictionaries", "https://github.com/yomidevs/kaikki-to-yomitan"];
-  const SUGGESTED = {
-    zh: [["CC-CEDICT", "https://github.com/MarvNC/cc-cedict-yomitan/releases"], WIKTIONARY],
-    ja: [["JMdict", "https://github.com/yomidevs/jmdict-yomitan/releases"], WIKTIONARY],
-  };
 
   let study = null; // the language set up ({id, name...})
   let state = null; // what it already has (/api/onboarding)
+  // The dictionaries and frequency lists MiningCat installs in one click (/api/dict/recommended), and those ticked.
+  let recommended = [];
+  let ticked = new Set();
+  // What's being installed: "language:kind" ("zh:dictionary"), the setup possibly opened for another language since.
+  const installing = new Set();
+  const busy = (kind) => installing.has(`${study.id}:${kind}`);
+  const results = {}; // kind -> the last installation's summary, shown under its list
   let anki = { connected: false, decks: [], models: [] };
   let step = 0;
   let done = new Set(); // the steps done (ticked in the list)
@@ -125,21 +127,171 @@ window.MiningCatOnboarding = (() => {
   }
 
   function renderDictionary() {
-    const links = [
-      ...(SUGGESTED[study.id] || [WIKTIONARY]),
-      ["Yomitan's list of dictionaries", "https://yomitan.wiki/dictionaries/"],
-    ];
-    const parts = ["For example: "];
-    links.forEach(([label, href], i) => {
-      if (i) parts.push(i === links.length - 1 ? " or " : ", ");
-      parts.push(link(label, href));
-    });
-    $("onboarding-dictionary-links").replaceChildren(...parts, ".");
+    renderRecommended("dictionary");
     renderImported("dict", state.dictionaries, ["dictionary", "dictionaries"]);
   }
 
   function renderFrequency() {
+    renderRecommended("frequency");
     renderImported("freq", state.frequency_lists, ["frequency list", "frequency lists"]);
+  }
+
+  // The recommended dictionaries and lists, installed in one click.
+
+  const megabytes = (mb) =>
+    mb < 1 ? "< 1 MB" : `${mb.toLocaleString(UI_LOCALE, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
+
+  const element = (tag, className, text) =>
+    Object.assign(document.createElement(tag), { className, ...(text === undefined ? {} : { textContent: text }) });
+
+  function sourceRow(source) {
+    const row = element("div", "form-check border rounded py-2 pe-2 ps-5 m-0");
+    const input = element("input", "form-check-input");
+    input.type = "checkbox";
+    input.id = `onboarding-source-${source.id}`;
+    input.checked = source.installed || ticked.has(source.id);
+    input.disabled = source.installed || busy(source.kind);
+    input.addEventListener("change", () => {
+      if (input.checked) ticked.add(source.id);
+      else ticked.delete(source.id);
+      updateInstallButton(source.kind);
+    });
+    const label = element("label", "form-check-label d-flex flex-wrap align-items-baseline gap-2");
+    label.htmlFor = input.id;
+    label.append(
+      element("span", "fw-medium", source.title),
+      source.installed
+        ? element("span", "badge text-bg-success", "Installed")
+        : element("span", "badge text-bg-light border", megabytes(source.size_mb)),
+    );
+    const origin = element("div", "small");
+    origin.append(link("Source", source.source_url));
+    row.append(input, label, element("div", "small", source.description), origin);
+    if (source.note) row.append(element("div", "small text-warning-emphasis", source.note));
+    return row;
+  }
+
+  function updateInstallButton(kind) {
+    const area = box().querySelector(`[data-recommended="${kind}"]`);
+    const button = area.querySelector("[data-install]");
+    if (!button) return;
+    const chosen = recommended.filter((s) => s.kind === kind && !s.installed && ticked.has(s.id));
+    const total = chosen.reduce((sum, s) => sum + s.size_mb, 0);
+    button.disabled = !chosen.length || busy(kind);
+    button.querySelector("[data-label]").textContent = chosen.length
+      ? `Install ${plural(chosen.length, kind === "dictionary" ? "dictionary" : "list", kind === "dictionary" ? "dictionaries" : "lists")} (${megabytes(total)})`
+      : "Install";
+  }
+
+  function renderRecommended(kind) {
+    const area = box().querySelector(`[data-recommended="${kind}"]`);
+    const own = recommended.filter((s) => s.kind === kind);
+    if (!own.length) {
+      area.replaceChildren(
+        element(
+          "p",
+          "small m-0",
+          `MiningCat has no ${kind === "dictionary" ? "dictionary" : "frequency list"} to install in one click for ${study.name} yet.`,
+        ),
+      );
+      return;
+    }
+    const button = element("button", "btn btn-primary");
+    button.type = "button";
+    button.dataset.install = kind;
+    const spinner = element("span", "spinner-border spinner-border-sm");
+    spinner.hidden = !busy(kind);
+    const icon = element("i", "bi bi-download");
+    icon.hidden = busy(kind);
+    button.append(spinner, icon, " ", element("span", "", ""));
+    button.lastChild.dataset.label = "";
+    button.addEventListener("click", () => installChosen(kind));
+    const progress = element("div", "");
+    progress.dataset.installProgress = kind;
+    progress.hidden = !busy(kind) && !results[kind];
+    const bar = element("div", "progress");
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-label", "Installation");
+    bar.style.height = ".5rem";
+    bar.hidden = !busy(kind);
+    bar.append(element("div", "progress-bar"));
+    progress.append(bar, element("p", "small text-body-secondary mt-1 mb-0 mc-pre-line", results[kind] || ""));
+    const actions = element("div", "d-flex flex-wrap align-items-center gap-2");
+    actions.append(button);
+    // nothing left to install: no button
+    actions.hidden = own.every((s) => s.installed) && !busy(kind);
+    const intro = element(
+      "p",
+      "m-0",
+      `These open ${kind === "dictionary" ? "dictionaries" : "lists"} install in one click: MiningCat downloads them from their makers' sites.`,
+    );
+    area.replaceChildren(intro, ...own.map(sourceRow), actions, progress);
+    updateInstallButton(kind);
+  }
+
+  // Follows an import job (an upload's or an installation's) until it's done: returns the dictionary imported.
+  // `report(message, fraction)` after each step.
+  async function follow(job, report) {
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const status = await api(`/api/dict/import/${job}`);
+      if (status.error) throw Object.assign(new Error(status.error), { title: "Import failed" });
+      report(status.message, status.progress);
+      if (status.done) return status.dictionary;
+    }
+  }
+
+  // Installs the ticked sources of a kind, one after the other: one that fails doesn't stop the others.
+  async function installChosen(kind) {
+    const chosen = recommended.filter((s) => s.kind === kind && !s.installed && ticked.has(s.id));
+    if (!chosen.length || busy(kind)) return;
+    // the setup may be closed and opened again for another language meanwhile: this one is installed to the end
+    const language = study;
+    const key = `${language.id}:${kind}`;
+    const shown = () => study.id === language.id;
+    installing.add(key);
+    delete results[kind];
+    showError(null);
+    renderRecommended(kind);
+    // looked up at each step: going back and forth between the steps draws the list again
+    const report = (message, fraction) => {
+      if (!shown()) return;
+      const area = box().querySelector(`[data-recommended="${kind}"]`);
+      area.querySelector("[data-install-progress] p").textContent = message;
+      area.querySelector(".progress-bar").style.width = `${Math.round(fraction * 100)}%`;
+    };
+    const failed = [];
+    for (const [i, source] of chosen.entries()) {
+      const counter = chosen.length > 1 ? ` (${i + 1}/${chosen.length})` : "";
+      report(`“${source.title}”${counter}: starting…`, 0);
+      try {
+        const { job } = await api("/api/dict/recommended/install", { language: language.id, id: source.id });
+        await follow(job, (message, fraction) => report(`“${source.title}”${counter}: ${message}`, fraction));
+        source.installed = true;
+        ticked.delete(source.id);
+      } catch (err) {
+        failed.push(`“${source.title}”: ${err.message}`);
+      }
+    }
+    installing.delete(key);
+    if (!shown()) return; // another language's setup is open now: it has its own list
+    const installed = chosen.filter((s) => s.installed).map((s) => s.title);
+    results[kind] = [
+      installed.length ? `✓ Installed: ${installed.join(", ")}.` : "",
+      ...(failed.length ? ["Not installed:", ...failed] : []),
+    ]
+      .filter(Boolean)
+      .join("\n");
+    try {
+      state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
+      // the setup may have been opened again meanwhile, with its own copy of the list
+      ({ sources: recommended } = await api(`/api/dict/recommended?language=${encodeURIComponent(study.id)}`));
+    } catch {
+      /* the counts stay as they were */
+    }
+    refreshDone();
+    if (STEPS[step][0] === kind) show(step);
+    else renderRecommended(kind);
   }
 
   function renderImported(kind, count, [one, many]) {
@@ -168,27 +320,19 @@ window.MiningCatOnboarding = (() => {
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
       text.textContent = `Importing “${data.title}”…`;
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        const job = await api(`/api/dict/import/${data.job}`);
-        bar.style.width = `${Math.round(job.progress * 100)}%`;
-        if (!job.done) {
-          text.textContent = `Importing “${data.title}”: ${job.message}`;
-          continue;
-        }
-        if (job.error) throw Object.assign(new Error(job.error), { title: "Import failed" });
-        const d = job.dictionary;
-        const [count, unit] = d.term_count
-          ? [d.term_count, "terms"]
-          : d.kanji_count
-            ? [d.kanji_count, "characters"]
-            : [d.meta_count, "frequencies"];
-        text.textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
-        if (d.meta_count) {
-          const { chosen } = await api(`/api/frequency/lists?language=${encodeURIComponent(study.id)}`);
-          if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: study.id, ids: [...chosen, d.id] });
-        }
-        break;
+      const d = await follow(data.job, (message, fraction) => {
+        text.textContent = `Importing “${data.title}”: ${message}`;
+        bar.style.width = `${Math.round(fraction * 100)}%`;
+      });
+      const [count, unit] = d.term_count
+        ? [d.term_count, "terms"]
+        : d.kanji_count
+          ? [d.kanji_count, "characters"]
+          : [d.meta_count, "frequencies"];
+      text.textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
+      if (d.meta_count) {
+        const { chosen } = await api(`/api/frequency/lists?language=${encodeURIComponent(study.id)}`);
+        if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: study.id, ids: [...chosen, d.id] });
       }
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
       refreshDone();
@@ -413,6 +557,13 @@ window.MiningCatOnboarding = (() => {
     }
     showButton();
     if (!force && !state.show) return false;
+    try {
+      ({ sources: recommended } = await api(`/api/dict/recommended?language=${encodeURIComponent(study.id)}`));
+    } catch {
+      recommended = [];
+    }
+    ticked = new Set(recommended.filter((s) => s.checked && !s.installed).map((s) => s.id));
+    for (const kind of Object.keys(results)) delete results[kind];
     onClose = closed;
     done = new Set();
     ankiTested = false;

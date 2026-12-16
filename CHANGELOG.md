@@ -9,6 +9,8 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Changed
 
 ### Fixed
+- **The home page updates much faster with a big Anki deck.** Its Anki sync and statistics took about 25 seconds with a deck of 9,000 cards; they now take about 2!
+The sync reads again only the notes you changed in Anki since the last one, and asks Anki for fewer, lighter requests. Your word statuses stay the same.
 
 ## 0.8.0 (2026-12-15)
 
@@ -20,8 +22,6 @@ Both lines go on until the last cards seen are known about as much as they ever 
 
 ### Fixed
 - **The Linux launcher on systems without `/bin/bash`.** `MiningCat.sh` now finds bash wherever it is.
-- **The home page updates much faster with a big Anki deck.** Its Anki sync and statistics took about 25 seconds with a deck of 9,000 cards; they now take about 2!
-The sync reads again only the notes you changed in Anki since the last one, and asks Anki for fewer, lighter requests. Your word statuses stay the same.
 
 ## 0.7.0 (2026-12-09)
 

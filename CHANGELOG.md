@@ -5,13 +5,17 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
-- **Japanese words colored by their pitch accent.** With a pitch accent dictionary (Kanjium, NHK…), the cards of MiningCat's note type color the word and its furigana by the pattern of its accent, with the tone colors used for Mandarin: heiban blue, atamadaka red, nakadaka orange, odaka green, kifuku (verbs and i-adjectives with a drop) purple. The back adds the reading's graph after the word (たべꜜる). The popup's pitch graphs take the same colors.
+- **Japanese words colored by their pitch accent.** With a pitch accent dictionary, the cards of MiningCat's note type color the word and its furigana by the pattern of its accent, with colors on the card. The back also adds the reading's graph after the word (たべꜜる). The popup's pitch graphs take the same colors.
 In the card creator, **Pitch accent** shows the accents your dictionaries give, drawn as in the popup, to pick the card's (or none). It's written on the card in the word's brackets (`食[た;k2]べる`, MiningCat's note type only), and a `{pitch}` marker gives the downstep position to other note types. Update the MiningCat note type in Settings › **Cards** to see the colors.
 
 ### Changed
 
 ### Fixed
 - **Japanese word audio plays in Anki.** The recordings of JapanesePod101 were saved as `.php` files, which Anki doesn't play: they're now `.mp3` files, like any linked sound whose address doesn't end with a sound's extension.
+
+## 0.8.1 (2026-12-16)
+
+### Fixed
 - **The home page updates much faster with a big Anki deck.** Its Anki sync and statistics took about 25 seconds with a deck of 9,000 cards; they now take about 2!
 The sync reads again only the notes you changed in Anki since the last one, and asks Anki for fewer, lighter requests. Your word statuses stay the same.
 

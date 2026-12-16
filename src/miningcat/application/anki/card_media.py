@@ -31,6 +31,14 @@ def _extension(mime: str, fallback: str) -> str:
     return {".jpe": ".jpg", ".mpga": ".mp3", ".oga": ".ogg"}.get(ext, ext)
 
 
+def _link_extension(url: str) -> str:
+    """The extension of a linked media file, "" when its path has none of a sound, an image or a video: Anki only
+    plays a file by its extension, and JapanesePod101's recordings come from audio.php?kanji=…"""
+    ext = Path(urllib.request.urlparse(url).path).suffix.lower()[:6]
+    kind = (mimetypes.guess_type(f"file{ext}")[0] or "").split("/")[0]
+    return ext if kind in ("audio", "image", "video") else ""
+
+
 def store_media(kind: str, value: dict | None) -> dict | None:
     """Keeps a media file of a card: {data: data URL} is saved locally, {url} is kept as a link."""
     if not value:
@@ -50,7 +58,7 @@ def store_media(kind: str, value: dict | None) -> dict | None:
         url = str(value["url"])
         if not re.match(r"^https?://", url):
             raise AnkiError("Media links must start with http:// or https://")
-        ext = Path(urllib.request.urlparse(url).path).suffix[:6] or (".jpg" if kind == "image" else ".mp3")
+        ext = _link_extension(url) or (".jpg" if kind == "image" else ".mp3")
         return {"filename": f"miningcat_{uuid.uuid4().hex[:16]}{ext}", "url": url}
     return None
 

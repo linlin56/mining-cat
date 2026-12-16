@@ -468,7 +468,7 @@ def test_japanese_cards_get_the_furigana_of_their_word():
     from miningcat.application.anki.note_fields import derived_fields
     from miningcat.domain.text.japanese_reading import furigana
 
-    assert derived_fields("ja", {"word": "食べる", "reading": "たべる"}) == {"word_readings": "食[た]べる"}
+    assert derived_fields("ja", {"word": "食べる", "reading": "たべる"}) == {"word_readings": "食[た]べる", "pitch": ""}
     assert furigana("取り扱い", "とりあつかい") == "取[と]り扱[あつか]い"
     assert furigana("お姉さん", "おねえさん") == "お姉[ねえ]さん"
     assert furigana("日本", "にほん") == "日本[にほん]"
@@ -572,6 +572,16 @@ def test_card_waits_when_its_audio_cant_be_downloaded(fake_anki, monkeypatch):
     assert card["status"] == "pending" and "next sync" in card["error"]
     monkeypatch.setattr(http, "get", lambda url, timeout=8: b"ID3")
     assert anki.send_pending() == {"sent": 1, "failed": 0, "pending": 0}
+
+
+def test_linked_media_keep_only_a_media_extension():
+    from miningcat.application.anki.card_media import store_media
+
+    jpod = "https://assets.languagepod101.com/dictionary/japanese/audiomp3.php?kanji=食べる&kana=たべる"
+    assert store_media("audio", {"url": jpod})["filename"].endswith(".mp3")  # not .php: Anki wouldn't play it
+    assert store_media("audio", {"url": "https://x/Fr-manger.ogg"})["filename"].endswith(".ogg")
+    assert store_media("image", {"url": "https://x/page.html"})["filename"].endswith(".jpg")
+    assert store_media("image", {"url": "https://x/a.PNG"})["filename"].endswith(".png")
 
 
 def test_wikimedia_refusals_are_retried(monkeypatch):
@@ -1397,9 +1407,11 @@ def test_pitch_and_ipa_in_lookups(tmp_path, ja_dict):
     dictionaries.import_dictionary(path)
     entry = lookup.lookup("ja", "食べる")["entries"][0]
     assert entry["pronunciations"] == [
-        {"dictionary": "Pitch", "reading": "たべる", "pitches": [2, "LHL"]},
+        {"dictionary": "Pitch", "reading": "たべる", "pitches": [2, "LHL"], "patterns": ["kifuku", ""]},
         {"dictionary": "Pitch", "reading": "たべる", "ipa": ["[ta̠bɛ̝ɾɯ̟ᵝ]"]},
     ]
+    # a verb: its card's accent is kifuku's (食[た;k2]べる)
+    assert entry["conjugated"] and entry["pitch"] == "k2"
 
 
 import urllib.parse

@@ -4,9 +4,10 @@ import re
 from zhuyin_converter import pinyin_to_zhuyin
 
 from miningcat.application.mining import preferences, sentence_readings
+from miningcat.domain.cards import note_type
 from miningcat.domain.cards.fields import render_template
 from miningcat.domain.sentence_readings.card_sentence import word_field
-from miningcat.domain.text import taigi
+from miningcat.domain.text import pitch_accent, taigi
 from miningcat.domain.text.japanese_reading import furigana
 
 
@@ -24,10 +25,20 @@ def derived_fields(language: str, fields: dict) -> dict:
             derived["sentence_readings"] = sentence_readings.annotate(language, fields["sentence"], reading)["field"]
     elif language == "nan":
         derived.update(_taigi_fields(fields))
-    elif language == "ja" and not fields.get("word_readings"):
-        # the word's furigana, over its kanji only (食[た]べる), for the back of the card
+    elif language == "ja":
+        derived.update(_japanese_fields(fields))
+    return derived
+
+
+# Japanese: the word's furigana, over its kanji only (食[た]べる), for the back of the card; the accent's downstep
+# position alone, for the note types that have a field for it.
+def _japanese_fields(fields: dict) -> dict:
+    derived = {}
+    if not fields.get("word_readings"):
         word = re.sub(r"<[^>]+>", "", fields.get("word", "")).strip()
         derived["word_readings"] = furigana(word, re.sub(r"<[^>]+>", "", fields.get("reading", "")).strip())
+    parsed = pitch_accent.parse_marker(fields.get("pitch", ""))
+    derived["pitch"] = str(parsed[0]) if parsed else ""
     return derived
 
 
@@ -71,7 +82,12 @@ def _taigi_sentence(sentence: str, system: str) -> str:
 
 def note_fields(setup: dict, fields: dict, media: dict, language: str = "") -> dict[str, str]:
     """The fields of the Anki note of a card, from the templates of the note setup."""
+    marker = fields.get("pitch", "")
     fields = {**fields, **derived_fields(language, fields)}
+    if language == "ja" and note_type.is_note_type(list(setup["fields"])):
+        # MiningCat's note type reads the word's pitch accent in its brackets (食[た;k2]べる): the others, such as
+        # Anki's furigana filter, would take it for the reading
+        fields["word_readings"] = pitch_accent.with_pitch(fields.get("word_readings", ""), marker)
     if language:
         fields["language"] = language_tag(language)
     return {name: render_template(template, fields, media) for name, template in setup["fields"].items()}

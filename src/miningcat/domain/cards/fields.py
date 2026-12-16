@@ -13,10 +13,11 @@ CARD_FIELDS = {
     "definition": "Definition",
     "sentence": "Sentence",
     "sentence_translation": "Sentence translation",
-    "word_readings": "Word with its reading (Mandarin: 字[zi4], Taigi: 字[jī])",
+    "word_readings": "Word with its reading (Mandarin: 字[zi4], Taigi: 字[jī], Japanese: 食[た]べる)",
     "sentence_readings": "Sentence with the reading of every word (Mandarin: 你[ni3]好[hao3], Taigi: 你[lí]好[hó])",
     "notes": "Notes",
     "source": "Source",
+    "pitch": "Pitch accent (Japanese: its downstep position, 0 for flat)",
     "frequency": "Frequency (rank in your frequency list)",
     "language": "Language (its tag: zh-Hant, ja, fr…)",
     "image": "Image",
@@ -31,6 +32,8 @@ MEDIA_FIELDS = ("image", "audio", "sentence_audio")
 # types, "Translation" is the sentence's), which only gets the definition when there's nothing better.
 _GUESSES = [
     (re.compile(r"sentence.*(audio|sound)|(audio|sound).*sentence", re.I), "{sentence_audio}"),
+    # the downstep position, not a pattern name (Lapis' PitchCategories) nor a recording
+    (re.compile(r"^pitch$|pitch.?(position|accent|num|pos$)", re.I), "{pitch}"),
     (re.compile(r"(audio|sound|pronunciation)", re.I), "{audio}"),
     (re.compile(r"(image|picture|screenshot|photo)", re.I), "{image}"),
     (

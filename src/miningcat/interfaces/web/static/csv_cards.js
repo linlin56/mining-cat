@@ -321,6 +321,7 @@ async function makeCsvCard(row, settings) {
       notes: cell("notes"),
       source: settings.source,
       frequency: entry && entry.frequency_rank ? String(entry.frequency_rank) : "",
+      pitch: entry && entry.pitch ? entry.pitch : "",
     },
     media,
   });

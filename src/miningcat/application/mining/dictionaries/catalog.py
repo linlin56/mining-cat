@@ -2,6 +2,7 @@ import shutil
 import threading
 from pathlib import Path
 
+from miningcat.application.mining import frequency
 from miningcat.config.paths import paths
 from miningcat.domain.dictionary.errors import DictionaryError
 from miningcat.domain.languages import LANGUAGES
@@ -16,6 +17,9 @@ PARTS = ("translations", "monolingual", "examples", "forms", "notes", "source")
 _DISPLAY_SETTING = "dictionary_display"  # dict id -> {"popup": [parts], "card": [parts]}
 # The setting is read, changed and written back: two requests at once (two boxes ticked quickly) would lose one change.
 _display_lock = threading.Lock()
+# The recommended dictionaries installed (application/mining/dictionaries/recommended.py): source id -> dict id.
+_SOURCES_SETTING = "recommended_dictionaries"
+_sources_lock = threading.Lock()  # installs of a dictionary and of a list can end at once
 
 
 def list_dictionaries() -> list[dict]:
@@ -29,6 +33,17 @@ def get_dictionary(dict_id: int) -> dict:
     if dictionary is None:
         raise DictionaryError("Unknown dictionary.")
     return dictionary
+
+
+def installed_sources() -> set[str]:
+    """The recommended sources installed, and not deleted since."""
+    existing = {d["id"] for d in list_dictionaries()}
+    return {source for source, dict_id in (settings.get(_SOURCES_SETTING, {}) or {}).items() if dict_id in existing}
+
+
+def record_source(source_id: str, dict_id: int) -> None:
+    with _sources_lock:
+        settings.set(_SOURCES_SETTING, {**(settings.get(_SOURCES_SETTING, {}) or {}), source_id: dict_id})
 
 
 def update_dictionary(dict_id: int, enabled: bool | None = None, language: str | None = None) -> dict:
@@ -89,10 +104,17 @@ def delete_dictionary(dict_id: int) -> None:
         DictionaryRepository(conn).delete(dict_id)
     with database.session() as conn:  # once the deletion is committed: refreshing the statistics can't undo it
         DictionaryRepository(conn).refresh_statistics()
-    with _display_lock:  # once the dictionary is gone: its choices stay when the deletion fails
+    # Once the dictionary is gone (its choices stay when the deletion fails), the settings that name it forget it:
+    # SQLite gives its id to the next dictionary imported.
+    with _display_lock:
         stored = settings.get(_DISPLAY_SETTING, {}) or {}
         if str(dict_id) in stored:
             settings.set(_DISPLAY_SETTING, {k: v for k, v in stored.items() if k != str(dict_id)})
+    with _sources_lock:
+        stored = settings.get(_SOURCES_SETTING, {}) or {}
+        if dict_id in stored.values():
+            settings.set(_SOURCES_SETTING, {k: v for k, v in stored.items() if v != dict_id})
+    frequency.forget_list(dict_id)
     shutil.rmtree(paths.dictionary_media(dict_id), ignore_errors=True)
 
 

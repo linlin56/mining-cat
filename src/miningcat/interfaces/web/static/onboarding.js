@@ -23,7 +23,7 @@ window.MiningCatOnboarding = (() => {
   // What's being installed: "language:kind" ("zh:dictionary"), the setup possibly opened for another language since.
   const installing = new Set();
   const busy = (kind) => installing.has(`${study.id}:${kind}`);
-  const results = {}; // kind -> the last installation's summary, shown under its list
+  let results = {}; // kind -> the last installation's summary, shown under its list
   let anki = { connected: false, decks: [], models: [] };
   let step = 0;
   let done = new Set(); // the steps done (ticked in the list)
@@ -138,6 +138,17 @@ window.MiningCatOnboarding = (() => {
 
   // The recommended dictionaries and lists, installed in one click.
 
+  const LABELS = {
+    dictionary: { one: "dictionary", many: "dictionaries" },
+    frequency: { one: "list", many: "lists" },
+  };
+  const area = (kind) => box().querySelector(`[data-recommended="${kind}"]`);
+  const chosenOf = (kind) => recommended.filter((s) => s.kind === kind && !s.installed && ticked.has(s.id));
+
+  async function loadRecommended() {
+    ({ sources: recommended } = await api(`/api/dict/recommended?language=${encodeURIComponent(study.id)}`));
+  }
+
   const megabytes = (mb) =>
     mb < 1 ? "< 1 MB" : `${mb.toLocaleString(UI_LOCALE, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
 
@@ -172,27 +183,21 @@ window.MiningCatOnboarding = (() => {
   }
 
   function updateInstallButton(kind) {
-    const area = box().querySelector(`[data-recommended="${kind}"]`);
-    const button = area.querySelector("[data-install]");
+    const button = area(kind).querySelector("[data-install]");
     if (!button) return;
-    const chosen = recommended.filter((s) => s.kind === kind && !s.installed && ticked.has(s.id));
+    const chosen = chosenOf(kind);
     const total = chosen.reduce((sum, s) => sum + s.size_mb, 0);
     button.disabled = !chosen.length || busy(kind);
     button.querySelector("[data-label]").textContent = chosen.length
-      ? `Install ${plural(chosen.length, kind === "dictionary" ? "dictionary" : "list", kind === "dictionary" ? "dictionaries" : "lists")} (${megabytes(total)})`
+      ? `Install ${plural(chosen.length, LABELS[kind].one, LABELS[kind].many)} (${megabytes(total)})`
       : "Install";
   }
 
   function renderRecommended(kind) {
-    const area = box().querySelector(`[data-recommended="${kind}"]`);
     const own = recommended.filter((s) => s.kind === kind);
     if (!own.length) {
-      area.replaceChildren(
-        element(
-          "p",
-          "small m-0",
-          `MiningCat has no ${kind === "dictionary" ? "dictionary" : "frequency list"} to install in one click for ${study.name} yet.`,
-        ),
+      area(kind).replaceChildren(
+        element("p", "small m-0", `MiningCat has nothing to install in one click for ${study.name} yet.`),
       );
       return;
     }
@@ -223,27 +228,15 @@ window.MiningCatOnboarding = (() => {
     const intro = element(
       "p",
       "m-0",
-      `These open ${kind === "dictionary" ? "dictionaries" : "lists"} install in one click: MiningCat downloads them from their makers' sites.`,
+      `These open ${LABELS[kind].many} install in one click: MiningCat downloads them from their makers' sites.`,
     );
-    area.replaceChildren(intro, ...own.map(sourceRow), actions, progress);
+    area(kind).replaceChildren(intro, ...own.map(sourceRow), actions, progress);
     updateInstallButton(kind);
-  }
-
-  // Follows an import job (an upload's or an installation's) until it's done: returns the dictionary imported.
-  // `report(message, fraction)` after each step.
-  async function follow(job, report) {
-    for (;;) {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      const status = await api(`/api/dict/import/${job}`);
-      if (status.error) throw Object.assign(new Error(status.error), { title: "Import failed" });
-      report(status.message, status.progress);
-      if (status.done) return status.dictionary;
-    }
   }
 
   // Installs the ticked sources of a kind, one after the other: one that fails doesn't stop the others.
   async function installChosen(kind) {
-    const chosen = recommended.filter((s) => s.kind === kind && !s.installed && ticked.has(s.id));
+    const chosen = chosenOf(kind);
     if (!chosen.length || busy(kind)) return;
     // the setup may be closed and opened again for another language meanwhile: this one is installed to the end
     const language = study;
@@ -256,9 +249,8 @@ window.MiningCatOnboarding = (() => {
     // looked up at each step: going back and forth between the steps draws the list again
     const report = (message, fraction) => {
       if (!shown()) return;
-      const area = box().querySelector(`[data-recommended="${kind}"]`);
-      area.querySelector("[data-install-progress] p").textContent = message;
-      area.querySelector(".progress-bar").style.width = `${Math.round(fraction * 100)}%`;
+      area(kind).querySelector("[data-install-progress] p").textContent = message;
+      area(kind).querySelector(".progress-bar").style.width = `${Math.round(fraction * 100)}%`;
     };
     const failed = [];
     for (const [i, source] of chosen.entries()) {
@@ -266,7 +258,9 @@ window.MiningCatOnboarding = (() => {
       report(`“${source.title}”${counter}: starting…`, 0);
       try {
         const { job } = await api("/api/dict/recommended/install", { language: language.id, id: source.id });
-        await follow(job, (message, fraction) => report(`“${source.title}”${counter}: ${message}`, fraction));
+        await MiningCatUI.followImport(job, (message, fraction) =>
+          report(`“${source.title}”${counter}: ${message}`, fraction),
+        );
         source.installed = true;
         ticked.delete(source.id);
       } catch (err) {
@@ -284,8 +278,7 @@ window.MiningCatOnboarding = (() => {
       .join("\n");
     try {
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
-      // the setup may have been opened again meanwhile, with its own copy of the list
-      ({ sources: recommended } = await api(`/api/dict/recommended?language=${encodeURIComponent(study.id)}`));
+      await loadRecommended(); // the setup may have been opened again meanwhile, with its own copy of the list
     } catch {
       /* the counts stay as they were */
     }
@@ -300,7 +293,7 @@ window.MiningCatOnboarding = (() => {
     label.textContent = count ? `✓ You have ${plural(count, one, many)} for ${study.name}.` : "";
   }
 
-  // `kind`: "dict" or "freq". A frequency list imported here is added to the lists used for the recommendations.
+  // `kind`: "dict" or "freq". A frequency list imported joins the lists used for the recommendations (the server adds it).
   async function importFile(kind, file) {
     if (!file) return;
     const pick = box().querySelector(`[data-pick="${kind}"]`);
@@ -320,20 +313,11 @@ window.MiningCatOnboarding = (() => {
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
       text.textContent = `Importing “${data.title}”…`;
-      const d = await follow(data.job, (message, fraction) => {
+      const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
         text.textContent = `Importing “${data.title}”: ${message}`;
         bar.style.width = `${Math.round(fraction * 100)}%`;
       });
-      const [count, unit] = d.term_count
-        ? [d.term_count, "terms"]
-        : d.kanji_count
-          ? [d.kanji_count, "characters"]
-          : [d.meta_count, "frequencies"];
-      text.textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
-      if (d.meta_count) {
-        const { chosen } = await api(`/api/frequency/lists?language=${encodeURIComponent(study.id)}`);
-        if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: study.id, ids: [...chosen, d.id] });
-      }
+      text.textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
       refreshDone();
       show(step);
@@ -558,12 +542,12 @@ window.MiningCatOnboarding = (() => {
     showButton();
     if (!force && !state.show) return false;
     try {
-      ({ sources: recommended } = await api(`/api/dict/recommended?language=${encodeURIComponent(study.id)}`));
+      await loadRecommended();
     } catch {
       recommended = [];
     }
     ticked = new Set(recommended.filter((s) => s.checked && !s.installed).map((s) => s.id));
-    for (const kind of Object.keys(results)) delete results[kind];
+    results = {};
     onClose = closed;
     done = new Set();
     ankiTested = false;

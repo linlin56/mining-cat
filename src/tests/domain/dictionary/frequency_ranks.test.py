@@ -26,6 +26,17 @@ def test_occurrence_counts_are_ordered():
     assert table == {"了": 1, "的": 2}
 
 
+def test_levels_rank_the_easiest_level_first():
+    # yomitan-jlpt-vocab: -5 for N5... -1 for N1
+    def level(n):
+        return {"reading": "", "frequency": {"value": -n, "displayValue": f"N{n}"}}
+
+    table = ranks_from_rows(
+        rows(("相", level(1)), ("会う", level(5)), ("青", level(5)), ("愛", level(4))), occurrences=False
+    )
+    assert table == {"会う": 1, "青": 1, "愛": 3, "相": 4}
+
+
 def test_combined_lists_rank_words_by_their_best_rank():
     a = {"的": 1, "是": 2, "說": 3}
     b = {"是": 1, "我": 2, "的": 3}

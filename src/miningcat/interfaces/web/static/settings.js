@@ -409,29 +409,12 @@ async function importDictionary(file, kind = "dict") {
     const data = await res.json();
     if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
     $(`${kind}-progress-text`).textContent = `Importing “${data.title}”…`;
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 600));
-      const job = await api(`/api/dict/import/${data.job}`);
-      $(`${kind}-progress-bar`).style.width = `${Math.round(job.progress * 100)}%`;
-      if (!job.done) {
-        $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${job.message}`;
-        continue;
-      }
-      if (job.error) throw Object.assign(new Error(job.error), { title: "Import failed" });
-      const d = job.dictionary;
-      const [count, unit] = d.term_count
-        ? [d.term_count, "terms"]
-        : d.kanji_count
-          ? [d.kanji_count, "characters"]
-          : [d.meta_count, "frequencies"];
-      $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
-      if (kind === "freq" && d.meta_count) {
-        // a frequency list imported here is added to the lists used
-        const { chosen } = await api(`/api/frequency/lists?language=${STUDY}`);
-        if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: STUDY, ids: [...chosen, d.id] });
-      }
-      break;
-    }
+    // a frequency list joins the lists used (the server adds it)
+    const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
+      $(`${kind}-progress-bar`).style.width = `${Math.round(fraction * 100)}%`;
+      $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${message}`;
+    });
+    $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
     loadDictionaries();
     loadFrequency();
   } catch (err) {

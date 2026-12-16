@@ -91,25 +91,6 @@ def tbcl_frequency(path: Path) -> list[ListedWord]:
     return [ListedWord(word) for _, word in sorted(ranked)]
 
 
-def jlpt_levels(path: Path) -> list[ListedWord]:
-    """yomitan-jlpt-vocab: a Yomitan zip whose frequencies are the levels, {"value": -5, "displayValue": "N5"}."""
-    words = []
-    with YomitanArchive.open(path) as archive:
-        for bank in archive.banks("term_meta_bank"):
-            for row in archive.rows(bank):
-                if not isinstance(row, list) or len(row) < 3 or not isinstance(row[2], dict):
-                    continue
-                frequency = row[2].get("frequency", row[2])
-                label = str(frequency.get("displayValue") or "") if isinstance(frequency, dict) else ""
-                level = re.fullmatch(r"N([1-5])", label)
-                if level:
-                    level_number = int(level.group(1))
-                    words.append(
-                        ListedWord(str(row[0]), 6 - level_number, f"JLPT N{level_number}", row[2].get("reading") or "")
-                    )
-    return words
-
-
 _KOREAN_AFFIX = re.compile(r"[\u3131-\u318e\-~]")
 _KRDICT_LEVELS = {"★★★": (1, "초급"), "★★": (2, "중급"), "★": (3, "고급")}
 
@@ -142,7 +123,6 @@ CONVERTERS = {
     recommended.NGSL: ngsl,
     recommended.TBCL_LEVELS: tbcl_levels,
     recommended.TBCL_FREQUENCY: tbcl_frequency,
-    recommended.JLPT_LEVELS: jlpt_levels,
     recommended.KRDICT_LEVELS: krdict_levels,
 }
 
@@ -183,9 +163,9 @@ def convert(source: recommended.RecommendedSource, downloaded: Path, language: s
         return downloaded
     try:
         words = CONVERTERS[source.format](downloaded)
-    except (xlsx.XlsxError, UnicodeDecodeError, zipfile.BadZipFile, ValueError) as exc:
-        if isinstance(exc, DictionaryError):
-            raise
+    except DictionaryError:
+        raise
+    except (ValueError, zipfile.BadZipFile) as exc:  # XlsxError and UnicodeDecodeError among them
         raise DictionaryError(f"“{source.title}” couldn't be read: {exc}")
     write_frequency_list(source, words, language, target)
     return target

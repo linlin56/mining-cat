@@ -86,7 +86,34 @@ def test_lists_chosen_but_disabled_stay_chosen(tmp_path, downloads):
     words.write_text("you 100\n", encoding="utf-8")
     downloads["frequency-words-en"] = words
     listed = recommended.install("frequency-words-en", "en", lambda *_: None)
-    assert frequency.chosen_ids("en") == [first["id"], second["id"], listed["id"]]
+    dictionaries.update_dictionary(first["id"], enabled=True)
+    assert [ref["id"] for ref in frequency.references("en")] == [first["id"], second["id"], listed["id"]]
+
+    # a list deleted leaves the lists chosen
+    dictionaries.delete_dictionary(second["id"])
+    assert [ref["id"] for ref in frequency.references("en")] == [first["id"], listed["id"]]
+
+
+def test_a_list_imported_by_hand_joins_the_lists_used(tmp_path):
+    first = dictionaries.import_dictionary(yomitan(tmp_path / "a.zip", "A", meta=[["the", "freq", 1]]), "en")
+    path = tmp_path / "b.txt"
+    path.write_text("cat\n", encoding="utf-8")
+    job = dictionaries.start_import(path, "en", "b.txt")
+    for _ in range(100):
+        status = dictionaries.job_status(job)
+        if status["done"]:
+            break
+        time.sleep(0.02)
+    listed = status["dictionary"]
+    # never chosen: the first list was used, and stays with the new one
+    assert [ref["id"] for ref in frequency.references("en")] == [first["id"], listed["id"]]
+    # a pitch accent dictionary has no frequencies: it isn't a list to use
+    pitch = dictionaries.import_dictionary(
+        yomitan(tmp_path / "p.zip", "P", meta=[["the", "pitch", {"reading": "the", "pitches": [{"position": 0}]}]]),
+        "en",
+    )
+    frequency.add_list("en", pitch["id"])
+    assert pitch["id"] not in [ref["id"] for ref in frequency.references("en")]
 
 
 def test_a_source_is_installed_once_at_a_time(monkeypatch):
@@ -98,11 +125,11 @@ def test_a_source_is_installed_once_at_a_time(monkeypatch):
 
 def test_the_cc_cedict_ticked_follows_the_reading_system():
     def ticked():
-        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["group"]}
+        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["id"].startswith("cc-cedict")}
 
-    assert ticked() == {"cc-cedict": True, "cc-cedict-zhuyin": False}
+    assert ticked() == {"cc-cedict": True, "cc-cedict-zhuyin": False, "cc-cedict-hanzi": True}
     preferences.set_reading_system("zh", "zhuyin")
-    assert ticked() == {"cc-cedict": False, "cc-cedict-zhuyin": True}
+    assert ticked() == {"cc-cedict": False, "cc-cedict-zhuyin": True, "cc-cedict-hanzi": True}
     assert recommended.sources("nan") == []
 
 
@@ -129,7 +156,7 @@ def test_web_install_is_followed_like_an_import(tmp_path, downloads):
         if status["done"]:
             break
         time.sleep(0.05)
-    assert status["error"] is None and status["dictionary"]["title"] == "JLPT levels"
+    assert status["error"] is None and status["dictionary"]["title"] == "JLPT"  # imported as it is
 
     refused = client.post("/api/dict/recommended/install", json={"language": "ja", "id": "nope"}, headers=HEADERS)
     assert refused.status_code == 400 and "Unknown" in refused.get_json()["error"]

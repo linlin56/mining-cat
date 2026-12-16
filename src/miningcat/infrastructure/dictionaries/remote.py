@@ -44,7 +44,7 @@ def resolve(download: Download) -> str:
             raise DictionaryError(
                 f"GitHub didn't give the latest release of {repository} ({message}): try again later."
             )
-        for asset in release.get("assets") or []:
+        for asset in release["assets"] or []:
             if re.match(pattern, str(asset.get("name") or "")):
                 return str(asset["browser_download_url"])
         raise DictionaryError(f"The latest release of {repository} has no such file anymore.")

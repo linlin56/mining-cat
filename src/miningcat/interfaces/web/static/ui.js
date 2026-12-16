@@ -2,7 +2,6 @@
 "use strict";
 
 // The language of the interface: its dates and numbers are written in it, whatever the browser's language.
-// biome-ignore lint/correctness/noUnusedVariables: a global, used by the other scripts
 const UI_LOCALE = "en";
 
 window.MiningCatUI = (() => {
@@ -97,5 +96,29 @@ window.MiningCatUI = (() => {
     bootstrap.Toast.getOrCreateInstance(toastBox, { delay: 3500 }).show();
   }
 
-  return { dialog, showModal, hideModal, isModalOpen, toast };
+  // Follows a dictionary import (an upload's or an installation's, /api/dict/import/<job>) until it's done, calling
+  // `report(message, fraction)` at each step: returns the dictionary imported.
+  async function followImport(job, report) {
+    for (;;) {
+      await new Promise((resolve) => setTimeout(resolve, 600));
+      const res = await fetch(`/api/dict/import/${job}`);
+      const status = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(status.error || `Request failed (${res.status})`), { title: "Error" });
+      if (status.error) throw Object.assign(new Error(status.error), { title: "Import failed" });
+      report(status.message, status.progress);
+      if (status.done) return status.dictionary;
+    }
+  }
+
+  // "12,345 terms" (or characters, or frequencies) of a dictionary imported.
+  function importedCount(d) {
+    const [count, unit] = d.term_count
+      ? [d.term_count, "terms"]
+      : d.kanji_count
+        ? [d.kanji_count, "characters"]
+        : [d.meta_count, "frequencies"];
+    return `${count.toLocaleString(UI_LOCALE)} ${unit}`;
+  }
+
+  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount };
 })();

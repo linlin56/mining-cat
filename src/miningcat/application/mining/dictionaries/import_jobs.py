@@ -3,7 +3,16 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
+from miningcat.application.mining import frequency
 from miningcat.application.mining.dictionaries.importer import Progress, import_dictionary
+
+
+def import_list_or_dictionary(path: Path, language: str, progress: Progress, filename: str) -> dict:
+    """Imports a file: a frequency list (no terms nor characters) joins the lists the recommendations combine."""
+    dictionary = import_dictionary(path, language, progress, filename)
+    if not dictionary["term_count"] and not dictionary["kanji_count"]:
+        frequency.add_list(dictionary["language"], dictionary["id"])
+    return dictionary
 
 
 class ImportJobs:
@@ -18,7 +27,7 @@ class ImportJobs:
 
         def work(progress: Progress) -> dict:
             try:
-                return import_dictionary(path, language, progress, filename)
+                return import_list_or_dictionary(path, language, progress, filename)
             finally:
                 path.unlink(missing_ok=True)
 

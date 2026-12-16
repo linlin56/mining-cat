@@ -50,9 +50,18 @@ def rows(path: Path, sheet: int = 0) -> Iterator[list[str]]:
             shared = []
             if "xl/sharedStrings.xml" in archive.namelist():
                 with archive.open("xl/sharedStrings.xml") as file:
-                    shared = [_text(item) for item in ElementTree.parse(file).getroot().iter(f"{_NS}si")]
+                    # read as it goes, each string forgotten once taken (a list of 160,000 words)
+                    for _, element in ElementTree.iterparse(file):
+                        if element.tag == f"{_NS}si":
+                            shared.append(_text(element))
+                            element.clear()
             with archive.open(_sheet_path(archive, sheet)) as file:
-                for _, element in ElementTree.iterparse(file):
+                parent = None  # sheetData: each row is dropped from it once read
+                for event, element in ElementTree.iterparse(file, events=("start", "end")):
+                    if event == "start":
+                        if element.tag == f"{_NS}sheetData":
+                            parent = element
+                        continue
                     if element.tag != f"{_NS}row":
                         continue
                     row: list[str] = []
@@ -73,7 +82,8 @@ def rows(path: Path, sheet: int = 0) -> Iterator[list[str]]:
                         else:
                             row.extend([""] * (column - len(row)))
                             row.append(text)
-                    element.clear()
+                    if parent is not None:
+                        parent.remove(element)
                     yield row
     except zipfile.BadZipFile, KeyError, IndexError, ValueError, ElementTree.ParseError:
         raise XlsxError("This file isn't a readable Excel workbook (.xlsx).")

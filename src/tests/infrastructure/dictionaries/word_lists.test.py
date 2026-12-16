@@ -114,29 +114,6 @@ def test_tbcl_frequency_and_ngsl_and_word_counts(tmp_path):
     assert words_of(word_lists.word_counts(counts)) == [("de", ""), ("je", "")]
 
 
-def test_jlpt_levels_put_n5_first(tmp_path):
-    def row(word, reading, level):
-        return [word, "freq", {"reading": reading, "frequency": {"value": -level, "displayValue": f"N{level}"}}]
-
-    path = make_yomitan(
-        tmp_path / "jlpt.zip",
-        {
-            "term_meta_bank_1.json": [
-                row("相", "あい", 1),
-                row("会う", "あう", 5),
-                ["x", "freq", 3],
-                row("青", "あお", 5),
-            ]
-        },
-    )
-    words = word_lists._ranked(word_lists.jlpt_levels(path))
-    assert [(w.word, w.reading, w.label) for w in words] == [
-        ("会う", "あう", "JLPT N5"),
-        ("青", "あお", "JLPT N5"),
-        ("相", "あい", "JLPT N1"),
-    ]
-
-
 def test_krdict_levels_in_hangul(tmp_path):
     def term(word, reading, tags):
         return [word, reading, "Noun", "", 0, ["…"], 1, tags]

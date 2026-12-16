@@ -36,7 +36,7 @@ concurrency:
 
 env:
   PYTHON_VERSION: "3.14"
-  FFMPEG_BRANCH: "8.1"
+  FFMPEG_BRANCH: "9.1"
 
 jobs:
   prepare:
@@ -101,6 +101,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
 
       - name: Build the portable folder
+        env:
+          GH_TOKEN: ${{ github.token }}   # gh api finds the newest FFmpeg build
         run: bash .github/scripts/build-portable.sh "${{ matrix.platform }}" "${{ needs.prepare.outputs.version }}"
 
       - name: Smoke test (unpack the archive and start the web interface)

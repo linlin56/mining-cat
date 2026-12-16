@@ -6,7 +6,7 @@ set -euo pipefail
 PLATFORM="$1"
 VERSION="$2"
 PYTHON_VERSION="${PYTHON_VERSION:-3.14}"
-FFMPEG_BRANCH="${FFMPEG_BRANCH:-8.1}"
+FFMPEG_BRANCH="${FFMPEG_BRANCH:-9.1}"
 ROOT="$(pwd)"
 OUT="$ROOT/dist/MiningCat"
 
@@ -50,22 +50,54 @@ find "$OUT/python" -name __pycache__ -type d -prune -exec rm -rf {} +
 echo "::endgroup::"
 
 echo "::group::FFmpeg"
-# BtbN's shared builds: ffmpeg and ffprobe share their libraries instead of holding them twice.
-BTBN="https://github.com/BtbN/FFmpeg-Builds/releases/download/latest"
+# FFmpeg-Builds' shared builds (formerly BtbN's): ffmpeg and ffprobe share their libraries instead of holding them twice.
+# Taken from the newest dated autobuild-* release rather than "latest": "latest" is deleted and recreated during
+# every daily build, often for hours, while dated releases are never touched once published (kept 14 days, the
+# last of each month 2 years). Checked against the release's checksums.sha256.
+REPO="FFmpeg-Builds/FFmpeg-Builds"
 TMP="$ROOT/dist/tmp"
 mkdir -p "$TMP"
+CURL=(curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors)
+
+# Downloads the newest asset whose name ends with $1 into $2 and prints its name.
+fetch_ffmpeg() {
+  local suffix="$1" dest="$2" found="" tag asset expected actual base attempt
+  for attempt in 1 2 3 4 5; do   # gh api doesn't retry, and the API answers a 502 now and then
+    found="$(gh api "repos/$REPO/releases?per_page=20" --jq "
+      [.[] | select(.draft | not) | select(.tag_name | startswith(\"autobuild-\"))
+        | {tag: .tag_name, assets: [.assets[] | select(.state == \"uploaded\") | .name]}
+        | select(any(.assets[]; endswith(\"$suffix\"))) | select(any(.assets[]; . == \"checksums.sha256\"))][0] // empty
+      | \"\(.tag) \(.assets[] | select(endswith(\"$suffix\")))\"")" && break
+    found=""
+    sleep 10
+  done
+  if [ -z "$found" ]; then
+    echo "::error::No $REPO release has an asset ending with $suffix" >&2; return 1
+  fi
+  tag="${found%% *}"
+  asset="${found#* }"
+  base="https://github.com/$REPO/releases/download/$tag"
+  "${CURL[@]}" -o "$dest" "$base/$asset"
+  expected="$("${CURL[@]}" "$base/checksums.sha256" | awk -v n="$asset" '$2 == n {print $1}')"
+  actual="$(sha256sum "$dest" | cut -d' ' -f1)"
+  if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+    echo "::error::$asset doesn't match its SHA-256 ($tag)" >&2; return 1
+  fi
+  echo "FFmpeg: $tag/$asset" >&2
+  echo "$asset"
+}
 case "$PLATFORM" in
   windows)
-    name="ffmpeg-n${FFMPEG_BRANCH}-latest-win64-gpl-shared-${FFMPEG_BRANCH}"
-    curl -fsSL -o "$TMP/ffmpeg.zip" "$BTBN/$name.zip"
+    asset="$(fetch_ffmpeg "-win64-gpl-shared-${FFMPEG_BRANCH}.zip" "$TMP/ffmpeg.zip")"
+    name="${asset%.zip}"
     7z x -y -o"$TMP" "$TMP/ffmpeg.zip" > /dev/null
     mkdir -p "$OUT/ffmpeg/bin"
     cp "$TMP/$name/bin/ffmpeg.exe" "$TMP/$name/bin/ffprobe.exe" "$TMP/$name"/bin/*.dll "$OUT/ffmpeg/bin/"
     cp "$TMP/$name/LICENSE.txt" "$OUT/ffmpeg/"
     ;;
   linux)
-    name="ffmpeg-n${FFMPEG_BRANCH}-latest-linux64-gpl-shared-${FFMPEG_BRANCH}"
-    curl -fsSL -o "$TMP/ffmpeg.tar.xz" "$BTBN/$name.tar.xz"
+    asset="$(fetch_ffmpeg "-linux64-gpl-shared-${FFMPEG_BRANCH}.tar.xz" "$TMP/ffmpeg.tar.xz")"
+    name="${asset%.tar.xz}"
     tar -xJf "$TMP/ffmpeg.tar.xz" -C "$TMP"
     mkdir -p "$OUT/ffmpeg/bin" "$OUT/ffmpeg/lib"
     cp "$TMP/$name/bin/ffmpeg" "$TMP/$name/bin/ffprobe" "$OUT/ffmpeg/bin/"

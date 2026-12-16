@@ -47,6 +47,19 @@
   font-family: var(--mc-taigi-sans), "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
 .mc-word rt { font-size: .45em; font-weight: 400; color: var(--bs-secondary-color); }
 .mc-entry.mc-selected { box-shadow: inset 3px 0 0 var(--bs-primary); padding-left: .5rem; }
+/* The characters of the headword that open their sheet (kanji, hanzi, a Korean word's hanja), and the sheet's own */
+.mc-char { cursor: pointer; border-radius: .2rem; text-decoration: underline dotted 1.5px var(--bs-secondary-color);
+  text-underline-offset: .2em; }
+.mc-char:hover, .mc-char:focus-visible { background-color: var(--bs-secondary-bg);
+  text-decoration-color: var(--bs-primary); outline: none; }
+.mc-hanja { font-weight: 400; }
+.mc-sheet-char { font-size: 4.5rem; line-height: 1; }
+/* The character drawn stroke by stroke: KanjiVG's strokes over their light outline (Hanzi Writer draws its own) */
+.mc-strokes { width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; }
+.mc-strokes .mc-sheet-char { font-size: 80px; }
+.mc-kanjivg path { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.mc-kanjivg-outline path { stroke: var(--bs-secondary-bg); }
+.mc-kanjivg-ink path { stroke: currentColor; }
 
 /* Pitch accent: high morae are overlined. Colored by pattern with the tone colors of MiningCat's note type, in
    the order Japanese learners' note types use: heiban blue, atamadaka red, nakadaka orange, odaka green, kifuku purple */

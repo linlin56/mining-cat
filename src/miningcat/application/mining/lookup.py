@@ -4,7 +4,7 @@ import os
 import re
 
 from miningcat.application.mining import preferences, segmentation, sentence_readings, words
-from miningcat.domain.dictionary import glossary
+from miningcat.domain.dictionary import glossary, recommended
 from miningcat.domain.dictionary.definitions import merge_definitions, move_other_readings, readable
 from miningcat.domain.dictionary.deinflection import Deinflection, LanguageTransformer, transformer_for
 from miningcat.domain.languages import CHINESE_LANGUAGES, is_no_space
@@ -179,7 +179,7 @@ class DictionaryLookup:
                 _mark_taiwan_aliases(groups)
             ordered = self._order(groups)
             self._finish_definitions(queries, ordered)
-            self._add_characters(queries, dicts, ordered)
+            self._add_characters(queries, dicts, ordered, self.language)
         if self.language in CHINESE_LANGUAGES:
             _convert_senses(ordered, self.language)
         if self.language == "nan":
@@ -242,7 +242,8 @@ class DictionaryLookup:
         transformer = self.transformer
         groups: dict[tuple, dict] = {}
         for rank, source, d, row in matches.values():
-            structured = glossary.structure(json.loads(row["glossary"]), row["expression"])
+            raw = json.loads(row["glossary"])
+            structured = glossary.structure(raw, row["expression"])
             if not glossary.has_content(structured):  # nothing left but its source ("たべるの漢字表記"): not shown
                 continue
             reading = (row["reading"] or row["expression"]).replace("\u0261", "g")  # 兩岸詞典 writes xínɡ
@@ -265,6 +266,7 @@ class DictionaryLookup:
                     "written": None if rank[1] else d.text,
                     # a verb or an i-adjective, whose pitch accent moves as it conjugates (kifuku)
                     "conjugated": bool(group and group["conjugated"]),
+                    "hanja": group["hanja"] if group else "",
                 }
                 groups[key] = group
             elif readable(reading, group["reading"]):
@@ -284,6 +286,12 @@ class DictionaryLookup:
                 }
             )
             group["score"] = max(group["score"], row["score"])
+            # a Korean word's hanja (學校 for 학교), shown next to it: KRDICT gives it in its headword, not shown
+            if self.language == "ko" and not group["hanja"]:
+                origin = glossary.origin(raw)
+                # (not for KRDICT's words written in hanja, 學校 read 학교)
+                if HAN_CHARACTER.search(origin) and origin != row["expression"]:
+                    group["hanja"] = origin
             if self.language == "ja" and pitch_accent.conjugated(row["rules"].split()):
                 group["conjugated"] = True
         return groups
@@ -371,14 +379,20 @@ class DictionaryLookup:
             del g["frequency_rank"]
 
     @staticmethod
-    def _add_characters(queries: DictionaryQueries, dicts: dict[int, dict], ordered: list[dict]) -> None:
-        found = queries.characters(dicts, [g["expression"] for g in ordered])
+    def _add_characters(queries: DictionaryQueries, dicts: dict[int, dict], ordered: list[dict], language: str) -> None:
+        """The sheets of the characters of each word (of its hanja in Korean), which the popup opens on a click: from
+        the character dictionaries, or only the strokes of a stroke order. A sheet says whether the stroke order of the
+        standard chosen draws its character: the strokes themselves are only sent when it opens (stroke_order())."""
+        written = {id(g): g["expression"] + g.get("hanja", "") for g in ordered}
+        found = queries.characters(dicts, list(written.values()))
+        sheets = {c: _character_sheet(c, entries, language) for c, entries in found.items()}
+        if any(d["stroke_standard"] for d in dicts.values()):
+            standard = preferences.stroke_order(language)
+            characters = list(dict.fromkeys(c for text in written.values() for c in HAN_CHARACTER.findall(text)))
+            for c in queries.stroked_characters(dicts, characters, standard):
+                sheets.setdefault(c, _character_sheet(c, [], language))["strokes"] = True
         for g in ordered:
-            g["characters"] = [
-                {"character": c, "entries": found[c]}
-                for c in dict.fromkeys(HAN_CHARACTER.findall(g["expression"]))
-                if c in found
-            ]
+            g["characters"] = [sheets[c] for c in dict.fromkeys(HAN_CHARACTER.findall(written[id(g)])) if c in sheets]
 
     @staticmethod
     def _other_saved_readings(g: dict, ordered: list[dict]) -> list[str]:
@@ -455,8 +469,43 @@ def _free_entry(language: str, text: str) -> dict:
         queries = DictionaryQueries(conn)
         dicts = queries.enabled_dictionaries(language)
         if dicts:
-            DictionaryLookup._add_characters(queries, dicts, [entry])
+            DictionaryLookup._add_characters(queries, dicts, [entry], language)
     return entry
+
+
+def _character_sheet(character: str, entries: list[dict], language: str) -> dict:
+    """A character's sheet from its character dictionaries: its readings, each with its meanings merged without
+    repeats, like a word's (CC-CEDICT Hanzi's two 你 nǐ are one), Unihan's only when no other dictionary has the
+    character; and their figures, the first dictionary's when several give one."""
+    shown = [e for e in entries if recommended.UNIHAN_TAG not in e["tags"]] or entries
+    readings: dict[tuple, dict] = {}
+    for e in shown:
+        # Mandarin in pinyin or zhuyin, as the user reads it
+        onyomi = [words.display_reading(language, character, r) for r in e["onyomi"]]
+        reading = readings.setdefault(
+            (tuple(onyomi), tuple(e["kunyomi"])), {"onyomi": onyomi, "kunyomi": e["kunyomi"], "meanings": []}
+        )
+        reading["meanings"] += [m for m in e["meanings"] if m not in reading["meanings"]]
+    stats: dict = {}
+    for e in entries:
+        for key, value in e["stats"].items():
+            stats.setdefault(key, value)
+    return {
+        "character": character,
+        "entries": [r for r in readings.values() if r["onyomi"] or r["kunyomi"] or r["meanings"]],
+        "stats": stats,
+        "frequencies": entries[0]["frequencies"] if entries else [],
+    }
+
+
+def stroke_order(language: str, character: str) -> dict | None:
+    """{"data", "credit"}: how a character's sheet draws it, in the stroke order of the standard chosen (None: none
+    installed has it)."""
+    with database.session() as conn:
+        queries = DictionaryQueries(conn)
+        return queries.stroke_order(
+            queries.enabled_dictionaries(language), character, preferences.stroke_order(language)
+        )
 
 
 def _free_reading(language: str, text: str) -> str:

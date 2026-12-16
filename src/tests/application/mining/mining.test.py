@@ -1338,18 +1338,111 @@ def test_kanji_dictionary_import_and_lookup(tmp_path, ja_dict):
             "character": "食",
             "entries": [
                 {
-                    "dictionary": "KANJIDIC",
                     "onyomi": ["ショク", "ジキ"],
                     "kunyomi": ["く.う", "た.べる"],
                     "meanings": ["eat", "food"],
-                    "stats": {"strokes": "9", "grade": "2"},
-                    "frequencies": ["KANJIDIC 328"],
                 }
             ],
+            "stats": {"strokes": "9", "grade": "2"},
+            "frequencies": ["KANJIDIC 328"],
         }
     ]
     dictionaries.delete_dictionary(info["id"])
     assert lookup.lookup("ja", "食べる")["entries"][0]["characters"] == []
+
+
+def test_unihan_only_fills_in_what_the_other_character_dictionaries_lack(tmp_path, ja_dict):
+    dictionaries.import_dictionary(
+        make_kanji_dictionary(
+            tmp_path / "kanji.zip", "KANJIDIC", [["食", "ショク", "た.べる", "", ["eat"], {"strokes": "9"}]]
+        )
+    )
+    unihan_rows = [
+        ["食", "", "", "unihan", ["eat", "meal"], {"strokes": "10", "traditional": "飠"}],
+        ["物", "", "", "unihan", ["thing"], {"strokes": "8"}],
+    ]
+    dictionaries.import_dictionary(make_kanji_dictionary(tmp_path / "unihan.zip", "Unihan", unihan_rows), language="ja")
+    food, thing = lookup.lookup("ja", "食べ物")["entries"][0]["characters"]
+    # KANJIDIC's readings and meanings, its stroke count first, and Unihan's other figures
+    assert food["entries"] == [{"onyomi": ["ショク"], "kunyomi": ["た.べる"], "meanings": ["eat"]}]
+    assert food["stats"] == {"strokes": "9", "traditional": "飠"}
+    # a character KANJIDIC lacks: Unihan's meanings
+    assert thing["entries"] == [{"onyomi": [], "kunyomi": [], "meanings": ["thing"]}]
+
+
+def test_character_readings_in_the_users_reading_system(tmp_path, zh_dict):
+    dictionaries.import_dictionary(
+        make_kanji_dictionary(
+            tmp_path / "hanzi.zip",
+            "Hanzi",
+            [
+                ["說", "shuō", "", "", ["to speak"], {}],
+                ["說", "shuō", "", "", ["to speak", "to explain"], {}],
+                ["說", "shuì", "", "", ["to persuade"], {}],
+            ],
+        ),
+        language="zh",
+    )
+    preferences.set_reading_system("zh", "zhuyin")
+    (sheet,) = lookup.lookup("zh", "說")["entries"][0]["characters"]
+    # one reading, its meanings merged
+    assert sheet["entries"] == [
+        {"onyomi": ["ㄕㄨㄛ"], "kunyomi": [], "meanings": ["to speak", "to explain"]},
+        {"onyomi": ["ㄕㄨㄟˋ"], "kunyomi": [], "meanings": ["to persuade"]},
+    ]
+
+
+def test_korean_words_get_their_hanja_and_its_characters(tmp_path):
+    head = {
+        "tag": "div",
+        "data": {"class": "head"},
+        "content": [{"tag": "span", "data": {"class": "origin"}, "content": "學校"}],
+    }
+    sense = {"tag": "div", "data": {"class": "sense"}, "content": "school"}
+    krdict = [
+        [
+            "학교",
+            "",
+            "n",
+            "n",
+            0,
+            [{"type": "structured-content", "content": {"tag": "div", "content": [head, sense]}}],
+            1,
+            "",
+        ],
+        [
+            "컴퓨터",
+            "",
+            "n",
+            "n",
+            0,
+            [
+                {
+                    "type": "structured-content",
+                    "content": [{"tag": "span", "data": {"class": "origin"}, "content": "computer"}, "computer"],
+                }
+            ],
+            2,
+            "",
+        ],
+        ["學校", "학교", "n", "n", 0, [{"type": "structured-content", "content": [head, sense]}], 3, ""],
+    ]
+    dictionaries.import_dictionary(make_dictionary(tmp_path / "ko.zip", "KRDICT", krdict), language="ko")
+    dictionaries.import_dictionary(
+        make_kanji_dictionary(
+            tmp_path / "unihan.zip", "Unihan", [["學", "학", "", "unihan", ["learning"], {"hanja": "basic"}]]
+        ),
+        language="ko",
+    )
+    entry = lookup.lookup("ko", "학교")["entries"][0]
+    assert entry["hanja"] == "學校"
+    assert [c["character"] for c in entry["characters"]] == ["學"]
+    assert entry["characters"][0]["entries"][0]["onyomi"] == ["학"]
+    # KRDICT's words written in hanja: their characters are those of the word
+    written = lookup.lookup("ko", "學校")["entries"][0]
+    assert written["hanja"] == "" and [c["character"] for c in written["characters"]] == ["學"]
+    # a loanword's origin isn't hanja
+    assert lookup.lookup("ko", "컴퓨터")["entries"][0]["hanja"] == ""
 
 
 def test_hanzi_dictionary_language_from_pinyin(tmp_path):

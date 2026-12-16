@@ -7,6 +7,7 @@ from flask import Blueprint, jsonify, request, send_file
 
 from miningcat.application import study_language as studied
 from miningcat.application.mining import dictionaries, frequency, lookup, next_words, words
+from miningcat.application.mining.dictionaries import recommended
 from miningcat.domain.languages import LANGUAGES, same_family
 from miningcat.domain.text.readings import reading_match
 from miningcat.interfaces.web.errors import UserError
@@ -41,6 +42,15 @@ def api_lookup():
     for definition in definitions:
         definition["display"] = shown[definition["dict_id"]]
     return jsonify(result)
+
+
+@bp.get("/api/dict/strokes")
+def api_strokes():
+    """The strokes a character's sheet draws: {"data", "credit"}, or {} without a stroke order for it."""
+    character = request.args.get("character", "")
+    if len(character) != 1:
+        raise UserError("Stroke order", "One character, please.")
+    return jsonify(lookup.stroke_order(study_language(request.args.get("language")), character) or {})
 
 
 @bp.get("/api/frequency/lists")
@@ -127,6 +137,20 @@ def api_import_dictionary():
         )
     job = dictionaries.start_import(tmp, language, upload.filename)
     return jsonify(job=job, title=info["title"], language=language or info["language"])
+
+
+@bp.get("/api/dict/recommended")
+def api_recommended_dictionaries():
+    """The dictionaries and frequency lists of the language that MiningCat installs in one click."""
+    return jsonify(sources=recommended.sources(study_language(request.args.get("language"))))
+
+
+@bp.post("/api/dict/recommended/install")
+def api_install_recommended_dictionary():
+    """Downloads and imports one of them in the background: the job is followed as an import's."""
+    body = json_body()
+    job = recommended.start_install(str(body.get("id") or ""), study_language(body.get("language")))
+    return jsonify(job=job)
 
 
 @bp.get("/api/dict/import/<job_id>")

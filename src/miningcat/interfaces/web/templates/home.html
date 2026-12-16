@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='recommended.js') }}" defer></script>
   <script src="{{ url_for('static', filename='onboarding.js') }}" defer></script>
   <script src="{{ url_for('static', filename='home.js') }}" defer></script>
 {% endblock %}
@@ -234,11 +235,12 @@
 
           <section class="vstack gap-3" data-step="dictionary" aria-labelledby="onboarding-dictionary-title">
             <h3 class="h5 m-0" id="onboarding-dictionary-title"><i class="bi bi-journal-text text-primary-emphasis me-1" aria-hidden="true"></i> A dictionary</h3>
-            <p class="m-0">MiningCat looks words up in dictionaries in <strong>Yomitan's format</strong> (a .zip). You don't need
-              Yomitan itself: download a <span class="onboarding-language"></span> dictionary made for it, then import the .zip here.</p>
-            <p class="small m-0" id="onboarding-dictionary-links"></p>
+            <p class="m-0">MiningCat looks words up in dictionaries in <strong>Yomitan's format</strong>.</p>
+            <div class="vstack gap-2" data-recommended="dictionary"></div>
+            <p class="small text-body-secondary m-0">Other dictionaries: search the web for <span class="onboarding-language"></span>
+              dictionaries made for Yomitan (a .zip), and import them here.</p>
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <button type="button" class="btn btn-primary" data-pick="dict"><i class="bi bi-upload" aria-hidden="true"></i> Choose a .zip…</button>
+              <button type="button" class="btn btn-outline-secondary" data-pick="dict"><i class="bi bi-upload" aria-hidden="true"></i> Import a .zip…</button>
               <input type="file" accept=".zip" data-file="dict" hidden>
               <span class="small" data-state="dict"></span>
             </div>
@@ -252,11 +254,11 @@
             <h3 class="h5 m-0" id="onboarding-frequency-title"><i class="bi bi-bar-chart text-primary-emphasis me-1" aria-hidden="true"></i> A frequency list</h3>
             <p class="m-0">A frequency list ranks words from the most common. The dictionary popup shows each word's rank,
               the most frequent results come first, and recommended sentences teach you the frequent words first.</p>
-            <p class="small text-body-secondary m-0">A Yomitan frequency dictionary (.zip), or a list with a word per line
-              (.json, .txt), the most frequent first.</p>
-            <p class="small m-0"><a href="https://yomitan.wiki/dictionaries/" target="_blank" rel="noopener">Yomitan's dictionaries <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i></a> (their frequency lists)</p>
+            <div class="vstack gap-2" data-recommended="frequency"></div>
+            <p class="small text-body-secondary m-0">Other lists: search the web for a Yomitan frequency dictionary (.zip),
+              or a list with a word per line (.json, .txt), the most frequent first, and import it here.</p>
             <div class="d-flex flex-wrap align-items-center gap-2">
-              <button type="button" class="btn btn-primary" data-pick="freq"><i class="bi bi-upload" aria-hidden="true"></i> Import a frequency list…</button>
+              <button type="button" class="btn btn-outline-secondary" data-pick="freq"><i class="bi bi-upload" aria-hidden="true"></i> Import a frequency list…</button>
               <input type="file" accept=".zip,.json,.txt,.csv,.tsv" data-file="freq" hidden>
               <span class="small" data-state="freq"></span>
             </div>

@@ -1,8 +1,18 @@
 import threading
 import uuid
+from collections.abc import Callable
 from pathlib import Path
 
-from miningcat.application.mining.dictionaries.importer import import_dictionary
+from miningcat.application.mining import frequency
+from miningcat.application.mining.dictionaries.importer import Progress, import_dictionary
+
+
+def import_list_or_dictionary(path: Path, language: str, progress: Progress, filename: str) -> dict:
+    """Imports a file: a frequency list (no terms nor characters) joins the lists the recommendations combine."""
+    dictionary = import_dictionary(path, language, progress, filename)
+    if not dictionary["term_count"] and not dictionary["kanji_count"]:
+        frequency.add_list(dictionary["language"], dictionary["id"])
+    return dictionary
 
 
 class ImportJobs:
@@ -14,6 +24,17 @@ class ImportJobs:
 
     def start(self, path: Path, language: str, filename: str) -> str:
         """Imports the file (deleted afterwards) in a thread. Returns the id of the job."""
+
+        def work(progress: Progress) -> dict:
+            try:
+                return import_list_or_dictionary(path, language, progress, filename)
+            finally:
+                path.unlink(missing_ok=True)
+
+        return self.run(filename, work)
+
+    def run(self, filename: str, work: Callable[[Progress], dict]) -> str:
+        """Runs `work(progress)` in a thread, the job ending with the dictionary it returns. Returns the job's id."""
         job_id = uuid.uuid4().hex[:12]
         with self._lock:
             self._jobs[job_id] = {
@@ -25,9 +46,7 @@ class ImportJobs:
                 "error": None,
                 "dictionary": None,
             }
-        threading.Thread(
-            target=self._run, args=(job_id, path, language, filename), daemon=True, name=f"dict-import-{job_id}"
-        ).start()
+        threading.Thread(target=self._run, args=(job_id, work), daemon=True, name=f"dict-import-{job_id}").start()
         return job_id
 
     def status(self, job_id: str) -> dict | None:
@@ -39,19 +58,12 @@ class ImportJobs:
         with self._lock:
             self._jobs[job_id].update(**values)
 
-    def _run(self, job_id: str, path: Path, language: str, filename: str) -> None:
+    def _run(self, job_id: str, work: Callable[[Progress], dict]) -> None:
         try:
-            result = import_dictionary(
-                path,
-                language,
-                lambda fraction, message: self._update(job_id, progress=round(fraction, 3), message=message),
-                filename,
-            )
+            result = work(lambda fraction, message: self._update(job_id, progress=round(fraction, 3), message=message))
             self._update(job_id, done=True, progress=1.0, message="Imported", dictionary=result)
         except Exception as exc:
             self._update(job_id, done=True, error=str(exc), message="Failed")
-        finally:
-            path.unlink(missing_ok=True)
 
 
 import_jobs = ImportJobs()

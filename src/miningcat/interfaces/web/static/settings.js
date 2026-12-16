@@ -84,6 +84,29 @@ function showTab() {
 // A dictionary that only has word frequencies: listed with the frequency lists, not with the dictionaries.
 const frequencyOnly = (d, frequencyIds) => frequencyIds.has(d.id) && !d.term_count && !d.kanji_count;
 
+// The dictionaries and lists MiningCat installs in one click (recommended.js), by kind: drawn again when a
+// dictionary is imported or deleted, to show which ones are installed (an installation redraws its own).
+let recommendedPickers = null;
+
+async function refreshRecommended() {
+  if (!STUDY) return;
+  if (!recommendedPickers) {
+    const language = { id: STUDY, name: (S.languages || []).find((l) => l.id === STUDY)?.name || STUDY };
+    const installed = async () => {
+      await loadDictionaries();
+      await loadFrequency();
+    };
+    recommendedPickers = ["dictionary", "frequency"].map((kind) =>
+      MiningCatRecommended.create({ language, kind, installed }),
+    );
+  }
+  const sources = await MiningCatRecommended.fetchSources({ id: STUDY });
+  for (const picker of recommendedPickers) {
+    await picker.load(sources);
+    picker.render($(`${picker.kind}-recommended`));
+  }
+}
+
 async function loadDictionaries() {
   const [{ dictionaries }, { lists }] = await Promise.all([
     api("/api/dict"),
@@ -132,6 +155,9 @@ async function loadDictionaries() {
         const counts = [
           d.term_count ? `${d.term_count.toLocaleString(UI_LOCALE)} terms` : null,
           d.kanji_count ? `${d.kanji_count.toLocaleString(UI_LOCALE)} characters` : null,
+          d.stroke_count ? `${d.stroke_count.toLocaleString(UI_LOCALE)} stroke orders` : null,
+          // the makers of a stroke order, as their licenses ask (taiwan-strokes: the Ministry of Education)
+          d.stroke_count && d.author ? `© ${d.author}` : null,
           d.meta_count ? `${d.meta_count.toLocaleString(UI_LOCALE)} frequency/pitch entries` : null,
         ]
           .filter(Boolean)
@@ -217,6 +243,7 @@ async function loadDictionaries() {
                   await api(`/api/dict/${d.id}/delete`, {});
                   loadDictionaries();
                   loadFrequency();
+                  refreshRecommended().catch(showError);
                 } catch (err) {
                   showError(err);
                 }
@@ -335,6 +362,7 @@ async function loadFrequency() {
                   await api(`/api/dict/${l.id}/delete`, {});
                   loadDictionaries();
                   loadFrequency();
+                  refreshRecommended().catch(showError);
                 } catch (err) {
                   showError(err);
                 }
@@ -409,31 +437,15 @@ async function importDictionary(file, kind = "dict") {
     const data = await res.json();
     if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
     $(`${kind}-progress-text`).textContent = `Importing “${data.title}”…`;
-    for (;;) {
-      await new Promise((r) => setTimeout(r, 600));
-      const job = await api(`/api/dict/import/${data.job}`);
-      $(`${kind}-progress-bar`).style.width = `${Math.round(job.progress * 100)}%`;
-      if (!job.done) {
-        $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${job.message}`;
-        continue;
-      }
-      if (job.error) throw Object.assign(new Error(job.error), { title: "Import failed" });
-      const d = job.dictionary;
-      const [count, unit] = d.term_count
-        ? [d.term_count, "terms"]
-        : d.kanji_count
-          ? [d.kanji_count, "characters"]
-          : [d.meta_count, "frequencies"];
-      $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
-      if (kind === "freq" && d.meta_count) {
-        // a frequency list imported here is added to the lists used
-        const { chosen } = await api(`/api/frequency/lists?language=${STUDY}`);
-        if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: STUDY, ids: [...chosen, d.id] });
-      }
-      break;
-    }
+    // a frequency list joins the lists used (the server adds it)
+    const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
+      $(`${kind}-progress-bar`).style.width = `${Math.round(fraction * 100)}%`;
+      $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${message}`;
+    });
+    $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
     loadDictionaries();
     loadFrequency();
+    refreshRecommended().catch(showError);
   } catch (err) {
     progress.hidden = true;
     showError(err);
@@ -504,6 +516,18 @@ async function loadLanguages() {
     );
   }
   if (STUDY === "zh") {
+    $("stroke-order-settings")?.replaceChildren(
+      radios(
+        study,
+        [
+          ["taiwan", "Taiwan 臺灣"],
+          ["china", "China 中国"],
+        ],
+        data.stroke_orders[STUDY],
+        "/api/mining/stroke-order",
+        "standard",
+      ),
+    );
     const taiwan = $("taiwan-readings");
     if (taiwan) {
       taiwan.checked = data.taiwan_readings;
@@ -1955,6 +1979,7 @@ async function init() {
     await loadLanguages();
     if (STUDY) loadGoals().catch(showError);
     await loadDictionaries();
+    refreshRecommended().catch(showError);
     $("dict-pick").addEventListener("click", () => $("dict-file").click());
     $("dict-file").addEventListener("change", (e) => {
       const f = e.target.files[0];

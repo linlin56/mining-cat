@@ -1,4 +1,4 @@
-from miningcat.domain.dictionary.glossary import has_content, plain_text, split_senses, structure
+from miningcat.domain.dictionary.glossary import has_content, origin, plain_text, split_senses, structure
 from miningcat.domain.dictionary.meanings import meaning_keys, new_senses
 
 
@@ -218,3 +218,13 @@ def test_a_sense_naming_another_spelling_goes_and_leaves_nothing_to_show():
     assert has_content(structure([{"type": "structured-content", "content": [eat, link]}], "たべる"))
     assert has_content([["たべる", ["kanji"]]]) and has_content(["to eat"])
     assert has_content(["", "to eat"])  # every item counts, not the first one only
+
+
+def test_origin():
+    head = {
+        "tag": "div",
+        "data": {"class": "head"},
+        "content": [{"tag": "span", "data": {"class": "origin"}, "content": "學校"}],
+    }
+    assert origin([{"type": "structured-content", "content": [head, "school"]}]) == "學校"
+    assert origin(["school", {"type": "structured-content", "content": "school"}]) == ""

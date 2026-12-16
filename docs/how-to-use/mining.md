@@ -4,13 +4,31 @@ MiningCat has its own dictionary popup and card creator, so you don't need to in
 
 ## 1. Import dictionaries
 
+The guided setup of a language (home page › **Guided setup**, opened by itself while the language has no dictionary)
+and Settings › **Dictionaries** › **Install in one click** install open dictionaries and frequency lists in one click: tick them and click **Install**. MiningCat downloads them
+from their makers' sites; each one shows its size and a link to its source. Their definitions are in
+English.
+
+| Language | Dictionaries | Frequency and level lists |
+|---|---|---|
+| Mandarin | CC-CEDICT (pinyin or zhuyin), CC-CEDICT Hanzi, Unihan, stroke order (Taiwan or China), Wiktionary | TBCL word list 2026 (levels 1-7), NAER's general word frequency (通用詞頻表) |
+| Cantonese | CC-Canto, CC-CEDICT with Cantonese readings, Words.hk (non-commercial license), Unihan | |
+| Japanese | Jitendex, KANJIDIC, Unihan, KanjiVG stroke order, Wiktionary | JLPT levels (Jonathan Waller's lists) |
+| Korean | KRDICT, Unihan, Wiktionary | KRDICT levels (beginner, intermediate, advanced), subtitle frequencies |
+| Russian | OpenRussian, Wiktionary | subtitle frequencies |
+| English | Wiktionary (English definitions) | NGSL, subtitle frequencies |
+| French, German, Spanish, Italian, Portuguese, Polish, Vietnamese | Wiktionary | subtitle frequencies (FrequencyWords) |
+
+A level list ranks its words by level, the easiest first: the popup shows the level (TBCL 3, JLPT N5, 초급) instead
+of a rank. For other dictionaries, search the web for dictionaries made for Yomitan, and import them yourself:
+
 Settings › **Dictionaries** › *Choose a .zip…*
 
 ![Settings › Dictionaries](../assets/screenshots/settings-dictionaries.png)
 
-MiningCat reads dictionaries in [Yomitan's format](https://github.com/yomidevs/yomitan), so the dictionaries made for Yomitan work as they are: for example [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan/releases) (Mandarin, also in a zhuyin version), words.hk (Cantonese), [JMdict](https://github.com/yomidevs/jmdict-yomitan/releases) (Japanese), [Wiktionary dictionaries](https://github.com/yomidevs/kaikki-to-yomitan) (Korean and many more), and frequency lists.
+MiningCat reads dictionaries in [Yomitan's format](https://github.com/yomidevs/yomitan), so the dictionaries made for Yomitan work as they are: for example [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan/releases) (Mandarin, also in a zhuyin version), words.hk (Cantonese), [JMdict](https://github.com/yomidevs/jmdict-yomitan/releases) (Japanese), [Wiktionary dictionaries](https://github.com/yomidevs/wiktionary-to-yomitan) (Korean and many more), and frequency lists.
 
-Character dictionaries work too: KANJIDIC (Japanese) or CC-CEDICT Hanzi (Chinese). The popup then has a **Characters** section under each word, with the readings and meanings of each kanji / hanzi.
+Character dictionaries work too: KANJIDIC (Japanese), CC-CEDICT Hanzi (Mandarin) and Unihan (Unicode's database of Chinese characters, for Mandarin, Cantonese, Japanese and Korean). The characters of the word in the popup are then underlined with dots: click one to see its readings, meanings, stroke count, levels and traditional or simplified form, and **Back** to return to the word. Unihan fills in what the other dictionaries lack: its readings and meanings only show for the characters they don't have, its stroke counts and forms always. In Korean, the word's hanja (學校 for 학교, from KRDICT) are shown greyed next to it, and each one opens its sheet too. With a stroke order installed (in one click: KanjiVG for Japanese, Taiwan's Ministry of Education or Make Me a Hanzi for Mandarin), the sheet draws the character stroke by stroke; ↻ draws it again. Mandarin's stroke order follows the standard chosen in Settings › **Languages** (Taiwan or China): the other one never stands in for it. Cantonese and Korean have none yet.
 
 - Frequency lists are imported the same way, or in their own panel (see [frequency list](#frequency-list)).
 - Dictionaries are imported for the language you study. A dictionary whose words are clearly in another language is refused: choose that language on the home page first.
@@ -30,7 +48,7 @@ Click a word in the reader. The popup shows:
 - the word's **status**: new, learning, known or ignored. Click to change it;
 - its pitch accent (Japanese, with a pitch accent dictionary: たべꜜる [2]) or IPA, and its frequency ranks (hover the last chip for the others);
 - **🔊** plays the word: JapanesePod101 for Japanese, and recordings from Wiktionary and Lingua Libre for every language. Click again for the next recording. These come from the Internet: nothing is sent until you click;
-- the **Characters** of the word, with a character dictionary;
+- the word's characters, with a character dictionary: click one for its sheet (and in Korean, the word's hanja next to it);
 - a **+ Card** button.
 
 With the keyboard, while the popup is open:

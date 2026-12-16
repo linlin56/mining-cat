@@ -75,7 +75,7 @@ class Database:
 # How long a session waits for another one writing to the database.
 _BUSY_TIMEOUT_MS = 30_000
 # The tables a lookup searches by dictionary and by word.
-_DICTIONARY_TABLES = ("terms", "term_meta", "kanji", "kanji_meta", "tags")
+_DICTIONARY_TABLES = ("terms", "term_meta", "kanji", "kanji_meta", "tags", "strokes")
 # Rows ANALYZE reads in each index: enough to choose the right index, and 10 ms whatever the size of the library.
 _ANALYSIS_LIMIT = 1000
 # How long refreshing the statistics waits for another session writing: the next start refreshes them when it gave up.

@@ -24,6 +24,8 @@ CREATE TABLE IF NOT EXISTS dictionaries (
     term_count      INTEGER NOT NULL DEFAULT 0,
     meta_count      INTEGER NOT NULL DEFAULT 0,
     kanji_count     INTEGER NOT NULL DEFAULT 0,
+    stroke_count    INTEGER NOT NULL DEFAULT 0,
+    stroke_standard TEXT NOT NULL DEFAULT '',  -- a stroke order's standard (japan, china, taiwan); '' otherwise
     imported        REAL NOT NULL
 );
 
@@ -66,6 +68,16 @@ CREATE TABLE IF NOT EXISTS kanji (
 );
 CREATE INDEX IF NOT EXISTS kanji_character ON kanji(character);
 CREATE INDEX IF NOT EXISTS kanji_dict ON kanji(dict_id);
+
+-- The stroke order of characters, installed in one click (infrastructure/dictionaries/strokes.py); its standard is
+-- its dictionary's. `data`: JSON, Hanzi Writer's {"strokes", "medians"} or KanjiVG's {"paths"}.
+CREATE TABLE IF NOT EXISTS strokes (
+    dict_id   INTEGER NOT NULL REFERENCES dictionaries(id) ON DELETE CASCADE,
+    character TEXT NOT NULL,
+    data      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS strokes_character ON strokes(character, dict_id);
+CREATE INDEX IF NOT EXISTS strokes_dict ON strokes(dict_id);
 
 -- Character frequencies (kanji_meta_bank).
 CREATE TABLE IF NOT EXISTS kanji_meta (
@@ -166,4 +178,6 @@ ADDED_COLUMNS = [
     ("dictionaries", "kanji_count", "INTEGER NOT NULL DEFAULT 0"),
     # Yomitan's frequencyMode: "rank-based" (1 = most frequent, also JSON and text lists) or "occurrence-based" (a count)
     ("dictionaries", "freq_mode", "TEXT NOT NULL DEFAULT ''"),
+    ("dictionaries", "stroke_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("dictionaries", "stroke_standard", "TEXT NOT NULL DEFAULT ''"),
 ]

@@ -2,6 +2,7 @@
 
 import json
 import re
+from bisect import bisect_left
 
 from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.text.chinese_script import to_simplified, to_traditional
@@ -57,6 +58,11 @@ def ranks_from_rows(rows, occurrences: bool) -> dict[str, int]:
     if occurrences:
         ordered = sorted(values, key=values.get, reverse=True)
         return {expression: i + 1 for i, expression in enumerate(ordered)}
+    if values and max(values.values()) <= 0:
+        # Levels, no ranks (yomitan-jlpt-vocab: -5 for N5... -1 for N1): the lowest value is the easiest level. Its
+        # words share the first rank, the next level's words come after them all.
+        levels = sorted(values.values())
+        return {expression: bisect_left(levels, value) + 1 for expression, value in values.items()}
     return {expression: max(1, int(value)) for expression, value in values.items()}
 
 

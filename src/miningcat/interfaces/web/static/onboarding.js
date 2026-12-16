@@ -14,14 +14,11 @@ window.MiningCatOnboarding = (() => {
     ["deck", "Deck"],
     ["components", "Components"],
   ];
-  const WIKTIONARY = ["Wiktionary dictionaries", "https://github.com/yomidevs/kaikki-to-yomitan"];
-  const SUGGESTED = {
-    zh: [["CC-CEDICT", "https://github.com/MarvNC/cc-cedict-yomitan/releases"], WIKTIONARY],
-    ja: [["JMdict", "https://github.com/yomidevs/jmdict-yomitan/releases"], WIKTIONARY],
-  };
 
   let study = null; // the language set up ({id, name...})
   let state = null; // what it already has (/api/onboarding)
+  // The dictionaries and frequency lists MiningCat installs in one click (recommended.js), by kind.
+  let pickers = {};
   let anki = { connected: false, decks: [], models: [] };
   let step = 0;
   let done = new Set(); // the steps done (ticked in the list)
@@ -111,34 +108,13 @@ window.MiningCatOnboarding = (() => {
 
   // ------------------------------------------------------------ dictionary and frequency list
 
-  function link(label, href) {
-    const a = Object.assign(document.createElement("a"), {
-      href,
-      target: "_blank",
-      rel: "noopener",
-      textContent: `${label} `,
-    });
-    const i = Object.assign(document.createElement("i"), { className: "bi bi-box-arrow-up-right" });
-    i.setAttribute("aria-hidden", "true");
-    a.append(i);
-    return a;
-  }
-
   function renderDictionary() {
-    const links = [
-      ...(SUGGESTED[study.id] || [WIKTIONARY]),
-      ["Yomitan's list of dictionaries", "https://yomitan.wiki/dictionaries/"],
-    ];
-    const parts = ["For example: "];
-    links.forEach(([label, href], i) => {
-      if (i) parts.push(i === links.length - 1 ? " or " : ", ");
-      parts.push(link(label, href));
-    });
-    $("onboarding-dictionary-links").replaceChildren(...parts, ".");
+    pickers.dictionary.render(box().querySelector('[data-recommended="dictionary"]'));
     renderImported("dict", state.dictionaries, ["dictionary", "dictionaries"]);
   }
 
   function renderFrequency() {
+    pickers.frequency.render(box().querySelector('[data-recommended="frequency"]'));
     renderImported("freq", state.frequency_lists, ["frequency list", "frequency lists"]);
   }
 
@@ -148,7 +124,7 @@ window.MiningCatOnboarding = (() => {
     label.textContent = count ? `✓ You have ${plural(count, one, many)} for ${study.name}.` : "";
   }
 
-  // `kind`: "dict" or "freq". A frequency list imported here is added to the lists used for the recommendations.
+  // `kind`: "dict" or "freq". A frequency list imported joins the lists used for the recommendations (the server adds it).
   async function importFile(kind, file) {
     if (!file) return;
     const pick = box().querySelector(`[data-pick="${kind}"]`);
@@ -168,28 +144,11 @@ window.MiningCatOnboarding = (() => {
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
       text.textContent = `Importing “${data.title}”…`;
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, 600));
-        const job = await api(`/api/dict/import/${data.job}`);
-        bar.style.width = `${Math.round(job.progress * 100)}%`;
-        if (!job.done) {
-          text.textContent = `Importing “${data.title}”: ${job.message}`;
-          continue;
-        }
-        if (job.error) throw Object.assign(new Error(job.error), { title: "Import failed" });
-        const d = job.dictionary;
-        const [count, unit] = d.term_count
-          ? [d.term_count, "terms"]
-          : d.kanji_count
-            ? [d.kanji_count, "characters"]
-            : [d.meta_count, "frequencies"];
-        text.textContent = `“${data.title}” imported: ${count.toLocaleString(UI_LOCALE)} ${unit}.`;
-        if (d.meta_count) {
-          const { chosen } = await api(`/api/frequency/lists?language=${encodeURIComponent(study.id)}`);
-          if (!chosen.includes(d.id)) await api("/api/frequency/list", { language: study.id, ids: [...chosen, d.id] });
-        }
-        break;
-      }
+      const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
+        text.textContent = `Importing “${data.title}”: ${message}`;
+        bar.style.width = `${Math.round(fraction * 100)}%`;
+      });
+      text.textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
       refreshDone();
       show(step);
@@ -413,6 +372,28 @@ window.MiningCatOnboarding = (() => {
     }
     showButton();
     if (!force && !state.show) return false;
+    // an installation done: the steps it completes are ticked
+    const installed = async () => {
+      try {
+        state = await api(`/api/onboarding?language=${encodeURIComponent(language.id)}`);
+      } catch {
+        return;
+      }
+      if (study.id !== language.id) return; // another language's setup is open now
+      refreshDone();
+      // the step shown is drawn again only when it's one of the lists (not the deck being chosen meanwhile)
+      if (["dictionary", "frequency"].includes(STEPS[step][0])) show(step);
+      else renderSteps();
+    };
+    pickers = {};
+    for (const kind of ["dictionary", "frequency"]) {
+      pickers[kind] = MiningCatRecommended.create({ language, kind, tickDefaults: true, installed });
+      try {
+        await pickers[kind].load();
+      } catch {
+        /* nothing offered */
+      }
+    }
     onClose = closed;
     done = new Set();
     ankiTested = false;

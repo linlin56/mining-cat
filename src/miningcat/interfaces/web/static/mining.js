@@ -1030,9 +1030,9 @@
   const KANA_RUN = /[\u3040-\u30ff\u30fc]+|[^\u3040-\u30ff\u30fc]+/g;
   const toHiragana = (text) => text.replace(/[\u30a1-\u30f6]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
   const isKana = (text) => /^[\u3040-\u30ff\u30fc]+$/.test(text);
-  function furigana(expression, reading) {
+  function furigana(expression, reading, link = (text) => [text]) {
     const runs = expression.match(KANA_RUN) || [expression];
-    const whole = [el("ruby", {}, expression, el("rt", { text: reading }))];
+    const whole = [el("ruby", {}, link(expression), el("rt", { text: reading }))];
     if (!runs.some(isKana)) return whole;
     const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     // matched in hiragana, shown as the reading writes it (ＣＤ: シーディー): hiragana and katakana have the same
@@ -1048,18 +1048,24 @@
       const length = isKana(run) ? run.length : match[group++].length;
       const part = reading.slice(at, at + length);
       at += length;
-      return isKana(run) ? run : el("ruby", {}, run, el("rt", { text: part }));
+      return isKana(run) ? run : el("ruby", {}, link(run), el("rt", { text: part }));
     });
   }
 
   function headword(entry, language) {
-    const word = el("span", { class: "mc-word fs-3 fw-semibold lh-sm", lang: displayLang(language) });
+    const lang = displayLang(language);
+    const word = el("span", { class: "mc-word fs-3 fw-semibold lh-sm", lang });
+    const sheets = new Map((entry.characters || []).map((c) => [c.character, c]));
+    const link = (text) => characterLinks(text, sheets, language);
     if (language === "ja" && entry.reading && entry.reading !== entry.expression) {
-      word.append(...furigana(entry.expression, entry.reading));
+      word.append(...furigana(entry.expression, entry.reading, link));
     } else {
-      word.append(entry.expression);
+      word.append(...link(entry.expression));
     }
     const parts = [word];
+    // a Korean word's hanja (學校 for 학교): as big as the word, greyed
+    if (entry.hanja)
+      parts.push(el("span", { class: "mc-hanja fs-3 lh-sm text-body-secondary", lang }, ...link(entry.hanja)));
     const written = writtenChip(entry);
     if (written) parts.push(written);
     if (language !== "ja" && entry.reading && entry.reading !== entry.expression) {
@@ -1281,7 +1287,6 @@
         if (blocks[key].length)
           defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
 
-      const chars = characterSection(entry, language);
       const add = el(
         "button",
         {
@@ -1311,55 +1316,276 @@
           ...notes,
           statusControl(entry, language),
           defs,
-          chars,
         ),
       );
     }
   }
 
-  // The word's characters, from the character (kanji / hanzi) dictionaries: folded, opened on demand.
-  function characterSection(entry, language) {
-    if (!entry.characters || !entry.characters.length) return null;
-    const lang = displayLang(language);
-    const box = el(
-      "details",
-      { class: "mt-2 small" },
-      el("summary", {
-        class: "text-body-secondary",
-        text: `Characters (${entry.characters.map((c) => c.character).join("")})`,
-      }),
+  // The characters of a text that have a sheet (see characterSheet): each one opens it on a click.
+  function characterLinks(text, sheets, language) {
+    if (!sheets.size) return [text];
+    return [...text].map((c) =>
+      sheets.has(c)
+        ? el(
+            "span",
+            {
+              class: "mc-char",
+              role: "button",
+              tabindex: "0",
+              title: `${c}: readings and meanings`,
+              onclick: (e) => {
+                // the popup's content changes under the click: the reader mustn't take it for a click outside
+                e.stopPropagation();
+                showCharacter(sheets.get(c), language);
+              },
+              onkeydown: (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  showCharacter(sheets.get(c), language);
+                }
+              },
+            },
+            c,
+          )
+        : c,
     );
-    for (const { character, entries } of entry.characters) {
-      const body = el("div", { class: "flex-grow-1" });
-      for (const [i, k] of entries.entries()) {
-        const readings = [k.onyomi.join("、"), k.kunyomi.join("、")].filter(Boolean).join(" · ");
-        const stats = [
-          k.stats.strokes && `${k.stats.strokes} strokes`,
-          k.stats.grade && `grade ${k.stats.grade}`,
-          k.stats.jlpt && `JLPT N${k.stats.jlpt}`,
-          k.stats.freq && `#${k.stats.freq}`,
-          ...k.frequencies,
-        ].filter(Boolean);
-        body.append(
-          el(
-            "div",
-            { class: i ? "border-top pt-1 mt-1" : null },
-            readings ? el("div", { class: "fw-semibold", lang, text: readings }) : null,
-            el("div", { text: k.meanings.join("; ") }),
-            stats.length ? el("div", { class: "opacity-75", text: stats.join(" · ") }) : null,
-          ),
-        );
+  }
+
+  // A character's sheet in place of the popup's entries, which "Back" puts back as they were.
+  function showCharacter(sheet, language) {
+    const saved = [...popup.childNodes];
+    const scroll = popup.scrollTop;
+    const back = el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-sm btn-link px-0 mb-2",
+        onclick: (e) => {
+          e.stopPropagation();
+          popup.replaceChildren(...saved);
+          popup.scrollTop = scroll;
+        },
+      },
+      ...withIcon("chevron-left", "Back"),
+    );
+    popup.replaceChildren(back, characterSheet(sheet, language));
+    popup.scrollTop = 0;
+    back.focus();
+  }
+
+  // KANJIDIC's JLPT levels are those before 2010 (4 the easiest): today's nearest ones.
+  const OLD_JLPT = { 4: "N5", 3: "N4", 2: "N3–N2", 1: "N1" };
+  const HANJA_LISTS = {
+    basic: ["Basic hanja", "One of the 1,800 hanja taught at school (漢文敎育用基礎漢字)"],
+    names: ["Name hanja", "A hanja of given names (人名用漢字)"],
+  };
+
+  // From the character dictionaries (lookup.py, _character_sheet): its readings and meanings, its figures and forms.
+  function characterSheet(sheet, language) {
+    const lang = displayLang(language);
+    const body = el("div", { class: "flex-grow-1 min-w-0" });
+    for (const [i, k] of sheet.entries.entries()) {
+      const readings = el("div", { class: "mc-sheet-readings" });
+      if (language === "ja") {
+        for (const [label, list] of [
+          ["On", k.onyomi],
+          ["Kun", k.kunyomi],
+        ])
+          if (list.length)
+            readings.append(
+              el(
+                "div",
+                {},
+                el("span", { class: "text-body-secondary small me-2", text: label }),
+                el("span", { class: "fs-5 fw-semibold", lang, text: list.join("、") }),
+              ),
+            );
+      } else if (k.onyomi.length) {
+        readings.append(el("div", { class: "fs-5 fw-semibold", lang, text: k.onyomi.join(" · ") }));
       }
-      box.append(
+      body.append(
         el(
           "div",
-          { class: "d-flex align-items-start gap-2 mt-2" },
-          el("span", { class: "fs-2 lh-1", lang, text: character }),
-          body,
+          { class: i ? "border-top pt-2 mt-2" : null },
+          readings,
+          k.meanings.length ? el("div", { text: k.meanings.join("; ") }) : null,
         ),
       );
     }
-    return box;
+    const st = sheet.stats;
+    const hanja = HANJA_LISTS[st.hanja];
+    const chips = [
+      st.strokes && [`${st.strokes} strokes`],
+      st.grade && [`Grade ${st.grade}`, "Japanese school grade (KANJIDIC)"],
+      st.jlpt && [`JLPT ${OLD_JLPT[st.jlpt] || st.jlpt}`, `Level ${st.jlpt} of the JLPT before 2010 (KANJIDIC)`],
+      st.freq && [`#${st.freq}`, "Frequency rank in newspapers (KANJIDIC)"],
+      hanja,
+      ...sheet.frequencies.map((f) => [f]),
+    ].filter(Boolean);
+    if (chips.length)
+      body.append(
+        el(
+          "div",
+          { class: "d-flex flex-wrap gap-1 mt-2" },
+          chips.map(([text, title]) => el("span", { class: `${TAG} rounded-pill`, title, text })),
+        ),
+      );
+    for (const [key, label] of [
+      ["traditional", "Traditional"],
+      ["simplified", "Simplified"],
+    ])
+      if (st[key])
+        body.append(
+          el(
+            "div",
+            { class: "small text-body-secondary mt-2" },
+            `${label}: `,
+            el("span", { class: "fs-6 text-body", lang, text: st[key] }),
+          ),
+        );
+    // (its sources and the stroke order's makers are credited in the settings, where they're installed)
+    return el(
+      "div",
+      { class: "mc-sheet d-flex align-items-start gap-3" },
+      sheet.strokes
+        ? strokeDrawing(sheet, language)
+        : el("span", { class: "mc-sheet-char", lang, text: sheet.character }),
+      body,
+    );
+  }
+
+  // The character drawn stroke by stroke (lookup.py: the stroke order of the standard chosen), and a button to draw
+  // it again. Shown whole, without animation, to those who asked their system for less motion.
+  const STROKES_SIZE = 96;
+  const lessMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function strokeDrawing(sheet, language) {
+    const lang = displayLang(language);
+    // the character as it's written, until its strokes come (or if they can't be drawn)
+    const plain = () => el("span", { class: "mc-sheet-char", lang, text: sheet.character });
+    const box = el(
+      "div",
+      { class: "mc-strokes", role: "img", "aria-label": `${sheet.character}: stroke order` },
+      plain(),
+    );
+    const replay = el(
+      "button",
+      {
+        type: "button",
+        class: "btn btn-sm btn-link link-secondary p-0",
+        title: "Draw it again",
+        "aria-label": "Draw the strokes again",
+        hidden: true,
+      },
+      icon("arrow-clockwise"),
+    );
+    const drawing = el("div", { class: "d-flex flex-column align-items-center flex-shrink-0" }, box, replay);
+    const ready = (play, credit) => {
+      replay.title = `Draw it again (stroke order: ${credit})`;
+      replay.hidden = false;
+      replay.addEventListener("click", (e) => {
+        e.stopPropagation();
+        play();
+      });
+      requestAnimationFrame(play); // once in the popup: the paths' lengths need it laid out
+    };
+    // the strokes only come when the sheet opens: lookups would otherwise send those of every character
+    strokeOrder(language, sheet.character)
+      .then(async ({ data, credit }) => {
+        if (!data) return;
+        if (data.paths) {
+          box.replaceChildren();
+          ready(kanjivgDrawing(box, data.paths), credit);
+          return;
+        }
+        const HanziWriter = await loadHanziWriter();
+        const style = getComputedStyle(document.body);
+        box.replaceChildren();
+        const writer = HanziWriter.create(box, sheet.character, {
+          width: STROKES_SIZE,
+          height: STROKES_SIZE,
+          padding: 2,
+          showCharacter: false,
+          strokeColor: style.color,
+          outlineColor: style.getPropertyValue("--bs-secondary-bg").trim() || "#ddd",
+          strokeAnimationSpeed: 1.5,
+          delayBetweenStrokes: 120,
+          charDataLoader: (_, onLoad) => onLoad(data),
+        });
+        ready(() => (lessMotion() ? writer.showCharacter() : writer.animateCharacter()), credit);
+      })
+      .catch(() => box.replaceChildren(plain()));
+    return drawing;
+  }
+
+  // The strokes of the characters whose sheet was opened, by language and character: opened again, drawn at once.
+  const strokeOrders = new Map();
+  function strokeOrder(language, character) {
+    const key = `${language} ${character}`;
+    if (!strokeOrders.has(key)) {
+      const params = new URLSearchParams({ language, character });
+      const fetched = api(`/api/dict/strokes?${params}`);
+      fetched.catch(() => strokeOrders.delete(key)); // tried again next time
+      strokeOrders.set(key, fetched);
+    }
+    return strokeOrders.get(key);
+  }
+
+  // Hanzi Writer (vendor/hanzi-writer), loaded with the first Chinese stroke order shown.
+  let hanziWriter = null;
+  function loadHanziWriter() {
+    hanziWriter ??= new Promise((resolve, reject) => {
+      const script = el("script", {
+        src: "/static/vendor/hanzi-writer/hanzi-writer.min.js",
+        onload: () => resolve(window.HanziWriter),
+        onerror: () => {
+          hanziWriter = null;
+          reject(new Error("Hanzi Writer couldn't be loaded."));
+        },
+      });
+      document.head.append(script);
+    });
+    return hanziWriter;
+  }
+
+  // KanjiVG's strokes (SVG paths in a 109-unit square), traced one after the other over their light outline.
+  // Returns what draws them (again).
+  function kanjivgDrawing(box, paths) {
+    const ns = "http://www.w3.org/2000/svg";
+    const group = (className) => {
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", className);
+      for (const d of paths) {
+        const path = document.createElementNS(ns, "path");
+        path.setAttribute("d", d);
+        g.append(path);
+      }
+      return g;
+    };
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 109 109");
+    svg.setAttribute("width", STROKES_SIZE);
+    svg.setAttribute("height", STROKES_SIZE);
+    svg.setAttribute("class", "mc-kanjivg");
+    const ink = group("mc-kanjivg-ink");
+    svg.append(group("mc-kanjivg-outline"), ink);
+    box.append(svg);
+    let animations = [];
+    return () => {
+      for (const animation of animations) animation.cancel();
+      animations = [];
+      if (lessMotion()) return;
+      let delay = 0;
+      for (const path of ink.children) {
+        const length = path.getTotalLength();
+        const duration = 150 + length * 6;
+        path.style.strokeDasharray = `${length}`;
+        animations.push(
+          path.animate([{ strokeDashoffset: length }, { strokeDashoffset: 0 }], { duration, delay, fill: "both" }),
+        );
+        delay += duration + 100;
+      }
+    };
   }
 
   // Morae of a kana reading: small kana belong to the previous one (きょう = きょ + う).

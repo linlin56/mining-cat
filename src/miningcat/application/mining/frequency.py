@@ -10,6 +10,8 @@ from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
 SETTING = "frequency_lists"  # {language: [dictionary ids]} (a single id before lists could be combined)
+# The setting is read, changed and written back: by the settings page and by the imports running in the background.
+_choice_lock = threading.Lock()
 # The recommended words are the first LIMIT_BASE of the list, and LIMIT_PER_KNOWN_WORD more per known word of it.
 LIMIT_BASE = 1000
 LIMIT_PER_KNOWN_WORD = 2
@@ -64,9 +66,38 @@ def choose(language: str, dict_ids: list[int]) -> None:
     unknown = set(dict_ids) - {d["id"] for d in lists(language)}
     if unknown:
         raise ValueError("This dictionary has no word frequencies.")
-    chosen = dict(settings.get(SETTING, {}) or {})
-    chosen[language] = list(dict.fromkeys(dict_ids))
-    settings.set(SETTING, chosen)
+    with _choice_lock:
+        chosen = dict(settings.get(SETTING, {}) or {})
+        chosen[language] = list(dict.fromkeys(dict_ids))
+        settings.set(SETTING, chosen)
+
+
+def add_list(language: str, dict_id: int) -> None:
+    """A list just imported joins the lists the recommendations combine. The lists chosen but disabled for now stay
+    chosen; never chosen, the first list was the one used, and stays."""
+    if dict_id not in {d["id"] for d in lists(language)}:
+        return  # no word frequencies (pitch accents only)
+    with _choice_lock:
+        chosen = _chosen_ids(language)
+        if chosen is None:
+            chosen = [ref["id"] for ref in references(language)]
+        if dict_id not in chosen:
+            stored = dict(settings.get(SETTING, {}) or {})
+            stored[language] = [*chosen, dict_id]
+            settings.set(SETTING, stored)
+
+
+def forget_list(dict_id: int) -> None:
+    """A list deleted leaves the lists chosen: SQLite gives its id to the next dictionary imported."""
+    with _choice_lock:
+        stored = settings.get(SETTING, {}) or {}
+        kept = {
+            language: [i for i in ids if i != dict_id] if isinstance(ids, list) else ids
+            for language, ids in stored.items()
+        }
+        kept = {language: ids for language, ids in kept.items() if ids != dict_id}
+        if kept != stored:
+            settings.set(SETTING, kept)
 
 
 def ranks(dict_id: int, imported: float = 0) -> dict[str, int]:

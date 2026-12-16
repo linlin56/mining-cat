@@ -1,3 +1,4 @@
+from miningcat.domain.dictionary import recommended
 from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.words.forms import READING_SYSTEMS, SCRIPTS
 from miningcat.domain.words.status import WordError
@@ -6,6 +7,14 @@ from miningcat.infrastructure.persistence.settings_store import settings
 _SCRIPTS_SETTING = "chinese_scripts"  # {language: traditional, simplified or both}
 _READING_SYSTEMS_SETTING = "reading_systems"  # {"zh": pinyin or zhuyin, "nan": tailo or poj}
 _TAIWAN_READINGS_SETTING = "taiwan_readings"  # True: MiningCat's Taiwan readings win over the dictionaries'
+_STROKE_ORDERS_SETTING = "stroke_orders"  # {"zh": taiwan or china}
+# The standards of stroke order a language can follow: those of its stroke orders installed in one click.
+STROKE_ORDERS = {
+    language: recommended.stroke_standards(language)
+    for source in recommended.SOURCES
+    if source.stroke_standard
+    for language in source.languages
+}
 
 
 def taiwan_readings() -> bool:
@@ -32,6 +41,28 @@ def set_chinese_script_preference(language: str, script: str) -> None:
     prefs = settings.get(_SCRIPTS_SETTING, {}) or {}
     prefs[language] = script
     settings.set(_SCRIPTS_SETTING, prefs)
+
+
+def stroke_order(language: str) -> str:
+    """The standard of the stroke order the character sheets show ("" for none): Mandarin's Taiwan or China, chosen in
+    the settings, by default Taiwan's for those who learn traditional characters or Taiwan's readings."""
+    standards = STROKE_ORDERS.get(language)
+    if not standards:
+        return ""
+    chosen = (settings.get(_STROKE_ORDERS_SETTING, {}) or {}).get(language)
+    if chosen in standards:
+        return chosen
+    if language == "zh":
+        return "taiwan" if chinese_script_preference(language) == "traditional" or taiwan_readings() else "china"
+    return standards[0]
+
+
+def set_stroke_order(language: str, standard: str) -> None:
+    if standard not in STROKE_ORDERS.get(language, ()):
+        raise WordError("Invalid stroke order setting.")
+    prefs = settings.get(_STROKE_ORDERS_SETTING, {}) or {}
+    prefs[language] = standard
+    settings.set(_STROKE_ORDERS_SETTING, prefs)
 
 
 def reading_system(language: str) -> str:

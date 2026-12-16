@@ -9,6 +9,10 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Changed
 
 ### Fixed
+
+## 0.8.1 (2026-12-16)
+
+### Fixed
 - **The home page updates much faster with a big Anki deck.** Its Anki sync and statistics took about 25 seconds with a deck of 9,000 cards; they now take about 2!
 The sync reads again only the notes you changed in Anki since the last one, and asks Anki for fewer, lighter requests. Your word statuses stay the same.
 

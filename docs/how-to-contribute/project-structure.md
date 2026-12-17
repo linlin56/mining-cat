@@ -30,6 +30,7 @@ flowchart TB
   server runs in a child process (`interfaces/web/serve.py`): the first one updates MiningCat (at launch, or between
   two servers after an update from the home page), loading no package that pip may have to replace.
 - The `Makefile` runs both from the project root (`make gui`, `make epub`...), with `PYTHONPATH=src`.
+- `desktop/`: the app, a window around the web GUI (Electron, outside the package).
 - `koreader/miningcat.koplugin/`: the KOReader plugin (Lua), outside the package. It sends the words looked up on an
   e-reader to `POST /api/inbox`, through the door `interfaces/web/lan.py` opens on the local network.
 

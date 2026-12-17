@@ -1,0 +1,107 @@
+# This workflow builds the desktop app in desktop/ for each system around a portable archive.
+# It checks that the app starts, installs MiningCat, and quits once the home page loads.
+# It keeps the installers as the run's artifacts, named miningcat-desktop-<platform>.
+# On a pull request that changes the app, or when run by hand, it uses the latest release's portable archives.
+# Running it by hand from Actions > Desktop > Run workflow works once this file is on the default branch.
+# Nothing is published in those two cases.
+# The Release workflow calls it with the portable archives its build job just made, named miningcat-<platform>.
+# The Release workflow then publishes the installers with them.
+
+name: Desktop
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      portable-artifacts:
+        description: "Build around this run's portable archives (artifacts miningcat-<platform>)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            # This runner is an Apple Silicon Mac.
+            os: macos-latest
+          - platform: windows
+            os: windows-latest
+          - platform: linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      # The token lets fetch-runtime.sh download the release's portable archive.
+      GH_TOKEN: ${{ github.token }}
+      # The npm cache doesn't hold Electron and electron-builder's downloads, so they are cached below.
+      ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache/electron
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.electron-cache/builder
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/cache@v4
+        with:
+          path: .electron-cache
+          key: electron-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Tests (the runtime's install, the import of a portable MiningCat)
+        run: npm test
+
+      - name: Get this run's portable archive
+        if: ${{ inputs.portable-artifacts }}
+        uses: actions/download-artifact@v4
+        with:
+          name: miningcat-${{ matrix.platform }}
+          path: portable
+
+      - name: Build the app
+        run: |
+          if [ -d ../portable ]; then
+            bash scripts/dist.sh "${{ matrix.platform }}" ../portable/MiningCat-*
+          else
+            bash scripts/dist.sh "${{ matrix.platform }}"
+          fi
+
+      - name: Smoke test (install MiningCat, start it, quit once the home page loads)
+        env:
+          MININGCAT_DESKTOP_SMOKE: "1"
+        run: |
+          case "${{ matrix.platform }}" in
+            macos)   dist/mac-arm64/MiningCat.app/Contents/MacOS/MiningCat ;;
+            windows) dist/win-unpacked/MiningCat.exe ;;
+            linux)   sudo apt-get update && sudo apt-get install -y xvfb
+                     chmod +x dist/*.AppImage
+                     # The runner has no FUSE, so the AppImage unpacks itself instead of mounting.
+                     APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miningcat-desktop-${{ matrix.platform }}
+          path: |
+            desktop/dist/MiningCat-*.dmg
+            desktop/dist/MiningCat-*.exe
+            desktop/dist/MiningCat-*.AppImage
+          compression-level: 0
+          if-no-files-found: error

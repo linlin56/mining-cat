@@ -26,12 +26,12 @@ def port_taken(port: int) -> str:
     return f"Port {port} can't be opened: is MiningCat running already? Choose another port with make gui PORT=8080."
 
 
-def watch_parent(stop) -> None:
+def watch_parent(stop) -> int:
     """Calls `stop()` once the process that started this one (with stdin=PIPE) is gone, however it went (killed,
     terminated on Windows): its end of the pipe closes.
     The pipe is read from a copy of its descriptor, and stdin becomes the null device: the processes this one starts
     (jobs, pip, git, ffmpeg) inherit stdin, and on Windows a process starting on a pipe that another reads waits for
-    that read to end, forever."""
+    that read to end, forever. Returns that copy: a launcher replaced by exec (__main__.relaunch) hands it on."""
     pipe = os.dup(STDIN)
     null = os.open(os.devnull, os.O_RDONLY)
     os.dup2(null, STDIN)
@@ -44,3 +44,4 @@ def watch_parent(stop) -> None:
         stop()
 
     threading.Thread(target=watch, daemon=True, name="miningcat-parent").start()
+    return pipe

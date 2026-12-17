@@ -28,3 +28,7 @@ site/
 .update/
 # The release scripts' output (.github/scripts/build-*.sh)
 dist/
+
+# The desktop app (desktop/): its packages, and the runtime it ships (scripts/fetch-runtime.sh)
+node_modules/
+/desktop/build/

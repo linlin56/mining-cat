@@ -3,7 +3,7 @@
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
     // bootstrap.bundle.min.js isn't ours
-    "includes": ["src/**/*.js", "tools/**/*.js", "!**/vendor"]
+    "includes": ["src/**/*.js", "tools/**/*.js", "desktop/*.js", "desktop/test/*.js", "!**/vendor"]
   },
   // The formatter keeps the style the code already had: 2 spaces, double quotes, semicolons, lines up to 120 columns.
   "formatter": {

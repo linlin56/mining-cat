@@ -18,6 +18,7 @@ from miningcat.infrastructure.system import updates as system_updates
 from miningcat.interfaces.web.process import (
     LAUNCHER_MODULE,
     SERVER_MODULE,
+    STDIN,
     UP_TO_DATE_ENV,
     WATCH_PARENT,
     ServerEnd,
@@ -30,6 +31,8 @@ DEFAULT_PORT = int(os.environ.get("MININGCAT_PORT", "5050"))
 UPDATED_ENV = "MININGCAT_UPDATED"
 # The process running now (the server, or the launcher started again on Windows): SIGTERM stops it too.
 _child: subprocess.Popen | None = None
+# The pipe to the process that started this launcher (the desktop app), when it watches it (see process.watch_parent).
+_parent_pipe: int | None = None
 
 
 def port_free(port: int) -> bool:
@@ -114,6 +117,10 @@ def relaunch(args: list[str]) -> None:
     env = _env(**{UPDATED_ENV: "1"})
     sys.stdout.flush()
     if os.name != "nt":
+        if _parent_pipe is not None:
+            # The new launcher watches the same parent: the pipe becomes its stdin again (exec closes the copy).
+            os.dup2(_parent_pipe, STDIN)
+            command.append(WATCH_PARENT)
         os.execve(sys.executable, command, env)
     # Windows has no exec: the new launcher runs in a child (light: it loads no package), stopping with this one.
     sys.exit(_wait(subprocess.Popen([*command, WATCH_PARENT], env=env, stdin=subprocess.PIPE)))
@@ -143,7 +150,10 @@ def main(argv: list[str] | None = None) -> None:
     if hasattr(signal, "SIGTERM"):
         signal.signal(signal.SIGTERM, _on_sigterm)
     if args.watch_parent:
-        watch_parent(lambda: os.kill(os.getpid(), signal.SIGTERM) if _child is None else _child.terminate())
+        global _parent_pipe
+        _parent_pipe = watch_parent(
+            lambda: os.kill(os.getpid(), signal.SIGTERM) if _child is None else _child.terminate()
+        )
     if not port_free(args.port):
         sys.exit(port_taken(args.port))
     launch_args = [

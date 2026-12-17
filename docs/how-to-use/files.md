@@ -4,6 +4,9 @@ Everything that is yours is in one folder of MiningCat, `my-data/`, ignored by g
 To move MiningCat to another folder or another computer, copy `my-data/` into the new MiningCat folder: your books, dictionaries, words, cards and settings come along.
 MiningCat versions before `my-data/` kept these folders at the root: the first launch moves them into `my-data/`.
 
+With the app, this folder is in your user folder: open it from the Help menu.
+Coming from the portable version? The File menu can bring your `my-data/` over.
+
 ```text
 my-data/
 ├── sources/                 # your input files

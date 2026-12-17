@@ -21,7 +21,8 @@ class Language(Enum):
             ("HsiaoYu - Mandarin (Taiwan), female", "zh-TW-HsiaoYuNeural"),
             ("YunJhe - Mandarin (Taiwan), male", "zh-TW-YunJheNeural"),
         )
-        .youtube_captions("zh-Hant", "zh-TW", "zh")
+        # Many videos from Taiwan only have simplified captions, which the YouTube handler converts to traditional.
+        .youtube_captions("zh-Hant", "zh-TW", "zh", "zh-Hans")
         .script("tw")
         .word_segmentation(WordSegmentation.CHINESE)
         .character_list("zh-Hant", scripts.HAN)

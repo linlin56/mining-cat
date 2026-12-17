@@ -1,13 +1,18 @@
 # Builds the desktop app (desktop/) of each system around a portable archive, checks that it starts (it installs
 # MiningCat, then quits once the home page loads), and keeps the installers as the run's artifacts
 # (miningcat-desktop-<platform>).
-# - Run by hand (Actions > Desktop > Run workflow): around the latest release's portable archives. Nothing is published.
+# - On a pull request that changes the app, or run by hand (Actions > Desktop > Run workflow, once this file is on the
+#   default branch): around the latest release's portable archives. Nothing is published.
 # - Called by the Release workflow: around the portable archives its build job just made (artifacts
 #   miningcat-<platform>); it publishes the installers with them.
 
 name: Desktop
 
 on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop.yml"
   workflow_dispatch:
   workflow_call:
     inputs:

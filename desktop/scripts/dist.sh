@@ -20,7 +20,8 @@ case "$PLATFORM" in
     PYTHON="${digits:+3.${digits#3}}"
     TARGET=--win ;;
   macos|linux)
-    PYTHON="$(tar -tzf "build/runtime-$PLATFORM.tar.gz" | grep -oE '^MiningCat/python/lib/python3\.[0-9]+/' | sort -u | head -n 1 || true)"
+    # grep -m 1: tar stops at the first match instead of reading the whole archive.
+    PYTHON="$(tar -tzf "build/runtime-$PLATFORM.tar.gz" | grep -m 1 -oE '^MiningCat/python/lib/python3\.[0-9]+/' || true)"
     PYTHON="${PYTHON#MiningCat/python/lib/python}"
     PYTHON="${PYTHON%/}"
     if [ "$PLATFORM" = macos ]; then TARGET=--mac; else TARGET=--linux; fi ;;

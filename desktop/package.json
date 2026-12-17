@@ -24,6 +24,7 @@
       "runtime.js",
       "pages.js",
       "portable.js",
+      "ports.js",
       "package.json"
     ],
     "extraResources": [

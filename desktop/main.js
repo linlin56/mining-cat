@@ -3,21 +3,17 @@
 // of its stdin (--watch-parent) and stops when this process is gone, however it went.
 
 const fs = require("node:fs");
-const http = require("node:http");
-const net = require("node:net");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
 const { app, BrowserWindow, Menu, dialog, session, shell } = require("electron");
 
 const pages = require("./pages");
 const portable = require("./portable");
+const { HOST, answers, listenOnce, portFree } = require("./ports");
 const runtime = require("./runtime");
 
-const HOST = "127.0.0.1";
-// The port MiningCat uses by default. The page's own data (localStorage) belongs to its origin, port included: the app
-// keeps the port it found free the first time.
-const PREFERRED_PORT = 5050;
 const POLL_MS = 300;
+const STOP_TIMEOUT_MS = 15 * 1000;
 const LOG_LINES = 80;
 // What MiningCat's pages may ask the browser for.
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "clipboard-read", "fullscreen", "media"]);
@@ -25,10 +21,13 @@ const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "clipboard-rea
 const SMOKE = process.env.MININGCAT_DESKTOP_SMOKE === "1";
 const SMOKE_TIMEOUT_MS = 5 * 60 * 1000;
 const DOCS_URL = "https://linlin56.github.io/mining-cat/";
+// Every window's: no Node in the pages, each in Chromium's sandbox.
+const WEB_PREFERENCES = { contextIsolation: true, sandbox: true, nodeIntegration: false };
 
 const LOGO = app.isPackaged
   ? path.join(process.resourcesPath, "miningcat.png")
   : path.join(__dirname, "..", "docs", "assets", "logo", "miningcat.png");
+pages.setLogo(LOGO);
 
 let server = null; // the launcher's process
 let port = null;
@@ -55,28 +54,14 @@ function writeSettings(changes) {
   fs.writeFileSync(settingsFile(), JSON.stringify({ ...readSettings(), ...changes }, null, 2));
 }
 
-function portFree(candidate) {
-  return new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.once("error", () => resolve(false));
-    probe.listen(candidate, HOST, () => probe.close(() => resolve(true)));
-  });
-}
-
+// The port the app found free the first time, MiningCat's default if it can. The pages' own data (localStorage)
+// belongs to their origin, port included: it has to stay the same.
 async function choosePort() {
-  const known = readSettings().port;
-  for (const candidate of [known, PREFERRED_PORT].filter(Boolean)) {
+  for (const candidate of [readSettings().port, runtime.DEFAULT_PORT].filter(Boolean)) {
     if (await portFree(candidate)) return candidate;
   }
   // Taken (another MiningCat runs there): any free port, kept for the next launches.
-  const any = await new Promise((resolve) => {
-    const probe = net.createServer();
-    probe.listen(0, HOST, () => {
-      const chosen = probe.address().port;
-      probe.close(() => resolve(chosen));
-    });
-  });
-  return any;
+  return listenOnce(0);
 }
 
 const origin = () => `http://${HOST}:${port}`;
@@ -94,23 +79,12 @@ function isMiningCat(url) {
   }
 }
 
-// Resolves once the server answers (any HTTP answer), rejects if the launcher stopped meanwhile.
-function serverReady() {
-  return new Promise((resolve, reject) => {
-    const attempt = () => {
-      if (server === null) {
-        reject(new Error("stopped"));
-        return;
-      }
-      const request = http.get(`${origin()}/`, (response) => {
-        response.resume();
-        resolve();
-      });
-      request.on("error", () => setTimeout(attempt, POLL_MS));
-      request.setTimeout(2000, () => request.destroy());
-    };
-    attempt();
-  });
+// Resolves once the server answers, rejects if the launcher stopped meanwhile.
+async function serverReady() {
+  while (!(await answers(port))) {
+    if (server === null) throw new Error("stopped");
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }
 
 function showStatus(text) {
@@ -132,12 +106,23 @@ function openLog() {
 function record(chunk, log) {
   log.write(chunk);
   if (!app.isPackaged) process.stdout.write(chunk);
-  for (const line of chunk.toString().split(/\r?\n/)) {
-    if (!line.trim()) continue;
-    lastLines.push(line);
-    if (lastLines.length > LOG_LINES) lastLines.shift();
-    showStatus(line.length > 160 ? `${line.slice(0, 160)}…` : line);
-  }
+  const lines = chunk
+    .toString()
+    .split(/\r?\n/)
+    .filter((line) => line.trim());
+  if (!lines.length) return;
+  lastLines.push(...lines);
+  lastLines.splice(0, lastLines.length - LOG_LINES);
+  // The loading page shows one line: the chunk's last.
+  const last = lines.at(-1);
+  showStatus(last.length > 160 ? `${last.slice(0, 160)}…` : last);
+}
+
+// At the app's end: the launcher sees its parent gone and stops the server.
+function killServer() {
+  if (server === null) return;
+  server.stdin.end();
+  server.kill();
 }
 
 // The CI's check: the exit code says whether MiningCat started.
@@ -146,10 +131,7 @@ function smokeEnd(code, why) {
   console.log(`Smoke test: ${why}`);
   if (code !== 0) console.log(lastLines.join("\n"));
   quitting = true;
-  if (server !== null) {
-    server.stdin.end();
-    server.kill();
-  }
+  killServer(); // app.exit skips before-quit
   app.exit(code);
 }
 
@@ -165,14 +147,14 @@ function linuxSandboxBlocked() {
   }
 }
 
-function startServer(root, python) {
+function startServer() {
   const log = openLog();
-  const [file, args] = runtime.command(python, port);
+  const [file, args] = runtime.command(pythonPath, port);
   // stdin stays a pipe: its end closing (this app gone) stops MiningCat.
   // windowsHide: no console window for Python, nor for the processes it starts (they share its hidden console).
   server = spawn(file, args, {
-    cwd: root,
-    env: runtime.environment(root),
+    cwd: runtimeRoot,
+    env: runtime.environment(runtimeRoot),
     stdio: ["pipe", "pipe", "pipe"],
     windowsHide: true,
   });
@@ -184,25 +166,36 @@ function startServer(root, python) {
     if (quitting || restarting) return;
     const reason = signal ? `It was stopped (${signal}).` : `It ended with code ${code}.`;
     smokeEnd(1, `MiningCat stopped. ${reason}`);
-    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(pages.stopped(LOGO, reason, lastLines.join("\n")));
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(pages.stopped(reason, lastLines.join("\n")));
   });
 }
 
 // Stops the server, and resolves once it's gone.
-function stopServer() {
-  if (server === null) return Promise.resolve();
-  const stopping = server;
-  return new Promise((resolve) => {
-    stopping.once("exit", resolve);
-    stopping.stdin.end(); // the launcher sees its parent gone and stops the server
-    stopping.kill();
-  });
+// Closing the launcher's stdin is enough: it stops the server, waits for it, then ends (process.watch_parent). Killing
+// the launcher instead would end it at once on Windows, the server still running with the database open. Killed only
+// if it hasn't stopped in time. Then waits for the port: the server holds it until its very end.
+async function stopServer() {
+  if (server !== null) {
+    const stopping = server;
+    await new Promise((resolve) => {
+      const timer = setTimeout(() => stopping.kill(), STOP_TIMEOUT_MS);
+      stopping.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      stopping.stdin.end();
+    });
+  }
+  const deadline = Date.now() + STOP_TIMEOUT_MS;
+  while (port !== null && !(await portFree(port)) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
 }
 
 // Shows the loading page until the server answers, then `url`.
 async function openWhenReady(url) {
   if (!mainWindow) return;
-  await mainWindow.loadURL(pages.loading(LOGO));
+  await mainWindow.loadURL(pages.loading());
   try {
     await serverReady();
   } catch {
@@ -222,7 +215,7 @@ function createWindow() {
     // Windows and Linux: the window's icon, and the menu bar only when Alt is pressed (macOS has its own menu).
     ...(process.platform === "darwin" ? {} : { icon: LOGO, autoHideMenuBar: true }),
     show: !SMOKE,
-    webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+    webPreferences: WEB_PREFERENCES,
   });
   mainWindow.on("close", () => writeSettings({ bounds: mainWindow.getBounds() }));
   // The main window is MiningCat: closing it quits, the game page's window too, on macOS as well.
@@ -249,7 +242,7 @@ function guardContents(contents) {
         overrideBrowserWindowOptions: {
           width: 1100,
           height: 800,
-          webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
+          webPreferences: WEB_PREFERENCES,
         },
       };
     }
@@ -273,7 +266,7 @@ async function importFromPortable() {
     properties: ["openDirectory"],
   });
   if (choice.canceled || !choice.filePaths.length) return false;
-  const found = portable.findData(choice.filePaths[0], runtime.DATA_FOLDERS);
+  const found = portable.findData(choice.filePaths[0]);
   if (!found || path.resolve(found.source) === path.resolve(runtimeRoot)) {
     await dialog.showMessageBox(mainWindow, {
       type: "warning",
@@ -295,7 +288,7 @@ async function importFromPortable() {
   }
   showStatus("Copying your data from the portable MiningCat (a few minutes for a large library)…");
   try {
-    const kept = await portable.importData(found.source, found.folders, runtimeRoot, runtime.DATA_FOLDERS);
+    const kept = await portable.importData(found.source, found.folders, runtimeRoot);
     await dialog.showMessageBox(mainWindow, {
       type: "info",
       message: "Your data is imported.",
@@ -330,10 +323,10 @@ async function importFromMenu() {
   if (response === 1) return;
   restarting = true;
   await stopServer();
-  await mainWindow.loadURL(pages.loading(LOGO));
+  await mainWindow.loadURL(pages.loading());
   await importFromPortable();
   restarting = false;
-  startServer(runtimeRoot, pythonPath);
+  startServer();
   await openWhenReady(`${origin()}/`);
 }
 
@@ -379,12 +372,12 @@ function setMenu() {
 
 async function start() {
   createWindow();
-  await mainWindow.loadURL(pages.loading(LOGO));
+  await mainWindow.loadURL(pages.loading());
   let installed;
   try {
     ({ root: runtimeRoot, python: pythonPath, installed } = await runtime.prepare(app, showStatus));
   } catch (error) {
-    mainWindow.loadURL(pages.stopped(LOGO, "MiningCat couldn't be installed.", String(error.stack || error)));
+    mainWindow.loadURL(pages.stopped("MiningCat couldn't be installed.", String(error.stack || error)));
     lastLines.push(String(error.stack || error));
     smokeEnd(1, "MiningCat couldn't be installed.");
     return;
@@ -392,7 +385,7 @@ async function start() {
   if (installed === "first" && !SMOKE) await offerImport();
   port = await choosePort();
   writeSettings({ port });
-  startServer(runtimeRoot, pythonPath);
+  startServer();
   await openWhenReady(`${origin()}/`);
   if (installed === "python" && !SMOKE) {
     dialog.showMessageBox(mainWindow, {
@@ -432,9 +425,6 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
-    if (server !== null) {
-      server.stdin.end(); // the launcher sees its parent gone and stops the server
-      server.kill("SIGTERM");
-    }
+    killServer();
   });
 }

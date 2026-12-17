@@ -2,12 +2,20 @@
 
 const fs = require("node:fs");
 
+// The logo as a data: URL, and the loading page: made once (setLogo), shown many times.
+let image = "";
+let loadingPage = null;
+
+function setLogo(logo) {
+  image = fs.existsSync(logo) ? `data:image/png;base64,${fs.readFileSync(logo).toString("base64")}` : "";
+  loadingPage = null;
+}
+
 function escapeHtml(text) {
   return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-function page(logo, body) {
-  const image = fs.existsSync(logo) ? `data:image/png;base64,${fs.readFileSync(logo).toString("base64")}` : "";
+function page(body) {
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -33,16 +41,16 @@ ${body}
   return `data:text/html;charset=utf-8,${encodeURIComponent(html)}`;
 }
 
-function loading(logo) {
-  return page(logo, `<h1>MiningCat is starting…</h1><p id="status"></p>`);
+function loading() {
+  loadingPage ??= page(`<h1>MiningCat is starting…</h1><p id="status"></p>`);
+  return loadingPage;
 }
 
-function stopped(logo, reason, log) {
+function stopped(reason, log) {
   return page(
-    logo,
     `<h1>MiningCat stopped</h1><p>${escapeHtml(reason)}</p><pre>${escapeHtml(log)}</pre>
 <p>Quit the app and open it again. If it keeps stopping, send this text in an issue or on Discord.</p>`,
   );
 }
 
-module.exports = { loading, stopped };
+module.exports = { setLogo, loading, stopped };

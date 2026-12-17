@@ -43,8 +43,16 @@ jobs:
         working-directory: desktop
     env:
       GH_TOKEN: ${{ github.token }}   # fetch-runtime.sh downloads the release's portable archive
+      # Electron and electron-builder's downloads (the npm cache doesn't hold them): kept between runs below.
+      ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache/electron
+      ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.electron-cache/builder
     steps:
       - uses: actions/checkout@v5
+
+      - uses: actions/cache@v4
+        with:
+          path: .electron-cache
+          key: electron-${{ runner.os }}-${{ hashFiles('desktop/package-lock.json') }}
 
       - uses: actions/setup-node@v5
         with:

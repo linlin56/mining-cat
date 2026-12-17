@@ -21,9 +21,8 @@ const WATCH_PARENT = "--watch-parent";
 // Where Homebrew puts FFmpeg: an app opened from the Finder doesn't get the shell's PATH.
 const HOMEBREW_BIN = ["/opt/homebrew/bin", "/usr/local/bin"];
 const ARCHIVE = WINDOWS ? "runtime.zip" : "runtime.tar.gz";
-// The user's data: my-data/, and the folders the versions before it kept at the root (src/miningcat/config/paths.py).
-// Never removed when the runtime is replaced.
-const DATA_FOLDERS = ["my-data", "sources", "output", "library", "user"];
+// MiningCat's port by default (the launcher's DEFAULT_PORT), the portable's too.
+const DEFAULT_PORT = 5050;
 
 function pythonOf(root) {
   const candidates = WINDOWS
@@ -47,12 +46,39 @@ function pythonVersionOf(root) {
   }
 }
 
-// Whether Python `a` ("3.15") is newer than `b`.
-function newerPython(a, b) {
-  if (!a || !b) return false;
-  const [aMajor, aMinor] = a.split(".").map(Number);
-  const [bMajor, bMinor] = b.split(".").map(Number);
-  return aMajor > bMajor || (aMajor === bMajor && aMinor > bMinor);
+// Whether version `a` is newer than `b`, both of `parts` numbers ("v" first allowed, as updates.parse_version). False
+// when either isn't one.
+function newer(a, b, parts) {
+  const parse = (v) => {
+    const numbers = String(v ?? "")
+      .trim()
+      .replace(/^v/, "")
+      .split(".");
+    return numbers.length === parts && numbers.every((n) => /^\d+$/.test(n)) ? numbers.map(Number) : null;
+  };
+  const [x, y] = [parse(a), parse(b)];
+  if (!x || !y) return false;
+  const differ = x.findIndex((n, i) => n !== y[i]);
+  return differ !== -1 && x[differ] > y[differ];
+}
+
+// Python ("3.15") and MiningCat ("0.10.2") versions.
+const newerPython = (a, b) => newer(a, b, 2);
+const newerVersion = (a, b) => newer(a, b, 3);
+
+// The version of MiningCat's code in a portable folder (its VERSION file), or null.
+function versionOf(root) {
+  try {
+    return fs.readFileSync(path.join(root, "VERSION"), "utf8").trim();
+  } catch {
+    return null;
+  }
+}
+
+// Whether the runtime shipped in the app (`bundled`: { python, version }) should replace the one in `root`: its Python
+// is newer, and its code isn't older than the code MiningCat's own updates installed there (never a downgrade).
+function shouldReplace(root, bundled) {
+  return newerPython(bundled.python, pythonVersionOf(root)) && !newerVersion(versionOf(root), bundled.version);
 }
 
 // The Python of the runtime shipped in the app, written by scripts/dist.sh.
@@ -84,16 +110,18 @@ function tar() {
   return WINDOWS ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
 }
 
-// Unpacks the bundled portable release into `root`, in place of what's there except the user's data (DATA_FOLDERS),
-// which moves into the new folder. The old folder is only removed once the new one is in place.
+// Unpacks the bundled portable release into `root`. What the release brings (python/, src/, ffmpeg/...) replaces the
+// old; everything else moves into the new folder: my-data/, the import's backups, whatever MiningCat adds later. The
+// old folder is only removed once the new one is in place.
 async function install(archive, root) {
   if (!fs.existsSync(archive)) {
     throw new Error(`This build of the app has no MiningCat inside (${archive} is missing).`);
   }
   const staging = `${root}.installing`;
   const old = `${root}.old`;
-  fs.rmSync(staging, { recursive: true, force: true });
-  fs.rmSync(old, { recursive: true, force: true });
+  // Async: a former runtime with its components is thousands of files, the window would freeze.
+  await fs.promises.rm(staging, { recursive: true, force: true });
+  await fs.promises.rm(old, { recursive: true, force: true });
   fs.mkdirSync(staging, { recursive: true });
   await run(tar(), ["-xf", archive, "-C", staging], { windowsHide: true });
   // The archive holds one folder, MiningCat/.
@@ -101,9 +129,9 @@ async function install(archive, root) {
   if (fs.existsSync(root)) fs.renameSync(root, old);
   const moved = [];
   try {
-    for (const name of DATA_FOLDERS) {
-      if (!fs.existsSync(path.join(old, name))) continue;
-      fs.rmSync(path.join(fresh, name), { recursive: true, force: true });
+    const released = new Set(fs.readdirSync(fresh));
+    for (const name of fs.existsSync(old) ? fs.readdirSync(old) : []) {
+      if (released.has(name)) continue;
       fs.renameSync(path.join(old, name), path.join(fresh, name));
       moved.push(name);
     }
@@ -114,8 +142,8 @@ async function install(archive, root) {
     if (fs.existsSync(old) && !fs.existsSync(root)) fs.renameSync(old, root);
     throw error;
   }
-  fs.rmSync(old, { recursive: true, force: true });
-  fs.rmSync(staging, { recursive: true, force: true });
+  await fs.promises.rm(old, { recursive: true, force: true });
+  await fs.promises.rm(staging, { recursive: true, force: true });
   // Unpacked from a downloaded app, its files can carry the quarantine flag: the bundled Python isn't signed.
   if (MAC) await run("xattr", ["-dr", "com.apple.quarantine", root]).catch(() => {});
 }
@@ -137,8 +165,8 @@ async function prepare(app, say) {
     say("First launch: installing MiningCat (about a minute)…");
     await install(archive, root);
     done = "first";
-  } else if (newerPython(bundledPython(), pythonVersionOf(root))) {
-    say(`Installing Python ${bundledPython()} for MiningCat (about a minute)…`);
+  } else if (shouldReplace(root, { python: bundledPython(), version: app.getVersion() })) {
+    say("Installing a newer Python for MiningCat (about a minute)…");
     await install(archive, root);
     done = "python";
   }
@@ -177,4 +205,15 @@ function command(python, port) {
   return [python, ["-m", LAUNCHER_MODULE, "--port", String(port), "--no-browser", WATCH_PARENT]];
 }
 
-module.exports = { prepare, environment, command, runtimeDir, install, pythonVersionOf, newerPython, DATA_FOLDERS };
+module.exports = {
+  prepare,
+  environment,
+  command,
+  install,
+  tar,
+  pythonVersionOf,
+  newerPython,
+  newerVersion,
+  shouldReplace,
+  DEFAULT_PORT,
+};

@@ -1,25 +1,22 @@
-// The user's colour preferences (Settings › User preferences, kept by the server in my-data/user/user-config.json): the
-// server writes them on <html> (base.html), and this script, loaded in <head>, applies them before the page is drawn,
-// so that it never flashes in the wrong colours:
-// - the colour mode (Bootstrap's data-bs-theme): light, dark, or the system's. A page can choose its own (the
-//   reader's light, sepia or dark);
-// - the highlight colours of the text (data-mc-highlights, see theme.css): default, or a palette for colour blindness;
-// - the colour of the heatmap of reviews (data-mc-heatmap): orange by default.
-// Buttons and radios set them with data-mc-theme-toggle, data-mc-theme-choice, data-mc-highlights-choice and
-// data-mc-heatmap-choice.
+// The server writes the user's colour preferences (Settings › User preferences, my-data/user/user-config.json) on <html> (base.html).
+// This script, loaded in <head>, applies them before the page is drawn, so it never flashes in the wrong colours.
+// The colour mode (Bootstrap's data-bs-theme) is light, dark or the system's, and a page like the reader can choose its own.
+// The text highlight colours (data-mc-highlights, see theme.css) are the default or a palette for colour blindness.
+// The heatmap of reviews (data-mc-heatmap) is orange by default.
+// Buttons and radios set them with data-mc-theme-toggle, data-mc-theme-choice, data-mc-highlights-choice and data-mc-heatmap-choice.
 "use strict";
 
 window.MiningCatTheme = (() => {
   const root = document.documentElement;
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  // the other tabs of MiningCat follow the choices made in this one
+  // The other MiningCat tabs follow the choices made in this one.
   const tabs = window.BroadcastChannel ? new BroadcastChannel("miningcat-preferences") : null;
   const prefs = {
     theme: root.dataset.mcTheme || "system",
     highlights: root.dataset.mcHighlights || "default",
     heatmap: root.dataset.mcHeatmap || "orange",
   };
-  let chosen = "auto"; // the page's own theme
+  let chosen = "auto"; // This is the page's own theme.
 
   // The day / night of the whole site: the user's choice, else the system's.
   const site = () => (prefs.theme === "system" ? (dark.matches ? "dark" : "light") : prefs.theme);
@@ -54,7 +51,7 @@ window.MiningCatTheme = (() => {
       mark(control, control.dataset.mcHeatmapChoice === prefs.heatmap);
   }
 
-  // changes: {theme?, highlights?, heatmap?}, applied at once and saved by the server
+  // The changes {theme?, highlights?, heatmap?} apply at once and the server saves them.
   function save(changes) {
     Object.assign(prefs, changes);
     if ("theme" in changes) chosen = "auto";
@@ -72,7 +69,7 @@ window.MiningCatTheme = (() => {
         if (tabs) tabs.postMessage(saved);
       })
       .catch(() => {
-        /* applied to this page only: MiningCat isn't answering */
+        // MiningCat is not answering, so the change applies to this page only.
       });
   }
 
@@ -91,26 +88,26 @@ window.MiningCatTheme = (() => {
 
   dark.addEventListener("change", apply);
   if (tabs)
-    tabs.addEventListener("message", (e) => {
-      Object.assign(prefs, e.data);
+    tabs.addEventListener("message", (event) => {
+      Object.assign(prefs, event.data);
       apply();
     });
-  window.addEventListener("pageshow", (e) => {
-    if (e.persisted) reload();
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) reload();
   });
   document.addEventListener("DOMContentLoaded", apply);
-  document.addEventListener("click", (e) => {
-    if (e.target.closest("[data-mc-theme-toggle]")) save({ theme: site() === "dark" ? "light" : "dark" });
-    const theme = e.target.closest("[data-mc-theme-choice]");
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("[data-mc-theme-toggle]")) save({ theme: site() === "dark" ? "light" : "dark" });
+    const theme = event.target.closest("[data-mc-theme-choice]");
     if (theme) save({ theme: theme.dataset.mcThemeChoice });
-    const highlights = e.target.closest("[data-mc-highlights-choice]");
+    const highlights = event.target.closest("[data-mc-highlights-choice]");
     if (highlights) save({ highlights: highlights.dataset.mcHighlightsChoice });
-    const heatmap = e.target.closest("[data-mc-heatmap-choice]");
+    const heatmap = event.target.closest("[data-mc-heatmap-choice]");
     if (heatmap) save({ heatmap: heatmap.dataset.mcHeatmapChoice });
   });
   apply();
 
-  // theme: "light", "dark", "sepia", or "auto" (the site's)
+  // The theme is "light", "dark", "sepia", or "auto" for the site's own.
   return {
     set(theme) {
       chosen = theme || "auto";

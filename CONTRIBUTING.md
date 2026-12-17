@@ -33,7 +33,7 @@ cd desktop && npm install && npm start  # the app (npm test for its tests)
 - No em dashes, and no emojis in code or comments.
 - Descriptive names, never a single letter.
 - Each comment line is one complete sentence that explains why, not what.
-- `make lint` checks the Python side of these rules with `tools/check_conventions.py` (all but English and "why").
+- `make lint` checks these rules on the Python and JavaScript code with `tools/check_conventions.py` (all but English and "why").
 
 ## Components and releases
 

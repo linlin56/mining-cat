@@ -1,15 +1,15 @@
-// MiningCat e-reader inbox: the words sent from KOReader, each with its sentence. The sentences are read like the
-// Clipboard (dictionary popup, word colours, card creator: mining.js); once a card is made from a sentence, it
-// leaves the inbox.
+// The e-reader inbox lists the words sent from KOReader, each with its sentence.
+// The sentences are read like the Clipboard, with the dictionary popup, word colours and card creator (mining.js).
+// Once a card is made from a sentence, the sentence leaves the inbox.
 "use strict";
 
 const $ = (id) => document.getElementById(id);
 
 const STORE_TAG = "miningcat-inbox-tag";
 
-const I = {
+const state = {
   study: null,
-  items: new Map(), // id → item
+  items: new Map(), // This maps an id to its item.
 };
 
 function load(key) {
@@ -24,7 +24,7 @@ function store(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* blocked: the choice just isn't kept */
+    // When storage is blocked, the choice is simply not kept.
   }
 }
 
@@ -32,7 +32,7 @@ const api = (path, body) => MiningCatMining.api(path, body);
 const showError = (err) => MiningCatUI.dialog(err.title || "E-reader", err.message || String(err));
 
 function language() {
-  return $("language").value || I.study.tag;
+  return $("language").value || state.study.tag;
 }
 
 function el(tag, attrs = {}, ...children) {
@@ -42,7 +42,7 @@ function el(tag, attrs = {}, ...children) {
     else if (key === "text") node.textContent = value;
     else node.setAttribute(key, value);
   }
-  node.append(...children.filter((c) => c != null));
+  node.append(...children.filter((child) => child != null));
   return node;
 }
 
@@ -56,18 +56,18 @@ function source(item) {
 
 // The sentence, the word looked up on the e-reader underlined (its first occurrence).
 function sentenceNode(item) {
-  const p = el("p", { class: "mc-text fs-4 lh-lg mb-2", lang: language() });
+  const paragraph = el("p", { class: "mc-text fs-4 lh-lg mb-2", lang: language() });
   const at = item.sentence.indexOf(item.word);
   if (at < 0) {
-    p.textContent = item.sentence;
-    return p;
+    paragraph.textContent = item.sentence;
+    return paragraph;
   }
-  p.append(
+  paragraph.append(
     item.sentence.slice(0, at),
     el("span", { class: "mc-inbox-word", text: item.word }),
     item.sentence.slice(at + item.word.length),
   );
-  return p;
+  return paragraph;
 }
 
 function itemNode(item) {
@@ -101,39 +101,38 @@ function itemNode(item) {
 }
 
 function showCount() {
-  const n = I.items.size;
-  $("count").textContent = n ? `${n} word${n > 1 ? "s" : ""} waiting` : "";
-  $("empty").hidden = n > 0;
+  const count = state.items.size;
+  $("count").textContent = count ? `${count} word${count > 1 ? "s" : ""} waiting` : "";
+  $("empty").hidden = count > 0;
 }
 
 function render() {
   MiningCatMining.hide();
   const box = $("items");
-  box.replaceChildren(...[...I.items.values()].map(itemNode));
+  box.replaceChildren(...[...state.items.values()].map(itemNode));
   showCount();
   MiningCatMining.colourWords(box, language(), "inbox");
 }
 
-// Adds the words sent since, and drops those gone: the sentences already shown stay, so that an open popup or card
-// creator keeps its sentence.
+// This adds the words sent since and drops those gone, while the sentences shown stay so an open popup keeps its sentence.
 async function refresh() {
   let items;
   try {
-    ({ items } = await api(`/api/inbox?language=${encodeURIComponent(I.study.id)}`));
+    ({ items } = await api(`/api/inbox?language=${encodeURIComponent(state.study.id)}`));
   } catch (err) {
     showError(err);
     return;
   }
   const ids = new Set(items.map((item) => item.id));
-  for (const id of [...I.items.keys()]) {
+  for (const id of [...state.items.keys()]) {
     if (ids.has(id)) continue;
-    I.items.delete(id);
+    state.items.delete(id);
     const node = $("items").querySelector(`[data-id="${id}"]`);
     if (node) node.remove();
   }
-  const added = items.filter((item) => !I.items.has(item.id));
+  const added = items.filter((item) => !state.items.has(item.id));
   for (const item of added) {
-    I.items.set(item.id, item);
+    state.items.set(item.id, item);
     $("items").append(itemNode(item));
   }
   showCount();
@@ -147,7 +146,7 @@ async function remove(id) {
     showError(err);
     return;
   }
-  I.items.delete(id);
+  state.items.delete(id);
   const node = $("items").querySelector(`[data-id="${id}"]`);
   if (node) node.remove();
   showCount();
@@ -155,18 +154,18 @@ async function remove(id) {
 
 function itemOf(node) {
   const article = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement).closest("[data-id]");
-  return article ? I.items.get(Number(article.dataset.id)) : null;
+  return article ? state.items.get(Number(article.dataset.id)) : null;
 }
 
 function init() {
-  I.study = JSON.parse(document.body.dataset.study || "null") || { id: "", tag: "und", tags: [] };
+  state.study = JSON.parse(document.body.dataset.study || "null") || { id: "", tag: "und", tags: [] };
 
-  // Chinese: traditional or simplified characters
+  // Chinese can be shown in traditional or simplified characters.
   const select = $("language");
-  for (const { tag, label } of I.study.tags) select.append(new Option(label, tag));
-  select.hidden = I.study.tags.length < 2;
+  for (const { tag, label } of state.study.tags) select.append(new Option(label, tag));
+  select.hidden = state.study.tags.length < 2;
   const saved = load(STORE_TAG);
-  if (I.study.tags.some((t) => t.tag === saved)) select.value = saved;
+  if (state.study.tags.some((tag) => tag.tag === saved)) select.value = saved;
   select.addEventListener("change", () => {
     store(STORE_TAG, select.value);
     render();
@@ -194,5 +193,5 @@ function init() {
 document.addEventListener("DOMContentLoaded", init);
 // Back on the page: the words sent meanwhile show up.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && I.study) refresh();
+  if (document.visibilityState === "visible" && state.study) refresh();
 });

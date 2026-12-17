@@ -1,8 +1,7 @@
 "use strict";
 
-// MiningCat comics & manga: the pages of a comic, with the text read on them by OCR (application/library/comics/) drawn over each
-// speech bubble, mokuro-style. Clicking a word looks it up (mining.js): the sentence around it is the card's sentence, the page
-// its picture.
+// This page shows the pages of a comic with the OCR text (application/library/comics/) drawn over each speech bubble, in the style of mokuro.
+// Clicking a word looks it up (mining.js), with the sentence around it as the card's sentence and the page as its picture.
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,19 +18,19 @@ const ZOOM_MAX = 5;
 const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD_PX = 4;
 
-const C = {
+const state = {
   comic: null,
   prefs: {},
   settings: null,
-  views: [], // the pages shown together: [[1], [2, 3], ...]
+  views: [], // These are the pages shown together, such as [[1], [2, 3], ...].
   view: 0,
-  texts: new Map(), // page number -> Promise of its text blocks
-  queue: Promise.resolve(), // one OCR request at a time: the pages shown come before the ones prefetched
+  texts: new Map(), // This maps a page number to the promise of its text blocks.
+  queue: Promise.resolve(), // OCR runs one request at a time, so the pages shown come before the prefetched ones.
   saveTimer: null,
   osdTimer: null,
   wheelUntil: 0,
-  zoom: 1, // 1: the pages fit the stage
-  selection: [], // the bubbles selected for the next card: [{page, index, text}], in reading order
+  zoom: 1, // A zoom of 1 fits the pages to the stage.
+  selection: [], // These are the bubbles selected for the next card, as [{page, index, text}] in reading order.
   token: 0,
 };
 
@@ -57,46 +56,47 @@ const showError = (err) => MiningCatUI.dialog(err.title || "Error", err.message 
 
 // The reader's theme (light, sepia, dark, or the system's).
 function applyTheme() {
-  MiningCatTheme.set(C.theme);
+  MiningCatTheme.set(state.theme);
 }
 
 function osd(text) {
   const box = $("osd");
   box.textContent = text;
   box.classList.add("show");
-  clearTimeout(C.osdTimer);
-  C.osdTimer = setTimeout(() => box.classList.remove("show"), 1400);
+  clearTimeout(state.osdTimer);
+  state.osdTimer = setTimeout(() => box.classList.remove("show"), 1400);
 }
 
-const pageCount = () => C.comic.pages.length;
-const pageInfo = (n) => C.comic.pages[n - 1];
-const pageUrl = (n) => `/reader/api/comics/${COMIC_ID}/pages/${n}`;
-const effectiveLanguage = () => C.prefs.language || STUDY.tag;
+const pageCount = () => state.comic.pages.length;
+const pageInfo = (page) => state.comic.pages[page - 1];
+const pageUrl = (page) => `/reader/api/comics/${COMIC_ID}/pages/${page}`;
+const effectiveLanguage = () => state.prefs.language || STUDY.tag;
 
 function rightToLeft() {
-  if (C.prefs.direction) return C.prefs.direction === "rtl";
+  if (state.prefs.direction) return state.prefs.direction === "rtl";
   return NO_SPACE.test(effectiveLanguage());
 }
 
 // This section handles spreads.
 
 function twoPages() {
-  const spread = C.settings.spread;
+  const spread = state.settings.spread;
   if (spread !== "auto") return spread === "double";
   const stage = $("stage");
   return stage.clientWidth > stage.clientHeight * 1.1;
 }
 
-// Pages shown together. A wide page (a double page scanned as one) always stands alone, and so does the cover when
-// "cover alone" is on, so that facing pages match the printed book.
+// A wide page (a double page scanned as one) always stands alone, and so does the cover when "cover alone" is on.
+// This way, facing pages match the printed book.
 function buildViews() {
   const views = [];
   const double = twoPages();
-  const wide = (n) => pageInfo(n).width > pageInfo(n).height;
-  for (let n = 1; n <= pageCount(); ) {
-    const alone = !double || wide(n) || (n === 1 && C.settings.first_single) || n === pageCount() || wide(n + 1);
-    views.push(alone ? [n] : [n, n + 1]);
-    n += alone ? 1 : 2;
+  const wide = (page) => pageInfo(page).width > pageInfo(page).height;
+  for (let page = 1; page <= pageCount(); ) {
+    const alone =
+      !double || wide(page) || (page === 1 && state.settings.first_single) || page === pageCount() || wide(page + 1);
+    views.push(alone ? [page] : [page, page + 1]);
+    page += alone ? 1 : 2;
   }
   return views;
 }
@@ -104,31 +104,31 @@ function buildViews() {
 const viewOf = (page) =>
   Math.max(
     0,
-    C.views.findIndex((v) => v.includes(page)),
+    state.views.findIndex((view) => view.includes(page)),
   );
 
 function relayout() {
-  const page = C.views.length ? C.views[C.view][0] : C.progressPage || 1;
-  C.views = buildViews();
-  C.view = viewOf(page);
+  const page = state.views.length ? state.views[state.view][0] : state.progressPage || 1;
+  state.views = buildViews();
+  state.view = viewOf(page);
   render();
 }
 
 // This section handles pages.
 
 function render() {
-  const token = ++C.token;
-  const pages = C.views[C.view];
+  const token = ++state.token;
+  const pages = state.views[state.view];
   const spread = $("spread");
   spread.classList.toggle("rtl", rightToLeft());
   spread.replaceChildren(
-    ...pages.map((n) => {
+    ...pages.map((page) => {
       const box = document.createElement("div");
       box.className = "comic-page";
-      box.dataset.page = String(n);
+      box.dataset.page = String(page);
       const img = document.createElement("img");
-      img.src = pageUrl(n);
-      img.alt = `Page ${n}`;
+      img.src = pageUrl(page);
+      img.alt = `Page ${page}`;
       img.draggable = false;
       const layer = document.createElement("div");
       layer.className = "ocr-layer";
@@ -145,8 +145,8 @@ function render() {
     MiningCatMining.hide();
     MiningCatMining.clearColours("comic");
   }
-  Promise.all(pages.map((n) => showText(n, token))).then(() => {
-    if (token === C.token) colourText();
+  Promise.all(pages.map((page) => showText(page, token))).then(() => {
+    if (token === state.token) colourText();
   });
   prefetch();
 }
@@ -156,87 +156,87 @@ function sizePages() {
   const boxes = [...$("spread").children];
   if (!boxes.length) return;
   const stage = $("stage");
-  const ratios = boxes.map((b) => {
-    const p = pageInfo(Number(b.dataset.page));
-    return p.width / p.height;
+  const ratios = boxes.map((box) => {
+    const info = pageInfo(Number(box.dataset.page));
+    return info.width / info.height;
   });
   const fit = Math.max(
     50,
-    Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((a, b) => a + b, 0)),
+    Math.min(stage.clientHeight - 8, (stage.clientWidth - 8) / ratios.reduce((sum, ratio) => sum + ratio, 0)),
   );
-  const height = fit * C.zoom;
-  boxes.forEach((box, i) => {
+  const height = fit * state.zoom;
+  boxes.forEach((box, index) => {
     box.style.height = `${Math.floor(height)}px`;
-    box.style.width = `${Math.floor(height * ratios[i])}px`;
+    box.style.width = `${Math.floor(height * ratios[index])}px`;
   });
   for (const box of boxes) fitLines(box);
 }
 
 function updateBar() {
-  const pages = C.views[C.view];
+  const pages = state.views[state.view];
   $("page-count").textContent = `${pages.join("–")} / ${pageCount()}`;
   const slider = $("page-slider");
   slider.max = String(pageCount());
   slider.value = String(pages[0]);
-  // the slider runs in the reading direction
+  // The slider runs in the reading direction.
   slider.style.direction = rightToLeft() ? "rtl" : "ltr";
 }
 
 function go(view) {
-  const target = Math.max(0, Math.min(C.views.length - 1, view));
-  if (target === C.view) {
+  const target = Math.max(0, Math.min(state.views.length - 1, view));
+  if (target === state.view) {
     osd(view < 0 ? "First page" : "Last page");
     return;
   }
-  C.view = target;
+  state.view = target;
   render();
 }
 
-const next = () => go(C.view + 1);
-const previous = () => go(C.view - 1);
+const next = () => go(state.view + 1);
+const previous = () => go(state.view - 1);
 // The left and right of the screen, whatever the reading direction.
 const turnLeft = () => (rightToLeft() ? next() : previous());
 const turnRight = () => (rightToLeft() ? previous() : next());
 
 function scheduleSave() {
-  clearTimeout(C.saveTimer);
-  C.saveTimer = setTimeout(saveProgress, SAVE_DELAY_MS);
+  clearTimeout(state.saveTimer);
+  state.saveTimer = setTimeout(saveProgress, SAVE_DELAY_MS);
 }
 
 function saveProgress() {
-  clearTimeout(C.saveTimer);
-  if (!C.views.length) return;
-  const pages = C.views[C.view];
+  clearTimeout(state.saveTimer);
+  if (!state.views.length) return;
+  const pages = state.views[state.view];
   fetch(`/reader/api/comics/${COMIC_ID}/progress`, {
     method: "POST",
     keepalive: true,
     headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
-    body: JSON.stringify({ page: C.view === C.views.length - 1 ? pages[pages.length - 1] : pages[0] }),
+    body: JSON.stringify({ page: state.view === state.views.length - 1 ? pages[pages.length - 1] : pages[0] }),
   }).catch(() => {});
 }
 
 // This section handles zoom.
 
-const zoomed = () => C.zoom > 1;
+const zoomed = () => state.zoom > 1;
 
 // Zooms to `level`, the point (clientX, clientY) of the pages staying where it is (by default: the middle of the stage).
 function setZoom(level, clientX, clientY) {
   const zoom = Math.max(1, Math.min(ZOOM_MAX, level));
-  if (Math.abs(zoom - C.zoom) < 0.001) return;
+  if (Math.abs(zoom - state.zoom) < 0.001) return;
   const scroller = $("scroller"),
     spread = $("spread");
   if (clientX === undefined) {
-    const r = scroller.getBoundingClientRect();
-    clientX = r.left + r.width / 2;
-    clientY = r.top + r.height / 2;
+    const rect = scroller.getBoundingClientRect();
+    clientX = rect.left + rect.width / 2;
+    clientY = rect.top + rect.height / 2;
   }
   const before = spread.getBoundingClientRect();
   const fx = (clientX - before.left) / before.width,
     fy = (clientY - before.top) / before.height;
-  C.zoom = zoom;
+  state.zoom = zoom;
   scroller.classList.toggle("zoomed", zoomed());
   $("zoom-out-btn").disabled = !zoomed();
-  $("zoom-in-btn").disabled = C.zoom >= ZOOM_MAX;
+  $("zoom-in-btn").disabled = state.zoom >= ZOOM_MAX;
   sizePages();
   const after = spread.getBoundingClientRect();
   scroller.scrollLeft += after.left + fx * after.width - clientX;
@@ -244,8 +244,8 @@ function setZoom(level, clientX, clientY) {
 }
 
 function zoomBy(factor, clientX, clientY) {
-  setZoom(C.zoom * factor, clientX, clientY);
-  osd(zoomed() ? `${Math.round(C.zoom * 100)}%` : "Fit to screen");
+  setZoom(state.zoom * factor, clientX, clientY);
+  osd(zoomed() ? `${Math.round(state.zoom * 100)}%` : "Fit to screen");
 }
 
 // A page turned zoomed in is shown from its top, on the side it's read from.
@@ -255,73 +255,78 @@ function scrollToStart() {
   scroller.scrollLeft = rightToLeft() ? scroller.scrollWidth : 0;
 }
 
-// Pinching (a trackpad: Ctrl + wheel in most browsers, gesture events in Safari; a touch screen: two fingers), Ctrl or
-// ⌘ + wheel, and a page zoomed in dragged with the mouse (a finger scrolls it).
+// Pinching (Ctrl + wheel or Safari's gesture events on a trackpad, two fingers on a touch screen) and Ctrl or ⌘ + wheel zoom the pages.
+// A zoomed page can be dragged with the mouse, while a finger scrolls it.
 function wireZoom() {
   const scroller = $("scroller");
   $("zoom-in-btn").addEventListener("click", () => zoomBy(ZOOM_STEP));
   $("zoom-out-btn").addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
   $("stage").addEventListener(
     "wheel",
-    (e) => {
-      if (e.ctrlKey || e.metaKey) {
-        e.preventDefault(); // not the browser's zoom
-        setZoom(C.zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.01)), e.clientX, e.clientY);
+    (event) => {
+      if (event.ctrlKey || event.metaKey) {
+        event.preventDefault(); // This prevents the browser's own zoom.
+        setZoom(state.zoom * Math.exp(-event.deltaY * (event.deltaMode ? 0.05 : 0.01)), event.clientX, event.clientY);
         return;
       }
-      if (zoomed() || Math.abs(e.deltaY) < 20 || Date.now() < C.wheelUntil) return; // zoomed in, the wheel scrolls
-      C.wheelUntil = Date.now() + 350;
-      if (e.deltaY > 0) next();
+      if (zoomed() || Math.abs(event.deltaY) < 20 || Date.now() < state.wheelUntil) return; // When zoomed in, the wheel scrolls instead of turning the page.
+      state.wheelUntil = Date.now() + 350;
+      if (event.deltaY > 0) next();
       else previous();
     },
     { passive: false },
   );
 
   let pinch = null;
-  const spanOf = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-  const middleOf = (t) => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+  const spanOf = (touches) =>
+    Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY);
+  const middleOf = (touches) => [
+    (touches[0].clientX + touches[1].clientX) / 2,
+    (touches[0].clientY + touches[1].clientY) / 2,
+  ];
   scroller.addEventListener(
     "touchstart",
-    (e) => {
-      if (e.touches.length === 2) pinch = { span: spanOf(e.touches), zoom: C.zoom };
+    (event) => {
+      if (event.touches.length === 2) pinch = { span: spanOf(event.touches), zoom: state.zoom };
     },
     { passive: true },
   );
   scroller.addEventListener(
     "touchmove",
-    (e) => {
-      if (!pinch || e.touches.length !== 2) return;
-      e.preventDefault();
-      setZoom((pinch.zoom * spanOf(e.touches)) / pinch.span, ...middleOf(e.touches));
+    (event) => {
+      if (!pinch || event.touches.length !== 2) return;
+      event.preventDefault();
+      setZoom((pinch.zoom * spanOf(event.touches)) / pinch.span, ...middleOf(event.touches));
     },
     { passive: false },
   );
-  scroller.addEventListener("touchend", (e) => {
-    if (e.touches.length < 2) pinch = null;
+  scroller.addEventListener("touchend", (event) => {
+    if (event.touches.length < 2) pinch = null;
   });
   scroller.addEventListener("touchcancel", () => {
     pinch = null;
   });
-  // Safari (macOS trackpad): its own gesture events; on a touch screen the touches above are used
+  // Safari on a macOS trackpad sends its own gesture events, while touch screens use the touches above.
   let gestureZoom = 1;
-  document.addEventListener("gesturestart", (e) => {
-    e.preventDefault();
-    gestureZoom = C.zoom;
+  document.addEventListener("gesturestart", (event) => {
+    event.preventDefault();
+    gestureZoom = state.zoom;
   });
-  document.addEventListener("gesturechange", (e) => {
-    e.preventDefault();
-    if (!pinch) setZoom(gestureZoom * e.scale, e.clientX, e.clientY);
+  document.addEventListener("gesturechange", (event) => {
+    event.preventDefault();
+    if (!pinch) setZoom(gestureZoom * event.scale, event.clientX, event.clientY);
   });
 
   let drag = null;
-  scroller.addEventListener("pointerdown", (e) => {
-    if (!zoomed() || e.pointerType !== "mouse" || e.button !== 0 || e.target.closest(".cb, .page-status")) return;
-    drag = { x: e.clientX, y: e.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false };
+  scroller.addEventListener("pointerdown", (event) => {
+    if (!zoomed() || event.pointerType !== "mouse" || event.button !== 0 || event.target.closest(".cb, .page-status"))
+      return;
+    drag = { x: event.clientX, y: event.clientY, left: scroller.scrollLeft, top: scroller.scrollTop, moved: false };
   });
-  window.addEventListener("pointermove", (e) => {
+  window.addEventListener("pointermove", (event) => {
     if (!drag) return;
-    const dx = e.clientX - drag.x,
-      dy = e.clientY - drag.y;
+    const dx = event.clientX - drag.x,
+      dy = event.clientY - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
     drag.moved = true;
     scroller.classList.add("panning");
@@ -329,7 +334,7 @@ function wireZoom() {
     scroller.scrollTop = drag.top - dy;
   });
   window.addEventListener("pointerup", () => {
-    if (drag && drag.moved) C.dragged = true; // the click that ends a drag doesn't turn the page
+    if (drag && drag.moved) state.dragged = true; // The click that ends a drag must not turn the page.
     drag = null;
     scroller.classList.remove("panning");
   });
@@ -337,28 +342,28 @@ function wireZoom() {
 
 // This section handles text read on the pages.
 
-function fetchText(n, again = false) {
-  if (!again && C.texts.has(n)) return C.texts.get(n);
-  const run = () => api(`/reader/api/comics/${COMIC_ID}/pages/${n}/text${again ? "?again=1" : ""}`);
-  const promise = C.queue.then(run, run);
-  C.queue = promise.catch(() => {});
-  C.texts.set(n, promise);
-  promise.catch(() => C.texts.delete(n)); // tried again next time the page is shown
+function fetchText(page, again = false) {
+  if (!again && state.texts.has(page)) return state.texts.get(page);
+  const run = () => api(`/reader/api/comics/${COMIC_ID}/pages/${page}/text${again ? "?again=1" : ""}`);
+  const promise = state.queue.then(run, run);
+  state.queue = promise.catch(() => {});
+  state.texts.set(page, promise);
+  promise.catch(() => state.texts.delete(page)); // A failed page is fetched again the next time it is shown.
   return promise;
 }
 
 // The text of the next pages is read while this one is looked at, and their pictures loaded.
 function prefetch() {
-  for (let v = C.view + 1; v <= Math.min(C.views.length - 1, C.view + PREFETCH_VIEWS); v++) {
-    for (const n of C.views[v]) {
-      fetchText(n).catch(() => {});
-      new Image().src = pageUrl(n);
+  for (let view = state.view + 1; view <= Math.min(state.views.length - 1, state.view + PREFETCH_VIEWS); view++) {
+    for (const page of state.views[view]) {
+      fetchText(page).catch(() => {});
+      new Image().src = pageUrl(page);
     }
   }
 }
 
-function pageBox(n) {
-  return $("spread").querySelector(`.comic-page[data-page="${n}"]`);
+function pageBox(page) {
+  return $("spread").querySelector(`.comic-page[data-page="${page}"]`);
 }
 
 function setStatus(box, text, isError = false, retry = null) {
@@ -386,48 +391,49 @@ function setStatus(box, text, isError = false, retry = null) {
   }
 }
 
-async function showText(n, token, again = false) {
-  const box = pageBox(n);
+async function showText(page, token, again = false) {
+  const box = pageBox(page);
   if (!box) return;
-  const known = C.texts.has(n) && !again;
+  const known = state.texts.has(page) && !again;
   const timer = known ? null : setTimeout(() => setStatus(box, "Reading the text…"), 250);
   try {
-    const data = await fetchText(n, again);
-    if (token !== C.token) return;
+    const data = await fetchText(page, again);
+    if (token !== state.token) return;
     setStatus(box, data.blocks.length ? "" : "No text found on this page");
     if (!data.blocks.length) setTimeout(() => setStatus(box, ""), 1800);
     renderBlocks(box, data.blocks);
   } catch (err) {
-    if (token !== C.token) return;
+    if (token !== state.token) return;
     setStatus(box, err.message, true, () => {
       setStatus(box, "");
-      showText(n, C.token).then(colourText);
+      showText(page, state.token).then(colourText);
     });
   } finally {
     clearTimeout(timer);
   }
 }
 
-// Each block (speech bubble, paragraph) is a <div>, so that a lookup finds its sentence in it (mining.js), and
-// each of its lines a <span> where it was read, cut into its pieces of sentences. In languages written with spaces, a hidden space separates the lines.
+// Each block (speech bubble, paragraph) is a <div>, so a lookup finds its sentence in it (mining.js).
+// Each line is a <span> placed where it was read and cut into its sentence pieces.
+// In languages written with spaces, a hidden space separates the lines.
 function renderBlocks(box, blocks) {
   const layer = box.querySelector(".ocr-layer");
   const spaced = !NO_SPACE.test(effectiveLanguage());
-  const pct = (v) => `${(v * 100).toFixed(3)}%`;
+  const pct = (fraction) => `${(fraction * 100).toFixed(3)}%`;
   layer.replaceChildren(
     ...blocks.map((block, index) => {
       const [bx, by, bw, bh] = block.box;
       const div = document.createElement("div");
       div.className = `cb${block.vertical ? " vertical" : ""}`;
       const sep = spaced ? " " : "";
-      const text = block.lines.map((l) => l.text).join(sep);
+      const text = block.lines.map((line) => line.text).join(sep);
       const sentences = sentenceOfChars(text);
       div.dataset.index = String(index);
       div.dataset.text = text;
       let offset = 0;
       div.lang = effectiveLanguage();
       Object.assign(div.style, { left: pct(bx), top: pct(by), width: pct(bw), height: pct(bh) });
-      block.lines.forEach((line, i) => {
+      block.lines.forEach((line, index) => {
         const [lx, ly, lw, lh] = line.box;
         const span = document.createElement("span");
         span.className = "cl";
@@ -440,7 +446,7 @@ function renderBlocks(box, blocks) {
           width: pct(lw / bw),
           height: pct(lh / bh),
         });
-        if (spaced && i) {
+        if (spaced && index) {
           const sep = document.createElement("span");
           sep.className = "sep";
           sep.textContent = " ";
@@ -461,61 +467,64 @@ function fitLines(box) {
 }
 
 function syncTextMode() {
-  const mode = C.settings.text;
-  $("spread").classList.remove(...TEXT_MODES.map((m) => `mode-${m}`));
+  const mode = state.settings.text;
+  $("spread").classList.remove(...TEXT_MODES.map((item) => `mode-${item}`));
   $("spread").classList.add(`mode-${mode}`);
 }
 
-// Colours the words of the pages shown by status, unless turned off in the settings. Their statuses are read anyway:
-// they give the pages' comprehension and their recommended sentences.
+// This colours the words of the shown pages by status unless the settings turn it off.
+// The statuses are read anyway, since they give the comprehension and the recommended sentences.
 function colourText() {
   if (!window.MiningCatMining) return;
-  MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic", { paint: C.settings.colors !== "off" });
+  MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic", { paint: state.settings.colors !== "off" });
 }
 
 // This section handles comprehension & recommended sentences.
 
-const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
+const percentText = (percent) =>
+  percent === null || percent === undefined ? "" : `${percent >= 99.95 ? 100 : percent.toFixed(1)}% known`;
 
 // Recomputed whenever the words of the pages shown or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {
   if (key !== "comic") return;
-  const a = MiningCatMining.analyse("comic");
-  const recommended = a ? a.units.filter((u) => u.recommended) : [];
-  C.recommended = recommended;
+  const analysis = MiningCatMining.analyse("comic");
+  const recommended = analysis ? analysis.units.filter((unit) => unit.recommended) : [];
+  state.recommended = recommended;
   $("comp-info").textContent =
-    a && a.total ? `${percentText(a.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}` : "";
+    analysis && analysis.total
+      ? `${percentText(analysis.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}`
+      : "";
   paintRecommended();
-  const rarer = a ? a.units.filter((u) => u.i1 && !u.recommended).length : 0;
+  const rarer = analysis ? analysis.units.filter((unit) => unit.i1 && !unit.recommended).length : 0;
   $("i1-summary").textContent =
-    !a || !a.total
+    !analysis || !analysis.total
       ? "No dictionary words on these pages (import a dictionary in Settings)."
-      : `${percentText(a.percent)} · ${a.learning} learning · ${a.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
-        (a.frequency
-          ? ` Only words up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}” (you know ${a.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
+      : `${percentText(analysis.percent)} · ${analysis.learning} learning · ${analysis.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
+        (analysis.frequency
+          ? ` Only words up to #${analysis.frequency.limit.toLocaleString(UI_LOCALE)} of “${analysis.frequency.title}” (you know ${analysis.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
             `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
           : " Import a frequency list in Settings to only get the frequent words.");
   $("i1-list").replaceChildren(
-    ...recommended.map((u) => {
+    ...recommended.map((unit) => {
       const button = document.createElement("button");
       button.type = "button";
       button.className = "list-group-item list-group-item-action px-2";
       button.lang = effectiveLanguage();
       const before = document.createRange();
-      before.setStart(u.range.startContainer, u.range.startOffset);
-      before.setEnd(u.targetRange.startContainer, u.targetRange.startOffset);
+      before.setStart(unit.range.startContainer, unit.range.startOffset);
+      before.setEnd(unit.targetRange.startContainer, unit.targetRange.startOffset);
       const after = document.createRange();
-      after.setStart(u.targetRange.endContainer, u.targetRange.endOffset);
-      after.setEnd(u.range.endContainer, u.range.endOffset);
+      after.setStart(unit.targetRange.endContainer, unit.targetRange.endOffset);
+      after.setEnd(unit.range.endContainer, unit.range.endOffset);
       const word = document.createElement("strong");
       word.className = "text-primary-emphasis";
-      word.textContent = u.targetRange.toString();
+      word.textContent = unit.targetRange.toString();
       button.append(before.toString().trimStart(), word, after.toString().trimEnd());
       button.addEventListener("click", () => {
         togglePanel(false, "i1-panel");
-        const piece = (u.range.startContainer.parentElement || u.range.startContainer).closest(".cs");
+        const piece = (unit.range.startContainer.parentElement || unit.range.startContainer).closest(".cs");
         if (piece) lightSentence(piece);
-        flashRange(u.range);
+        flashRange(unit.range);
       });
       return button;
     }),
@@ -524,7 +533,7 @@ function showComprehension(key) {
 
 function paintRecommended() {
   if (!window.CSS || !CSS.highlights || !window.Highlight) return;
-  const ranges = C.settings.i1 !== false && C.recommended ? C.recommended.map((u) => u.range) : [];
+  const ranges = state.settings.i1 !== false && state.recommended ? state.recommended.map((unit) => unit.range) : [];
   CSS.highlights.set("mc-i1", new Highlight(...ranges));
 }
 
@@ -534,8 +543,8 @@ function flashRange(range) {
   const block = (range.startContainer.parentElement || range.startContainer).closest(".cb");
   if (block) block.classList.add("flash");
   CSS.highlights.set("mc-i1-focus", new Highlight(range));
-  clearTimeout(C.flashTimer);
-  C.flashTimer = setTimeout(() => {
+  clearTimeout(state.flashTimer);
+  state.flashTimer = setTimeout(() => {
     CSS.highlights.delete("mc-i1-focus");
     if (block) block.classList.remove("flash");
     if (block && !block.matches(":hover") && block !== lookedUp) unlight(block);
@@ -543,43 +552,42 @@ function flashRange(range) {
 }
 
 async function readAgain() {
-  const token = C.token;
-  C.selection = [];
-  for (const n of C.views[C.view]) {
-    C.texts.delete(n);
-    await showText(n, token, true);
+  const token = state.token;
+  state.selection = [];
+  for (const page of state.views[state.view]) {
+    state.texts.delete(page);
+    await showText(page, token, true);
   }
   colourText();
 }
 
 // This section handles mining.
 
-// As mining.js cuts the card's sentence: after 。！？!?… (and a "." before a space), with the closing quotes that follow.
-// The sentence of each character of a block's text (its lines, with a space between them in languages written with
-// spaces, as mining.js reads the block), cut as the card's sentence is (sentenceSpans of mining.js).
+// This cuts each block's text the way mining.js cuts the card's sentence (sentenceSpans), after 。！？!?… and a "." before a space.
+// It returns the sentence of each character, with the lines joined by a space in languages written with spaces.
 function sentenceOfChars(text) {
   const spans = window.MiningCatMining ? MiningCatMining.sentenceSpans(text) : [[0, text.length]];
   const of = new Array(text.length).fill(0);
-  let k = 0;
-  for (let i = 0; i < text.length; i++) {
-    while (k < spans.length - 1 && i >= spans[k + 1][0]) k++;
-    of[i] = k;
+  let spanIndex = 0;
+  for (let index = 0; index < text.length; index++) {
+    while (spanIndex < spans.length - 1 && index >= spans[spanIndex + 1][0]) spanIndex++;
+    of[index] = spanIndex;
   }
   return of;
 }
 
-// The text of a line, as a <span class="cs"> per piece of sentence (data-s: the sentence's number in the block, a
-// sentence going on from a line to the next). `offset`: where the line starts in the block's text.
+// This writes a line as one <span class="cs"> per sentence piece, where data-s is the sentence's number in the block.
+// The `offset` argument says where the line starts in the block's text, since a sentence may go on to the next line.
 function appendSentencePieces(span, text, sentences, offset) {
   let start = 0;
-  for (let i = 1; i <= text.length; i++) {
-    if (i < text.length && sentences[offset + i] === sentences[offset + start]) continue;
+  for (let index = 1; index <= text.length; index++) {
+    if (index < text.length && sentences[offset + index] === sentences[offset + start]) continue;
     const part = document.createElement("span");
     part.className = "cs";
     part.dataset.s = sentences[offset + start];
-    part.textContent = text.slice(start, i);
+    part.textContent = text.slice(start, index);
     span.append(part);
-    start = i;
+    start = index;
   }
 }
 
@@ -593,7 +601,7 @@ function lightSentence(piece) {
   for (const part of block.querySelectorAll(".cs")) part.classList.toggle("lit", part.dataset.s === piece.dataset.s);
 }
 
-let lookedUp = null; // the bubble looked up: it stays shown while its popup is open
+let lookedUp = null; // The bubble looked up stays shown while its popup is open.
 
 function markLookedUp(block) {
   if (lookedUp && lookedUp !== block) {
@@ -627,24 +635,23 @@ function getImage(node) {
 function getSource(node) {
   const block = blockOf(node);
   const box = block?.closest(".comic-page");
-  const n = box ? box.dataset.page : C.views[C.view][0];
-  const pages = block && inSelection(block) ? [...new Set(C.selection.map((b) => b.page))] : [];
-  return `${C.comic.title} (p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : n})`;
+  const page = box ? box.dataset.page : state.views[state.view][0];
+  const pages = block && inSelection(block) ? [...new Set(state.selection.map((block) => block.page))] : [];
+  return `${state.comic.title} (p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : page})`;
 }
 
 // This section handles bubbles selected for a card.
 
-// A sentence split across speech bubbles (or paragraphs): select them (the button at the corner of each, on the pages
-// shown or on the next ones), then look up a word in one of them. Their text is read as one: the card's sentence goes
-// on from a bubble to the next.
+// A sentence split across bubbles is read as one: the user selects them with the button at their corner, then looks up a word.
+// The card's sentence then goes on from one bubble to the next.
 const bubbleOf = (block) => ({
   page: Number(block.closest(".comic-page").dataset.page),
   index: Number(block.dataset.index),
   text: block.dataset.text,
 });
 const selectedAt = (block) => {
-  const b = bubbleOf(block);
-  return C.selection.findIndex((s) => s.page === b.page && s.index === b.index);
+  const bubble = bubbleOf(block);
+  return state.selection.findIndex((selected) => selected.page === bubble.page && selected.index === bubble.index);
 };
 const inSelection = (block) => selectedAt(block) >= 0;
 
@@ -657,10 +664,10 @@ function selectButton() {
   icon.className = "bi";
   icon.setAttribute("aria-hidden", "true");
   button.append(icon);
-  // not a lookup, nor a page turned
-  button.addEventListener("pointerdown", (e) => e.stopPropagation());
-  button.addEventListener("click", (e) => {
-    e.stopPropagation();
+  // A press on the button is neither a lookup nor a page turn.
+  button.addEventListener("pointerdown", (event) => event.stopPropagation());
+  button.addEventListener("click", (event) => {
+    event.stopPropagation();
     toggleSelect(button.closest(".cb"));
   });
   return button;
@@ -668,15 +675,15 @@ function selectButton() {
 
 function toggleSelect(block) {
   const at = selectedAt(block);
-  if (at >= 0) C.selection.splice(at, 1);
-  else C.selection.push(bubbleOf(block));
-  C.selection.sort((a, b) => a.page - b.page || a.index - b.index);
+  if (at >= 0) state.selection.splice(at, 1);
+  else state.selection.push(bubbleOf(block));
+  state.selection.sort((left, right) => left.page - right.page || left.index - right.index);
   renderSelection();
 }
 
 function clearSelection() {
-  if (!C.selection.length) return;
-  C.selection = [];
+  if (!state.selection.length) return;
+  state.selection = [];
   renderSelection();
 }
 
@@ -691,22 +698,22 @@ function renderSelection() {
       : "Select this bubble for the card (with others, for a sentence split across bubbles)";
     button.setAttribute("aria-label", button.title);
   }
-  const count = C.selection.length;
+  const count = state.selection.length;
   $("bubble-selection").hidden = !count;
-  const pages = [...new Set(C.selection.map((b) => b.page))];
+  const pages = [...new Set(state.selection.map((block) => block.page))];
   $("bubble-selection-text").textContent =
     `${count} bubble${count > 1 ? "s" : ""} for the next card` +
     (pages.length ? ` · p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}` : "");
 }
 
-// A lookup in a bubble selected: the card's sentence is the text of all the bubbles selected, one after the other
-// (a bubble that goes on in the next one often ends with …, which would cut the sentence there).
+// A lookup in a selected bubble uses the text of all selected bubbles as the card's sentence.
+// This matters because a bubble that goes on in the next one often ends with …, which would cut the sentence.
 function expandSentence(node, sentence) {
   const block = blockOf(node);
   const at = block ? selectedAt(block) : -1;
-  if (at < 0 || C.selection.length < 2) return sentence;
+  if (at < 0 || state.selection.length < 2) return sentence;
   const own = block.dataset.text;
-  // where the word is in its bubble: in the sentence of the piece clicked (data-s), the same words being maybe elsewhere too
+  // The word is located in the sentence of the piece clicked (data-s), since the same words may appear elsewhere too.
   const piece = sentence.before + sentence.word + sentence.after;
   const span = window.MiningCatMining && MiningCatMining.sentenceSpans(own)[Number(node.parentElement.dataset.s)];
   let from = own.indexOf(piece, span ? span[0] : 0);
@@ -715,15 +722,15 @@ function expandSentence(node, sentence) {
     end = start + sentence.word.length;
   const sep = NO_SPACE.test(effectiveLanguage()) ? "" : " ";
   const before =
-    C.selection
+    state.selection
       .slice(0, at)
-      .map((b) => b.text + sep)
+      .map((block) => block.text + sep)
       .join("") + (from < 0 ? sentence.before : own.slice(0, start));
   const after =
     (from < 0 ? sentence.after : own.slice(end)) +
-    C.selection
+    state.selection
       .slice(at + 1)
-      .map((b) => sep + b.text)
+      .map((block) => sep + block.text)
       .join("");
   return { text: `${before}${sentence.word}${after}`, before, word: sentence.word, after };
 }
@@ -731,38 +738,38 @@ function expandSentence(node, sentence) {
 // This section handles settings.
 
 function syncSettingsForm() {
-  const s = C.settings;
+  const settings = state.settings;
   for (const [id, value] of [
-    ["set-spread", s.spread],
-    ["set-text", s.text],
+    ["set-spread", settings.spread],
+    ["set-text", settings.text],
   ]) {
-    for (const b of $(id).children) {
-      b.setAttribute("aria-pressed", String(b.dataset.value === value));
-      b.classList.toggle("active", b.dataset.value === value);
+    for (const button of $(id).children) {
+      button.setAttribute("aria-pressed", String(button.dataset.value === value));
+      button.classList.toggle("active", button.dataset.value === value);
     }
   }
-  $("set-first-single").checked = s.first_single;
-  $("set-colors").value = s.colors;
-  $("set-i1").checked = s.i1 !== false;
+  $("set-first-single").checked = settings.first_single;
+  $("set-colors").value = settings.colors;
+  $("set-i1").checked = settings.i1 !== false;
 }
 
 function syncComicSettings() {
   $("set-language").replaceChildren(
     new Option(`Automatic (${STUDY.tags[0] ? STUDY.tags[0].label : STUDY.name})`, ""),
-    ...STUDY.tags.map((t) => new Option(t.label, t.tag)),
+    ...STUDY.tags.map((tag) => new Option(tag.label, tag.tag)),
   );
-  const lang = C.prefs.language || "";
-  if (lang && !STUDY.tags.some((t) => t.tag === lang)) $("set-language").append(new Option(lang, lang));
+  const lang = state.prefs.language || "";
+  if (lang && !STUDY.tags.some((tag) => tag.tag === lang)) $("set-language").append(new Option(lang, lang));
   $("set-language").value = lang;
   $("language-setting").hidden = STUDY.tags.length <= 1;
-  $("set-direction").value = C.prefs.direction || "";
+  $("set-direction").value = state.prefs.direction || "";
 }
 
 async function saveSettings(changes) {
-  Object.assign(C.settings, changes);
+  Object.assign(state.settings, changes);
   syncSettingsForm();
   try {
-    C.settings = await api("/reader/api/comic-settings", changes);
+    state.settings = await api("/reader/api/comic-settings", changes);
   } catch (err) {
     showError(err);
   }
@@ -771,7 +778,7 @@ async function saveSettings(changes) {
 
 async function savePrefs(changes) {
   try {
-    C.prefs = await api(`/reader/api/comics/${COMIC_ID}/prefs`, changes);
+    state.prefs = await api(`/reader/api/comics/${COMIC_ID}/prefs`, changes);
   } catch (err) {
     showError(err);
   }
@@ -779,7 +786,7 @@ async function savePrefs(changes) {
 }
 
 function cycleText() {
-  const mode = TEXT_MODES[(TEXT_MODES.indexOf(C.settings.text) + 1) % TEXT_MODES.length];
+  const mode = TEXT_MODES[(TEXT_MODES.indexOf(state.settings.text) + 1) % TEXT_MODES.length];
   saveSettings({ text: mode });
   syncTextMode();
   osd(TEXT_LABELS[mode]);
@@ -811,41 +818,41 @@ function wireSettings() {
   $("i1-btn").addEventListener("click", () => togglePanel(undefined, "i1-panel"));
   $("text-btn").addEventListener("click", cycleText);
   $("fullscreen-btn").addEventListener("click", toggleFullscreen);
-  for (const b of $("set-spread").children) {
-    b.addEventListener("click", async () => {
-      await saveSettings({ spread: b.dataset.value });
+  for (const button of $("set-spread").children) {
+    button.addEventListener("click", async () => {
+      await saveSettings({ spread: button.dataset.value });
       relayout();
     });
   }
-  for (const b of $("set-text").children) {
-    b.addEventListener("click", () => {
-      saveSettings({ text: b.dataset.value });
+  for (const button of $("set-text").children) {
+    button.addEventListener("click", () => {
+      saveSettings({ text: button.dataset.value });
       syncTextMode();
     });
   }
-  $("set-first-single").addEventListener("change", async (e) => {
-    await saveSettings({ first_single: e.target.checked });
+  $("set-first-single").addEventListener("change", async (event) => {
+    await saveSettings({ first_single: event.target.checked });
     relayout();
   });
-  $("set-colors").addEventListener("change", async (e) => {
-    await saveSettings({ colors: e.target.value });
+  $("set-colors").addEventListener("change", async (event) => {
+    await saveSettings({ colors: event.target.value });
     colourText();
   });
-  $("set-i1").addEventListener("change", async (e) => {
-    await saveSettings({ i1: e.target.checked });
+  $("set-i1").addEventListener("change", async (event) => {
+    await saveSettings({ i1: event.target.checked });
     paintRecommended();
   });
-  // another script, or another reading order: the pages are read (or their blocks ordered) again
-  $("set-language").addEventListener("change", async (e) => {
-    await savePrefs({ language: e.target.value });
-    C.texts.clear();
-    C.selection = [];
+  // Another script or reading order means the pages are read, or their blocks ordered, again.
+  $("set-language").addEventListener("change", async (event) => {
+    await savePrefs({ language: event.target.value });
+    state.texts.clear();
+    state.selection = [];
     render();
   });
-  $("set-direction").addEventListener("change", async (e) => {
-    await savePrefs({ direction: e.target.value });
-    C.texts.clear();
-    C.selection = [];
+  $("set-direction").addEventListener("change", async (event) => {
+    await savePrefs({ direction: event.target.value });
+    state.texts.clear();
+    state.selection = [];
     render();
   });
   $("read-again").addEventListener("click", readAgain);
@@ -858,24 +865,24 @@ function isEditing(target) {
   return target && target.closest && (target.closest("input, select, textarea, .modal") || target.isContentEditable);
 }
 
-function onKey(e) {
-  if (isEditing(e.target)) return;
-  // Ctrl or ⌘ and + - 0 zoom the pages, not the browser (which would only make the bars bigger: the pages fit the stage)
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && ["+", "=", "-", "0"].includes(e.key)) {
-    e.preventDefault();
-    zoomBy(e.key === "-" ? 1 / ZOOM_STEP : e.key === "0" ? 0 : ZOOM_STEP);
+function onKey(event) {
+  if (isEditing(event.target)) return;
+  // Ctrl or ⌘ with + - 0 zooms the pages, since the browser zoom would only enlarge the bars.
+  if ((event.ctrlKey || event.metaKey) && !event.altKey && ["+", "=", "-", "0"].includes(event.key)) {
+    event.preventDefault();
+    zoomBy(event.key === "-" ? 1 / ZOOM_STEP : event.key === "0" ? 0 : ZOOM_STEP);
     return;
   }
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
-  if (window.MiningCatMining && MiningCatMining.isOpen()) return; // the popup's own keys (mining.js)
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (window.MiningCatMining && MiningCatMining.isOpen()) return; // The popup handles its own keys (mining.js).
   const actions = {
     ArrowLeft: turnLeft,
     ArrowRight: turnRight,
-    " ": () => (e.shiftKey ? previous() : next()),
+    " ": () => (event.shiftKey ? previous() : next()),
     PageDown: next,
     PageUp: previous,
     Home: () => go(0),
-    End: () => go(C.views.length - 1),
+    End: () => go(state.views.length - 1),
     t: cycleText,
     T: cycleText,
     f: toggleFullscreen,
@@ -888,30 +895,30 @@ function onKey(e) {
     R: () => togglePanel(undefined, "i1-panel"),
     Escape: () => (document.querySelector(".offcanvas.show") ? closePanels() : clearSelection()),
   };
-  const action = actions[e.key];
+  const action = actions[event.key];
   if (!action) return;
-  e.preventDefault();
+  event.preventDefault();
   action();
 }
 
 function wire() {
   $("turn-left").addEventListener("click", turnLeft);
   $("turn-right").addEventListener("click", turnRight);
-  $("page-slider").addEventListener("input", (e) => {
-    $("page-count").textContent = `${e.target.value} / ${pageCount()}`;
+  $("page-slider").addEventListener("input", (event) => {
+    $("page-count").textContent = `${event.target.value} / ${pageCount()}`;
   });
-  $("page-slider").addEventListener("change", (e) => go(viewOf(Number(e.target.value))));
-  // a click on the page outside the text turns it, on the side clicked (not when it closes a popup)
+  $("page-slider").addEventListener("change", (event) => go(viewOf(Number(event.target.value))));
+  // A click on the page outside the text turns it toward the side clicked, unless the click closes a popup.
   let popupWasOpen = false;
-  // the sentence under the mouse is lit; leaving its block puts it out (the sentence looked up stays lit while its
-  // popup is open)
+  // The sentence under the mouse is lit and goes out when the mouse leaves its block.
+  // The sentence looked up stays lit while its popup is open.
   let hovered = null;
   const popupOpen = () => Boolean(window.MiningCatMining && MiningCatMining.isOpen());
-  $("spread").addEventListener("pointermove", (e) => {
-    const block = e.target.closest(".cb");
+  $("spread").addEventListener("pointermove", (event) => {
+    const block = event.target.closest(".cb");
     if (hovered && hovered !== block && !(hovered === lookedUp && popupOpen())) unlight(hovered);
     hovered = block;
-    const piece = e.target.closest(".cb .cs");
+    const piece = event.target.closest(".cb .cs");
     if (!piece || (block === lookedUp && popupOpen())) return;
     lightSentence(piece);
   });
@@ -919,24 +926,24 @@ function wire() {
     if (hovered && !(hovered === lookedUp && popupOpen())) unlight(hovered);
     hovered = null;
   });
-  $("spread").addEventListener("pointerdown", (e) => {
+  $("spread").addEventListener("pointerdown", (event) => {
     popupWasOpen = Boolean(window.MiningCatMining && MiningCatMining.isOpen());
-    const block = e.target.closest(".cb");
-    const piece = e.target.closest(".cb .cs");
-    if (piece) lightSentence(piece); // a touch screen has no hover
+    const block = event.target.closest(".cb");
+    const piece = event.target.closest(".cb .cs");
+    if (piece) lightSentence(piece); // A touch screen has no hover.
     if (block) markLookedUp(block);
   });
-  // zoomed in, a click doesn't turn the page (the sides of the stage and the keys do)
-  $("spread").addEventListener("click", (e) => {
-    const dragged = C.dragged;
-    C.dragged = false;
-    if (e.target.closest(".cb, .page-status") || popupWasOpen || dragged || zoomed()) return;
+  // When zoomed in, a click does not turn the page, but the sides of the stage and the keys still do.
+  $("spread").addEventListener("click", (event) => {
+    const dragged = state.dragged;
+    state.dragged = false;
+    if (event.target.closest(".cb, .page-status") || popupWasOpen || dragged || zoomed()) return;
     const rect = $("spread").getBoundingClientRect();
-    if (e.clientX < rect.left + rect.width / 2) turnLeft();
+    if (event.clientX < rect.left + rect.width / 2) turnLeft();
     else turnRight();
   });
-  document.addEventListener("mousedown", (e) => {
-    if (!e.target.closest(".cb, .mc-popup, .modal"))
+  document.addEventListener("mousedown", (event) => {
+    if (!event.target.closest(".cb, .mc-popup, .modal"))
       setTimeout(() => {
         if (!window.MiningCatMining || !MiningCatMining.isOpen()) markLookedUp(null);
       }, 0);
@@ -946,12 +953,12 @@ function wire() {
   document.addEventListener("fullscreenchange", () => {
     document.body.classList.toggle("fullscreen", Boolean(document.fullscreenElement));
   });
-  // the stage changes size: the window, fullscreen, or the bars hidden
+  // The stage changes size with the window, fullscreen, or the bars being hidden.
   let wasDouble = null;
   new ResizeObserver(() => {
-    if (!C.comic) return;
+    if (!state.comic) return;
     const double = twoPages();
-    if (C.settings.spread === "auto" && wasDouble !== null && double !== wasDouble) relayout();
+    if (state.settings.spread === "auto" && wasDouble !== null && double !== wasDouble) relayout();
     else sizePages();
     wasDouble = double;
   }).observe($("stage"));
@@ -959,7 +966,7 @@ function wire() {
 }
 
 async function init() {
-  // back to the folder of the library the comic is in
+  // The back link leads to the library folder the comic is in.
   api("/reader/api/folders")
     .then(({ items }) => {
       const folder = items[`comic:${COMIC_ID}`];
@@ -967,9 +974,9 @@ async function init() {
     })
     .catch(() => {});
   try {
-    C.theme = (await api("/reader/api/settings")).theme;
+    state.theme = (await api("/reader/api/settings")).theme;
   } catch {
-    /* the system's theme */
+    // The system's theme applies when the settings cannot be read.
   }
   applyTheme();
   wireSettings();
@@ -979,17 +986,17 @@ async function init() {
       api(`/reader/api/comics/${COMIC_ID}`),
       api("/reader/api/comic-settings"),
     ]);
-    C.comic = data.comic;
-    C.prefs = data.prefs || {};
-    C.settings = settings;
-    C.progressPage = (data.progress && data.progress.page) || 1;
+    state.comic = data.comic;
+    state.prefs = data.prefs || {};
+    state.settings = settings;
+    state.progressPage = (data.progress && data.progress.page) || 1;
   } catch (err) {
     await showError(err);
     location.href = "/reader/";
     return;
   }
-  document.title = `${C.comic.title} · MiningCat`;
-  $("comic-title").textContent = C.comic.title;
+  document.title = `${state.comic.title} · MiningCat`;
+  $("comic-title").textContent = state.comic.title;
   syncSettingsForm();
   syncComicSettings();
   if (window.MiningCatMining) {
@@ -1010,5 +1017,5 @@ async function init() {
 
 document.addEventListener("DOMContentLoaded", init);
 
-// exposed for debugging and tests
-window.MiningCatComic = { state: C, buildViews, go };
+// This is exposed for debugging and tests.
+window.MiningCatComic = { state: state, buildViews, go };

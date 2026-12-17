@@ -1,6 +1,6 @@
-// The dictionaries and frequency lists MiningCat installs in one click (/api/dict/recommended): ticked, then
-// downloaded from their makers' sites and imported one after the other. Shown by the guided setup (onboarding.js)
-// and in Settings › Dictionaries (settings.js).
+// These are the dictionaries and frequency lists MiningCat installs in one click (/api/dict/recommended).
+// Ticked ones are downloaded from their makers' sites and imported one after the other.
+// The guided setup (onboarding.js) and Settings › Dictionaries (settings.js) show them.
 "use strict";
 
 window.MiningCatRecommended = (() => {
@@ -8,13 +8,13 @@ window.MiningCatRecommended = (() => {
     dictionary: { one: "dictionary", many: "dictionaries" },
     frequency: { one: "list", many: "lists" },
   };
-  // Kept across the pickers ("zh:dictionary"): an installation goes on when its picker is closed or drawn again,
-  // and reports to the picker of its language and kind shown now.
+  // This is kept across pickers ("zh:dictionary"), so an installation goes on when its picker is closed or drawn again.
+  // It reports to whichever picker of its language and kind is shown now.
   const installing = new Set();
-  const results = {}; // the last installation's summary, shown under the list
+  const results = {}; // This is the last installation's summary, shown under the list.
   const shownPickers = {};
 
-  const plural = (n, one, many) => `${n.toLocaleString(UI_LOCALE)} ${n === 1 ? one : many}`;
+  const plural = (count, one, many) => `${count.toLocaleString(UI_LOCALE)} ${count === 1 ? one : many}`;
   const megabytes = (mb) =>
     mb < 1 ? "< 1 MB" : `${mb.toLocaleString(UI_LOCALE, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
   const element = (tag, className, text) =>
@@ -39,42 +39,42 @@ window.MiningCatRecommended = (() => {
   }
 
   function sourceLink(href) {
-    const a = Object.assign(document.createElement("a"), {
+    const link = Object.assign(document.createElement("a"), {
       href,
       target: "_blank",
       rel: "noopener",
       textContent: "Source ",
     });
-    const i = element("i", "bi bi-box-arrow-up-right");
-    i.setAttribute("aria-hidden", "true");
-    a.append(i);
-    return a;
+    const icon = element("i", "bi bi-box-arrow-up-right");
+    icon.setAttribute("aria-hidden", "true");
+    link.append(icon);
+    return link;
   }
 
-  // A picker of one kind ("dictionary" or "frequency") for a language ({id, name}). `tickDefaults`: the sources
-  // MiningCat recommends start ticked (the guided setup), else none. `installed()`: called after an installation.
+  // This builds a picker of one kind ("dictionary" or "frequency") for a language ({id, name}).
+  // With `tickDefaults`, the recommended sources start ticked (the guided setup), and `installed()` runs after an installation.
   function create({ language, kind, tickDefaults = false, installed = () => {} }) {
     const key = `${language.id}:${kind}`;
     let sources = [];
     let ticked = new Set();
     let container = null;
     let loaded = false;
-    // a new picker (the setup opened again) starts without the summary of an installation of before
+    // A new picker, when the setup opens again, starts without the summary of an earlier installation.
     if (!installing.has(key)) delete results[key];
 
     const busy = () => installing.has(key);
-    const own = () => sources.filter((s) => s.kind === kind);
-    const chosen = () => own().filter((s) => !s.installed && ticked.has(s.id));
+    const own = () => sources.filter((source) => source.kind === kind);
+    const chosen = () => own().filter((source) => !source.installed && ticked.has(source.id));
 
-    // The sources and which are installed (`given`: already fetched, for the pickers of both kinds). The recommended
-    // ones are ticked on the first load only: loaded again, the user's choices stay.
+    // This loads the sources and which are installed, unless `given` already holds them for the pickers of both kinds.
+    // The recommended ones are ticked on the first load only, so the user's choices stay on later loads.
     async function load(given) {
       ({ sources } = given || (await fetchSources(language)));
       if (tickDefaults && !loaded)
         ticked = new Set(
           own()
-            .filter((s) => s.checked && !s.installed)
-            .map((s) => s.id),
+            .filter((source) => source.checked && !source.installed)
+            .map((source) => source.id),
         );
       loaded = true;
     }
@@ -110,7 +110,7 @@ window.MiningCatRecommended = (() => {
       const button = container && container.querySelector("[data-install]");
       if (!button) return;
       const list = chosen();
-      const total = list.reduce((sum, s) => sum + s.size_mb, 0);
+      const total = list.reduce((sum, source) => sum + source.size_mb, 0);
       button.disabled = !list.length || busy();
       button.querySelector("[data-label]").textContent = list.length
         ? `Install ${plural(list.length, LABELS[kind].one, LABELS[kind].many)} (${megabytes(total)})`
@@ -150,8 +150,8 @@ window.MiningCatRecommended = (() => {
       progress.append(bar, element("p", "small text-body-secondary mt-1 mb-0 mc-pre-line", results[key] || ""));
       const actions = element("div", "d-flex flex-wrap align-items-center gap-2");
       actions.append(button);
-      // nothing left to install: no button
-      actions.hidden = own().every((s) => s.installed) && !busy();
+      // With nothing left to install, there is no button.
+      actions.hidden = own().every((source) => source.installed) && !busy();
       const intro = element(
         "p",
         "m-0",
@@ -168,7 +168,7 @@ window.MiningCatRecommended = (() => {
       installing.add(key);
       delete results[key];
       render();
-      // to the picker shown now: the setup may have been closed and opened again meanwhile
+      // Reports go to the picker shown now, since the setup may have been closed and opened again meanwhile.
       const report = (message, fraction) => {
         const shown = shownPickers[key];
         const box = shown && shown.container && shown.container.querySelector("[data-install-progress]");
@@ -177,8 +177,8 @@ window.MiningCatRecommended = (() => {
         box.querySelector(".progress-bar").style.width = `${Math.round(fraction * 100)}%`;
       };
       const failed = [];
-      for (const [i, source] of list.entries()) {
-        const counter = list.length > 1 ? ` (${i + 1}/${list.length})` : "";
+      for (const [index, source] of list.entries()) {
+        const counter = list.length > 1 ? ` (${index + 1}/${list.length})` : "";
         report(`“${source.title}”${counter}: starting…`, 0);
         try {
           const { job } = await api("/api/dict/recommended/install", { language: language.id, id: source.id });
@@ -192,7 +192,7 @@ window.MiningCatRecommended = (() => {
         }
       }
       installing.delete(key);
-      const done = list.filter((s) => s.installed).map((s) => s.title);
+      const done = list.filter((source) => source.installed).map((source) => source.title);
       results[key] = [
         done.length ? `✓ Installed: ${done.join(", ")}.` : "",
         ...(failed.length ? ["Not installed:", ...failed] : []),
@@ -201,9 +201,9 @@ window.MiningCatRecommended = (() => {
         .join("\n");
       const shown = shownPickers[key];
       try {
-        await shown.load(); // its own copy of the list, if it was opened again meanwhile
+        await shown.load(); // The picker loads its own copy of the list, in case it was opened again meanwhile.
       } catch {
-        /* drawn as it was */
+        // The picker stays drawn as it was.
       }
       if (shown.container && shown.container.isConnected) shown.render();
       await shown.installed();

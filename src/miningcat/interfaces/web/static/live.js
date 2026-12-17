@@ -4,20 +4,20 @@
 // biome-ignore lint/correctness/noUnusedVariables: a global, used by the other scripts
 const MiningCatLive = (() => {
   const $ = (id) => document.getElementById(id);
-  const HEADER_BYTES = 16; // image number and capture time, two doubles
-  const FREEZE_WAIT_MS = 1500; // a click that opens no popup
-  const READ_WAIT_MS = 10000; // the whole image being read
+  const HEADER_BYTES = 16; // The header holds the image number and the capture time, as two doubles.
+  const FREEZE_WAIT_MS = 1500; // This is how long to wait for a click that opens no popup.
+  const READ_WAIT_MS = 10000; // This is how long reading the whole image may take.
   let popupWasOpen = false;
   const NO_SPACE = /^(ja|zh|yue|nan)/;
   const STORE_CONVERT = "miningcat-live-convert";
-  let chinese = ""; // the characters shown: "traditional", "simplified", "" for the game's
-  const images = new WeakMap(); // block of text -> the image it was looked up on
+  let chinese = ""; // The characters shown are "traditional", "simplified", or "" for the game's own.
+  const images = new WeakMap(); // This maps a block of text to the image it was looked up on.
   let options = null;
-  let paused = false; // frozen by the freeze key (or button), until it's pressed again
-  let frozen = null; // {at, opened, reading}: a word is looked up, its image stays
-  let textBlocks = []; // the text area's, as last read
-  let drawn = 0; // number of the image shown
-  let clicked = null; // {number, x, y}: where the whole image is being read
+  let paused = false; // The freeze key or button pauses the view until it is pressed again.
+  let frozen = null; // While a word is looked up, its image stays, as {at, opened, reading}.
+  let textBlocks = []; // These are the text area's blocks, as last read.
+  let drawn = 0; // This is the number of the image shown.
+  let clicked = null; // This marks where the whole image is being read, as {number, x, y}.
   let noticeTimer = null;
   let coloursTimer = null;
   let socket = null,
@@ -55,7 +55,7 @@ const MiningCatLive = (() => {
     delays.push(Date.now() - at);
     if (!statsAt) statsAt = now;
     if (now - statsAt < 1000) return;
-    const sorted = [...delays].sort((a, b) => a - b);
+    const sorted = [...delays].sort((left, right) => left - right);
     const fps = Math.round((delays.length * 1000) / (now - statsAt));
     $("live-stats").textContent = `${fps} fps · ${Math.round(sorted[sorted.length >> 1])} ms`;
     delays = [];
@@ -98,9 +98,9 @@ const MiningCatLive = (() => {
     const ws = new WebSocket(`${options.pageUrl().replace(/^http/, "ws")}live`);
     socket = ws;
     ws.binaryType = "arraybuffer";
-    ws.onmessage = async (e) => {
-      if (typeof e.data === "string") {
-        const message = JSON.parse(e.data);
+    ws.onmessage = async (event) => {
+      if (typeof event.data === "string") {
+        const message = JSON.parse(event.data);
         if (message.type === "text") {
           textBlocks = message.blocks;
           if (!frozen) showText(textBlocks);
@@ -121,13 +121,13 @@ const MiningCatLive = (() => {
         if (message.type === "error") {
           failed = Boolean(message.message);
           say(message.message);
-          return; // not answered: only images and "idle" are
+          return; // Only images and "idle" get an answer.
         }
       } else {
         try {
-          await draw(e.data);
+          await draw(event.data);
         } catch {
-          /* an unreadable image: the next one */
+          // An unreadable image is skipped for the next one.
         }
       }
       if (ws.readyState === WebSocket.OPEN) ws.send("ok");
@@ -198,21 +198,30 @@ const MiningCatLive = (() => {
   }
 
   // The header comes with the mouse at the very top, and stays while it's over it: it covers none of the game otherwise.
-  function onMouse(e) {
+  function onMouse(event) {
     if (!isFullscreen()) return;
     const header = document.querySelector("body > header");
-    if (e.clientY <= 4) document.body.classList.add("mc-live-header");
-    else if (e.clientY > header.offsetHeight + 8) document.body.classList.remove("mc-live-header");
+    if (event.clientY <= 4) document.body.classList.add("mc-live-header");
+    else if (event.clientY > header.offsetHeight + 8) document.body.classList.remove("mc-live-header");
   }
 
-  function onKey(e) {
-    if ((e.key !== "f" && e.key !== " ") || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !wanted) return;
-    if (e.target.closest && e.target.closest("input, select, textarea, button, a, [contenteditable], .modal")) return;
-    if (e.key === "f") {
+  function onKey(event) {
+    if (
+      (event.key !== "f" && event.key !== " ") ||
+      event.repeat ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      !wanted
+    )
+      return;
+    if (event.target.closest && event.target.closest("input, select, textarea, button, a, [contenteditable], .modal"))
+      return;
+    if (event.key === "f") {
       toggleFullscreen();
       return;
     }
-    e.preventDefault();
+    event.preventDefault();
     togglePause();
   }
 
@@ -227,7 +236,7 @@ const MiningCatLive = (() => {
     try {
       saved = localStorage.getItem(storeConvert());
     } catch {
-      /* private window */
+      // A private window blocks storage.
     }
     const select = $("live-convert");
     chinese = saved !== null ? saved : target;
@@ -242,7 +251,7 @@ const MiningCatLive = (() => {
     try {
       localStorage.setItem(storeConvert(), chinese);
     } catch {
-      /* private window */
+      // A private window blocks storage.
     }
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ convert: chinese }));
   }
@@ -265,11 +274,11 @@ const MiningCatLive = (() => {
       block.classList.remove("i1");
       block.removeAttribute("title");
     }
-    const a = MiningCatMining.analyse(
+    const analysis = MiningCatMining.analyse(
       "live",
       (node) => node.parentElement && node.parentElement.closest(".mc-live-line"),
     );
-    for (const unit of a ? a.units : []) {
+    for (const unit of analysis ? analysis.units : []) {
       if (!unit.recommended) continue;
       unit.element.classList.add("i1");
       unit.element.title = `Recommended: “${unit.targetRange.toString()}” is the only new word`;
@@ -300,24 +309,27 @@ const MiningCatLive = (() => {
   };
 
   // Whether a box read again is where it was shown, give or take the OCR's few pixels.
-  const still = (at, box, margin) => Boolean(at) && box.every((v, i) => Math.abs(v - at[i]) < margin);
+  const still = (at, box, margin) => Boolean(at) && box.every((item, index) => Math.abs(item - at[index]) < margin);
 
   // A block's lines written in it: a line still there keeps its text node, and so the colours of its words.
   // A line kept is never moved (that's removing it first, its colours with it): the lines before or after it are added or removed around it.
   function setLines(div, lines, spaced) {
     const spans = [...div.querySelectorAll(".cl")];
-    let next = 0; // the first line shown not used yet
-    lines.forEach((line, i) => {
-      const same = spans.findIndex((span, j) => j >= next && span.textContent === line.text);
+    let next = 0; // This is the first shown line not used yet.
+    lines.forEach((line, lineIndex) => {
+      const same = spans.findIndex((span, spanIndex) => spanIndex >= next && span.textContent === line.text);
       let span;
       if (same >= 0) {
         for (const skipped of spans.slice(next, same)) skipped.remove();
         span = spans[same];
         next = same + 1;
-      } else if (next < spans.length && !lines.slice(i + 1).some((l) => l.text === spans[next].textContent)) {
-        span = spans[next++]; // this line, read otherwise
+      } else if (
+        next < spans.length &&
+        !lines.slice(lineIndex + 1).some((line) => line.text === spans[next].textContent)
+      ) {
+        span = spans[next++]; // This line was read differently, so the span is reused.
         span.textContent = line.text;
-        delete span.dataset.at; // placed anew
+        delete span.dataset.at; // The span is placed anew.
       } else {
         span = document.createElement("span");
         span.className = "cl";
@@ -327,11 +339,11 @@ const MiningCatLive = (() => {
       span.classList.toggle("converted", Boolean(line.converted));
     });
     for (const gone of spans.slice(next)) gone.remove();
-    // the spaces between the lines, written again: no word is in them
+    // The spaces between the lines are written again, since no word is in them.
     for (const sep of div.querySelectorAll(".sep")) sep.remove();
     if (spaced)
-      div.querySelectorAll(".cl").forEach((span, i) => {
-        if (!i) return;
+      div.querySelectorAll(".cl").forEach((span, index) => {
+        if (!index) return;
         const sep = document.createElement("span");
         sep.className = "sep";
         sep.textContent = " ";
@@ -351,16 +363,16 @@ const MiningCatLive = (() => {
   function showText(blocks) {
     const spaced = !NO_SPACE.test(options.language());
     const lang = displayLang();
-    const pct = (v) => `${(v * 100).toFixed(3)}%`;
-    const place = (el, x, y, w, h) =>
-      Object.assign(el.style, { left: pct(x), top: pct(y), width: pct(w), height: pct(h) });
-    const kept = new Map(); // text key -> the blocks shown with it
+    const pct = (fraction) => `${(fraction * 100).toFixed(3)}%`;
+    const place = (el, left, top, width, height) =>
+      Object.assign(el.style, { left: pct(left), top: pct(top), width: pct(width), height: pct(height) });
+    const kept = new Map(); // This maps a text key to the blocks shown with it.
     for (const div of $("live-text").children) {
       if (!kept.has(div.dataset.text)) kept.set(div.dataset.text, []);
       kept.get(div.dataset.text).push(div);
     }
     const added = new Set();
-    const rewritten = new Set(); // the blocks shown whose lines changed
+    const rewritten = new Set(); // These are the shown blocks whose lines changed.
     // The blocks with the same text first, then those with a line of a block left (the others changed), then new ones.
     const found = blocks.map((block) => {
       const key = textKey(block, lang);
@@ -370,14 +382,14 @@ const MiningCatLive = (() => {
     for (const item of found) {
       if (item.div) continue;
       const frame = frameKey(item.block, lang);
-      const i = left.findIndex((div) => div.dataset.frame === frame && sharesLine(div, item.block));
-      if (i < 0) continue;
-      [item.div] = left.splice(i, 1);
+      const index = left.findIndex((div) => div.dataset.frame === frame && sharesLine(div, item.block));
+      if (index < 0) continue;
+      [item.div] = left.splice(index, 1);
       item.div.dataset.text = item.key;
       setLines(item.div, item.block.lines, spaced);
       rewritten.add(item.div);
     }
-    const order = []; // the blocks in the order read
+    const order = []; // These are the blocks in reading order.
     for (const { block, key, div: shownDiv } of found) {
       const [bx, by, bw, bh] = block.box;
       let div = shownDiv;
@@ -389,7 +401,7 @@ const MiningCatLive = (() => {
         div.lang = lang;
         setLines(div, block.lines, spaced);
         added.add(div);
-      } else images.delete(div); // the image it was clicked on is another one's, maybe long ago
+      } else images.delete(div); // The image it was clicked on belongs to another block, maybe long ago.
       order.push(div);
       if (block.id) div.dataset.capture = block.id;
       else delete div.dataset.capture;
@@ -398,13 +410,13 @@ const MiningCatLive = (() => {
       const margin = Math.min(...block.lines.map((line) => line.box[block.vertical ? 2 : 3])) / 2;
       const at = JSON.parse(div.dataset.at || "null");
       const stays = still(at, block.box, margin);
-      const [fx, fy, fw, fh] = stays ? at : block.box; // where the block is
+      const [fx, fy, fw, fh] = stays ? at : block.box; // This is where the block is.
       if (!stays) {
         div.dataset.at = JSON.stringify(block.box);
         place(div, bx, by, bw, bh);
       }
-      div.querySelectorAll(".cl").forEach((span, i) => {
-        const line = block.lines[i];
+      div.querySelectorAll(".cl").forEach((span, index) => {
+        const line = block.lines[index];
         if (!stays || !still(JSON.parse(span.dataset.at || "null"), line.box, margin)) {
           span.dataset.at = JSON.stringify(line.box);
           const [lx, ly, lw, lh] = line.box;
@@ -427,10 +439,10 @@ const MiningCatLive = (() => {
     const shown = new Set(order);
     const gone = [...$("live-text").children].filter((div) => !shown.has(div));
     for (const div of gone) div.remove();
-    for (let i = order.length - 1; i >= 0; i--)
-      if (added.has(order[i])) $("live-text").insertBefore(order[i], order[i + 1] || null);
+    for (let index = order.length - 1; index >= 0; index--)
+      if (added.has(order[index])) $("live-text").insertBefore(order[index], order[index + 1] || null);
     fit();
-    if (added.size || rewritten.size || gone.length) recolour(); // else the same text: its colours are right
+    if (added.size || rewritten.size || gone.length) recolour(); // When the text is the same, its colours are already right.
   }
 
   function hold(reading = false) {
@@ -441,22 +453,22 @@ const MiningCatLive = (() => {
   }
 
   // A click out of the text read: the whole image is, and the word there looked up. Not a click that closes the popup.
-  function readWhole(e) {
-    if (e.target.closest(".cb") || popupWasOpen || clicked || e.button !== 0) return;
+  function readWhole(event) {
+    if (event.target.closest(".cb") || popupWasOpen || clicked || event.button !== 0) return;
     if (!socket || socket.readyState !== WebSocket.OPEN || !drawn) return;
     if (frozen && !paused) {
       unfreeze();
       return;
     }
-    if (paused) return; // the whole image is read already
-    clicked = { number: drawn, x: e.clientX, y: e.clientY };
+    if (paused) return; // The whole image has already been read.
+    clicked = { number: drawn, x: event.clientX, y: event.clientY };
     hold(true);
     socket.send(JSON.stringify({ read: drawn }));
   }
 
   function showWhole(message) {
     const at = clicked;
-    if (!at || at.number !== message.number) return; // another one is being read
+    if (!at || at.number !== message.number) return; // Another image is being read.
     clicked = null;
     if (!frozen) return;
     hold();
@@ -478,9 +490,11 @@ const MiningCatLive = (() => {
 
   // The whole image's text, but the text area's as it was read: its lines have their voice.
   function withTextArea(blocks) {
-    const inside = ([x, y, w, h], [bx, by, bw, bh]) =>
-      x + w / 2 >= bx && x + w / 2 <= bx + bw && y + h / 2 >= by && y + h / 2 <= by + bh;
-    const others = blocks.filter((b) => !textBlocks.some((t) => inside(b.box, t.box) || inside(t.box, b.box)));
+    const inside = ([left, top, width, height], [bx, by, bw, bh]) =>
+      left + width / 2 >= bx && left + width / 2 <= bx + bw && top + height / 2 >= by && top + height / 2 <= by + bh;
+    const others = blocks.filter(
+      (block) => !textBlocks.some((textBlock) => inside(block.box, textBlock.box) || inside(textBlock.box, block.box)),
+    );
     return [...textBlocks, ...others];
   }
 
@@ -528,8 +542,8 @@ const MiningCatLive = (() => {
   }
 
   // The image clicked stays as long as its popup (or the card creator) is open, for the text to stay under the mouse.
-  function freeze(e) {
-    const block = e.target.closest(".cb");
+  function freeze(event) {
+    const block = event.target.closest(".cb");
     if (!block) return;
     hold();
     images.set(block, $("live-canvas").toDataURL("image/webp", 0.88));
@@ -566,7 +580,7 @@ const MiningCatLive = (() => {
     document.addEventListener("mousemove", onMouse);
     window.addEventListener("focus", () => {
       tellFocus();
-      if (wanted) recolour(); // back from Anki, maybe
+      if (wanted) recolour(); // The user may be back from Anki.
     });
     // A page in the background may be put to sleep, and its timers with it: connected again as soon as it's back.
     document.addEventListener("visibilitychange", () => {
@@ -599,7 +613,7 @@ const MiningCatLive = (() => {
     $("live-toggle").addEventListener("click", () => {
       toggle();
       $("live-toggle").blur();
-    }); // else Space would press it again
+    }); // Without the blur, Space would press the button again.
   }
 
   return { init, imageOf, markRecommended };

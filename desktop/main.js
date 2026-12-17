@@ -20,6 +20,9 @@ const POLL_MS = 300;
 const LOG_LINES = 80;
 // What MiningCat's pages may ask the browser for.
 const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "clipboard-read", "fullscreen", "media"]);
+// MININGCAT_DESKTOP_SMOKE=1 (the CI): quit once MiningCat's home page has loaded, with code 0, or 1 when it can't.
+const SMOKE = process.env.MININGCAT_DESKTOP_SMOKE === "1";
+const SMOKE_TIMEOUT_MS = 5 * 60 * 1000;
 
 const LOGO = app.isPackaged
   ? path.join(process.resourcesPath, "miningcat.png")
@@ -132,11 +135,42 @@ function record(chunk, log) {
   }
 }
 
+// The CI's check: the exit code says whether MiningCat started.
+function smokeEnd(code, why) {
+  if (!SMOKE) return;
+  console.log(`Smoke test: ${why}`);
+  if (code !== 0) console.log(lastLines.join("\n"));
+  quitting = true;
+  if (server !== null) {
+    server.stdin.end();
+    server.kill();
+  }
+  app.exit(code);
+}
+
+// Ubuntu 24.04 and its derivatives forbid the unprivileged user namespaces Chromium's sandbox needs, and an AppImage
+// can't ship the setuid helper that replaces them: without this, the app doesn't open at all there. The pages it shows
+// are MiningCat's own (the rest of the web opens in the user's browser).
+function linuxSandboxBlocked() {
+  if (process.platform !== "linux") return false;
+  try {
+    return fs.readFileSync("/proc/sys/kernel/apparmor_restrict_unprivileged_userns", "utf8").trim() === "1";
+  } catch {
+    return false;
+  }
+}
+
 function startServer(root, python) {
   const log = openLog();
   const [file, args] = runtime.command(python, port);
   // stdin stays a pipe: its end closing (this app gone) stops MiningCat.
-  server = spawn(file, args, { cwd: root, env: runtime.environment(root), stdio: ["pipe", "pipe", "pipe"] });
+  // windowsHide: no console window for Python, nor for the processes it starts (they share its hidden console).
+  server = spawn(file, args, {
+    cwd: root,
+    env: runtime.environment(root),
+    stdio: ["pipe", "pipe", "pipe"],
+    windowsHide: true,
+  });
   server.stdout.on("data", (chunk) => record(chunk, log));
   server.stderr.on("data", (chunk) => record(chunk, log));
   server.on("exit", (code, signal) => {
@@ -144,6 +178,7 @@ function startServer(root, python) {
     log.end();
     if (quitting) return;
     const reason = signal ? `It was stopped (${signal}).` : `It ended with code ${code}.`;
+    smokeEnd(1, `MiningCat stopped. ${reason}`);
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(pages.stopped(LOGO, reason, lastLines.join("\n")));
   });
 }
@@ -168,6 +203,9 @@ function createWindow() {
     minWidth: 720,
     minHeight: 500,
     title: "MiningCat",
+    // Windows and Linux: the window's icon, and the menu bar only when Alt is pressed (macOS has its own menu).
+    ...(process.platform === "darwin" ? {} : { icon: LOGO, autoHideMenuBar: true }),
+    show: !SMOKE,
     webPreferences: { contextIsolation: true, sandbox: true, nodeIntegration: false },
   });
   mainWindow.on("close", () => writeSettings({ bounds: mainWindow.getBounds() }));
@@ -179,6 +217,9 @@ function createWindow() {
   // The server restarts after an update made from the home page: a page loaded meanwhile fails. Wait, then load it.
   mainWindow.webContents.on("did-fail-load", (_event, code, _description, url, isMainFrame) => {
     if (isMainFrame && code !== -3 && isMiningCat(url) && server !== null) openWhenReady(url);
+  });
+  mainWindow.webContents.on("did-finish-load", () => {
+    if (isMiningCat(mainWindow.webContents.getURL())) smokeEnd(0, "MiningCat's home page loaded.");
   });
 }
 
@@ -215,6 +256,8 @@ async function start() {
     ({ root, python } = await runtime.prepare(app, showStatus));
   } catch (error) {
     mainWindow.loadURL(pages.stopped(LOGO, "MiningCat couldn't be installed.", String(error.stack || error)));
+    lastLines.push(String(error.stack || error));
+    smokeEnd(1, "MiningCat couldn't be installed.");
     return;
   }
   port = await choosePort();
@@ -222,6 +265,8 @@ async function start() {
   startServer(root, python);
   await openWhenReady(`${origin()}/`);
 }
+
+if (linuxSandboxBlocked()) app.commandLine.appendSwitch("no-sandbox");
 
 if (!app.requestSingleInstanceLock()) {
   app.quit();
@@ -242,6 +287,7 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
       return isMiningCat(requestingOrigin) && ALLOWED_PERMISSIONS.has(permission);
     });
+    if (SMOKE) setTimeout(() => smokeEnd(1, "MiningCat didn't start in time."), SMOKE_TIMEOUT_MS);
     start();
   });
 

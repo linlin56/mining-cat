@@ -1,0 +1,69 @@
+# Builds the desktop app (desktop/) of each system around the latest release's portable archive, checks that it
+# starts (it installs MiningCat, then quits once the home page loads), and keeps the installers as the run's artifacts.
+# Nothing is published.
+#
+# Run it from Actions > Desktop > Run workflow.
+
+name: Desktop
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: macos
+            os: macos-latest       # Apple Silicon
+          - platform: windows
+            os: windows-latest
+          - platform: linux
+            os: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    env:
+      GH_TOKEN: ${{ github.token }}   # fetch-runtime.sh downloads the release's portable archive
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - run: npm ci
+
+      - name: Build the app
+        run: bash scripts/dist.sh "${{ matrix.platform }}"
+
+      - name: Smoke test (install MiningCat, start it, quit once the home page loads)
+        env:
+          MININGCAT_DESKTOP_SMOKE: "1"
+        run: |
+          case "${{ matrix.platform }}" in
+            macos)   dist/mac-arm64/MiningCat.app/Contents/MacOS/MiningCat ;;
+            windows) dist/win-unpacked/MiningCat.exe ;;
+            linux)   sudo apt-get update && sudo apt-get install -y xvfb
+                     chmod +x dist/*.AppImage
+                     # No FUSE on the runner: the AppImage unpacks itself instead of mounting.
+                     APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: miningcat-desktop-${{ matrix.platform }}
+          path: |
+            desktop/dist/MiningCat-*.dmg
+            desktop/dist/MiningCat-*.exe
+            desktop/dist/MiningCat-*.AppImage
+          compression-level: 0
+          if-no-files-found: error

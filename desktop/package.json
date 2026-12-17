@@ -10,8 +10,9 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "fetch-runtime": "bash scripts/fetch-runtime.sh",
-    "dist:mac": "npm run fetch-runtime && electron-builder --mac"
+    "dist:mac": "bash scripts/dist.sh macos",
+    "dist:win": "bash scripts/dist.sh windows",
+    "dist:linux": "bash scripts/dist.sh linux"
   },
   "build": {
     "appId": "io.github.linlin56.miningcat",
@@ -23,10 +24,6 @@
       "package.json"
     ],
     "extraResources": [
-      {
-        "from": "build/runtime.tar.gz",
-        "to": "runtime.tar.gz"
-      },
       {
         "from": "../docs/assets/logo/miningcat.png",
         "to": "miningcat.png"
@@ -45,17 +42,68 @@
         }
       ],
       "category": "public.app-category.education",
-      "icon": "../docs/assets/logo/miningcat.png",
       "identity": "-",
       "hardenedRuntime": false,
       "extendInfo": {
         "NSCameraUsageDescription": "MiningCat reads the dialog boxes of a game from a capture card.",
         "NSMicrophoneUsageDescription": "MiningCat records the sound of a game from a capture card.",
         "NSAppleEventsUsageDescription": "MiningCat finds the window of the game you capture."
-      }
+      },
+      "extraResources": [
+        {
+          "from": "build/runtime-macos.tar.gz",
+          "to": "runtime.tar.gz"
+        }
+      ],
+      "artifactName": "MiningCat-${version}-macos-arm64.${ext}"
     },
     "dmg": {
       "title": "MiningCat"
+    },
+    "icon": "../docs/assets/logo/miningcat.png",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "build/runtime-windows.zip",
+          "to": "runtime.zip"
+        }
+      ],
+      "artifactName": "MiningCat-${version}-windows-x64-setup.${ext}",
+      "signAndEditExecutable": true
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "shortcutName": "MiningCat",
+      "deleteAppDataOnUninstall": false
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "executableName": "miningcat",
+      "category": "Education",
+      "synopsis": "Learn languages through immersion and sentence mining",
+      "extraResources": [
+        {
+          "from": "build/runtime-linux.tar.gz",
+          "to": "runtime.tar.gz"
+        }
+      ],
+      "artifactName": "MiningCat-${version}-linux-x86_64.${ext}"
     }
   },
   "devDependencies": {

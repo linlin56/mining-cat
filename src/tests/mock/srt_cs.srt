@@ -1,0 +1,15 @@
+1
+00:00:01,000 --> 00:00:03,500
+Dobrý den.
+
+2
+00:00:04,000 --> 00:00:06,500
+Jsem testovací soubor.
+
+3
+00:00:07,000 --> 00:00:09,500
+Sloužím k testování správného fungování programu.
+
+4
+00:00:10,000 --> 00:00:12,500
+„Toto je velmi zajímavá věta, která obsahuje interpunkční znaménka.“

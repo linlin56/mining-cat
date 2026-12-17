@@ -147,6 +147,18 @@ class Language(Enum):
         )
         .build()
     )
+    CZECH = (
+        LanguageProfileBuilder("Czech")
+        .codes(key="cs", whisper="cs", iso639_2="ces")
+        # Czech quotes open low and close high („…“), and books also use reversed guillemets (»…«).
+        .punctuation(closing="!?…“«", opening="„»")
+        .ocr(apple="cs-CZ", easyocr="cs")
+        .voices(
+            ("Vlasta - Czech, female", "cs-CZ-VlastaNeural"),
+            ("Antonin - Czech, male", "cs-CZ-AntoninNeural"),
+        )
+        .build()
+    )
     KOREAN = (
         LanguageProfileBuilder("Korean")
         .codes(key="ko", whisper="ko", iso639_2="kor")
@@ -168,6 +180,22 @@ class Language(Enum):
             ("Amala - German, female", "de-DE-AmalaNeural"),
             ("Conrad - German, male", "de-DE-ConradNeural"),
             ("Killian - German, male", "de-DE-KillianNeural"),
+        )
+        .build()
+    )
+    DUTCH = (
+        LanguageProfileBuilder("Dutch")
+        .codes(key="nl", whisper="nl", iso639_2="nld")
+        # Dutch books quote with curly quotes, some of them opening low („…”).
+        # The closing single quote is left out: it is also the apostrophe starting ’s and ’t.
+        .punctuation(closing="!?…”", opening="“‘„")
+        .ocr(apple="nl-NL", easyocr="nl")
+        .voices(
+            ("Fenna - Dutch (Netherlands), female", "nl-NL-FennaNeural"),
+            ("Maarten - Dutch (Netherlands), male", "nl-NL-MaartenNeural"),
+            ("Colette - Dutch (Netherlands), female", "nl-NL-ColetteNeural"),
+            ("Dena - Dutch (Belgium), female", "nl-BE-DenaNeural"),
+            ("Arnaud - Dutch (Belgium), male", "nl-BE-ArnaudNeural"),
         )
         .build()
     )
@@ -204,6 +232,17 @@ class Language(Enum):
         .voices(
             ("Svetlana - Russian, female", "ru-RU-SvetlanaNeural"),
             ("Dmitry - Russian, male", "ru-RU-DmitryNeural"),
+        )
+        .build()
+    )
+    UKRAINIAN = (
+        LanguageProfileBuilder("Ukrainian")
+        .codes(key="uk", whisper="uk", iso639_2="ukr")
+        .punctuation(closing="!?»…“", opening="«„")
+        .ocr(apple="uk-UA", easyocr="uk", script=scripts.CYRILLIC)
+        .voices(
+            ("Polina - Ukrainian, female", "uk-UA-PolinaNeural"),
+            ("Ostap - Ukrainian, male", "uk-UA-OstapNeural"),
         )
         .build()
     )

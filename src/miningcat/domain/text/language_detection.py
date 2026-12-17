@@ -20,8 +20,11 @@ _LATIN_HINTS = {
     "es": {" el ", " los ", " las ", " una ", " que ", " y ", " por ", " para ", " está "},
     "it": {" il ", " gli ", " della ", " una ", " che ", " non ", " sono ", " per "},
     "de": {" der ", " die ", " und ", " nicht ", " ist ", " ein ", " eine ", " ich "},
+    "nl": {" het ", " een ", " van ", " niet ", " zijn ", " wordt ", " ook ", " maar "},
     "pt": {" não ", " uma ", " os ", " que ", " para ", " com ", " está "},
-    "pl": {" się ", " nie ", " jest ", " że ", " na ", " i ", " to "},
+    # Polish and Czech share many short words (na, to, i), so each one only gets words of its own.
+    "pl": {" się ", " nie ", " jest ", " że ", " już ", " był ", " jestem ", " przez "},
+    "cs": {" je ", " se ", " že ", " jsem ", " není ", " jsou ", " ve ", " když ", " bylo ", " jsme "},
     "vi": {" của ", " và ", " là ", " không ", " có ", " người "},
     "en": {" the ", " and ", " of ", " to ", " is ", " that ", " was "},
 }

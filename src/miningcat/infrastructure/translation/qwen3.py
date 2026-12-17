@@ -30,7 +30,7 @@ NAMES = {
     "zh": "Chinese (simplified characters)", "zt": "Chinese (traditional characters)", "yue": "Cantonese",
     "nan": "Taiwanese Hokkien (Taigi)", "ja": "Japanese", "ko": "Korean", "vi": "Vietnamese", "en": "English",
     "fr": "French", "de": "German", "es": "Spanish", "it": "Italian", "pt": "Portuguese", "pl": "Polish",
-    "ru": "Russian",
+    "ru": "Russian", "uk": "Ukrainian", "cs": "Czech", "nl": "Dutch",
 }
 # fmt: on
 LANGUAGES = set(NAMES) - {"zt"}

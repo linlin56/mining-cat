@@ -91,7 +91,9 @@ def test_times_are_shared_between_sentences():
 
 
 def test_languages_of_qwen3_asr(monkeypatch):
-    assert all(qwen3_asr.supports(lang) for lang in Language)
+    # Qwen3-ASR has no Ukrainian, which Whisper transcribes.
+    assert all(qwen3_asr.supports(lang) for lang in Language if lang is not Language.UKRAINIAN)
+    assert not qwen3_asr.supports(Language.UKRAINIAN)
     assert qwen3_asr.is_model("Qwen3-1.7B") and not qwen3_asr.is_model("large") and not qwen3_asr.is_model(None)
     monkeypatch.setattr(qwen3_asr.importlib.util, "find_spec", lambda name: None)
     assert not qwen3_asr.installed()

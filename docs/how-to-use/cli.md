@@ -235,14 +235,17 @@ To pair a device, open **Developer options › Wireless debugging › Pair devic
 | `korean`       | Korean                                |
 | `vietnamese`   | Vietnamese                            |
 | `russian`      | Russian                               |
+| `ukrainian`    | Ukrainian                             |
 | `english_us`   | English - United States               |
 | `english_uk`   | English - United Kingdom              |
 | `french`       | French                                |
 | `german`       | German                                |
+| `dutch`        | Dutch                                 |
 | `italian`      | Italian                               |
 | `spanish`      | Spanish                               |
 | `portuguese`   | Portuguese                            |
 | `polish`       | Polish                                |
+| `czech`        | Czech                                 |
 
 ## Make shortcuts
 

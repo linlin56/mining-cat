@@ -18,11 +18,14 @@ FILE_PREFIXES = {
     "en": ("en-", "ll-q1860 (eng)"),
     "fr": ("fr-", "ll-q150 (fra)"),
     "de": ("de-", "ll-q188 (deu)"),
+    "nl": ("nl-", "ll-q7411 (nld)"),
     "es": ("es-", "ll-q1321 (spa)"),
     "it": ("it-", "ll-q652 (ita)"),
     "pt": ("pt-", "ll-q5146 (por)"),
     "pl": ("pl-", "ll-q809 (pol)"),
+    "cs": ("cs-", "ll-q9056 (ces)"),
     "ru": ("ru-", "ll-q7737 (rus)"),
+    "uk": ("uk-", "ll-q8798 (ukr)"),
     "vi": ("vi-", "ll-q9199 (vie)"),
 }
 AUDIO_SUFFIXES = (".ogg", ".oga", ".opus", ".mp3", ".wav", ".flac", ".webm")

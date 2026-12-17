@@ -3,6 +3,7 @@ import shutil
 import pytest
 from shared import (
     MOCK_EPUB_CN,
+    MOCK_EPUB_CS,
     MOCK_EPUB_DE,
     MOCK_EPUB_EN_GB,
     MOCK_EPUB_EN_US,
@@ -11,12 +12,15 @@ from shared import (
     MOCK_EPUB_IT,
     MOCK_EPUB_JA,
     MOCK_EPUB_KO,
+    MOCK_EPUB_NL,
     MOCK_EPUB_PL,
     MOCK_EPUB_PT,
     MOCK_EPUB_RU,
     MOCK_EPUB_TW,
+    MOCK_EPUB_UK,
     MOCK_EPUB_VI,
     MOCK_EPUB_YUE_HK,
+    MOCK_SRT_CS,
     MOCK_SRT_DE,
     MOCK_SRT_EN_GB,
     MOCK_SRT_EN_US,
@@ -25,12 +29,15 @@ from shared import (
     MOCK_SRT_IT,
     MOCK_SRT_JA,
     MOCK_SRT_KO,
+    MOCK_SRT_NL,
     MOCK_SRT_PL,
     MOCK_SRT_PT,
     MOCK_SRT_RU,
+    MOCK_SRT_UK,
     MOCK_SRT_VI,
     MOCK_SRT_YUE_HK,
     MOCK_TXT_CN,
+    MOCK_TXT_CS,
     MOCK_TXT_DE,
     MOCK_TXT_EN_GB,
     MOCK_TXT_EN_US,
@@ -39,13 +46,16 @@ from shared import (
     MOCK_TXT_IT,
     MOCK_TXT_JA,
     MOCK_TXT_KO,
+    MOCK_TXT_NL,
     MOCK_TXT_PL,
     MOCK_TXT_PT,
     MOCK_TXT_RU,
     MOCK_TXT_TW,
+    MOCK_TXT_UK,
     MOCK_TXT_VI,
     MOCK_TXT_YUE_HK,
     skip_if_no_epub_cn,
+    skip_if_no_epub_cs,
     skip_if_no_epub_de,
     skip_if_no_epub_en_gb,
     skip_if_no_epub_en_us,
@@ -54,12 +64,15 @@ from shared import (
     skip_if_no_epub_it,
     skip_if_no_epub_ja,
     skip_if_no_epub_ko,
+    skip_if_no_epub_nl,
     skip_if_no_epub_pl,
     skip_if_no_epub_pt,
     skip_if_no_epub_ru,
     skip_if_no_epub_tw,
+    skip_if_no_epub_uk,
     skip_if_no_epub_vi,
     skip_if_no_epub_yue_hk,
+    skip_if_no_srt_cs,
     skip_if_no_srt_de,
     skip_if_no_srt_en_gb,
     skip_if_no_srt_en_us,
@@ -68,12 +81,15 @@ from shared import (
     skip_if_no_srt_it,
     skip_if_no_srt_ja,
     skip_if_no_srt_ko,
+    skip_if_no_srt_nl,
     skip_if_no_srt_pl,
     skip_if_no_srt_pt,
     skip_if_no_srt_ru,
+    skip_if_no_srt_uk,
     skip_if_no_srt_vi,
     skip_if_no_srt_yue_hk,
     skip_if_no_txt_cn,
+    skip_if_no_txt_cs,
     skip_if_no_txt_de,
     skip_if_no_txt_en_gb,
     skip_if_no_txt_en_us,
@@ -82,10 +98,12 @@ from shared import (
     skip_if_no_txt_it,
     skip_if_no_txt_ja,
     skip_if_no_txt_ko,
+    skip_if_no_txt_nl,
     skip_if_no_txt_pl,
     skip_if_no_txt_pt,
     skip_if_no_txt_ru,
     skip_if_no_txt_tw,
+    skip_if_no_txt_uk,
     skip_if_no_txt_vi,
     skip_if_no_txt_yue_hk,
 )
@@ -158,6 +176,13 @@ EXPECTED_LINES_PL = [
     '„To jest bardzo interesujące zdanie, które zawiera znaki interpunkcyjne."',
 ]
 
+EXPECTED_LINES_CS = [
+    "Dobrý den.",
+    "Jsem testovací soubor.",
+    "Sloužím k testování správného fungování programu.",
+    "„Toto je velmi zajímavá věta, která obsahuje interpunkční znaménka.“",
+]
+
 EXPECTED_LINES_KO = [
     "안녕하세요.",
     "저는 테스트 파일입니다.",
@@ -170,6 +195,13 @@ EXPECTED_LINES_DE = [
     "Ich bin eine Testdatei.",
     "Ich werde verwendet, um die ordnungsgemäße Funktion der Software zu testen.",
     '„Das ist ein sehr interessanter Satz, der Satzzeichen enthält."',
+]
+
+EXPECTED_LINES_NL = [
+    "Hallo.",
+    "Ik ben een testbestand.",
+    "Ik word gebruikt om de goede werking van de software te testen.",
+    "“Dit is een heel interessante zin die leestekens bevat.”",
 ]
 
 EXPECTED_LINES_PT = [
@@ -193,6 +225,13 @@ EXPECTED_LINES_RU = [
     "«Это очень интересное предложение, в котором есть знаки препинания.»",
 ]
 
+EXPECTED_LINES_UK = [
+    "Добрий день.",
+    "Я тестовий файл.",
+    "Мене використовують, щоб перевірити правильну роботу програми.",
+    "«Це дуже цікаве речення, у якому є розділові знаки.»",
+]
+
 EXPECTED_LINES_YUE_HK = [
     "你好。",
     "我係測試檔案。",
@@ -210,11 +249,14 @@ EPUB_PARAMS = [
     pytest.param(MOCK_EPUB_IT, marks=skip_if_no_epub_it, id="it"),
     pytest.param(MOCK_EPUB_ES, marks=skip_if_no_epub_es, id="es"),
     pytest.param(MOCK_EPUB_PL, marks=skip_if_no_epub_pl, id="pl"),
+    pytest.param(MOCK_EPUB_CS, marks=skip_if_no_epub_cs, id="cs"),
     pytest.param(MOCK_EPUB_KO, marks=skip_if_no_epub_ko, id="ko"),
     pytest.param(MOCK_EPUB_DE, marks=skip_if_no_epub_de, id="de"),
+    pytest.param(MOCK_EPUB_NL, marks=skip_if_no_epub_nl, id="nl"),
     pytest.param(MOCK_EPUB_PT, marks=skip_if_no_epub_pt, id="pt"),
     pytest.param(MOCK_EPUB_VI, marks=skip_if_no_epub_vi, id="vi"),
     pytest.param(MOCK_EPUB_RU, marks=skip_if_no_epub_ru, id="ru"),
+    pytest.param(MOCK_EPUB_UK, marks=skip_if_no_epub_uk, id="uk"),
     pytest.param(MOCK_EPUB_YUE_HK, marks=skip_if_no_epub_yue_hk, id="yue-HK"),
 ]
 
@@ -252,11 +294,14 @@ def test_run_saves_chapters(epub_dir):
         pytest.param(MOCK_EPUB_IT, EXPECTED_LINES_IT, marks=skip_if_no_epub_it, id="it"),
         pytest.param(MOCK_EPUB_ES, EXPECTED_LINES_ES, marks=skip_if_no_epub_es, id="es"),
         pytest.param(MOCK_EPUB_PL, EXPECTED_LINES_PL, marks=skip_if_no_epub_pl, id="pl"),
+        pytest.param(MOCK_EPUB_CS, EXPECTED_LINES_CS, marks=skip_if_no_epub_cs, id="cs"),
         pytest.param(MOCK_EPUB_KO, EXPECTED_LINES_KO, marks=skip_if_no_epub_ko, id="ko"),
         pytest.param(MOCK_EPUB_DE, EXPECTED_LINES_DE, marks=skip_if_no_epub_de, id="de"),
+        pytest.param(MOCK_EPUB_NL, EXPECTED_LINES_NL, marks=skip_if_no_epub_nl, id="nl"),
         pytest.param(MOCK_EPUB_PT, EXPECTED_LINES_PT, marks=skip_if_no_epub_pt, id="pt"),
         pytest.param(MOCK_EPUB_VI, EXPECTED_LINES_VI, marks=skip_if_no_epub_vi, id="vi"),
         pytest.param(MOCK_EPUB_RU, EXPECTED_LINES_RU, marks=skip_if_no_epub_ru, id="ru"),
+        pytest.param(MOCK_EPUB_UK, EXPECTED_LINES_UK, marks=skip_if_no_epub_uk, id="uk"),
         pytest.param(MOCK_EPUB_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_epub_yue_hk, id="yue-HK"),
     ],
     indirect=["epub_dir"],
@@ -281,11 +326,14 @@ TXT_PARAMS = [
     pytest.param(MOCK_TXT_IT, marks=skip_if_no_txt_it, id="it"),
     pytest.param(MOCK_TXT_ES, marks=skip_if_no_txt_es, id="es"),
     pytest.param(MOCK_TXT_PL, marks=skip_if_no_txt_pl, id="pl"),
+    pytest.param(MOCK_TXT_CS, marks=skip_if_no_txt_cs, id="cs"),
     pytest.param(MOCK_TXT_KO, marks=skip_if_no_txt_ko, id="ko"),
     pytest.param(MOCK_TXT_DE, marks=skip_if_no_txt_de, id="de"),
+    pytest.param(MOCK_TXT_NL, marks=skip_if_no_txt_nl, id="nl"),
     pytest.param(MOCK_TXT_PT, marks=skip_if_no_txt_pt, id="pt"),
     pytest.param(MOCK_TXT_VI, marks=skip_if_no_txt_vi, id="vi"),
     pytest.param(MOCK_TXT_RU, marks=skip_if_no_txt_ru, id="ru"),
+    pytest.param(MOCK_TXT_UK, marks=skip_if_no_txt_uk, id="uk"),
     pytest.param(MOCK_TXT_YUE_HK, marks=skip_if_no_txt_yue_hk, id="yue-HK"),
 ]
 
@@ -323,11 +371,14 @@ def test_txt_saves_single_chapter(txt_dir):
         pytest.param(MOCK_TXT_IT, EXPECTED_LINES_IT, marks=skip_if_no_txt_it, id="it"),
         pytest.param(MOCK_TXT_ES, EXPECTED_LINES_ES, marks=skip_if_no_txt_es, id="es"),
         pytest.param(MOCK_TXT_PL, EXPECTED_LINES_PL, marks=skip_if_no_txt_pl, id="pl"),
+        pytest.param(MOCK_TXT_CS, EXPECTED_LINES_CS, marks=skip_if_no_txt_cs, id="cs"),
         pytest.param(MOCK_TXT_KO, EXPECTED_LINES_KO, marks=skip_if_no_txt_ko, id="ko"),
         pytest.param(MOCK_TXT_DE, EXPECTED_LINES_DE, marks=skip_if_no_txt_de, id="de"),
+        pytest.param(MOCK_TXT_NL, EXPECTED_LINES_NL, marks=skip_if_no_txt_nl, id="nl"),
         pytest.param(MOCK_TXT_PT, EXPECTED_LINES_PT, marks=skip_if_no_txt_pt, id="pt"),
         pytest.param(MOCK_TXT_VI, EXPECTED_LINES_VI, marks=skip_if_no_txt_vi, id="vi"),
         pytest.param(MOCK_TXT_RU, EXPECTED_LINES_RU, marks=skip_if_no_txt_ru, id="ru"),
+        pytest.param(MOCK_TXT_UK, EXPECTED_LINES_UK, marks=skip_if_no_txt_uk, id="uk"),
         pytest.param(MOCK_TXT_YUE_HK, EXPECTED_LINES_YUE_HK, marks=skip_if_no_txt_yue_hk, id="yue-HK"),
     ],
     indirect=["txt_dir"],
@@ -559,6 +610,28 @@ def test_srt_pl_timecodes():
         assert start < end
 
 
+@skip_if_no_srt_cs
+def test_srt_cs_segment_count():
+    segments = [block for block in MOCK_SRT_CS.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
+    assert len(segments) == len(EXPECTED_LINES_CS)
+
+
+@skip_if_no_srt_cs
+def test_srt_cs_content():
+    text = MOCK_SRT_CS.read_text(encoding="utf-8")
+    for line in EXPECTED_LINES_CS:
+        assert line in text
+
+
+@skip_if_no_srt_cs
+def test_srt_cs_timecodes():
+    timecodes = [line for line in MOCK_SRT_CS.read_text(encoding="utf-8").splitlines() if "-->" in line]
+    assert len(timecodes) == len(EXPECTED_LINES_CS)
+    for tc in timecodes:
+        start, end = tc.split(" --> ")
+        assert start < end
+
+
 @skip_if_no_srt_ko
 def test_srt_ko_segment_count():
     segments = [block for block in MOCK_SRT_KO.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
@@ -598,6 +671,28 @@ def test_srt_de_content():
 def test_srt_de_timecodes():
     timecodes = [line for line in MOCK_SRT_DE.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_DE)
+    for tc in timecodes:
+        start, end = tc.split(" --> ")
+        assert start < end
+
+
+@skip_if_no_srt_nl
+def test_srt_nl_segment_count():
+    segments = [block for block in MOCK_SRT_NL.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
+    assert len(segments) == len(EXPECTED_LINES_NL)
+
+
+@skip_if_no_srt_nl
+def test_srt_nl_content():
+    text = MOCK_SRT_NL.read_text(encoding="utf-8")
+    for line in EXPECTED_LINES_NL:
+        assert line in text
+
+
+@skip_if_no_srt_nl
+def test_srt_nl_timecodes():
+    timecodes = [line for line in MOCK_SRT_NL.read_text(encoding="utf-8").splitlines() if "-->" in line]
+    assert len(timecodes) == len(EXPECTED_LINES_NL)
     for tc in timecodes:
         start, end = tc.split(" --> ")
         assert start < end
@@ -664,6 +759,28 @@ def test_srt_ru_content():
 def test_srt_ru_timecodes():
     timecodes = [line for line in MOCK_SRT_RU.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_RU)
+    for tc in timecodes:
+        start, end = tc.split(" --> ")
+        assert start < end
+
+
+@skip_if_no_srt_uk
+def test_srt_uk_segment_count():
+    segments = [block for block in MOCK_SRT_UK.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
+    assert len(segments) == len(EXPECTED_LINES_UK)
+
+
+@skip_if_no_srt_uk
+def test_srt_uk_content():
+    text = MOCK_SRT_UK.read_text(encoding="utf-8")
+    for line in EXPECTED_LINES_UK:
+        assert line in text
+
+
+@skip_if_no_srt_uk
+def test_srt_uk_timecodes():
+    timecodes = [line for line in MOCK_SRT_UK.read_text(encoding="utf-8").splitlines() if "-->" in line]
+    assert len(timecodes) == len(EXPECTED_LINES_UK)
     for tc in timecodes:
         start, end = tc.split(" --> ")
         assert start < end

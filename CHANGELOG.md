@@ -6,11 +6,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 - **MiningCat is now an app** for Windows, macOS and Linux. Install it like any other app and MiningCat opens in its own window: no terminal, no browser. If you used the portable version, the app offers to bring your data over. The portable version is still available.
+- **Ukrainian, Czech and Dutch.** You can now study Ukrainian, Czech and Dutch: subtitles, audio, OCR, voices and cards, like the other languages. The guided setup offers Wiktionary and a frequency list made from subtitles.
 
 ### Changed
 - **Qwen3-ASR runs with transformers itself.** Its former package pinned an old transformers with known security flaws: the update installs a recent one and downloads Qwen3-ASR's model again (1.6 GB for 0.6B, 4.1 GB for 1.7B) the next time it transcribes.
 
 ### Fixed
+- **OCR on Mac keeps the accents of Polish, Czech and Dutch.** Apple's OCR doesn't know these languages and dropped their accents (ł read as t). MiningCat now uses Chrome Screen AI for them, unless you chose an engine in Settings › Components. On an older Mac, other languages Apple doesn't know get the same fix.
+- **No more crash with Chrome Screen AI.** A second OCR session (a game or a video) could close MiningCat when it read with Chrome Screen AI. This happened on Windows without OneOCR, or on Mac when you chose Screen AI yourself.
 
 ## 0.9.0 (2026-12-16)
 

@@ -1,0 +1,15 @@
+1
+00:00:01,000 --> 00:00:03,500
+Hallo.
+
+2
+00:00:04,000 --> 00:00:06,500
+Ik ben een testbestand.
+
+3
+00:00:07,000 --> 00:00:09,500
+Ik word gebruikt om de goede werking van de software te testen.
+
+4
+00:00:10,000 --> 00:00:12,500
+“Dit is een heel interessante zin die leestekens bevat.”

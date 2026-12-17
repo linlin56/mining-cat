@@ -38,6 +38,7 @@ PAUSE_SECONDS = 0.3  # This is the silence between two sentences of a chapter.
 # Mandarin is in simplified characters, since OmniVoice mixes Cantonese readings into traditional ones (see _text_for).
 REFERENCE_TEXTS = {
     "de": "Ich lerne jeden Tag ein bisschen Deutsch.",
+    "nl": "Ik leer elke dag een beetje Nederlands.",
     "en": "I've been learning a new language every evening.",
     "es": "Me gusta mucho pasear por la ciudad al atardecer.",
     "fr": "J'apprends une nouvelle langue tous les soirs.",
@@ -45,8 +46,10 @@ REFERENCE_TEXTS = {
     "ja": "毎朝、駅まで歩いて行きます。",
     "ko": "저는 매일 한국어를 조금씩 공부해요.",
     "pl": "Codziennie rano piję kawę i czytam gazetę.",
+    "cs": "Každý den se učím trochu česky.",
     "pt": "Eu gosto muito de caminhar na praia no fim de semana.",
     "ru": "Я каждый день читаю немного по-русски.",
+    "uk": "Я щодня читаю трохи українською.",
     "vi": "Tôi học tiếng Việt mỗi ngày một chút.",
     "zh": "我每天晚上都会花一点时间学中文。",
     "yue": "我好鍾意喺海邊散步。",

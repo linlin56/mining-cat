@@ -93,6 +93,11 @@ def test_is_plausible_text_reads_cyrillic_for_russian():
     assert plausibility.is_plausible_text("IY", Language.RUSSIAN) is False
 
 
+def test_is_plausible_text_reads_ukrainian_letters():
+    assert plausibility.is_plausible_text("Їжак і ґанок", Language.UKRAINIAN) is True
+    assert plausibility.is_plausible_text("IY", Language.UKRAINIAN) is False
+
+
 # These tests cover levenshtein_distance.
 def test_levenshtein_distance_identical_strings():
     assert text_similarity.levenshtein_distance("hello", "hello") == 0

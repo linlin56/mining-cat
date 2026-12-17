@@ -23,12 +23,15 @@ STUDY_LANGUAGES: tuple[StudyLanguage, ...] = (
     StudyLanguage("en", "English", "English"),
     StudyLanguage("fr", "French", "Français"),
     StudyLanguage("de", "German", "Deutsch"),
+    StudyLanguage("nl", "Dutch", "Nederlands"),
     StudyLanguage("es", "Spanish", "Español"),
     StudyLanguage("it", "Italian", "Italiano"),
     StudyLanguage("pt", "Portuguese", "Português"),
     StudyLanguage("pl", "Polish", "Polski"),
+    StudyLanguage("cs", "Czech", "Čeština"),
     StudyLanguage("vi", "Vietnamese", "Tiếng Việt"),
     StudyLanguage("ru", "Russian", "Русский"),
+    StudyLanguage("uk", "Ukrainian", "Українська"),
     StudyLanguage("nan", "Taiwanese Hokkien (Taigi)", "台語", without_spaces=True, chinese=True),
 )
 

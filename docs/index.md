@@ -30,13 +30,16 @@ On top of that, MiningCat converts between simplified and traditional Chinese ch
 | Korean     |                                                     |
 | Vietnamese |                                                     |
 | Russian    |                                                     |
+| Ukrainian  |                                                     |
 | English    | United States, United Kingdom                       |
 | French     |                                                     |
 | German     |                                                     |
+| Dutch      | Netherlands and Belgium voices                      |
 | Italian    |                                                     |
 | Spanish    |                                                     |
 | Portuguese | Brazil and Portugal voices                          |
 | Polish     |                                                     |
+| Czech      |                                                     |
 
 ## Where to go next
 

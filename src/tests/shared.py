@@ -32,12 +32,18 @@ MOCK_SRT_ES = MOCK_DIR / "srt_es.srt"
 MOCK_EPUB_PL = MOCK_DIR / "book_pl.epub"
 MOCK_TXT_PL = MOCK_DIR / "book_pl.txt"
 MOCK_SRT_PL = MOCK_DIR / "srt_pl.srt"
+MOCK_EPUB_CS = MOCK_DIR / "book_cs.epub"
+MOCK_TXT_CS = MOCK_DIR / "book_cs.txt"
+MOCK_SRT_CS = MOCK_DIR / "srt_cs.srt"
 MOCK_EPUB_KO = MOCK_DIR / "book_ko.epub"
 MOCK_TXT_KO = MOCK_DIR / "book_ko.txt"
 MOCK_SRT_KO = MOCK_DIR / "srt_ko.srt"
 MOCK_EPUB_DE = MOCK_DIR / "book_de.epub"
 MOCK_TXT_DE = MOCK_DIR / "book_de.txt"
 MOCK_SRT_DE = MOCK_DIR / "srt_de.srt"
+MOCK_EPUB_NL = MOCK_DIR / "book_nl.epub"
+MOCK_TXT_NL = MOCK_DIR / "book_nl.txt"
+MOCK_SRT_NL = MOCK_DIR / "srt_nl.srt"
 MOCK_EPUB_PT = MOCK_DIR / "book_pt.epub"
 MOCK_TXT_PT = MOCK_DIR / "book_pt.txt"
 MOCK_SRT_PT = MOCK_DIR / "srt_pt.srt"
@@ -47,6 +53,9 @@ MOCK_SRT_VI = MOCK_DIR / "srt_vi.srt"
 MOCK_EPUB_RU = MOCK_DIR / "book_ru.epub"
 MOCK_TXT_RU = MOCK_DIR / "book_ru.txt"
 MOCK_SRT_RU = MOCK_DIR / "srt_ru.srt"
+MOCK_EPUB_UK = MOCK_DIR / "book_uk.epub"
+MOCK_TXT_UK = MOCK_DIR / "book_uk.txt"
+MOCK_SRT_UK = MOCK_DIR / "srt_uk.srt"
 MOCK_EPUB_YUE_HK = MOCK_DIR / "book_yue-HK.epub"
 MOCK_TXT_YUE_HK = MOCK_DIR / "book_yue-HK.txt"
 MOCK_SRT_YUE_HK = MOCK_DIR / "srt_yue-HK.srt"
@@ -82,12 +91,18 @@ skip_if_no_srt_es = pytest.mark.skipif(not MOCK_SRT_ES.exists(), reason="tests/m
 skip_if_no_epub_pl = pytest.mark.skipif(not MOCK_EPUB_PL.exists(), reason="tests/mock/book_pl.epub not available")
 skip_if_no_txt_pl = pytest.mark.skipif(not MOCK_TXT_PL.exists(), reason="tests/mock/book_pl.txt not available")
 skip_if_no_srt_pl = pytest.mark.skipif(not MOCK_SRT_PL.exists(), reason="tests/mock/srt_pl.srt not available")
+skip_if_no_epub_cs = pytest.mark.skipif(not MOCK_EPUB_CS.exists(), reason="tests/mock/book_cs.epub not available")
+skip_if_no_txt_cs = pytest.mark.skipif(not MOCK_TXT_CS.exists(), reason="tests/mock/book_cs.txt not available")
+skip_if_no_srt_cs = pytest.mark.skipif(not MOCK_SRT_CS.exists(), reason="tests/mock/srt_cs.srt not available")
 skip_if_no_epub_ko = pytest.mark.skipif(not MOCK_EPUB_KO.exists(), reason="tests/mock/book_ko.epub not available")
 skip_if_no_txt_ko = pytest.mark.skipif(not MOCK_TXT_KO.exists(), reason="tests/mock/book_ko.txt not available")
 skip_if_no_srt_ko = pytest.mark.skipif(not MOCK_SRT_KO.exists(), reason="tests/mock/srt_ko.srt not available")
 skip_if_no_epub_de = pytest.mark.skipif(not MOCK_EPUB_DE.exists(), reason="tests/mock/book_de.epub not available")
 skip_if_no_txt_de = pytest.mark.skipif(not MOCK_TXT_DE.exists(), reason="tests/mock/book_de.txt not available")
 skip_if_no_srt_de = pytest.mark.skipif(not MOCK_SRT_DE.exists(), reason="tests/mock/srt_de.srt not available")
+skip_if_no_epub_nl = pytest.mark.skipif(not MOCK_EPUB_NL.exists(), reason="tests/mock/book_nl.epub not available")
+skip_if_no_txt_nl = pytest.mark.skipif(not MOCK_TXT_NL.exists(), reason="tests/mock/book_nl.txt not available")
+skip_if_no_srt_nl = pytest.mark.skipif(not MOCK_SRT_NL.exists(), reason="tests/mock/srt_nl.srt not available")
 skip_if_no_epub_pt = pytest.mark.skipif(not MOCK_EPUB_PT.exists(), reason="tests/mock/book_pt.epub not available")
 skip_if_no_txt_pt = pytest.mark.skipif(not MOCK_TXT_PT.exists(), reason="tests/mock/book_pt.txt not available")
 skip_if_no_srt_pt = pytest.mark.skipif(not MOCK_SRT_PT.exists(), reason="tests/mock/srt_pt.srt not available")
@@ -97,6 +112,9 @@ skip_if_no_srt_vi = pytest.mark.skipif(not MOCK_SRT_VI.exists(), reason="tests/m
 skip_if_no_epub_ru = pytest.mark.skipif(not MOCK_EPUB_RU.exists(), reason="tests/mock/book_ru.epub not available")
 skip_if_no_txt_ru = pytest.mark.skipif(not MOCK_TXT_RU.exists(), reason="tests/mock/book_ru.txt not available")
 skip_if_no_srt_ru = pytest.mark.skipif(not MOCK_SRT_RU.exists(), reason="tests/mock/srt_ru.srt not available")
+skip_if_no_epub_uk = pytest.mark.skipif(not MOCK_EPUB_UK.exists(), reason="tests/mock/book_uk.epub not available")
+skip_if_no_txt_uk = pytest.mark.skipif(not MOCK_TXT_UK.exists(), reason="tests/mock/book_uk.txt not available")
+skip_if_no_srt_uk = pytest.mark.skipif(not MOCK_SRT_UK.exists(), reason="tests/mock/srt_uk.srt not available")
 skip_if_no_epub_yue_hk = pytest.mark.skipif(
     not MOCK_EPUB_YUE_HK.exists(), reason="tests/mock/book_yue-HK.epub not available"
 )

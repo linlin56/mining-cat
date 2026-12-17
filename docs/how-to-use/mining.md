@@ -17,7 +17,7 @@ English.
 | Korean | KRDICT, Unihan, Wiktionary | KRDICT levels (beginner, intermediate, advanced), subtitle frequencies |
 | Russian | OpenRussian, Wiktionary | subtitle frequencies |
 | English | Wiktionary (English definitions) | NGSL, subtitle frequencies |
-| French, German, Spanish, Italian, Portuguese, Polish, Vietnamese | Wiktionary | subtitle frequencies (FrequencyWords) |
+| French, German, Dutch, Spanish, Italian, Portuguese, Polish, Czech, Ukrainian, Vietnamese | Wiktionary | subtitle frequencies (FrequencyWords) |
 
 A level list ranks its words by level, the easiest first: the popup shows the level (TBCL 3, JLPT N5, 초급) instead
 of a rank. For other dictionaries, search the web for dictionaries made for Yomitan, and import them yourself:

@@ -23,6 +23,9 @@ PRONOUNS: dict[str, tuple[str, ...]] = {
     "spanish": ("yo", "tú", "él", "ella"),
     "portuguese": ("eu", "tu", "você", "ele", "ela"),
     "polish": ("ja", "ty", "on", "ona", "ono"),
+    "czech": ("já", "ty", "on", "ona", "ono"),
+    "dutch": ("ik", "jij", "hij", "zij", "het"),
+    "ukrainian": ("я", "ти", "він", "вона", "воно"),
 }
 
 # A name in a script written with spaces is only replaced as a whole word, so that Ann does not match inside Anna.

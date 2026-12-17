@@ -409,6 +409,8 @@ SOURCES: tuple[RecommendedSource, ...] = (
     _subtitle_frequencies("fr", 0.6),
     _wiktionary("de", 16.6),
     _subtitle_frequencies("de", 0.6),
+    _wiktionary("nl", 8.3),
+    _subtitle_frequencies("nl", 0.6),
     _wiktionary("es", 21.4),
     _subtitle_frequencies("es", 0.6),
     _wiktionary("it", 16.6),
@@ -417,6 +419,10 @@ SOURCES: tuple[RecommendedSource, ...] = (
     _subtitle_frequencies("pt", 0.6),
     _wiktionary("pl", 21.2),
     _subtitle_frequencies("pl", 0.6),
+    _wiktionary("cs", 7.4),
+    _subtitle_frequencies("cs", 0.6),
+    _wiktionary("uk", 9.6),
+    _subtitle_frequencies("uk", 0.8),
     _wiktionary("vi", 4.2),
     _subtitle_frequencies(
         "vi", 0.5, note="Counts syllables, not words: a rough guide only, Vietnamese words having several."

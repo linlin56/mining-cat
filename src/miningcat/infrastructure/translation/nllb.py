@@ -42,7 +42,7 @@ MODELS = {
 CODES = {
     "zh": "zho_Hans", "zt": "zho_Hant", "yue": "yue_Hant", "ja": "jpn_Jpan", "ko": "kor_Hang", "vi": "vie_Latn",
     "en": "eng_Latn", "fr": "fra_Latn", "de": "deu_Latn", "es": "spa_Latn", "it": "ita_Latn", "pt": "por_Latn",
-    "pl": "pol_Latn", "ru": "rus_Cyrl",
+    "pl": "pol_Latn", "ru": "rus_Cyrl", "uk": "ukr_Cyrl", "cs": "ces_Latn", "nl": "nld_Latn",
 }
 # fmt: on
 LANGUAGES = set(CODES) - {"zt"}

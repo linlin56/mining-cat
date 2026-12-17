@@ -31,6 +31,7 @@ CC_BY_SA_3 = ("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/")
 CC_BY_4 = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
 CC_BY_SA_2_KR = ("CC BY-SA 2.0 KR", "https://creativecommons.org/licenses/by-sa/2.0/kr/")
 UNICODE_LICENSE = ("Unicode License v3", "https://www.unicode.org/license.txt")
+CC_BY_NC_SA_3_TW = ("CC BY-NC-SA 3.0 TW", "https://creativecommons.org/licenses/by-nc-sa/3.0/tw/")
 CC_BY_NC_ND_3_TW = ("CC BY-NC-ND 3.0 TW", "https://creativecommons.org/licenses/by-nc-nd/3.0/tw/")
 ARPHIC = ("Arphic Public License", "https://ftp.gnu.org/non-gnu/chinese-fonts-truetype/LICENSE")
 
@@ -88,6 +89,12 @@ _FREQUENCY_WORDS_FILE = (
 )
 _CEDICT = "https://github.com/MarvNC/cc-cedict-yomitan"
 _CEDICT_FILE = "https://github.com/MarvNC/cc-cedict-yomitan/releases/latest/download/"
+_TAIGI = "https://github.com/linlin56/yomitan-dictionaries"
+_TAIGI_INDEX = _TAIGI + "/releases/latest/download/linlin56-taigi-{0}.index.json"
+_TAIGI_NOTE = (
+    "Free for non-commercial use only. © Maryknoll Language Service Center, Bernard L. M. Embree and the "
+    "other sources listed in the dictionary: " + _TAIGI
+)
 
 
 def _wiktionary(language: str, size_mb: float, checked: bool = True, note: str = "") -> RecommendedSource:
@@ -287,6 +294,33 @@ SOURCES: tuple[RecommendedSource, ...] = (
         note="Free for non-commercial use only. © Words.hk and its contributors: https://words.hk/",
     ),
     _unihan("yue"),
+    # These sources are for Taigi.
+    RecommendedSource(
+        id="taigi-en",
+        languages=("nan",),
+        kind=DICTIONARY,
+        title="Taigi English",
+        description="The Maryknoll and Embree dictionaries in one, with example sentences. Words are found in "
+        "Tâi-lô, POJ, without tone marks, or in hanji when one is known.",
+        size_mb=5.9,
+        license=CC_BY_NC_SA_3_TW,
+        source_url=_TAIGI,
+        download=Download(index_url=_TAIGI_INDEX.format("en")),
+        note=_TAIGI_NOTE,
+    ),
+    RecommendedSource(
+        id="taigi-zh",
+        languages=("nan",),
+        kind=DICTIONARY,
+        title="Taigi 華語",
+        description="The same words with definitions in Mandarin, and iTaigi's words too.",
+        size_mb=5.6,
+        license=CC_BY_NC_SA_3_TW,
+        source_url=_TAIGI,
+        download=Download(index_url=_TAIGI_INDEX.format("zh")),
+        checked=False,
+        note=_TAIGI_NOTE,
+    ),
     # These sources are for Japanese.
     RecommendedSource(
         id="jitendex",

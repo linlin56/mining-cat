@@ -8,6 +8,8 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **MiningCat is now an app** for Windows, macOS and Linux. Install it like any other app and MiningCat opens in its own window: no terminal, no browser. If you used the portable version, the app offers to bring your data over. The portable version is still available.
 - **Ukrainian, Czech and Dutch.** You can now study Ukrainian, Czech and Dutch: subtitles, audio, OCR, voices and cards, like the other languages. The guided setup offers Wiktionary and a frequency list made from subtitles.
 
+- **Taigi dictionaries.** The guided setup now offers two Taigi dictionaries: Taigi English and Taigi 華語, with definitions in Mandarin. They come from the Maryknoll and Embree dictionaries. You can also install them from Settings › Dictionaries.
+
 ### Changed
 - **Qwen3-ASR runs with transformers itself.** Its former package pinned an old transformers with known security flaws: the update installs a recent one and downloads Qwen3-ASR's model again (1.6 GB for 0.6B, 4.1 GB for 1.7B) the next time it transcribes.
 

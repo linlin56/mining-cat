@@ -1,0 +1,65 @@
+{
+  "name": "miningcat-desktop",
+  "productName": "MiningCat",
+  "version": "0.1.0",
+  "description": "MiningCat as a desktop app: its own window, no terminal, no browser.",
+  "license": "AGPL-3.0-or-later",
+  "author": "linlin56",
+  "homepage": "https://github.com/linlin56/mining-cat",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "fetch-runtime": "bash scripts/fetch-runtime.sh",
+    "dist:mac": "npm run fetch-runtime && electron-builder --mac"
+  },
+  "build": {
+    "appId": "io.github.linlin56.miningcat",
+    "productName": "MiningCat",
+    "files": [
+      "main.js",
+      "runtime.js",
+      "pages.js",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "build/runtime.tar.gz",
+        "to": "runtime.tar.gz"
+      },
+      {
+        "from": "../docs/assets/logo/miningcat.png",
+        "to": "miningcat.png"
+      }
+    ],
+    "directories": {
+      "output": "dist"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.education",
+      "icon": "../docs/assets/logo/miningcat.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "MiningCat reads the dialog boxes of a game from a capture card.",
+        "NSMicrophoneUsageDescription": "MiningCat records the sound of a game from a capture card.",
+        "NSAppleEventsUsageDescription": "MiningCat finds the window of the game you capture."
+      }
+    },
+    "dmg": {
+      "title": "MiningCat"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -27,6 +27,7 @@ def no_process(monkeypatch):
     monkeypatch.setattr(web_main.signal, "signal", lambda signum, handler: None)
     monkeypatch.delenv(web_main.UPDATED_ENV, raising=False)
     monkeypatch.setattr(web_main, "_child", None)
+    monkeypatch.setattr(web_main, "_parent_pipe", None)
 
 
 @pytest.fixture
@@ -217,6 +218,26 @@ def test_relaunch_with_exec(monkeypatch):
     assert env[web_main.UPDATED_ENV] == "1"
 
 
+def test_relaunch_with_exec_keeps_watching_the_parent(monkeypatch):
+    """Started by the desktop app: the new launcher stops with it too."""
+
+    class Exec(Exception):
+        pass
+
+    def execve(path, command, env):
+        raise Exec(command)
+
+    duplicated = []
+    monkeypatch.setattr(web_main.os, "name", "posix")
+    monkeypatch.setattr(web_main.os, "execve", execve)
+    monkeypatch.setattr(web_main.os, "dup2", lambda fd, fd2: duplicated.append((fd, fd2)))
+    monkeypatch.setattr(web_main, "_parent_pipe", 42)
+    with pytest.raises(Exec) as started:
+        web_main.relaunch(["--port", "8080"])
+    assert started.value.args[0][-2:] == ["8080", WATCH_PARENT]
+    assert duplicated == [(42, process.STDIN)]
+
+
 def test_relaunch_on_windows(monkeypatch):
     child = Child(0)
     monkeypatch.setattr(web_main.os, "name", "nt")
@@ -242,7 +263,8 @@ def test_watch_parent(monkeypatch):
     read_end, write_end = os.pipe()
     monkeypatch.setattr(process, "STDIN", read_end)
     stopped = threading.Event()
-    process.watch_parent(stopped.set)
+    pipe = process.watch_parent(stopped.set)
+    assert pipe not in (read_end, write_end)  # a copy, handed on by a launcher replaced by exec
     assert os.read(read_end, 1) == b""  # stdin is the null device: the processes started next don't inherit the pipe
     os.write(write_end, b"x")
     assert not stopped.wait(0.2)  # the parent is there

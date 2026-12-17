@@ -146,14 +146,14 @@ install-translation:
 # Both need the speech component (PyTorch, faster-whisper): installed first.
 install-qwen: install-speech
 	$(PYTHON) -m pip install -r requirements/qwen.txt
-	$(PYTHON) -m pip install --no-deps "qwen-asr==0.0.6"
+	$(PYTHON) -m pip uninstall --yes -qq qwen-asr  # what Qwen3-ASR ran with before transformers 5
 
 # Taigi's: Qwen3-ASR transcribes it, Meta's MMS reads it and aligns its books.
 install-taigi: install-qwen
 	$(PYTHON) -m pip install -r requirements/taigi.txt
 
 # OmniVoice, the local voice of every language (sentences of the cards, books read aloud), in its own environment
-# .venv-omnivoice: it needs transformers 5, Qwen3-ASR pins 4.57.6. Same commands as engine_install.py.
+# .venv-omnivoice. Same commands as engine_install.py.
 install-omnivoice:
 	$(MAIN) install-omnivoice
 

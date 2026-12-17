@@ -1,11 +1,12 @@
 """Transcription with Qwen3-ASR (Alibaba, Apache 2.0), which knows Minnan among its Chinese dialects: it writes Taigi
 speech in Chinese characters. It also knows the other languages of the app: it can replace Whisper for them, when it's
 installed (`make install-qwen`), with its own model names (qwen3-0.6b, qwen3-1.7b). The audio is cut into utterances by a voice activity detector (Silero, shipped with
-faster-whisper), each one transcribed: its subtitles take the utterance's times, shared between its sentences."""
+faster-whisper), each one transcribed: its subtitles take the utterance's times, shared between its sentences.
+It runs with transformers, which has had the model since 5.13 (the qwen-asr package pinned transformers 4.57.6)."""
 
+import importlib.metadata
 import importlib.util
-import sys
-import types
+import re
 
 from tqdm import tqdm
 
@@ -21,7 +22,8 @@ from miningcat.infrastructure.speech.local_models import (
     torch_device,
 )
 
-MODELS = {"qwen3-0.6b": "Qwen/Qwen3-ASR-0.6B", "qwen3-1.7b": "Qwen/Qwen3-ASR-1.7B"}
+# Their transformers checkpoints (the original ones were for qwen-asr).
+MODELS = {"qwen3-0.6b": "Qwen/Qwen3-ASR-0.6B-hf", "qwen3-1.7b": "Qwen/Qwen3-ASR-1.7B-hf"}
 DEFAULT_MODEL = "qwen3-0.6b"
 # The CLI's Whisper sizes, for a language transcribed by Qwen3-ASR: the large ones get the large model.
 _FROM_WHISPER_SIZE = {"medium": "qwen3-1.7b", "large": "qwen3-1.7b", "turbo": "qwen3-1.7b"}
@@ -40,6 +42,9 @@ MAX_UTTERANCE_SECONDS = 20
 # or spoken over music (anime, films): lower, they're kept, still without the songs and the silences.
 VAD_THRESHOLD = 0.2
 BATCH_SIZE = 8
+MAX_NEW_TOKENS = 256
+# The first transformers with Qwen3-ASR and the security fixes (same as requirements/qwen.txt).
+MIN_TRANSFORMERS = (5, 27)
 
 
 def model_name(name: str | None) -> str:
@@ -48,31 +53,45 @@ def model_name(name: str | None) -> str:
     return name if name in MODELS else _FROM_WHISPER_SIZE.get(name, DEFAULT_MODEL)
 
 
-def _import_qwen_asr():
-    # qwen_asr imports nagisa (a Japanese tokenizer, for its forced aligner, which isn't used here) when it's
-    # loaded: nagisa doesn't build on recent Pythons, a placeholder module lets the transcriber load without it.
-    try:
-        import nagisa  # noqa: F401
-    except ImportError:
-        sys.modules["nagisa"] = types.ModuleType("nagisa")
-    return require("qwen_asr", "Transcription with Qwen3-ASR")
+class _Model:
+    """Qwen3-ASR's processor and model: transcribe() gives the text of each piece of audio."""
+
+    def __init__(self, processor, model):
+        self.processor = processor
+        self.model = model
+
+    def transcribe(self, audio: list, language: str | None = None) -> list[str]:
+        """The text of each (samples, sample rate) of `audio`, in `language` (one of QWEN_LANGUAGES' names)."""
+        import torch
+
+        samples = [s for s, _ in audio]
+        inputs = self.processor.apply_transcription_request(
+            audio=samples, language=language, processor_kwargs={"sampling_rate": SAMPLE_RATE}
+        ).to(self.model.device, self.model.dtype)
+        with torch.no_grad():
+            output = self.model.generate(**inputs, max_new_tokens=MAX_NEW_TOKENS, do_sample=False)
+        return self.processor.decode(output[:, inputs["input_ids"].shape[1] :], return_format="transcription_only")
 
 
-def load_model(name: str | None = None):
-    qwen_asr = _import_qwen_asr()
+def load_model(name: str | None = None) -> _Model:
+    transformers = require("transformers", "Transcription with Qwen3-ASR")
     torch = require("torch", "Transcription with Qwen3-ASR")
+    if not hasattr(transformers, "Qwen3ASRForConditionalGeneration"):
+        raise SpeechError(
+            f"Qwen3-ASR needs transformers 5.27 or later (this is {transformers.__version__}): install it again "
+            "with `make install-qwen`."
+        )
     device = torch_device()
     # bfloat16 on NVIDIA GPUs; float32 elsewhere (half precision is slow on CPUs and unreliable on Apple's GPUs)
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
     repo = MODELS[model_name(name)]
     print(f"Loading Qwen3-ASR ({repo}) on {device}...")
-    return qwen_asr.Qwen3ASRModel.from_pretrained(
-        local_model(repo),
-        dtype=dtype,
-        device_map=device,
-        max_inference_batch_size=BATCH_SIZE,
-        max_new_tokens=256,
-    )
+    path = local_model(repo)
+    processor = transformers.AutoProcessor.from_pretrained(path)
+    # Loaded on the CPU, then moved: loading this model straight on Apple's GPU (device_map="mps") crashes transformers
+    # 5.27 (OmniVoice's loads fine).
+    model = transformers.Qwen3ASRForConditionalGeneration.from_pretrained(path, dtype=dtype).to(device).eval()
+    return _Model(processor, model)
 
 
 def utterances(samples, max_seconds: float = MAX_UTTERANCE_SECONDS) -> list[tuple[int, int]]:
@@ -97,9 +116,22 @@ def supports(lang: Language) -> bool:
 
 
 def installed() -> bool:
-    """Whether qwen-asr is installed (`make install-qwen`): it's optional, its models and packages are large."""
+    """Whether a transformers with Qwen3-ASR is installed (`make install-qwen`), with the speech component it runs with
+    (faster-whisper finds the utterances): it's optional, its models and packages are large. The Qwen3 translation
+    model brings the same transformers, not the speech component."""
     importlib.invalidate_caches()  # it may have been installed while the server runs
-    return importlib.util.find_spec("qwen_asr") is not None
+    if importlib.util.find_spec("transformers") is None or importlib.util.find_spec("faster_whisper") is None:
+        return False
+    try:
+        version = importlib.metadata.version("transformers")
+    except importlib.metadata.PackageNotFoundError:
+        return False
+    return _version_tuple(version) >= MIN_TRANSFORMERS
+
+
+def _version_tuple(version: str) -> tuple[int, ...]:
+    """(5, 27) for "5.27.1": its first two numbers."""
+    return tuple(int(n) for n in re.findall(r"\d+", version)[:2])
 
 
 def max_subtitle_chars(lang: Language) -> int:
@@ -137,7 +169,7 @@ def transcribe(model, audio_file, language: str = "nan", progress: bool = True, 
         except Exception as exc:  # out of memory, a model that couldn't be downloaded...
             raise SpeechError(f"Qwen3-ASR couldn't transcribe the audio: {exc}") from exc
         for (s, e), result in zip(batch, results):
-            text = (result.text or "").strip()
+            text = (result or "").strip()
             for start, end, piece in _split_times(text, s / SAMPLE_RATE, e / SAMPLE_RATE, max_chars) if text else ():
                 segments.append(Segment(0, round(start, 3), round(end, 3), piece))
     return segments

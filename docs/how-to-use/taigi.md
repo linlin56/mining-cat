@@ -28,7 +28,7 @@ make install-taigi
 
 It installs [Qwen3-ASR](audiobook-ebook.md#qwen3-asr-optional) (`make install-qwen`, which can also replace Whisper for the other languages), then Meta's MMS, only used for Taigi.
 
-Their models are downloaded the first time they're used: about 1.8 GB for Qwen3-ASR 0.6B (4.7 GB for 1.7B), 1.2 GB for the aligner, 140 MB for the voice. An NVIDIA GPU or an Apple Silicon Mac makes transcription much faster, but a CPU works.
+Their models are downloaded the first time they're used: about 1.6 GB for Qwen3-ASR 0.6B (4.1 GB for 1.7B), 1.2 GB for the aligner, 140 MB for the voice. An NVIDIA GPU or an Apple Silicon Mac makes transcription much faster, but a CPU works.
 
 ## Voice
 

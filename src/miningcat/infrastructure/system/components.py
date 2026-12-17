@@ -74,7 +74,7 @@ COMPONENTS: dict[str, Component] = {
             "speech",
             requires=(SPEECH,),
             engines=QWEN,
-            modules=("qwen_asr",),
+            modules=("transformers",),
         ),
         Component(
             TAIGI,
@@ -84,7 +84,7 @@ COMPONENTS: dict[str, Component] = {
             "speech",
             requires=(SPEECH,),
             engines=TAIGI,
-            modules=("qwen_asr", "transformers"),
+            modules=("transformers",),
         ),
         Component(
             OMNIVOICE,

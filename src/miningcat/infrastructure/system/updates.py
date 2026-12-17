@@ -246,8 +246,8 @@ def engine_commands(changed: set[str]) -> list[list[str]]:
 
     engines = ENGINE_INSTALL in changed
     commands = components.reinstall_commands(changed, COMPONENTS_INSTALL in changed)
-    # Taigi's engines are Qwen3-ASR's and more.
-    if engine_install.installed(engine_install.TAIGI):
+    # Taigi's engines are Qwen3-ASR's and more. Qwen3-ASR's former install (qwen-asr) had Taigi's packages too.
+    if engine_install.installed(engine_install.TAIGI) or engine_install.legacy_qwen_asr():
         if engines or changed & {"requirements/qwen.txt", "requirements/taigi.txt"}:
             commands += engine_install.commands(engine_install.TAIGI)
     elif engine_install.installed(engine_install.QWEN) and (engines or "requirements/qwen.txt" in changed):

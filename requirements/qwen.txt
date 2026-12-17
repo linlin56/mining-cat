@@ -1,8 +1,8 @@
 # Qwen3-ASR, optional instead of Whisper for the languages it knows: `make install-qwen`. Also the packages of the
 # Qwen3 translation model (see infrastructure/translation/qwen3.py).
-# qwen-asr itself is installed separately with --no-deps (see Makefile): it pins packages that don't build on
-# recent Pythons (nagisa) and others only its demos use (gradio, vllm).
-transformers==4.57.6
+# Qwen3-ASR runs with transformers itself (no more qwen-asr, which pinned transformers 4.57.6). 5.27.1: the version
+# tested, past the security fixes of 5.10 (same as qwen3_asr.MIN_TRANSFORMERS).
+transformers>=5.27.1
 accelerate>=1.12.0
 librosa>=0.10
 soundfile>=0.12

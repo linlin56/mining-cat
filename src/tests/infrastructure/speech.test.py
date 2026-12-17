@@ -92,13 +92,32 @@ def test_languages_of_qwen3_asr(monkeypatch):
     assert not qwen3_asr.installed()
 
 
+@pytest.mark.parametrize(
+    ("version", "installed"),
+    [("4.57.6", False), ("5.10.0", False), ("5.27.1", True), ("5.30.0rc1", True), ("6.0", True)],
+)
+def test_qwen3_asr_needs_a_recent_transformers(monkeypatch, version, installed):
+    monkeypatch.setattr(qwen3_asr.importlib.util, "find_spec", lambda name: object())
+    monkeypatch.setattr(qwen3_asr.importlib.metadata, "version", lambda name: version)
+    assert qwen3_asr.installed() is installed
+
+
+def test_qwen3_asr_needs_the_speech_component(monkeypatch):
+    # The Qwen3 translation model alone: the same transformers, no faster-whisper.
+    monkeypatch.setattr(
+        qwen3_asr.importlib.util, "find_spec", lambda name: None if name == "faster_whisper" else object()
+    )
+    monkeypatch.setattr(qwen3_asr.importlib.metadata, "version", lambda name: "5.27.1")
+    assert not qwen3_asr.installed()
+
+
 class FakeQwen:
     def __init__(self):
         self.calls = []
 
     def transcribe(self, audio, language=None, context=""):
         self.calls.append((len(audio), language, context))
-        return [types.SimpleNamespace(text="我欲食飯。" if i % 2 == 0 else "") for i in range(len(audio))]
+        return ["我欲食飯。" if i % 2 == 0 else "" for i in range(len(audio))]
 
 
 def test_transcribe(monkeypatch):
@@ -141,19 +160,30 @@ def test_load_model(monkeypatch):
             loaded.update(repo=repo, **kwargs)
             return cls()
 
-    monkeypatch.setitem(sys.modules, "qwen_asr", types.SimpleNamespace(Qwen3ASRModel=Model))
-    monkeypatch.setitem(sys.modules, "nagisa", None)  # not installed: a placeholder replaces it
-    monkeypatch.setattr(qwen3_asr, "torch_device", lambda: "cpu")
+        def to(self, device):
+            loaded["device"] = device
+            return self
+
+        def eval(self):
+            return self
+
+    processor = types.SimpleNamespace(from_pretrained=lambda repo: ("processor", repo))
+    transformers = types.SimpleNamespace(AutoProcessor=processor, Qwen3ASRForConditionalGeneration=Model)
+    monkeypatch.setitem(sys.modules, "transformers", transformers)
+    monkeypatch.setattr(qwen3_asr, "torch_device", lambda: "mps")
     monkeypatch.setattr(qwen3_asr, "local_model", lambda repo: repo)
-    assert isinstance(qwen3_asr.load_model("large"), Model)
-    assert (
-        loaded["repo"] == "Qwen/Qwen3-ASR-1.7B" and loaded["device_map"] == "cpu" and loaded["dtype"] is torch.float32
-    )
+    model = qwen3_asr.load_model("large")
+    assert isinstance(model.model, Model) and model.processor == ("processor", "Qwen/Qwen3-ASR-1.7B-hf")
+    # loaded on the CPU, then moved to the GPU
+    assert loaded == {"repo": "Qwen/Qwen3-ASR-1.7B-hf", "dtype": torch.float32, "device": "mps"}
 
 
 def test_missing_qwen_asr(monkeypatch):
-    monkeypatch.setitem(sys.modules, "qwen_asr", None)
+    monkeypatch.setitem(sys.modules, "transformers", None)
     with pytest.raises(local_models.SpeechError, match="make install-qwen"):
+        qwen3_asr.load_model()
+    monkeypatch.setitem(sys.modules, "transformers", types.SimpleNamespace(__version__="4.57.6"))
+    with pytest.raises(local_models.SpeechError, match="needs transformers"):
         qwen3_asr.load_model()
 
 
@@ -350,15 +380,31 @@ def test_engine_install_commands(monkeypatch):
         "run",
         lambda command, check: ran.append(command[4:]) or types.SimpleNamespace(returncode=0),
     )
+    monkeypatch.setattr(engine_install, "legacy_qwen_asr", lambda: False)
     assert engine_install.install(engine_install.QWEN) == 0
-    qwen = [
-        ["-r", str(engine_install.PROJECT_ROOT / "requirements/qwen.txt")],
-        ["--no-deps", engine_install.QWEN_ASR_REQUIREMENT],
-    ]
+    qwen = [["-r", str(engine_install.PROJECT_ROOT / "requirements/qwen.txt")]]
     assert ran == qwen
     ran.clear()
     assert engine_install.install(engine_install.TAIGI) == 0  # Qwen3-ASR transcribes Taigi, then MMS
     assert ran == qwen + [["-r", str(engine_install.PROJECT_ROOT / "requirements/taigi.txt")]]
+
+
+def test_engine_install_removes_qwen_asr(monkeypatch):
+    from miningcat.infrastructure.speech import engine_install
+
+    monkeypatch.setattr(engine_install, "legacy_qwen_asr", lambda: True)  # with transformers 4.57.6
+    # Uninstalled after the new transformers: an install failing on the way still finds it, and updates retry.
+    assert engine_install.commands(engine_install.QWEN) == [
+        [
+            engine_install.PYTHON,
+            "-m",
+            "pip",
+            "install",
+            "-r",
+            str(engine_install.PROJECT_ROOT / "requirements/qwen.txt"),
+        ],
+        [engine_install.PYTHON, "-m", "pip", "uninstall", "-y", "qwen-asr"],
+    ]
 
 
 def test_engine_install_stops_at_the_first_failure(monkeypatch):
@@ -391,7 +437,7 @@ def test_omnivoice_install_commands(monkeypatch):
     monkeypatch.setattr(engine_install.pip.shutil, "which", lambda name: None)  # no NVIDIA GPU
     venv, pip = str(omnivoice_tts.VENV), [str(omnivoice_tts.PYTHON), "-m", "pip", "install"]
     assert engine_install.commands(engine_install.OMNIVOICE) == [
-        [engine_install.PYTHON, "-m", "venv", venv],  # its own environment: it needs transformers 5
+        [engine_install.PYTHON, "-m", "venv", venv],  # its own environment
         [*pip, "torch", "torchaudio", "--index-url", engine_install.pip.PYTORCH_CPU_INDEX],
         [*pip, "-r", str(engine_install.PROJECT_ROOT / "requirements/omnivoice.txt")],
         [*pip, "--no-deps", engine_install.OMNIVOICE_REQUIREMENT],

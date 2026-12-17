@@ -79,7 +79,7 @@ The first time you use a model, Whisper downloads it, so the first run takes lon
 
 ### Qwen3-ASR (optional)
 
-[Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) (Alibaba, Apache 2.0) can replace Whisper to transcribe all the languages of MiningCat. It's often more accurate, especially for Chinese and Cantonese, but its install is large (PyTorch models of 1.8 GB for 0.6B, 4.7 GB for 1.7B), so it isn't part of the regular install. [Taigi](taigi.md), which Whisper doesn't know, needs it: `make install-taigi` installs it with Taigi's other engines.
+[Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) (Alibaba, Apache 2.0) can replace Whisper to transcribe all the languages of MiningCat. It's often more accurate, especially for Chinese and Cantonese, but its install is large (PyTorch models of 1.6 GB for 0.6B, 4.1 GB for 1.7B), so it isn't part of the regular install. [Taigi](taigi.md), which Whisper doesn't know, needs it: `make install-taigi` installs it with Taigi's other engines.
 
 ```bash
 make install-qwen

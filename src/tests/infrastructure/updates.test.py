@@ -277,6 +277,7 @@ def engines(monkeypatch):
 
     installed = Installed()
     monkeypatch.setattr(engine_install, "installed", lambda engines: engines in installed)
+    monkeypatch.setattr(engine_install, "legacy_qwen_asr", lambda: "qwen-asr" in installed)
     monkeypatch.setattr(updates.components, "installed", lambda component: component in installed)
     for engine in (Nllb, Qwen3):
         monkeypatch.setattr(engine, "available", staticmethod(lambda engine=engine: engine in installed))
@@ -317,6 +318,11 @@ def test_install_commands_of_the_installed_engines_only(engines):
     assert install_commands({"requirements/taigi.txt"}) == engine_install.commands(engine_install.TAIGI)
     engines.add(engine_install.OMNIVOICE)
     assert install_commands({"requirements/omnivoice.txt"}) == engine_install.commands(engine_install.OMNIVOICE)
+
+
+def test_qwen_asr_is_replaced_by_transformers(engines):
+    engines.add("qwen-asr")  # Qwen3-ASR's former install, which installed() doesn't recognize
+    assert install_commands({"requirements/qwen.txt"}) == engine_install.commands(engine_install.TAIGI)
 
 
 def test_install_commands_of_the_translation_engines(engines, monkeypatch):
@@ -364,11 +370,11 @@ def test_a_change_to_engine_install_without_its_requirements_installs_nothing(re
     engines.add(engine_install.QWEN)
     old = git(clone, "rev-parse", "HEAD")
     (origin / "src/miningcat/infrastructure/speech").mkdir(parents=True)
-    commit(origin, updates.ENGINE_INSTALL, 'QWEN_ASR_REQUIREMENT = "qwen-asr==0.0.6"\n')
+    commit(origin, updates.ENGINE_INSTALL, 'OMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"\n')
     git(clone, "pull", "--quiet")
     assert updates._changed_since(old) == {updates.ENGINE_INSTALL}  # a new requirement
     old = git(clone, "rev-parse", "HEAD")
-    commit(origin, updates.ENGINE_INSTALL, '# The engines\nQWEN_ASR_REQUIREMENT = "qwen-asr==0.0.6"\n')
+    commit(origin, updates.ENGINE_INSTALL, '# The engines\nOMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"\n')
     git(clone, "pull", "--quiet")
     assert updates._changed_since(old) == set()  # a comment
     assert updates.install_since(old) == 0 and processes[0] == []

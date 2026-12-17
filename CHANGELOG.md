@@ -7,6 +7,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Added
 
 ### Changed
+- **Qwen3-ASR runs with transformers itself.** Its former package pinned an old transformers with known security flaws: the update installs a recent one and downloads Qwen3-ASR's model again (1.6 GB for 0.6B, 4.1 GB for 1.7B) the next time it transcribes.
 
 ### Fixed
 

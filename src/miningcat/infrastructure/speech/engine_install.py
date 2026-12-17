@@ -14,9 +14,9 @@ from miningcat.infrastructure.speech import omnivoice_tts, qwen3_asr
 from miningcat.infrastructure.system import pip
 
 QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"
-# Installed apart, with --no-deps: it pins packages that don't build on recent Pythons (nagisa) and others only its
-# demos use (gradio, vllm). Same version as the Makefile's.
-QWEN_ASR_REQUIREMENT = "qwen-asr==0.0.6"
+# What Qwen3-ASR ran with before transformers had it: it pinned transformers 4.57.6. Uninstalled by its install, as
+# by the Makefile's, once the new transformers is in: an install failing before still finds it, and updates retry.
+LEGACY_QWEN_ASR = "qwen-asr"
 # Installed apart, with --no-deps: it pins packages only its demo and its training use (gradio, tensorboardX...).
 OMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"
 # Downloaded by the install (2.4 GB), not by the first sentence read, which would wait minutes with no word of it.
@@ -46,10 +46,9 @@ def commands(engines: str) -> list[list[str]]:
     """The commands installing `engines` (QWEN, TAIGI or OMNIVOICE): Taigi's start with Qwen3-ASR's."""
     if engines == OMNIVOICE:
         return _omnivoice_commands()
-    qwen = [
-        pip.install("-r", str(PROJECT_ROOT / "requirements/qwen.txt")),
-        pip.install("--no-deps", QWEN_ASR_REQUIREMENT),
-    ]
+    qwen = [pip.install("-r", str(PROJECT_ROOT / "requirements/qwen.txt"))]
+    if legacy_qwen_asr():
+        qwen.append([PYTHON, "-m", "pip", "uninstall", "-y", LEGACY_QWEN_ASR])
     if engines == QWEN:
         return qwen
     if engines == TAIGI:
@@ -63,6 +62,11 @@ def installed(engines: str) -> bool:
     if engines == OMNIVOICE:
         return omnivoice_tts.installed()
     return qwen3_asr.installed() and (engines == QWEN or importlib.util.find_spec("transformers") is not None)
+
+
+def legacy_qwen_asr() -> bool:
+    """Whether Qwen3-ASR is still installed with qwen-asr (and transformers 4.57.6): updates install it again."""
+    return importlib.util.find_spec("qwen_asr") is not None
 
 
 def install(engines: str) -> int:

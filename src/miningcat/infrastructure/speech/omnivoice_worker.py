@@ -1,6 +1,6 @@
-"""OmniVoice, in its own process and its own environment (.venv-omnivoice: it needs transformers 5, Qwen3-ASR pins
-4.57.6): `python -m miningcat.infrastructure.speech.omnivoice_worker` reads one JSON request per line on stdin and
-answers each one with a line of JSON (see omnivoice_tts.py). It only imports the standard library, numpy, torch and
+"""OmniVoice, in its own process and its own environment (.venv-omnivoice):
+`python -m miningcat.infrastructure.speech.omnivoice_worker` reads one JSON request per line on stdin and answers
+each one with a line of JSON (see omnivoice_tts.py). It only imports the standard library, numpy, torch and
 omnivoice: the rest of MiningCat isn't installed in its environment.
 
 A request: {"text", "language", "num_step", "voice", "reference_text", "seed", "output"}. `voice` is the file of the

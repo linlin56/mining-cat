@@ -2,9 +2,8 @@
 local voice of every language. Edge's voices are faster, but online: they're used instead when the settings say so,
 and OmniVoice takes over when Edge fails.
 
-OmniVoice needs transformers 5, while Qwen3-ASR pins 4.57.6: it's installed in its own environment, .venv-omnivoice
-(`make install-omnivoice`), and runs in its own process (omnivoice_worker.py), started on the first sentence read and
-kept for the next ones. Its model (2.4 GB) is downloaded from Hugging Face the first time.
+OmniVoice is installed in its own environment, .venv-omnivoice (`make install-omnivoice`), and runs in its own
+process (omnivoice_worker.py), started on the first sentence read and kept for the next ones. Its model (2.4 GB) is downloaded from Hugging Face the first time.
 
 Each language has its own voice: OmniVoice makes one up the first time the language is read, and it's kept in
 user/voices/ so that every sentence is read by the same voice. `new_voice` makes up another one."""

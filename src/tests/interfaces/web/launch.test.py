@@ -264,7 +264,8 @@ def test_watch_parent(monkeypatch):
     monkeypatch.setattr(process, "STDIN", read_end)
     stopped = threading.Event()
     pipe = process.watch_parent(stopped.set)
-    assert pipe not in (read_end, write_end)  # a copy, handed on by a launcher replaced by exec
+    # The pipe is a copy, which a launcher replaced by exec hands on.
+    assert pipe not in (read_end, write_end)
     assert os.read(read_end, 1) == b""  # stdin is the null device: the processes started next don't inherit the pipe
     os.write(write_end, b"x")
     assert not stopped.wait(0.2)  # the parent is there

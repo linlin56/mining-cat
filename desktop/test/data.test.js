@@ -1,5 +1,5 @@
-// The runtime's install (data kept when it's replaced) and the import of a portable MiningCat's data, on folders in a
-// temporary directory. `npm test`.
+// These tests cover the runtime's install and the import of a portable MiningCat's data, in a temporary directory.
+// Run them with npm test.
 
 const assert = require("node:assert");
 const { execFileSync } = require("node:child_process");
@@ -22,14 +22,14 @@ function write(file, text) {
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
-// The Python `version` ("3.14") of a portable folder, laid out as on this system: python/lib/python3.14/ on macOS and
-// Linux, python/python314.dll on Windows.
+// This adds a Python `version` such as "3.14" to a portable folder, laid out as on this system.
+// It creates python/lib/python3.14/ on macOS and Linux, and python/python314.dll on Windows.
 function addPython(root, version) {
   if (WINDOWS) write(path.join(root, "python", `python${version.replace(".", "")}.dll`), "");
   else fs.mkdirSync(path.join(root, "python", "lib", `python${version}`, "site-packages"), { recursive: true });
 }
 
-// A portable archive (MiningCat/ inside) of a release on Python `python`.
+// This builds a portable archive holding a MiningCat folder, for a release on Python `python`.
 function archive(python) {
   const build = path.join(dir, "build");
   write(path.join(build, "MiningCat", "src", "miningcat", "code.py"), "new");
@@ -39,7 +39,7 @@ function archive(python) {
   return file;
 }
 
-// An installed runtime on Python 3.14, with the user's data.
+// This creates an installed runtime on Python 3.14, with the user's data.
 function installedRuntime() {
   const root = path.join(dir, "runtime");
   write(path.join(root, "src", "miningcat", "code.py"), "old");
@@ -86,7 +86,7 @@ test("whatever the release doesn't bring stays when the runtime is replaced", as
 test("the data folders are MiningCat's (src/miningcat/config/paths.py)", () => {
   const paths = read(path.join(__dirname, "..", "..", "src", "miningcat", "config", "paths.py"));
   const dataFolder = paths.match(/^DATA_FOLDER = "([^"]+)"/m)[1];
-  const legacy = [...paths.match(/^LEGACY_FOLDERS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+  const legacy = [...paths.match(/^LEGACY_FOLDERS = \(([^)]*)\)/m)[1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
   assert.deepStrictEqual(portable.DATA_FOLDERS, [dataFolder, ...legacy]);
 });
 
@@ -114,9 +114,9 @@ test("the runtime is replaced for a newer Python, never to bring older code", ()
   write(path.join(root, "VERSION"), "1.5.0\n");
   assert.ok(runtime.shouldReplace(root, { python: "3.15", version: "1.5.0" }));
   assert.ok(runtime.shouldReplace(root, { python: "3.15", version: "1.6.0" }));
-  // MiningCat's own updates went further than the app's code: kept, until an app as new comes.
+  // MiningCat's own updates went further than the app's code, so the runtime is kept until a newer app comes.
   assert.ok(!runtime.shouldReplace(root, { python: "3.15", version: "1.4.0" }));
-  // Same Python: the updates are enough.
+  // With the same Python, MiningCat's own updates are enough.
   assert.ok(!runtime.shouldReplace(root, { python: "3.14", version: "1.6.0" }));
 });
 
@@ -137,14 +137,15 @@ test("the portable's data is found from its folder or its my-data folder", () =>
 });
 
 test("a folder with library/ or user/ isn't a portable MiningCat without MiningCat's files", () => {
-  // The home folder: ~/Library (found as "library" on macOS and Windows), ~/Documents...
+  // The home folder has ~/Library, which macOS and Windows also find as "library".
   const home = path.join(dir, "home");
   fs.mkdirSync(path.join(home, "Library"), { recursive: true });
-  fs.mkdirSync(path.join(home, "library"), { recursive: true }); // where the file system tells the cases apart
+  // Case-sensitive file systems need their own lowercase folder.
+  fs.mkdirSync(path.join(home, "library"), { recursive: true });
   fs.mkdirSync(path.join(home, "user"));
   fs.mkdirSync(path.join(home, "src"));
   assert.strictEqual(portable.findData(home), null);
-  // A portable MiningCat from before my-data/: its launcher, its folders at the root.
+  // A portable MiningCat from before my-data/ has its launcher and its folders at the root.
   const old = path.join(dir, "MiningCat");
   write(path.join(old, "MiningCat.sh"), "");
   fs.mkdirSync(path.join(old, "library"));
@@ -162,12 +163,12 @@ test("the import copies the portable's data, and keeps the app's aside", async (
   assert.strictEqual(read(path.join(kept, "my-data", "library", "miningcat.db")), "user db");
   assert.ok(fs.existsSync(path.join(kept, "sources")));
   assert.strictEqual(read(path.join(source, "my-data", "user", "settings.json")), "portable settings");
-  // Imported again in the same second: another folder aside.
+  // A second import in the same second puts the data aside in another folder.
   const again = await portable.importData(source, ["my-data"], root);
   assert.notStrictEqual(again, kept);
 });
 
-// Windows has no unreadable file for chmod to make.
+// This test is skipped on Windows, where chmod can't make a file unreadable.
 test("an import that fails halfway puts the app's data back", { skip: WINDOWS }, async () => {
   const root = installedRuntime();
   const source = path.join(dir, "portable");
@@ -183,20 +184,20 @@ test("an import that fails halfway puts the app's data back", { skip: WINDOWS },
   assert.strictEqual(read(path.join(root, "my-data", "library", "miningcat.db")), "user db");
 });
 
-test("an import whose data can't be put aside changes nothing", async (t) => {
+test("an import whose data can't be put aside changes nothing", async (context) => {
   const root = installedRuntime();
   const source = path.join(dir, "portable");
   write(path.join(source, "my-data", "user", "settings.json"), "portable settings");
-  // sources/ is in use (Windows): my-data/ was already put aside.
+  // The sources/ folder is in use, as can happen on Windows, after my-data/ was already put aside.
   const rename = fs.renameSync;
-  t.mock.method(fs, "renameSync", (from, to) => {
+  context.mock.method(fs, "renameSync", (from, to) => {
     if (path.basename(from) === "sources" && path.basename(path.dirname(to)).startsWith(portable.BACKUP_PREFIX)) {
       throw Object.assign(new Error("EBUSY: resource busy"), { code: "EBUSY" });
     }
     return rename(from, to);
   });
   await assert.rejects(portable.importData(source, ["my-data"], root));
-  t.mock.restoreAll();
+  context.mock.restoreAll();
   assert.deepStrictEqual(fs.readdirSync(root).sort(), ["my-data", "python", "sources", "src"]);
   assert.strictEqual(read(path.join(root, "my-data", "library", "miningcat.db")), "user db");
 });

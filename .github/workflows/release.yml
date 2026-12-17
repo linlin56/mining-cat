@@ -5,7 +5,7 @@
 #   are installed from MiningCat when needed.
 # - the update archive: MiningCat's files alone, that a portable MiningCat downloads
 #   to update in place (infrastructure/system/updates.py).
-# - the desktop app of each system (desktop/, desktop.yml): an installer around the portable archive.
+# - Each system's desktop app is built as an installer around the portable archive (desktop/, desktop.yml).
 #
 # Run it from Actions > Release > Run workflow.
 
@@ -133,7 +133,7 @@ jobs:
           if-no-files-found: error
 
   desktop:
-    # The desktop app of each system, around the portable archive just built.
+    # This job builds each system's desktop app around the portable archive just built.
     needs: build
     uses: ./.github/workflows/desktop.yml
     with:

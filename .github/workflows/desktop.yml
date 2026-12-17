@@ -1,10 +1,11 @@
-# Builds the desktop app (desktop/) of each system around a portable archive, checks that it starts (it installs
-# MiningCat, then quits once the home page loads), and keeps the installers as the run's artifacts
-# (miningcat-desktop-<platform>).
-# - On a pull request that changes the app, or run by hand (Actions > Desktop > Run workflow, once this file is on the
-#   default branch): around the latest release's portable archives. Nothing is published.
-# - Called by the Release workflow: around the portable archives its build job just made (artifacts
-#   miningcat-<platform>); it publishes the installers with them.
+# This workflow builds the desktop app in desktop/ for each system around a portable archive.
+# It checks that the app starts, installs MiningCat, and quits once the home page loads.
+# It keeps the installers as the run's artifacts, named miningcat-desktop-<platform>.
+# On a pull request that changes the app, or when run by hand, it uses the latest release's portable archives.
+# Running it by hand from Actions > Desktop > Run workflow works once this file is on the default branch.
+# Nothing is published in those two cases.
+# The Release workflow calls it with the portable archives its build job just made, named miningcat-<platform>.
+# The Release workflow then publishes the installers with them.
 
 name: Desktop
 
@@ -31,7 +32,8 @@ jobs:
       matrix:
         include:
           - platform: macos
-            os: macos-latest       # Apple Silicon
+            # This runner is an Apple Silicon Mac.
+            os: macos-latest
           - platform: windows
             os: windows-latest
           - platform: linux
@@ -42,8 +44,9 @@ jobs:
         shell: bash
         working-directory: desktop
     env:
-      GH_TOKEN: ${{ github.token }}   # fetch-runtime.sh downloads the release's portable archive
-      # Electron and electron-builder's downloads (the npm cache doesn't hold them): kept between runs below.
+      # The token lets fetch-runtime.sh download the release's portable archive.
+      GH_TOKEN: ${{ github.token }}
+      # The npm cache doesn't hold Electron and electron-builder's downloads, so they are cached below.
       ELECTRON_CACHE: ${{ github.workspace }}/.electron-cache/electron
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.electron-cache/builder
     steps:
@@ -89,7 +92,7 @@ jobs:
             windows) dist/win-unpacked/MiningCat.exe ;;
             linux)   sudo apt-get update && sudo apt-get install -y xvfb
                      chmod +x dist/*.AppImage
-                     # No FUSE on the runner: the AppImage unpacks itself instead of mounting.
+                     # The runner has no FUSE, so the AppImage unpacks itself instead of mounting.
                      APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a dist/*.AppImage ;;
           esac
 

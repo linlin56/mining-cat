@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Puts the portable release of a system in desktop/build/, to be shipped inside the app: runtime-macos.tar.gz,
-# runtime-linux.tar.gz or runtime-windows.zip, and its version in runtime-<platform>.version.
+# This puts the portable release of a system in desktop/build/, to be shipped inside the app.
+# The release is saved as runtime-macos.tar.gz, runtime-linux.tar.gz or runtime-windows.zip.
+# Its version is saved in runtime-<platform>.version.
 # Usage: fetch-runtime.sh <macos|windows|linux> [archive]
-#   archive: a portable archive already built (.github/scripts/build-portable.sh <platform> <version>)
-#   none:    the latest release's, downloaded from GitHub and checked against its SHA256SUMS.txt
+# The optional archive is one already built by .github/scripts/build-portable.sh <platform> <version>.
+# Without it, the latest release is downloaded from GitHub and checked against its SHA256SUMS.txt.
 set -euo pipefail
 
 PLATFORM="$1"
@@ -19,7 +20,7 @@ mkdir -p "$DESKTOP/build"
 
 if [ $# -ge 2 ]; then
   cp "$2" "$OUT"
-  # MiningCat-<version>-<suffix>
+  # The archive is named MiningCat-<version>-<suffix>.
   name="$(basename "$2")"
   version="${name#MiningCat-}"
   echo "${version%-"$SUFFIX"}" > "$DESKTOP/build/runtime-$PLATFORM.version"
@@ -33,7 +34,7 @@ trap 'rm -rf "$TMP"' EXIT
 TAG="$(gh release view --repo "$REPO" --json tagName --jq .tagName)"
 ASSET="MiningCat-${TAG#v}-$SUFFIX"
 gh release download "$TAG" --repo "$REPO" --pattern "$ASSET" --pattern SHA256SUMS.txt --dir "$TMP"
-expected="$(awk -v n="$ASSET" '$2 == n {print $1}' "$TMP/SHA256SUMS.txt")"
+expected="$(awk -v asset="$ASSET" '$2 == asset {print $1}' "$TMP/SHA256SUMS.txt")"
 if command -v sha256sum > /dev/null; then
   actual="$(sha256sum "$TMP/$ASSET" | cut -d' ' -f1)"
 else

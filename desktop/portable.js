@@ -1,7 +1,7 @@
-// Brings the data of a portable MiningCat (its my-data/ folder) into the app's: the library, the settings, the words,
-// the books and videos. Copied, never moved: the portable folder stays as it was. The app's data before the import is
-// kept aside in before-import-<date>/.
-// The paths MiningCat keeps are relative to my-data/ (config/paths.py, to_ref): the copy works as it is.
+// This module brings a portable MiningCat's data, from its my-data/ folder, into the app's data.
+// The data is copied and never moved, so the portable folder stays as it was.
+// The app's data from before the import is kept aside in before-import-<date>/.
+// The copy works as it is because MiningCat keeps its paths relative to my-data/ (see to_ref in config/paths.py).
 
 const fs = require("node:fs");
 const path = require("node:path");
@@ -9,27 +9,28 @@ const path = require("node:path");
 const { answers } = require("./ports");
 const { DEFAULT_PORT } = require("./runtime");
 
-// The user's data: my-data/, and the folders the versions before it kept at the root (DATA_FOLDER and LEGACY_FOLDERS
-// of src/miningcat/config/paths.py; test/data.test.js checks they match).
+// The user's data is my-data/ plus the folders that older versions kept at the root.
+// They match DATA_FOLDER and LEGACY_FOLDERS in src/miningcat/config/paths.py, which test/data.test.js checks.
 const DATA_FOLDERS = ["my-data", "sources", "output", "library", "user"];
-// Where the app's former data is put aside.
+// The app's former data is put aside in a folder with this prefix.
 const BACKUP_PREFIX = "before-import-";
 
-// What only a MiningCat folder holds: its launchers, or its code.
+// Only a MiningCat folder holds these launchers or this code folder.
 const MARKERS = ["MiningCat.command", "MiningCat.bat", "MiningCat.sh", "src"];
 
-// The entries of a folder, with their exact case (macOS and Windows find "library" when asked, for ~/Library).
+// This lists a folder's entries with their exact case, since macOS and Windows find ~/Library when asked for "library".
 function entries(folder) {
   try {
     return new Set(fs.readdirSync(folder));
   } catch {
+    // A folder that can't be read holds no data to import.
     return new Set();
   }
 }
 
-// The data folders of a portable MiningCat chosen by the user (its folder, or its my-data/ folder), as
-// { source, folders }, or null when it isn't one. my-data/ is enough; the folders of the versions before it (library/,
-// user/...) are common names, only taken from a folder that is MiningCat's (MARKERS), never from the home folder.
+// This returns the data folders of the portable MiningCat the user chose, as { source, folders }, or null.
+// The user may choose the portable folder itself or its my-data/ folder, and my-data/ alone is enough.
+// Older folder names such as library/ and user/ are common, so they are only taken from a folder with MARKERS.
 function findData(chosen) {
   const source = path.basename(chosen) === "my-data" ? path.dirname(chosen) : chosen;
   const names = entries(source);
@@ -40,16 +41,17 @@ function findData(chosen) {
   return folders.includes("my-data") || (miningcat && folders.length) ? { source, folders } : null;
 }
 
-// Whether a MiningCat answers on the portable's port: it must be closed while its database is copied.
+// The portable MiningCat must be closed while its database is copied, so this checks whether its port answers.
 const portableRunning = () => answers(DEFAULT_PORT);
 
-// Copies `folders` from `source` into `root`. Returns the folder where the app's former data was put, or null.
+// This copies `folders` from `source` into `root`, and returns the folder holding the app's former data, or null.
 async function importData(source, folders, root) {
   const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
   let aside = path.join(root, `${BACKUP_PREFIX}${stamp}`);
-  for (let n = 2; fs.existsSync(aside); n++) aside = path.join(root, `${BACKUP_PREFIX}${stamp}-${n}`);
-  const moved = []; // the app's folders put aside
-  const copied = []; // the portable's folders whose copy started
+  for (let attempt = 2; fs.existsSync(aside); attempt++) aside = path.join(root, `${BACKUP_PREFIX}${stamp}-${attempt}`);
+  // These list the app's folders put aside and the portable's folders whose copy started.
+  const moved = [];
+  const copied = [];
   try {
     for (const name of DATA_FOLDERS) {
       if (!fs.existsSync(path.join(root, name))) continue;
@@ -66,8 +68,8 @@ async function importData(source, folders, root) {
       });
     }
   } catch (error) {
-    // A folder in use (Windows), a full disk...: what was copied goes, the app's data goes back in place. A folder
-    // neither moved nor copied is the app's own, untouched.
+    // On a folder in use or a full disk, the copied folders are removed and the app's data goes back in place.
+    // A folder that was neither moved nor copied is the app's own and stays untouched.
     for (const name of copied) await fs.promises.rm(path.join(root, name), { recursive: true, force: true });
     for (const name of moved) fs.renameSync(path.join(aside, name), path.join(root, name));
     if (moved.length) await fs.promises.rm(aside, { recursive: true, force: true });

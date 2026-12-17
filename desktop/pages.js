@@ -1,8 +1,8 @@
-// The app's own pages, shown while MiningCat starts or when it stopped: data: URLs, no file to serve.
+// The app shows its own pages while MiningCat starts or after it stopped, as data: URLs with no file to serve.
 
 const fs = require("node:fs");
 
-// The logo as a data: URL, and the loading page: made once (setLogo), shown many times.
+// The logo's data: URL and the loading page are built once after setLogo, and then shown many times.
 let image = "";
 let loadingPage = null;
 
@@ -12,7 +12,7 @@ function setLogo(logo) {
 }
 
 function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  return String(text).replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`);
 }
 
 function page(body) {

@@ -21,8 +21,7 @@ TABLES = {
     "OmniVoice reference texts": (set(omnivoice_tts.REFERENCE_TEXTS), set()),
     # Languages in other scripts are told apart by their characters, not by frequent words.
     "Language detection hints": (set(language_detection._LATIN_HINTS), NOT_LATIN),
-    # Taigi's dictionaries belong to a separate project.
-    "One-click dictionaries": ({key for source in recommended.SOURCES for key in source.languages}, {"nan"}),
+    "One-click dictionaries": ({key for source in recommended.SOURCES for key in source.languages}, set()),
 }
 
 

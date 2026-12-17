@@ -44,10 +44,15 @@ It is a Python project with a local web interface, tested on Linux, macOS and Wi
 
 ## Getting started
 
-**Download** the app of your system (Windows, macOS Apple Silicon, Linux) from the
-[latest release](https://github.com/linlin56/mining-cat/releases/latest) and install it: MiningCat opens in its own
-window, Python and FFmpeg are included. Or take the portable version: unpack it and double-click `MiningCat.bat`,
-`MiningCat.command` or `MiningCat.sh`, and MiningCat opens in your browser.
+Download MiningCat for your system (Windows, macOS Apple Silicon, Linux) from the
+[latest release](https://github.com/linlin56/mining-cat/releases/latest):
+
+- **The app** is recommended for most people: install it and MiningCat opens in its own window.
+- **The portable version** is still available if you want something lighter: unpack it and double-click
+  `MiningCat.bat`, `MiningCat.command` or `MiningCat.sh`. MiningCat opens in your browser.
+- **From source**, to work on the code for instance: see below.
+
+The app and the portable version include Python and FFmpeg: nothing else to install.
 Whisper, the OCR engines and the other large parts install from MiningCat when you need them (Settings › Components),
 and the home page offers each new version. See [Getting started](https://linlin56.github.io/mining-cat/how-to-use/).
 
@@ -66,6 +71,8 @@ make install                   # installs everything else (Whisper, EasyOCR, yt-
                                # (make install-base: the base alone, as the portable version)
 make gui                       # opens http://127.0.0.1:5050/ in your browser
 ```
+
+Use a Chromium browser (Chrome, Edge, Brave...): problems that only happen in other browsers, like Safari or Firefox, aren't fixed first.
 
 Keep the terminal open while you use MiningCat, and press `Ctrl+C` to stop it (`make gui PORT=8080` if the port is taken). The home page asks which language you study, then gives you the Converter, the Reader, the Player, the Clipboard and the Settings.
 

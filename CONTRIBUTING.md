@@ -17,6 +17,7 @@ make lint           # Ruff for the Python, Biome for the JavaScript (Node.js nee
 make lint-fix       # fix what the linters can fix, and format the code
 make gui            # the web GUI, at http://127.0.0.1:5050/
 cd src && python -m miningcat --help    # the CLI
+cd desktop && npm install && npm start  # the app (npm test for its tests)
 ```
 
 - The code lives in `src/miningcat/`, in four layers: `domain` (pure code), `infrastructure` (adapters to the outside
@@ -28,7 +29,7 @@ cd src && python -m miningcat --help    # the CLI
 
 ## Components and releases
 
-- `requirements/base.txt` is the base, what the portable version ships.
+- `requirements/base.txt` is the base, what the portable version and the app ship.
   Whisper, EasyOCR and the other large parts are components (`infrastructure/system/components.py`), installed from Settings › Components or with `python -m miningcat install-component <id>`.
 - Add an entry to the *Unreleased* section of `CHANGELOG.md` for each change users will see. Releases are published
   from **Actions › Release** (`.github/workflows/release.yml`); see

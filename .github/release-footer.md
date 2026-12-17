@@ -2,15 +2,13 @@
 
 ### Download
 
-**The app** (the simplest: MiningCat in its own window, nothing else to install):
+**The app** is recommended for most people: install it and MiningCat opens in its own window.
 
-| System | File |
-|---|---|
-| Windows 10/11 (64-bit) | `MiningCat-…-windows-x64-setup.exe` |
-| macOS (Apple Silicon) | `MiningCat-…-macos-arm64.dmg` |
-| Linux (64-bit) | `MiningCat-…-linux-x86_64.AppImage` |
+- Windows 10/11: the file ending in `setup.exe`
+- macOS (Apple Silicon): the `.dmg` file
+- Linux: the `.AppImage` file
 
-**Or the portable version** (a folder to unzip, MiningCat opens in your browser):
+**The portable version** is still available if you want something lighter: a folder you can put anywhere, and MiningCat opens in your browser.
 
 | System | File |
 |---|---|
@@ -18,15 +16,18 @@
 | macOS (Apple Silicon) | `MiningCat-…-macos-arm64.tar.gz` |
 | Linux (64-bit) | `MiningCat-…-linux-x64.tar.gz` |
 
-Unzip it and start **MiningCat.bat** (Windows), **MiningCat.command** (macOS) or **MiningCat.sh** (Linux). Whisper, the OCR engines and the other large parts are installed from MiningCat when you need them (Settings › Components).
+Unzip it and start **MiningCat.bat** (Windows), **MiningCat.command** (macOS) or **MiningCat.sh** (Linux). MiningCat opens in your browser. Whisper, the OCR engines and the other large parts are installed from MiningCat when you need them (Settings › Components).
 
-Already have MiningCat? It offers this version on its home page and only downloads what changed (`…-update.tar.gz`), in the app as in the portable version. Moving from the portable version to the app? The app offers to import your data at its first launch (or File › Import from the Portable Version).
+Already have MiningCat? It offers this version on its home page and only downloads what changed (`…-update.tar.gz`).
+
+Moving from the portable version to the app? The app offers to bring your data over the first time you open it.
 
 - **Windows:** if SmartScreen warns about the file, choose *More info → Run anyway*.
-- **macOS:** MiningCat isn't signed by Apple: the first time, click *Open Anyway* in System Settings › Privacy & Security. For the portable version you can also run `xattr -dr com.apple.quarantine ~/Downloads/MiningCat` in Terminal once (adjust the path to where you unzipped it).
-- **Linux:** make the AppImage executable (`chmod +x`). It needs FUSE 2 (`libfuse2`, or `libfuse2t64` on Ubuntu 24.04).
+- **macOS:** if macOS refuses to open MiningCat (the app or MiningCat.command), click *Open Anyway* in System Settings › Privacy & Security, or run `xattr -dr com.apple.quarantine ~/Downloads/MiningCat` in Terminal once (adjust the path to where you unzipped it).
 
-Prefer running from source? See [the documentation](https://linlin56.github.io/mining-cat/).
+With the portable version or from source, MiningCat runs in your browser. Use a Chromium browser (Chrome, Edge, Brave...): problems that only happen in other browsers, like Safari or Firefox, aren't fixed first.
+
+Prefer running from source, to work on the code for instance? See [the documentation](https://linlin56.github.io/mining-cat/).
 
 ### Community
 

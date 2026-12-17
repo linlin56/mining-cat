@@ -2,30 +2,35 @@
 
 ## Download
 
-The simplest way: the **app**. Download the file of your system from the
-[latest release](https://github.com/linlin56/mining-cat/releases/latest) and install it:
+There are three ways to get MiningCat:
 
-| System | File | Install |
-|---|---|---|
-| Windows 10/11 (64 bits) | `MiningCat-X.Y.Z-windows-x64-setup.exe` | double-click it (no administrator rights needed) |
-| macOS (Apple Silicon) | `MiningCat-X.Y.Z-macos-arm64.dmg` | open it, drag MiningCat into Applications |
-| Linux (64 bits) | `MiningCat-X.Y.Z-linux-x86_64.AppImage` | make it executable (`chmod +x`), then run it |
+- **The app**, recommended for most people: MiningCat opens in its own window.
+- **The portable version**, if you want something lighter: a folder you can put anywhere, and MiningCat opens in
+  your browser.
+- **From source**, to work on the code for instance: see [Installation from source](#installation-from-source).
 
-MiningCat opens in its own window, and closing the window quits it. At its first launch it installs MiningCat (about a
-minute), and offers to import the data of the portable version if you used it (later: **File › Import from the
-Portable Version**). Updates, components and your data work as in the portable version below; the app keeps them in
-its own folder (**Help › Open MiningCat's Folder**).
+With the portable version or from source, MiningCat runs in your browser. Use a Chromium browser (Chrome, Edge, Brave...):
+problems that only happen in other browsers, like Safari or Firefox, aren't fixed first.
 
-!!! note "The first launch of an app that isn't signed"
-    MiningCat isn't signed by Apple or Microsoft. **macOS:** the first time, macOS refuses to open it: open
-    **System Settings › Privacy & Security** and click **Open Anyway**. **Windows:** if SmartScreen warns about the
-    file, choose **More info › Run anyway**. **Linux:** the AppImage needs FUSE 2 (`libfuse2`, or `libfuse2t64` on
-    Ubuntu 24.04).
+### The app
+
+Download the file for your system from the [latest release](https://github.com/linlin56/mining-cat/releases/latest)
+and install it:
+
+- **Windows**: the file ending in `setup.exe`. Double-click it.
+- **macOS** (Apple Silicon): the `.dmg` file. Open it and drag MiningCat into Applications.
+- **Linux**: the `.AppImage` file. Make it executable, then open it.
+
+MiningCat opens in its own window. The first time, it takes about a minute to get ready, and offers to bring your data
+over if you used the portable version. You can also do it later from the File menu.
+
+!!! note "The first time you open it"
+    MiningCat isn't signed by Apple or Microsoft. On macOS, open System Settings, then Privacy & Security, and click
+    **Open Anyway**. On Windows, if a warning shows up, click **More info** then **Run anyway**.
 
 ### Portable version
 
-Prefer a folder you keep where you want, MiningCat opening in your browser? Download the **portable version** of your
-system from the same release, unpack it where you want to keep MiningCat (not in a folder synced to the cloud), then:
+Take the **portable version** of your system from the same release. Unpack it where you want to keep MiningCat (not in a folder synced to the cloud), then:
 
 | System | Archive | Start |
 |---|---|---|

@@ -2,7 +2,7 @@
 
 MiningCat is an all-in-one tool for learning languages through immersion and sentence mining. Read, watch and play in the language you study, look up words in your own dictionaries, and turn the sentences you like into flashcards you can export to [Anki](https://apps.ankiweb.net/).
 
-Everything runs locally, in your browser: nothing is sent online.
+Everything runs locally, in the app or in your browser: nothing is sent online.
 
 ![The reader: words coloured by status, and the dictionary popup on 太陽 with its rank in a frequency list](assets/screenshots/reader-lookup.png)
 

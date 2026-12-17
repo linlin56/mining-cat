@@ -1,13 +1,9 @@
-// Exports Yomitan's deinflection rules to JSON files read by src/miningcat/domain/dictionary/deinflection.py.
-//
-// Yomitan (https://github.com/yomidevs/yomitan, GPL-3.0-or-later) describes, for each language, how an
-// inflected word goes back to its dictionary form (食べなかった -> 食べる). MiningCat reuses these rules
-// instead of writing its own. Most rules replace a suffix, a prefix or a whole word, which can be
-// stored as data; the few rules written as custom JavaScript functions are skipped and counted.
-//
-// Usage:
-//   git clone --depth 1 https://github.com/yomidevs/yomitan /tmp/yomitan
-//   node tools/export_yomitan_transforms.mjs /tmp/yomitan src/miningcat/domain/dictionary/transforms
+// This exports Yomitan's deinflection rules to the JSON files read by src/miningcat/domain/dictionary/deinflection.py.
+// Yomitan (https://github.com/yomidevs/yomitan, GPL-3.0-or-later) describes how inflected words go back to their dictionary form (食べなかった -> 食べる).
+// MiningCat reuses these rules instead of writing its own.
+// Most rules replace a suffix, a prefix or a whole word and can be stored as data, while custom JavaScript rules are skipped and counted.
+// To use it, run `git clone --depth 1 https://github.com/yomidevs/yomitan /tmp/yomitan` first.
+// Then run `node tools/export_yomitan_transforms.mjs /tmp/yomitan src/miningcat/domain/dictionary/transforms`.
 
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join, resolve} from 'node:path';
@@ -19,8 +15,8 @@ if (!yomitanDir || !outDir) {
     process.exit(1);
 }
 
-// language code -> [module path, exported name]
-// Korean rules work on Hangul split into jamo (먹었다 -> ㅁㅓㄱㅇㅓㅆㄷㅏ): src/miningcat/domain/text/hangul.py does the same split.
+// This maps a language code to [module path, exported name].
+// Korean rules work on Hangul split into jamo (먹었다 -> ㅁㅓㄱㅇㅓㅆㄷㅏ), and src/miningcat/domain/text/hangul.py does the same split.
 const LANGUAGES = {
     ja: ['ja/japanese-transforms.js', 'japaneseTransforms'],
     en: ['en/english-transforms.js', 'englishTransforms'],
@@ -55,7 +51,7 @@ function describeRule(rule) {
             const from = unescapeRegex(source.slice(1, -1));
             if (!isLiteral(from)) { return null; }
             const to = rule.deinflect(from);
-            if (rule.deinflect(from + 'x') !== to) { return null; }  // must not depend on the input
+            if (rule.deinflect(from + 'x') !== to) { return null; } // The rule must not depend on its input.
             return {kind: 'whole', from, to};
         }
         if (source.startsWith('^')) {

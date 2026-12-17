@@ -49,16 +49,16 @@ def test_synthesize_creates_files(tmp_path):
         mock_comm.stream = fake_stream
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
-            n = await speech_synthesis._synthesize(
+            count = await speech_synthesis._synthesize(
                 "Hello world.",
                 "TestVoice",
                 tmp_path / "out.mp3",
                 tmp_path / "out.srt",
             )
-        return n
+        return count
 
-    n = asyncio.run(_run())
-    assert n == 1
+    count = asyncio.run(_run())
+    assert count == 1
     assert (tmp_path / "out.mp3").read_bytes() == b"audio_data"
     assert (tmp_path / "out.srt").exists()
 
@@ -74,16 +74,16 @@ def test_synthesize_clips_overlap(tmp_path):
         mock_comm.stream = fake_stream
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
-            n = await speech_synthesis._synthesize(
+            count = await speech_synthesis._synthesize(
                 "First. Second.",
                 "TestVoice",
                 tmp_path / "a.mp3",
                 tmp_path / "a.srt",
             )
-        return n
+        return count
 
-    n = asyncio.run(_run())
-    assert n == 2
+    count = asyncio.run(_run())
+    assert count == 2
 
 
 def test_synthesize_skips_empty_sentences(tmp_path):
@@ -97,16 +97,16 @@ def test_synthesize_skips_empty_sentences(tmp_path):
         mock_comm.stream = fake_stream
 
         with patch("edge_tts.Communicate", return_value=mock_comm):
-            n = await speech_synthesis._synthesize(
+            count = await speech_synthesis._synthesize(
                 "Real.",
                 "TestVoice",
                 tmp_path / "b.mp3",
                 tmp_path / "b.srt",
             )
-        return n
+        return count
 
-    n = asyncio.run(_run())
-    assert n == 1
+    count = asyncio.run(_run())
+    assert count == 1
 
 
 def test_run_synthesizes_chapter(tmp_path, monkeypatch):
@@ -138,7 +138,7 @@ def fake_omnivoice(monkeypatch):
     def synthesize_chapter(sentences, language, audio_path, steps):
         read.append((sentences, language, steps))
         audio_path.write_bytes(b"omnivoice")
-        return [(i, i + 1.0, sentence) for i, sentence in enumerate(sentences)]
+        return [(index, index + 1.0, sentence) for index, sentence in enumerate(sentences)]
 
     monkeypatch.setattr(omnivoice_tts, "installed", lambda: True)
     monkeypatch.setattr(omnivoice_tts, "synthesize_chapter", synthesize_chapter)

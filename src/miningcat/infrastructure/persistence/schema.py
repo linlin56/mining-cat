@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS settings (
 # Columns added after a database was created (CREATE TABLE IF NOT EXISTS doesn't add them).
 ADDED_COLUMNS = [
     ("dictionaries", "kanji_count", "INTEGER NOT NULL DEFAULT 0"),
-    # Yomitan's frequencyMode: "rank-based" (1 = most frequent, also JSON and text lists) or "occurrence-based" (a count)
+    # This is Yomitan's frequencyMode, "rank-based" (1 is the most frequent, as in JSON and text lists) or "occurrence-based" (a count).
     ("dictionaries", "freq_mode", "TEXT NOT NULL DEFAULT ''"),
     ("dictionaries", "stroke_count", "INTEGER NOT NULL DEFAULT 0"),
     ("dictionaries", "stroke_standard", "TEXT NOT NULL DEFAULT ''"),

@@ -33,7 +33,7 @@ class ApkgWriter:
         """Adds a note to a deck (numbered so that its id stays the same from one export to the next). `fields`:
         the values of the note type's fields, by name; `identity`: what tells the note apart, for its guid."""
         deck = self._decks.setdefault(deck_name, self._genanki.Deck(APKG_DECK_ID + deck_number, deck_name))
-        tag_list = [re.sub(r"\s", "_", t) for t in re.split(r"[\s,]+", tags) if t]
+        tag_list = [re.sub(r"\s", "_", tag) for tag in re.split(r"[\s,]+", tags) if tag]
         deck.add_note(
             self._genanki.Note(
                 model=self._model,

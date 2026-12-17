@@ -23,16 +23,16 @@ MACOS_PERMISSION_HINT = (
 # AVAuthorizationStatus values.
 _AV_NOT_DETERMINED, _AV_AUTHORIZED = 0, 3
 
-# Frames grabbed, and time waited, before the first frame is handed out: webcams need a moment to settle their exposure,
-# white balance and focus (about a second on macOS), and their first frames are dark or blurry until then.
+# These frames are grabbed, and this time waited, before the first frame is handed out.
+# Webcams need about a second (on macOS) to settle exposure, white balance and focus, and their first frames are dark or blurry.
 _WARMUP_FRAMES = 5
 _WARMUP_S = 1.5
 _TIMEOUT_S = 5
 # Consecutive failed grabs before the device is considered gone (unplugged, taken by another app...).
 _MAX_FAILURES = 50
 
-# Asked for on Linux and Windows, where drivers often default to 640x480 (too small for in-game text):
-# the driver picks its closest supported size. MJPG keeps 1080p at full frame rate over USB 2.
+# This size is asked for on Linux and Windows, where drivers often default to 640x480, which is too small for in-game text.
+# The driver picks its closest supported size, and MJPG keeps 1080p at full frame rate over USB 2.
 _WANTED_SIZE = (1920, 1080)
 
 _SYS_V4L = Path("/sys/class/video4linux")
@@ -42,11 +42,10 @@ def _video_index(name: str) -> int:
     return int(name.removeprefix("video"))
 
 
-# Webcams and capture cards (HDMI capture boxes for a console or another computer), read with OpenCV.
-# A device is a WindowInfo whose `id` is its OpenCV index and `owner` its name. Indices change when devices are
-# plugged in or out, so the name is what's saved, and the index only breaks ties between devices with the same name.
-# Its sound comes from an audio input (see webcam_audio.py): the capture card's own, found when the camera is selected,
-# or the one chosen with select_audio().
+# This reads webcams and capture cards (HDMI boxes for a console or another computer) with OpenCV.
+# A device is a WindowInfo whose `id` is its OpenCV index and whose `owner` is its name.
+# Indices change when devices are plugged in or out, so the name is saved and the index only breaks ties.
+# Its sound comes from an audio input (see webcam_audio.py), found with the camera or chosen with select_audio().
 class WebcamCapture(CaptureBackend):
     has_system_picker = False
 
@@ -64,7 +63,7 @@ class WebcamCapture(CaptureBackend):
         self._audio: AudioInput | None = None
         self._reader: _FrameReader | None = None
 
-    # CaptureBackend
+    # This section implements CaptureBackend.
 
     def list_windows(self) -> list[WindowInfo]:
         names = self._device_names()
@@ -82,7 +81,7 @@ class WebcamCapture(CaptureBackend):
     def _suggest_audio(self) -> None:
         try:
             self._audio = webcam_audio.suggested(self._device.id, self._device.owner, self.audio_inputs())
-        except Exception:  # the sound is optional: the camera works without it
+        except Exception:  # The sound is optional because the camera works without it.
             self._audio = None
 
     # Found back by name (its index may have changed), the saved index first if several devices share the name.
@@ -90,8 +89,10 @@ class WebcamCapture(CaptureBackend):
         if not state.get("name"):
             raise CaptureError("No camera saved: select the camera again.")
         devices = self.list_windows()
-        same_name = [d for d in devices if d.owner == state["name"]]
-        match = next((d for d in same_name if d.id == state.get("index")), None) or next(iter(same_name), None)
+        same_name = [device for device in devices if device.owner == state["name"]]
+        match = next((device for device in same_name if device.id == state.get("index")), None) or next(
+            iter(same_name), None
+        )
         if match is None:
             raise CaptureError(
                 f"Camera '{state['name']}' not found: is it plugged in? Otherwise select the camera again."
@@ -101,7 +102,7 @@ class WebcamCapture(CaptureBackend):
         if "audio" in state:
             saved = state["audio"]
             self._audio = AudioInput(saved["id"], saved.get("label") or saved["id"]) if saved else None
-        else:  # saved before the sound was recorded: its input is found as when it's selected
+        else:  # A choice saved before the sound was recorded finds its input as when the camera is selected.
             self._suggest_audio()
         # A saved camera is restored to capture from it: turned on right away, so that it has settled by the first capture.
         self._start()
@@ -140,7 +141,7 @@ class WebcamCapture(CaptureBackend):
         if not input_id:
             self._audio = None
             return
-        self._audio = next((i for i in self.audio_inputs() if i.id == input_id), None)
+        self._audio = next((audio_input for audio_input in self.audio_inputs() if audio_input.id == input_id), None)
         if self._audio is None:
             raise CaptureError("This audio input is gone: refresh the list and pick it again.")
 
@@ -149,7 +150,7 @@ class WebcamCapture(CaptureBackend):
             self._reader.stop()
             self._reader = None
 
-    # helpers
+    # This section holds the helpers.
 
     def _start(self) -> _FrameReader:
         if self._reader is None:
@@ -182,8 +183,8 @@ class WebcamCapture(CaptureBackend):
         return devices
 
 
-# Opens the device and grabs every frame it sends, in its own thread: reading only when asked would return frames that
-# waited in the driver's buffer, from before the text changed. Frames are only decoded when latest() asks for one.
+# This grabs every frame the device sends, in its own thread, since frames read on demand would be stale ones from the driver's buffer.
+# Frames are only decoded when latest() asks for one.
 # The OpenCV capture is opened, read and released by that thread alone.
 class _FrameReader:
     def __init__(self, cv2, api: int, device: WindowInfo):
@@ -268,8 +269,8 @@ class _FrameReader:
             self._requests.get_nowait().put(None)
 
 
-# Same discovery session as OpenCV's AVFoundation backend, hence the same order. Also checks the Camera permission,
-# without which OpenCV only fails silently.
+# This uses the same discovery session as OpenCV's AVFoundation backend, hence the same order.
+# It also checks the Camera permission, without which OpenCV only fails silently.
 def _macos_devices() -> list[tuple[int, str]]:
     try:
         import AVFoundation as AV
@@ -295,7 +296,7 @@ def _linux_devices(root: Path = _SYS_V4L) -> list[tuple[int, str]]:
     if not root.is_dir():
         return []
     devices = []
-    for node in sorted(root.glob("video*"), key=lambda p: _video_index(p.name)):
+    for node in sorted(root.glob("video*"), key=lambda path: _video_index(path.name)):
         try:
             if (node / "index").exists() and (node / "index").read_text().strip() != "0":
                 continue
@@ -329,5 +330,5 @@ def _directshow_devices() -> list[tuple[int, str]]:
 
 
 def parse_directshow_devices(output: str) -> list[tuple[int, str]]:
-    names = [m["name"] for m in _DSHOW_VIDEO.finditer(output)]
+    names = [match["name"] for match in _DSHOW_VIDEO.finditer(output)]
     return list(enumerate(names))

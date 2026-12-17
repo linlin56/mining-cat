@@ -6,7 +6,7 @@ from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError, WindowInfo
 
 
-# per-OS switch
+# These tests cover the switch per OS.
 @pytest.mark.parametrize(
     "platform, expected_id",
     [
@@ -59,7 +59,7 @@ def test_registered_modules_and_classes_exist():
         assert issubclass(getattr(module, info.class_name), CaptureBackend)
 
 
-# WindowInfo
+# These tests cover WindowInfo.
 def test_window_label_with_title():
     assert WindowInfo(1, "Launcher", "My Game").label == "Launcher - My Game"
 
@@ -68,7 +68,7 @@ def test_window_label_without_title():
     assert WindowInfo(1, "SampleApp").label == "SampleApp"
 
 
-# CaptureBackend base
+# These tests cover the CaptureBackend base.
 def test_base_backend_is_abstract():
     backend = CaptureBackend()
     for call in (backend.list_windows, backend.select_window, backend.grab_frame, lambda: backend.restore({})):
@@ -88,7 +88,7 @@ def test_base_backend_context_manager_closes():
     backend.close.assert_called_once()
 
 
-# capture sources: the window backend, then the webcams, then a phone mirroring with AirPlay, then an Android one
+# The capture sources are the window backend, the webcams, an AirPlay phone mirroring, then an Android one.
 @pytest.mark.parametrize(
     "platform, expected_ids",
     [
@@ -99,7 +99,7 @@ def test_base_backend_context_manager_closes():
     ],
 )
 def test_sources_are_the_window_backend_then_webcams_then_phones_then_folders(platform, expected_ids):
-    assert [s.id for s in capture.sources(platform)] == expected_ids
+    assert [source.id for source in capture.sources(platform)] == expected_ids
 
 
 def test_source_info_only_knows_the_platform_sources():

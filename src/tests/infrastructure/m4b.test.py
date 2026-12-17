@@ -6,7 +6,7 @@ import pytest
 from miningcat.domain.audiobook.chapter import Chapter
 from miningcat.infrastructure.media import m4b as m4b_files
 
-# --- probe_chapters ---
+# These tests cover probe_chapters.
 
 
 def test_probe_chapters_parses_output(tmp_path):
@@ -54,7 +54,7 @@ def test_probe_chapters_default_title(tmp_path):
     assert chapters[0].title == "Chapter 1"
 
 
-# --- extract_chapter (skip path) ---
+# These tests cover the skip path of extract_chapter.
 
 
 def test_extract_chapter_skips_if_exists(tmp_path):

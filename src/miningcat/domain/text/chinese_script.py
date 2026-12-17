@@ -75,7 +75,7 @@ class ChineseScripts:
             if char in simplified_only:
                 return "simplified"
             return "traditional" if char in traditional_only else "both"
-        # no character tables: fall back on the converters
+        # Without the character tables, the converters decide.
         simp, trad = self.to_simplified(char), self.to_traditional(char)
         if simp == trad == char:
             return "both"
@@ -83,7 +83,7 @@ class ChineseScripts:
 
     def script(self, text: str) -> str:
         """'both' when the characters are the same in both scripts, else 'traditional', 'simplified' or 'mixed'."""
-        found = {self.char_script(c) for c in text} - {"both"}
+        found = {self.char_script(character) for character in text} - {"both"}
         if not found:
             return "both"
         return found.pop() if len(found) == 1 else "mixed"
@@ -91,7 +91,7 @@ class ChineseScripts:
     def main_script(self, text: str) -> str:
         """The script of most of the characters written in only one: 'traditional' or 'simplified', 'both' when
         neither has more (none of them, or a tie)."""
-        counts = Counter(self.char_script(c) for c in text)
+        counts = Counter(self.char_script(character) for character in text)
         if counts["traditional"] == counts["simplified"]:
             return "both"
         return "traditional" if counts["traditional"] > counts["simplified"] else "simplified"
@@ -106,7 +106,7 @@ class ChineseScripts:
         return None
 
 
-# The instance used by the whole app (tests replace it to do without OpenCC).
+# The whole app uses this instance, and tests replace it to do without OpenCC.
 chinese_scripts = ChineseScripts()
 
 

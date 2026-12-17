@@ -15,9 +15,10 @@ AUTO = "auto"
 
 
 class OcrEngine:
-    # `vertical`: comics and manga. On macOS, Apple Live Text reads vertical columns (Apple Vision skips them),
-    # but only on the main thread of its process: see infrastructure/ocr/worker.py.
-    # `preferred`: the engine chosen in Settings › Components (ENGINES), "auto" for the best one this computer has.
+    # `vertical` is for comics and manga.
+    # On macOS, Apple Live Text reads the vertical columns that Apple Vision skips.
+    # Live Text only works on its process's main thread (see ocr/worker.py).
+    # `preferred` is the engine chosen in Settings › Components (ENGINES), or "auto" for the best one this computer has.
     def __init__(self, language: Language, vertical: bool = False, preferred: str = AUTO):
         self._language = language
         self._preferred = preferred
@@ -25,7 +26,7 @@ class OcrEngine:
         self._impl = _build_impl(
             profile.ocr_lang_apple, profile.ocr_lang_easyocr, vertical=vertical, preferred=preferred
         )
-        self._latin_impl = None  # built at the first Latin line: see _reread_latin_lines
+        self._latin_impl = None  # It is built at the first Latin line (see _reread_latin_lines).
 
     @property
     def engine_name(self) -> str:
@@ -35,7 +36,7 @@ class OcrEngine:
     # `image` is a file path or an in-memory PIL image (game / screen share OCR never touches the disk).
     # `drop_narrow_lines` is the hardsubs heuristic below: disable it when every line matters (e.g. a game dialog box).
     def read_text(self, image: Path | str | Image.Image, drop_narrow_lines: bool = True) -> str:
-        # owocr's engines check `isinstance(img, Path)` internally : a plain str is rejected.
+        # The engines of owocr check `isinstance(img, Path)` internally, so a plain str is rejected.
         if not isinstance(image, Image.Image):
             image = Path(image)
         success, result = self._recognize(image)
@@ -55,10 +56,18 @@ class OcrEngine:
         lines = []
         for paragraph in result.paragraphs:
             for line in paragraph.lines:
-                text = line.text or "".join(w.text for w in line.words)
-                b = line.bounding_box
+                text = line.text or "".join(word.text for word in line.words)
+                line_box = line.bounding_box
                 if text:
-                    lines.append((text, b.left * width, b.top * height, b.width * width, b.height * height))
+                    lines.append(
+                        (
+                            text,
+                            line_box.left * width,
+                            line_box.top * height,
+                            line_box.width * width,
+                            line_box.height * height,
+                        )
+                    )
         return lines
 
     def _recognize(self, image: Path | Image.Image):
@@ -67,8 +76,8 @@ class OcrEngine:
             self._reread_latin_lines(image, result)
         return success, result
 
-    # A language also written in Latin letters (Taigi's Tâi-lô and POJ): the CJK model reads their letters but drops
-    # every tone mark (and reads ó as 6), so its Latin lines are read again, cropped, by a Latin model.
+    # The CJK model drops every tone mark of a language also written in Latin letters, such as Taigi's Tâi-lô and POJ.
+    # It also reads ó as 6, so its Latin lines are cropped and read again by a Latin model.
     def _reread_latin_lines(self, image: Path | Image.Image, result) -> None:
         lines = [line for paragraph in result.paragraphs for line in paragraph.lines if _is_latin(line.text or "")]
         if not lines:
@@ -80,35 +89,48 @@ class OcrEngine:
         with Image.open(image) if isinstance(image, Path) else nullcontext(image) as img:
             width, height = img.size
             for line in lines:
-                b = line.bounding_box
-                # tone marks stand above the letters, sometimes outside the CJK model's box
-                pad_x, pad_y = b.height * 0.5, b.height * 0.6
+                line_box = line.bounding_box
+                # Tone marks stand above the letters, sometimes outside the CJK model's box.
+                pad_x, pad_y = line_box.height * 0.5, line_box.height * 0.6
                 box = (
-                    max(0, (b.left - pad_x) * width),
-                    max(0, (b.top - pad_y) * height),
-                    min(width, (b.left + b.width + pad_x) * width),
-                    min(height, (b.top + b.height + pad_y) * height),
+                    max(0, (line_box.left - pad_x) * width),
+                    max(0, (line_box.top - pad_y) * height),
+                    min(width, (line_box.left + line_box.width + pad_x) * width),
+                    min(height, (line_box.top + line_box.height + pad_y) * height),
                 )
-                success, latin = self._latin_impl(img.crop(tuple(round(v) for v in box)).convert("RGB"))
-                reread = [l for p in latin.paragraphs for l in p.lines if l.text] if success else []
+                success, latin = self._latin_impl(
+                    img.crop(tuple(round(coordinate) for coordinate in box)).convert("RGB")
+                )
+                reread = (
+                    [
+                        reread_line
+                        for latin_paragraph in latin.paragraphs
+                        for reread_line in latin_paragraph.lines
+                        if reread_line.text
+                    ]
+                    if success
+                    else []
+                )
                 if reread:
-                    # the widest line: the crop may catch a bit of the lines around it
-                    line.text = repair(max(reread, key=lambda l: l.bounding_box.width).text)
+                    # The widest line is kept, since the crop may catch a bit of the lines around it.
+                    line.text = repair(max(reread, key=lambda candidate: candidate.bounding_box.width).text)
                 else:
                     line.text = repair(line.text)
 
 
 def _is_latin(text: str) -> bool:
-    letters = [c for c in text if c.isalpha()]
-    return bool(letters) and sum(c.isascii() or "\u00c0" <= c <= "\u024f" for c in letters) * 2 > len(letters)
+    letters = [character for character in text if character.isalpha()]
+    return bool(letters) and sum(
+        character.isascii() or "\u00c0" <= character <= "\u024f" for character in letters
+    ) * 2 > len(letters)
 
 
 # Study language -> the fix of what its Latin model reads (look-alike tone marks...).
 _LATIN_REPAIRS = {"nan": taigi.repair_ocr}
 
 
-# owocr's engines MiningCat can use, by owocr's name (the value of the preference): label, systems (sys.platform's),
-# the modules they need, and whether they send the image to a company's servers.
+# These are the owocr engines MiningCat can use, keyed by owocr's name, which is the preference's value.
+# Each gives its label, its sys.platform systems, the modules it needs, and whether it sends images to a company's servers.
 ENGINES = {
     "alivetext": ("Apple Live Text", ("darwin",), ("objc",), False),
     "avision": ("Apple Vision", ("darwin",), ("objc",), False),
@@ -123,12 +145,12 @@ ENGINES = {
     "bing": ("Bing", ("darwin", "win32", "linux"), ("curl_cffi",), True),
     "gvision": ("Google Cloud Vision", ("darwin", "win32", "linux"), ("google.cloud.vision",), True),
 }
-# What "auto" tries, best first: owocr's recommended local engines, those the OS has (Apple's, Windows') first, the
-# light ones next, EasyOCR (PyTorch) last. The online engines are never chosen for the user.
+# This is what "auto" tries, best first: the OS's own engines (Apple's, Windows'), light ones next, and EasyOCR last.
+# These are owocr's recommended local engines, and the online engines are never chosen for the user.
 AUTO_ORDER = {
     "darwin": ("alivetext", "avision", "screenai", "rapidocr", "easyocr"),
     "win32": ("oneocr", "screenai", "winrtocr", "rapidocr", "easyocr"),
-    "linux": ("meikiocr", "rapidocr", "easyocr"),  # Linux has no OCR of its own: RapidOCR is in its base
+    "linux": ("meikiocr", "rapidocr", "easyocr"),  # Linux has no OCR of its own, so RapidOCR is in its base.
 }
 # The component installing an engine (infrastructure/system/components.py); the others come with the base.
 ENGINE_COMPONENTS = {"rapidocr": "rapidocr", "meikiocr": "meikiocr", "easyocr": "easyocr", "gvision": "gvision"}
@@ -288,10 +310,10 @@ def _apple_live_text(language: str):
     return impl if getattr(impl, "available", False) else None
 
 
-# Workaround for an owocr upstream bug (owocr==1.26.8)
-# AppleVision.__call__ uses `objc.autorelease_pool()`, but AppleVision._import_dependencies() only imports `Vision` into owocr.ocr's module globals, never `objc`
-# it silently works only when another owocr class (AppleLiveText) happens to have imported `objc` first as a side effect of owocr's own CLI/config flow.
-# Since we instantiate AppleVision directly, we import `objc` ourselves and inject it the same way.
+# This works around an upstream bug of owocr 1.26.8.
+# AppleVision.__call__ uses `objc.autorelease_pool()`, but AppleVision._import_dependencies() never imports `objc` into owocr.ocr.
+# It only works when another owocr class (AppleLiveText) imported `objc` first, through owocr's own CLI and config flow.
+# Since MiningCat instantiates AppleVision directly, it imports `objc` itself and injects it the same way.
 def _ensure_owocr_objc_global() -> None:
     import owocr.ocr as owocr_ocr_module
 
@@ -301,11 +323,10 @@ def _ensure_owocr_objc_global() -> None:
         owocr_ocr_module.objc = objc
 
 
-# Frames can contain both the actual subtitle line and unrelated on-screen text
-# (e.g. staff/credits during an intro)
-# Usually, subs are close to the widest detected line (spanning most of the crop), while credit/name blocks are narrow side columns
-# so lines much narrower than the widest one are dropped instead of blindly joining everything.
-# This might drop some legitimate subs that are unusually short, but it's a cheap filter that works well in practice.
+# Frames can hold both the subtitle line and unrelated on-screen text, such as staff credits during an intro.
+# Subtitles are usually close to the widest line, while credit and name blocks are narrow side columns.
+# Lines much narrower than the widest one are therefore dropped instead of joining everything.
+# This cheap filter might drop unusually short subtitles, but it works well in practice.
 _MIN_WIDTH_RATIO_OF_WIDEST_LINE = 0.6
 
 
@@ -341,14 +362,16 @@ def _row(line, width: float, height: float) -> _Row:
     )
 
 
-def _same_row(a: _Row, b: _Row) -> bool:
+def _same_row(first: _Row, second: _Row) -> bool:
     """Two horizontal pieces side by side: they share most of their height, little of their width. Vertical columns
     (manga) never merge."""
-    if a.width < a.bottom - a.top or b.width < b.bottom - b.top:
+    if first.width < first.bottom - first.top or second.width < second.bottom - second.top:
         return False
-    vertical = min(a.bottom, b.bottom) - max(a.top, b.top)
-    horizontal = min(a.right, b.right) - max(a.left, b.left)
-    return vertical > 0.5 * min(a.bottom - a.top, b.bottom - b.top) and horizontal < 0.5 * min(a.width, b.width)
+    vertical = min(first.bottom, second.bottom) - max(first.top, second.top)
+    horizontal = min(first.right, second.right) - max(first.left, second.left)
+    return vertical > 0.5 * min(first.bottom - first.top, second.bottom - second.top) and horizontal < 0.5 * min(
+        first.width, second.width
+    )
 
 
 def _join(left: str, right: str) -> str:
@@ -359,8 +382,8 @@ def _join(left: str, right: str) -> str:
 
 def _rows(lines, width: float, height: float) -> list[_Row]:
     rows: list[_Row] = []
-    for row in sorted((_row(line, width, height) for line in lines), key=lambda r: r.left):
-        same = next((r for r in rows if _same_row(r, row)), None)
+    for row in sorted((_row(line, width, height) for line in lines), key=lambda row_item: row_item.left):
+        same = next((candidate for candidate in rows if _same_row(candidate, row)), None)
         if same is None:
             rows.append(row)
         else:
@@ -403,7 +426,7 @@ def save_google_vision_credentials(data: bytes) -> None:
     fd = os.open(GOOGLE_VISION_CREDENTIALS, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, "wb") as file:
         file.write(data)
-    os.chmod(GOOGLE_VISION_CREDENTIALS, 0o600)  # a key saved before keeps its mode otherwise
+    os.chmod(GOOGLE_VISION_CREDENTIALS, 0o600)  # A key saved before would otherwise keep its mode.
 
 
 def remove_google_vision_credentials() -> None:

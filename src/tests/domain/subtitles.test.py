@@ -9,7 +9,7 @@ from miningcat.domain.subtitles.segment import Segment
 from miningcat.domain.subtitles.srt import replace_srt_lines, srt_lines
 from miningcat.infrastructure.files.srt_files import save_srt
 
-# --- Segment ---
+# These tests cover Segment.
 
 
 def test_segment_fmt_zero():
@@ -30,7 +30,7 @@ def test_segment_to_srt():
     assert "Hello" in srt
 
 
-# --- save_srt ---
+# These tests cover save_srt.
 
 
 def test_save_srt_writes_content(tmp_path):
@@ -51,7 +51,7 @@ def test_save_srt_creates_parent_dirs(tmp_path):
     assert out.exists()
 
 
-# --- fix_leading_punct ---
+# These tests cover fix_leading_punct.
 
 
 def test_fix_leading_punct_no_leading():
@@ -83,7 +83,7 @@ def test_fix_leading_punct_first_seg_unchanged():
     assert result[0].text == "。你好"
 
 
-# --- fix_trailing_opening_punct ---
+# These tests cover fix_trailing_opening_punct.
 
 
 def test_fix_trailing_opening_punct_no_opening():
@@ -113,7 +113,7 @@ def test_fix_trailing_opening_punct_noop_for_language_without_opening():
     assert result == segs
 
 
-# --- restore_opening_punct ---
+# These tests cover restore_opening_punct.
 
 
 def test_restore_opening_punct_adds_missing_inverted_question():
@@ -151,7 +151,7 @@ def test_restore_opening_punct_multiple_questions():
     assert result[3].text == "¿Segunda pregunta?"
 
 
-# --- prepare_text ---
+# These tests cover prepare_text.
 
 
 def test_prepare_text_strips_mandarin_annotations():
@@ -172,7 +172,7 @@ def test_prepare_text_strips_japanese_annotations():
     assert result == "本文続き"
 
 
-# --- translated SRT: the same numbers, timestamps and formatting
+# A translated SRT keeps the same numbers, timestamps and formatting.
 
 SRT_TO_TRANSLATE = """1
 00:00:01,000 --> 00:00:02,500

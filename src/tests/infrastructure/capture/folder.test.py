@@ -51,8 +51,8 @@ def test_the_screenshots_arriving_while_it_runs_are_read_too(tmp_path):
     _shot(tmp_path, "a.png", RED, taken=100)
     backend = _picked(tmp_path)
     assert _shots(backend) == [RED]
-    _shot(tmp_path, "b.png", GREEN, taken=50)  # taken earlier, sent later
-    assert backend.next_shot() is None  # first seen: it may still be growing
+    _shot(tmp_path, "b.png", GREEN, taken=50)  # It was taken earlier and sent later.
+    assert backend.next_shot() is None  # A file seen for the first time may still be growing.
     assert backend.next_shot().getpixel((0, 0)) == GREEN
 
 
@@ -87,7 +87,7 @@ def test_the_areas_are_selected_on_the_newest_screenshots(tmp_path):
     _shot(tmp_path, "a.png", RED, taken=100)
     _shot(tmp_path, "b.png", GREEN, taken=200)
     _shot(tmp_path, "c.png", BLUE, taken=300)
-    assert [f.getpixel((0, 0)) for f in backend.grab_frames(2)] == [GREEN, BLUE]
+    assert [frame.getpixel((0, 0)) for frame in backend.grab_frames(2)] == [GREEN, BLUE]
     assert backend.grab_frame().getpixel((0, 0)) == BLUE
 
 

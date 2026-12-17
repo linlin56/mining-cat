@@ -7,7 +7,7 @@ from miningcat.infrastructure import http
 # Recordings kept per word.
 MAX_SOURCES = 6
 
-# get(url, params) -> bytes
+# It is called as get(url, params) and returns bytes.
 HttpGet = Callable[..., bytes]
 
 

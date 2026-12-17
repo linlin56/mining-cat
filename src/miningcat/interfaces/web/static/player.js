@@ -7,11 +7,11 @@ const STUDY = JSON.parse(document.body.dataset.study || "null");
 const SUBTITLE_EXT = /\.(srt|vtt|ass|ssa)$/i;
 const SAVE_EVERY_MS = 5000;
 const SEEK_STEP_S = 5;
-const AUTO_PAUSE_EARLY_S = 0.05; // pause just before the end, while the subtitle is still shown
+const AUTO_PAUSE_EARLY_S = 0.05; // Pausing just before the end keeps the subtitle on screen.
 const SCREENSHOT_MAX_WIDTH = 1280;
 const POLL_MS = 1500;
 
-const P = {
+const playerState = {
   settings: null,
   extensions: [],
   subtitleExtensions: [],
@@ -27,21 +27,21 @@ const P = {
   active: null,
   activeSecond: null,
   pauseAt: null,
-  selection: null, // {first, last}: subtitle lines selected in the list, for the next card
+  selection: null, // These are the subtitle lines selected in the list for the next card, as {first, last}.
   looping: false,
   lastSaved: 0,
-  listHoldUntil: 0, // the user scrolled the list: don't scroll it for a moment
+  listHoldUntil: 0, // After the user scrolls the list, it is not scrolled automatically for a moment.
   pollTimer: null,
   libraryTimer: null,
   osdTimer: null,
   token: 0,
   fileVersion: 0,
-  translationTarget: null, // {id, name}: the language second subtitles are translated to (the settings'), or null
-  translationModel: "", // the name of the model translating them (the settings')
-  translationTimer: null, // changes when the video is prepared again, so that the browser doesn't reuse the old file
+  translationTarget: null, // This is the language the second subtitles are translated to in the settings, as {id, name}, or null.
+  translationModel: "", // This is the name of the model translating them, from the settings.
+  translationTimer: null, // This changes when the video is prepared again, so the browser does not reuse the old file.
 };
 
-// ---------------------------------------------------------------- helpers
+// This section handles helpers.
 
 async function api(path, body) {
   const init =
@@ -76,23 +76,23 @@ function storageSet(key, value) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* private window */
+    // A private window blocks storage.
   }
 }
 
 function formatTime(seconds, withHours = false) {
-  const s = Math.max(0, Math.floor(seconds || 0));
-  const h = Math.floor(s / 3600),
-    m = Math.floor((s % 3600) / 60),
-    sec = String(s % 60).padStart(2, "0");
-  return h || withHours ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+  const totalSeconds = Math.max(0, Math.floor(seconds || 0));
+  const hours = Math.floor(totalSeconds / 3600),
+    minutes = Math.floor((totalSeconds % 3600) / 60),
+    sec = String(totalSeconds % 60).padStart(2, "0");
+  return hours || withHours ? `${hours}:${String(minutes).padStart(2, "0")}:${sec}` : `${minutes}:${sec}`;
 }
 
 function fileUrl() {
-  return `/player/api/videos/${P.video.id}/file?v=${P.fileVersion}`;
+  return `/player/api/videos/${playerState.video.id}/file?v=${playerState.fileVersion}`;
 }
 
-// ---------------------------------------------------------------- library
+// This section handles library.
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -135,59 +135,59 @@ function inColumn(card) {
   return col;
 }
 
-function videoCard(v) {
+function videoCard(video) {
   const card = node(
-    v.status === "ready" || v.status === "error" ? "a" : "div",
+    video.status === "ready" || video.status === "error" ? "a" : "div",
     "mc-cover d-block position-relative text-reset text-decoration-none",
   );
-  if (card.tagName === "A") card.href = `/player/${v.id}`;
+  if (card.tagName === "A") card.href = `/player/${video.id}`;
   const overlays = [];
-  if (v.thumb) {
+  if (video.thumb) {
     const img = node("img", "w-100 h-100 object-fit-cover");
-    img.src = `/player/api/videos/${v.id}/thumb?v=${v.added}`;
+    img.src = `/player/api/videos/${video.id}/thumb?v=${video.added}`;
     img.alt = "";
     img.loading = "lazy";
     overlays.push(img);
   }
-  if (v.duration)
+  if (video.duration)
     overlays.push(
       node(
         "span",
         "badge text-bg-dark position-absolute bottom-0 end-0 m-1 font-monospace fw-normal",
-        formatTime(v.duration),
+        formatTime(video.duration),
       ),
     );
-  if (v.status !== "ready") {
+  if (video.status !== "ready") {
     const state = thumbnailState(
-      v.status === "error"
+      video.status === "error"
         ? "Error"
-        : v.step === "encoding"
-          ? `Converting… ${Math.round(v.progress || 0)}%`
+        : video.step === "encoding"
+          ? `Converting… ${Math.round(video.progress || 0)}%`
           : "Preparing…",
-      v.status === "error",
+      video.status === "error",
     );
-    if (v.error) state.title = v.error;
+    if (video.error) state.title = video.error;
     overlays.push(state);
   }
-  const title = node("div", "fw-semibold small text-truncate", v.title);
-  title.title = v.title;
+  const title = node("div", "fw-semibold small text-truncate", video.title);
+  title.title = video.title;
   const meta = node(
     "div",
     "small text-body-secondary",
-    v.tracks ? `${v.tracks} subtitle track${v.tracks > 1 ? "s" : ""}` : "No subtitles",
+    video.tracks ? `${video.tracks} subtitle track${video.tracks > 1 ? "s" : ""}` : "No subtitles",
   );
   const progress = node("div", "progress my-1");
   progress.style.height = "3px";
   progress.setAttribute("aria-hidden", "true");
   const fill = node("div", "progress-bar");
-  fill.style.width = `${v.percent || 0}%`;
+  fill.style.width = `${video.percent || 0}%`;
   progress.append(fill);
-  const del = removeButton(`Remove ${v.title}`, async (e) => {
-    e.preventDefault();
-    e.stopPropagation();
+  const del = removeButton(`Remove ${video.title}`, async (event) => {
+    event.preventDefault();
+    event.stopPropagation();
     const ok = await showDialog(
       "Remove video",
-      `Remove “${v.title}” from the library? Your original file isn't touched.`,
+      `Remove “${video.title}” from the library? Your original file isn't touched.`,
       [
         { label: "Cancel", value: false },
         { label: "Remove", value: true, primary: true },
@@ -195,45 +195,48 @@ function videoCard(v) {
     );
     if (!ok) return;
     try {
-      await api(`/player/api/videos/${v.id}/delete`, {});
+      await api(`/player/api/videos/${video.id}/delete`, {});
       showLibrary();
     } catch (err) {
       showError(err);
     }
   });
   const comp = node("div", "small text-body-secondary");
-  comp.dataset.video = v.id;
+  comp.dataset.video = video.id;
   card.append(thumbnail(...overlays), title, meta, progress, comp, del);
   return inColumn(card);
 }
 
-// Each video's comprehension, one after the other (subtitles never analysed take a moment). Kept while the library
-// refreshes itself during a download, fetched again when the library is opened.
+// Each video's comprehension is fetched one after the other, since subtitles never analysed take a moment.
+// It is kept while the library refreshes during a download and fetched again when the library opens.
 let comprehensionToken = 0;
 const comprehensionCache = new Map();
 async function loadComprehension(list) {
   const token = ++comprehensionToken;
-  for (const v of list) {
+  for (const video of list) {
     if (token !== comprehensionToken) return;
-    const box = document.querySelector(`[data-video="${v.id}"]`);
-    if (!box || v.status !== "ready" || !v.tracks) continue;
-    if (!comprehensionCache.has(v.id)) {
+    const box = document.querySelector(`[data-video="${video.id}"]`);
+    if (!box || video.status !== "ready" || !video.tracks) continue;
+    if (!comprehensionCache.has(video.id)) {
       box.textContent = "…";
       try {
-        comprehensionCache.set(v.id, (await api(`/player/api/videos/${v.id}/comprehension`)).comprehension);
+        comprehensionCache.set(video.id, (await api(`/player/api/videos/${video.id}/comprehension`)).comprehension);
       } catch {
-        comprehensionCache.set(v.id, null);
+        comprehensionCache.set(video.id, null);
       }
       if (token !== comprehensionToken) return;
     }
-    const c = comprehensionCache.get(v.id);
-    box.textContent = c && c.total ? `${percentText(c.percent)}${c.recommended ? ` · ${c.recommended} i+1` : ""}` : "";
-    if (c && c.total)
+    const comprehension = comprehensionCache.get(video.id);
+    box.textContent =
+      comprehension && comprehension.total
+        ? `${percentText(comprehension.percent)}${comprehension.recommended ? ` · ${comprehension.recommended} i+1` : ""}`
+        : "";
+    if (comprehension && comprehension.total)
       box.title =
-        `${c.known} known, ${c.learning} learning and ${c.new} new words (${c.unique_new} different new words). ` +
-        `${c.i1} of ${c.sentences} subtitle lines have only one new word` +
-        (c.frequency
-          ? `, ${c.recommended} of them a frequent one (up to #${c.frequency.limit.toLocaleString(UI_LOCALE)}).`
+        `${comprehension.known} known, ${comprehension.learning} learning and ${comprehension.new} new words (${comprehension.unique_new} different new words). ` +
+        `${comprehension.i1} of ${comprehension.sentences} subtitle lines have only one new word` +
+        (comprehension.frequency
+          ? `, ${comprehension.recommended} of them a frequent one (up to #${comprehension.frequency.limit.toLocaleString(UI_LOCALE)}).`
           : ".");
   }
 }
@@ -255,26 +258,26 @@ function downloadCard(job) {
 
 async function showLibrary(refresh = false) {
   if (!refresh) comprehensionCache.clear();
-  clearTimeout(P.libraryTimer);
+  clearTimeout(playerState.libraryTimer);
   closeVideo();
   $("watch").hidden = true;
   $("library").hidden = false;
   document.title = "MiningCat Player";
   const data = await api("/player/api/videos");
-  P.extensions = data.extensions;
-  P.subtitleExtensions = data.subtitle_extensions;
+  playerState.extensions = data.extensions;
+  playerState.subtitleExtensions = data.subtitle_extensions;
   $("lib-formats").textContent =
     `Videos: ${data.extensions.join(", ")} · Subtitles: ${data.subtitle_extensions.join(", ")}. ` +
     "Drop a video with its subtitles, or paste a link (YouTube, Instagram, Bilibili): its captions come with it.";
-  $("video-input").accept = [...data.extensions, ...data.subtitle_extensions].map((e) => `.${e}`).join(",");
+  $("video-input").accept = [...data.extensions, ...data.subtitle_extensions].map((item) => `.${item}`).join(",");
   $("video-grid").replaceChildren(...data.downloads.map(downloadCard), ...data.videos.map(videoCard));
   $("lib-empty").hidden = data.videos.length + data.downloads.length > 0;
   loadComprehension(data.videos);
   const busy =
-    data.downloads.some((j) => j.status === "downloading") ||
-    data.videos.some((v) => v.status === "queued" || v.status === "preparing");
+    data.downloads.some((job) => job.status === "downloading") ||
+    data.videos.some((video) => video.status === "queued" || video.status === "preparing");
   if (busy)
-    P.libraryTimer = setTimeout(() => {
+    playerState.libraryTimer = setTimeout(() => {
       if (!$("library").hidden) showLibrary(true).catch(() => {});
     }, POLL_MS);
 }
@@ -286,15 +289,15 @@ function uploadVideo(file, onProgress) {
     xhr.open("POST", `/player/api/videos?name=${encodeURIComponent(file.name)}`);
     xhr.setRequestHeader("X-MiningCat", "1");
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
-    xhr.upload.addEventListener("progress", (e) => {
-      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    xhr.upload.addEventListener("progress", (event) => {
+      if (event.lengthComputable) onProgress(event.loaded / event.total);
     });
     xhr.addEventListener("load", () => {
       let data = {};
       try {
         data = JSON.parse(xhr.responseText);
       } catch {
-        /* not JSON */
+        // The answer is not JSON.
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data.video);
       else
@@ -309,7 +312,7 @@ function uploadVideo(file, onProgress) {
 
 async function uploadSubtitles(videoId, files) {
   const form = new FormData();
-  for (const f of files) form.append("files", f);
+  for (const file of files) form.append("files", file);
   const res = await fetch(`/player/api/videos/${videoId}/subtitles`, {
     method: "POST",
     body: form,
@@ -325,8 +328,8 @@ const stem = (name) => name.replace(/\.[^.]+$/, "");
 // Subtitles go with the video whose name starts like theirs (movie.mkv + movie.en.srt), or with the only video dropped.
 async function handleFiles(fileList) {
   const files = [...fileList];
-  const vids = files.filter((f) => !SUBTITLE_EXT.test(f.name));
-  const subs = files.filter((f) => SUBTITLE_EXT.test(f.name));
+  const vids = files.filter((file) => !SUBTITLE_EXT.test(file.name));
+  const subs = files.filter((file) => SUBTITLE_EXT.test(file.name));
   const status = $("lib-status");
   const errors = [];
   if (!vids.length && subs.length) {
@@ -342,7 +345,7 @@ async function handleFiles(fileList) {
       const video = await uploadVideo(file, (ratio) => {
         status.textContent = `Uploading ${file.name}… ${Math.round(ratio * 100)}%`;
       });
-      const own = subs.filter((s) => stem(s.name).startsWith(stem(file.name)) || vids.length === 1);
+      const own = subs.filter((subtitle) => stem(subtitle.name).startsWith(stem(file.name)) || vids.length === 1);
       if (own.length) {
         status.textContent = `Adding the subtitles of ${file.name}…`;
         const result = await uploadSubtitles(video.id, own);
@@ -365,9 +368,9 @@ async function fillUrlLanguages() {
   try {
     // The converter's variants of the language studied: only worth a choice when there are several.
     const { languages, default_language: fallback } = await api("/api/options");
-    select.replaceChildren(...languages.map((l) => new Option(l.label, l.id)));
+    select.replaceChildren(...languages.map((language) => new Option(language.label, language.id)));
     const saved = storageGet("miningcat-player-language");
-    select.value = languages.some((l) => l.id === saved) ? saved : fallback || "";
+    select.value = languages.some((language) => language.id === saved) ? saved : fallback || "";
     select.hidden = languages.length <= 1;
   } catch {
     select.hidden = true;
@@ -376,25 +379,25 @@ async function fillUrlLanguages() {
 
 function wireLibrary() {
   $("add-videos").addEventListener("click", () => $("video-input").click());
-  $("video-input").addEventListener("change", (e) => {
-    handleFiles(e.target.files);
-    e.target.value = "";
+  $("video-input").addEventListener("change", (event) => {
+    handleFiles(event.target.files);
+    event.target.value = "";
   });
   const drop = $("lib-drop");
   const over = ["border-primary", "bg-primary-subtle"];
-  drop.addEventListener("dragover", (e) => {
-    e.preventDefault();
+  drop.addEventListener("dragover", (event) => {
+    event.preventDefault();
     drop.classList.add(...over);
   });
   drop.addEventListener("dragleave", () => drop.classList.remove(...over));
-  drop.addEventListener("drop", (e) => {
-    e.preventDefault();
+  drop.addEventListener("drop", (event) => {
+    event.preventDefault();
     drop.classList.remove(...over);
-    if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+    if (event.dataTransfer.files.length) handleFiles(event.dataTransfer.files);
   });
-  $("url-language").addEventListener("change", (e) => storageSet("miningcat-player-language", e.target.value));
-  $("url-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  $("url-language").addEventListener("change", (event) => storageSet("miningcat-player-language", event.target.value));
+  $("url-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
     try {
       await api("/player/api/videos/url", {
         url: $("url-input").value.trim(),
@@ -409,22 +412,26 @@ function wireLibrary() {
   fillUrlLanguages();
 }
 
-// ---------------------------------------------------------------- opening a video
+// This section handles opening a video.
 
 function effectiveLanguage() {
-  return P.prefs.language || (P.video && P.video.language) || STUDY.tag;
+  return playerState.prefs.language || (playerState.video && playerState.video.language) || STUDY.tag;
 }
-// Each track's timing, video = scale × track + offset: P.cues and P.second are in the video's time, P.raw in the
-// tracks' own.
+// Each track has a timing where video time = scale × track time + offset.
+// P.cues and P.second are in the video's time, while P.raw is in the tracks' own time.
 const NO_TIMING = { offset: 0, scale: 1 };
-const timingOf = (trackId) => (P.prefs.timings || {})[trackId] || NO_TIMING;
-const timed = (cues, t) =>
-  cues.map((c) => ({ ...c, start: t.scale * c.start + t.offset, end: t.scale * c.end + t.offset }));
+const timingOf = (trackId) => (playerState.prefs.timings || {})[trackId] || NO_TIMING;
+const timed = (cues, timing) =>
+  cues.map((cue) => ({
+    ...cue,
+    start: timing.scale * cue.start + timing.offset,
+    end: timing.scale * cue.end + timing.offset,
+  }));
 
 function applyTimings() {
-  P.cues = timed(P.raw.cues, timingOf(P.primaryId));
-  P.second = timed(P.raw.second, timingOf(P.secondaryId));
-  P.active = P.activeSecond = null;
+  playerState.cues = timed(playerState.raw.cues, timingOf(playerState.primaryId));
+  playerState.second = timed(playerState.raw.second, timingOf(playerState.secondaryId));
+  playerState.active = playerState.activeSecond = null;
 }
 
 function screenMessage(text, action) {
@@ -439,18 +446,18 @@ function screenMessage(text, action) {
 }
 
 async function openVideo(id) {
-  const token = ++P.token;
-  clearTimeout(P.libraryTimer);
+  const token = ++playerState.token;
+  clearTimeout(playerState.libraryTimer);
   $("library").hidden = true;
   $("watch").hidden = false;
   const data = await api(`/player/api/videos/${id}`);
-  if (token !== P.token) return;
-  P.video = data.video;
-  P.prefs = data.prefs || {};
-  P.progress = data.progress || {};
-  P.audioTracks = data.audio_tracks || [];
-  document.title = `${P.video.title} · MiningCat`;
-  $("video-title").textContent = P.video.title;
+  if (token !== playerState.token) return;
+  playerState.video = data.video;
+  playerState.prefs = data.prefs || {};
+  playerState.progress = data.progress || {};
+  playerState.audioTracks = data.audio_tracks || [];
+  document.title = `${playerState.video.title} · MiningCat`;
+  $("video-title").textContent = playerState.video.title;
   syncVideoSettings();
   await loadTracks();
   waitUntilReady(token);
@@ -458,18 +465,18 @@ async function openVideo(id) {
 }
 
 function closeVideo() {
-  P.token++;
-  clearTimeout(P.pollTimer);
-  if (P.video) saveProgress(true);
+  playerState.token++;
+  clearTimeout(playerState.pollTimer);
+  if (playerState.video) saveProgress(true);
   const video = $("video");
   video.pause();
   video.removeAttribute("src");
   video.load();
-  P.video = null;
-  P.cues = [];
-  P.second = [];
-  P.raw = { cues: [], second: [] };
-  clearTimeout(P.translationTimer);
+  playerState.video = null;
+  playerState.cues = [];
+  playerState.second = [];
+  playerState.raw = { cues: [], second: [] };
+  clearTimeout(playerState.translationTimer);
   if (window.MiningCatMining) {
     MiningCatMining.hide();
     MiningCatMining.clearColours();
@@ -477,11 +484,13 @@ function closeVideo() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
 }
 
-function preparationText(v) {
-  if (v.status === "queued") return "Preparing the video…";
-  const pct = `${Math.round(v.progress || 0)}%`;
-  const left = v.eta ? ` · about ${v.eta >= 90 ? `${Math.round(v.eta / 60)} min` : `${v.eta} s`} left` : "";
-  switch (v.step) {
+function preparationText(video) {
+  if (video.status === "queued") return "Preparing the video…";
+  const pct = `${Math.round(video.progress || 0)}%`;
+  const left = video.eta
+    ? ` · about ${video.eta >= 90 ? `${Math.round(video.eta / 60)} min` : `${video.eta} s`} left`
+    : "";
+  switch (video.step) {
     case "subtitles":
       return "Reading the subtitles inside the video…";
     case "thumbnail":
@@ -497,29 +506,29 @@ function preparationText(v) {
 
 // A new video is prepared by the server first (thumbnail, subtitles inside it, a copy for the browser if needed).
 function waitUntilReady(token) {
-  clearTimeout(P.pollTimer);
-  const v = P.video;
-  if (v.status === "ready") {
+  clearTimeout(playerState.pollTimer);
+  const video = playerState.video;
+  if (video.status === "ready") {
     screenMessage("");
     loadSource();
     return;
   }
-  if (v.status === "error") {
-    screenMessage(`This video couldn't be prepared:\n${v.error || "unknown error"}`, {
+  if (video.status === "error") {
+    screenMessage(`This video couldn't be prepared:\n${video.error || "unknown error"}`, {
       label: "Try again",
       run: () => prepareAgain(null),
     });
     return;
   }
-  screenMessage(preparationText(v));
-  P.pollTimer = setTimeout(async () => {
+  screenMessage(preparationText(video));
+  playerState.pollTimer = setTimeout(async () => {
     try {
-      const data = await api(`/player/api/videos/${v.id}`);
-      if (token !== P.token) return;
-      const trackCount = P.video.tracks.length;
-      P.video = data.video;
-      P.audioTracks = data.audio_tracks || [];
-      if (P.video.tracks.length !== trackCount) {
+      const data = await api(`/player/api/videos/${video.id}`);
+      if (token !== playerState.token) return;
+      const trackCount = playerState.video.tracks.length;
+      playerState.video = data.video;
+      playerState.audioTracks = data.audio_tracks || [];
+      if (playerState.video.tracks.length !== trackCount) {
         syncVideoSettings();
         await loadTracks();
       }
@@ -532,12 +541,12 @@ function waitUntilReady(token) {
 
 async function prepareAgain(level) {
   try {
-    P.progress = { time: $("video").currentTime || P.progress.time || 0 };
+    playerState.progress = { time: $("video").currentTime || playerState.progress.time || 0 };
     $("video").removeAttribute("src");
     $("video").load();
-    P.video = (await api(`/player/api/videos/${P.video.id}/prepare`, level ? { level } : {})).video;
-    P.fileVersion = Date.now();
-    waitUntilReady(P.token);
+    playerState.video = (await api(`/player/api/videos/${playerState.video.id}/prepare`, level ? { level } : {})).video;
+    playerState.fileVersion = Date.now();
+    waitUntilReady(playerState.token);
   } catch (err) {
     showError(err);
   }
@@ -552,31 +561,31 @@ function loadSource() {
 
 function onLoadedMetadata() {
   const video = $("video");
-  const start = Number(P.progress.time) || 0;
+  const start = Number(playerState.progress.time) || 0;
   if (start > 5 && (!video.duration || start < video.duration - 5)) video.currentTime = start;
-  // HEVC without hardware decoding: some browsers play the sound without the picture
-  if (P.video.video_codec && !video.videoWidth) unplayable();
+  // Without hardware HEVC decoding, some browsers play the sound without the picture.
+  if (playerState.video.video_codec && !video.videoWidth) unplayable();
   update();
 }
 
 // What the browser says about the video's codec, in an MP4 ("" when it surely can't decode it).
-function canDecode(v) {
-  const tenBit = /10/.test(v.pix_fmt || "");
+function canDecode(video) {
+  const tenBit = /10/.test(video.pix_fmt || "");
   const types = {
     h264: `video/mp4; codecs="${tenBit ? "avc1.6e0028" : "avc1.640028"}"`,
     hevc: `video/mp4; codecs="${tenBit ? "hvc1.2.4.L120.90" : "hvc1.1.6.L120.90"}"`,
     av1: 'video/mp4; codecs="av01.0.08M.08"',
     vp9: 'video/mp4; codecs="vp09.00.40.08"',
   };
-  return Boolean(types[v.video_codec] && $("video").canPlayType(types[v.video_codec]));
+  return Boolean(types[video.video_codec] && $("video").canPlayType(types[video.video_codec]));
 }
 
-// The browser couldn't play what it got: the same streams in an MP4 first (a second or two: e.g. Safari plays HEVC,
-// but not in an MKV), then the video encoded again (minutes) when the browser can't decode it at all.
+// When the browser cannot play the file, the same streams are tried in an MP4 first, which takes a second or two (Safari plays HEVC, but not in MKV).
+// If the browser cannot decode it at all, the video is encoded again, which takes minutes.
 function unplayable() {
-  const v = P.video;
-  const level = v.level || "auto";
-  const next = level === "auto" && canDecode(v) ? "remux" : level !== "encode" ? "encode" : null;
+  const video = playerState.video;
+  const level = video.level || "auto";
+  const next = level === "auto" && canDecode(video) ? "remux" : level !== "encode" ? "encode" : null;
   if (!next) {
     screenMessage(
       "Your browser can't play this video, even converted. Try another browser (Chrome plays the most formats).",
@@ -588,9 +597,9 @@ function unplayable() {
 
 function saveProgress(now = false) {
   const video = $("video");
-  if (!P.video || !video.currentTime || (!now && Date.now() - P.lastSaved < SAVE_EVERY_MS)) return;
-  P.lastSaved = Date.now();
-  fetch(`/player/api/videos/${P.video.id}/progress`, {
+  if (!playerState.video || !video.currentTime || (!now && Date.now() - playerState.lastSaved < SAVE_EVERY_MS)) return;
+  playerState.lastSaved = Date.now();
+  fetch(`/player/api/videos/${playerState.video.id}/progress`, {
     method: "POST",
     keepalive: true,
     headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
@@ -598,15 +607,17 @@ function saveProgress(now = false) {
   }).catch(() => {});
 }
 
-// ---------------------------------------------------------------- subtitles
+// This section handles subtitles.
 
 // `punctuation`: the subtitles studied, in the punctuation of their language when the settings say so (, → ，).
 async function fetchCues(trackId, punctuation = false) {
   if (!trackId) return [];
   const query =
-    punctuation && P.settings.fullwidth_punctuation ? `?punctuation=${encodeURIComponent(effectiveLanguage())}` : "";
+    punctuation && playerState.settings.fullwidth_punctuation
+      ? `?punctuation=${encodeURIComponent(effectiveLanguage())}`
+      : "";
   try {
-    return (await api(`/player/api/videos/${P.video.id}/subtitles/${trackId}${query}`)).cues;
+    return (await api(`/player/api/videos/${playerState.video.id}/subtitles/${trackId}${query}`)).cues;
   } catch {
     return [];
   }
@@ -614,20 +625,21 @@ async function fetchCues(trackId, punctuation = false) {
 
 // The displayed tracks: the ones chosen for this video, else the first one.
 async function loadTracks() {
-  const tracks = P.video.tracks || [];
-  const ids = new Set(tracks.map((t) => t.id));
-  const primary = ids.has(P.prefs.primary)
-    ? P.prefs.primary
-    : P.prefs.primary === undefined && tracks[0]
+  const tracks = playerState.video.tracks || [];
+  const ids = new Set(tracks.map((track) => track.id));
+  const primary = ids.has(playerState.prefs.primary)
+    ? playerState.prefs.primary
+    : playerState.prefs.primary === undefined && tracks[0]
       ? tracks[0].id
       : "";
-  const secondary = ids.has(P.prefs.secondary) && P.prefs.secondary !== primary ? P.prefs.secondary : "";
+  const secondary =
+    ids.has(playerState.prefs.secondary) && playerState.prefs.secondary !== primary ? playerState.prefs.secondary : "";
   const [cues, second] = await Promise.all([fetchCues(primary, true), fetchCues(secondary)]);
-  P.raw = { cues, second };
-  P.primaryId = primary;
-  P.secondaryId = secondary;
+  playerState.raw = { cues, second };
+  playerState.primaryId = primary;
+  playerState.secondaryId = secondary;
   applyTimings();
-  P.selection = null;
+  playerState.selection = null;
   $("set-primary").value = primary;
   $("set-secondary").value = secondary;
   $("remove-subs").disabled = !primary;
@@ -639,10 +651,10 @@ async function loadTracks() {
 
 function renderList() {
   const lang = effectiveLanguage();
-  const items = P.cues.map((cue, i) => {
+  const items = playerState.cues.map((cue, index) => {
     const li = document.createElement("li");
     li.className = "cue d-flex align-items-baseline gap-2 py-2 ps-3 pe-2 border-bottom";
-    li.dataset.i = String(i);
+    li.dataset.i = String(index);
     const select = document.createElement("input");
     select.type = "checkbox";
     select.className = "form-check-input flex-shrink-0 align-self-center m-0 cue-select";
@@ -665,84 +677,91 @@ function renderList() {
   });
   $("cues").replaceChildren(...items);
   renderSelection();
-  $("cues-empty").hidden = P.cues.length > 0 || !P.video;
+  $("cues-empty").hidden = playerState.cues.length > 0 || !playerState.video;
   colourList();
 }
 
 // The list's words are read even with the colours off: they give the comprehension and the recommended lines.
 function colourList() {
   if (!window.MiningCatMining) return;
-  if (!P.cues.length) MiningCatMining.clearColours("list");
-  else MiningCatMining.colourWords($("cues"), effectiveLanguage(), "list", { paint: P.settings.colors !== "off" });
+  if (!playerState.cues.length) MiningCatMining.clearColours("list");
+  else
+    MiningCatMining.colourWords($("cues"), effectiveLanguage(), "list", {
+      paint: playerState.settings.colors !== "off",
+    });
 }
 
-// ---------------------------------------------------------------- comprehension & recommended lines
+// This section handles comprehension & recommended lines.
 
-const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
+const percentText = (percent) =>
+  percent === null || percent === undefined ? "" : `${percent >= 99.95 ? 100 : percent.toFixed(1)}% known`;
 
 // Each subtitle line is a sentence: it's recommended (i+1) when every word but one new word is known.
 // Recomputed whenever the list's words or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {
   if (key !== "list") return;
-  const a = MiningCatMining.analyse("list", (node) => node.parentElement && node.parentElement.closest("li.cue"));
-  P.recommended = [];
+  const analysis = MiningCatMining.analyse(
+    "list",
+    (node) => node.parentElement && node.parentElement.closest("li.cue"),
+  );
+  playerState.recommended = [];
   for (const li of $("cues").children) {
     li.classList.remove("i1");
     li.removeAttribute("title");
   }
-  for (const unit of a ? a.units : []) {
+  for (const unit of analysis ? analysis.units : []) {
     if (!unit.recommended) continue;
     unit.element.classList.add("i1");
     unit.element.title = `Recommended: “${unit.targetRange.toString()}” is the only new word`;
-    P.recommended.push(Number(unit.element.dataset.i));
+    playerState.recommended.push(Number(unit.element.dataset.i));
   }
-  P.recommended.sort((x, y) => x - y);
-  $("cue-summary").hidden = !a || !a.total;
-  if (a && a.total) {
-    $("comp-summary").textContent = `${percentText(a.percent)} · ${P.recommended.length} i+1`;
-    const i1 = a.units.filter((u) => u.i1).length;
+  playerState.recommended.sort((left, right) => left - right);
+  $("cue-summary").hidden = !analysis || !analysis.total;
+  if (analysis && analysis.total) {
+    $("comp-summary").textContent = `${percentText(analysis.percent)} · ${playerState.recommended.length} i+1`;
+    const i1 = analysis.units.filter((unit) => unit.i1).length;
     $("comp-summary").title =
-      `${a.known} known, ${a.learning} learning and ${a.new} new words in these subtitles. ` +
+      `${analysis.known} known, ${analysis.learning} learning and ${analysis.new} new words in these subtitles. ` +
       `${i1} lines have only one new word` +
-      (a.frequency
-        ? `, ${P.recommended.length} of them a frequent one (up to #${a.frequency.limit.toLocaleString(UI_LOCALE)} of “${a.frequency.title}”).`
+      (analysis.frequency
+        ? `, ${playerState.recommended.length} of them a frequent one (up to #${analysis.frequency.limit.toLocaleString(UI_LOCALE)} of “${analysis.frequency.title}”).`
         : ".");
   }
 }
 
 function nextRecommended(cur) {
-  const next = (P.recommended || []).find((i) => i > cur);
+  const next = (playerState.recommended || []).find((cueIndex) => cueIndex > cur);
   if (next === undefined) osd("No recommended line after this one");
   else seekToCue(next);
 }
 
 function colourOverlay() {
   if (!window.MiningCatMining) return;
-  if (P.settings.colors === "off") MiningCatMining.clearColours("overlay");
+  if (playerState.settings.colors === "off") MiningCatMining.clearColours("overlay");
   else MiningCatMining.colourWords($("sub-primary"), effectiveLanguage(), "overlay");
 }
 
 // Indices of the cues shown at time t (several when they overlap).
-function activeAt(cues, t) {
+function activeAt(cues, time) {
   let lo = 0,
     hi = cues.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (cues[mid].start <= t) lo = mid + 1;
+    if (cues[mid].start <= time) lo = mid + 1;
     else hi = mid;
   }
   const out = [];
-  for (let i = lo - 1; i >= 0 && i >= lo - 8; i--) if (cues[i].end > t) out.unshift(i);
+  for (let index = lo - 1; index >= 0 && index >= lo - 8; index--) if (cues[index].end > time) out.unshift(index);
   return out;
 }
 
 // Index of the last cue that started at time t, -1 before the first one.
-function lastStarted(t) {
+function lastStarted(time) {
   let lo = 0,
-    hi = P.cues.length;
+    hi = playerState.cues.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (P.cues[mid].start <= t + 0.001) lo = mid + 1;
+    if (playerState.cues[mid].start <= time + 0.001) lo = mid + 1;
     else hi = mid;
   }
   return lo - 1;
@@ -750,51 +769,51 @@ function lastStarted(t) {
 
 function renderLines(box, cues, indices, lookup) {
   box.replaceChildren(
-    ...indices.map((i) => {
-      const p = document.createElement("p");
-      p.textContent = cues[i].text;
+    ...indices.map((cueIndex) => {
+      const paragraph = document.createElement("p");
+      paragraph.textContent = cues[cueIndex].text;
       if (lookup) {
-        p.dataset.i = String(i);
-        p.lang = effectiveLanguage();
-        p.classList.toggle("selected", inSelection(i));
+        paragraph.dataset.i = String(cueIndex);
+        paragraph.lang = effectiveLanguage();
+        paragraph.classList.toggle("selected", inSelection(cueIndex));
       }
-      return p;
+      return paragraph;
     }),
   );
 }
 
 function update() {
-  if (!P.video) return;
+  if (!playerState.video) return;
   const video = $("video");
-  if (P.pauseAt !== null && video.currentTime >= P.pauseAt) {
-    P.pauseAt = null;
+  if (playerState.pauseAt !== null && video.currentTime >= playerState.pauseAt) {
+    playerState.pauseAt = null;
     video.pause();
   }
-  const t = video.currentTime;
-  const idx = activeAt(P.cues, t);
+  const time = video.currentTime;
+  const idx = activeAt(playerState.cues, time);
   const key = idx.join(",");
-  if (key !== P.active) {
-    P.active = key;
-    renderLines($("sub-primary"), P.cues, idx, true);
+  if (key !== playerState.active) {
+    playerState.active = key;
+    renderLines($("sub-primary"), playerState.cues, idx, true);
     colourOverlay();
     markCurrent(idx);
-    if (idx.length && !video.paused && P.settings.auto_pause) P.pauseAt = cueEnd(idx);
+    if (idx.length && !video.paused && playerState.settings.auto_pause) playerState.pauseAt = cueEnd(idx);
   }
-  const second = activeAt(P.second, t);
+  const second = activeAt(playerState.second, time);
   const secondKey = second.join(",");
-  if (secondKey !== P.activeSecond) {
-    P.activeSecond = secondKey;
-    renderLines($("sub-secondary"), P.second, second, false);
+  if (secondKey !== playerState.activeSecond) {
+    playerState.activeSecond = secondKey;
+    renderLines($("sub-secondary"), playerState.second, second, false);
   }
 }
 
-const cueEnd = (indices) => Math.max(...indices.map((i) => P.cues[i].end)) - AUTO_PAUSE_EARLY_S;
+const cueEnd = (indices) => Math.max(...indices.map((cueIndex) => playerState.cues[cueIndex].end)) - AUTO_PAUSE_EARLY_S;
 
 function markCurrent(indices) {
   for (const el of $("cues").querySelectorAll(".cue.current")) el.classList.remove("current");
   const first = indices.length ? $("cues").children[indices[0]] : null;
-  for (const i of indices) $("cues").children[i]?.classList.add("current");
-  if (first && !document.body.classList.contains("no-list") && Date.now() > P.listHoldUntil) {
+  for (const cueIndex of indices) $("cues").children[cueIndex]?.classList.add("current");
+  if (first && !document.body.classList.contains("no-list") && Date.now() > playerState.listHoldUntil) {
     first.scrollIntoView({ block: "center", behavior: "smooth" });
   }
 }
@@ -803,20 +822,20 @@ function loop() {
   update();
   saveProgress();
   if ($("video").paused) {
-    P.looping = false;
+    playerState.looping = false;
     return;
   }
   requestAnimationFrame(loop);
 }
 
 function onPlay() {
-  // auto-pause also applies to the subtitle already on screen, unless playback starts again at its very end
-  if (P.settings.auto_pause && P.active) {
-    const end = cueEnd(P.active.split(",").map(Number));
-    if ($("video").currentTime < end - 0.1) P.pauseAt = end;
+  // Auto-pause also applies to the subtitle already on screen, unless playback starts again at its very end.
+  if (playerState.settings.auto_pause && playerState.active) {
+    const end = cueEnd(playerState.active.split(",").map(Number));
+    if ($("video").currentTime < end - 0.1) playerState.pauseAt = end;
   }
-  if (!P.looping) {
-    P.looping = true;
+  if (!playerState.looping) {
+    playerState.looping = true;
     requestAnimationFrame(loop);
   }
 }
@@ -824,27 +843,27 @@ function onPlay() {
 function seekTo(time) {
   const video = $("video");
   video.currentTime = Math.max(0, Math.min(time, (video.duration || Infinity) - 0.05));
-  P.pauseAt = null;
-  P.active = null;
+  playerState.pauseAt = null;
+  playerState.active = null;
   update();
 }
 
-function seekToCue(i) {
-  if (i < 0 || i >= P.cues.length) return;
-  seekTo(P.cues[i].start);
+function seekToCue(cueIndex) {
+  if (cueIndex < 0 || cueIndex >= playerState.cues.length) return;
+  seekTo(playerState.cues[cueIndex].start);
 }
 
 // Plays one subtitle and stops at its end (the popup's ▶ Sentence, ↓).
-function playCue(i) {
-  if (i < 0 || i >= P.cues.length) return;
-  seekToCue(i);
-  P.pauseAt = P.cues[i].end;
+function playCue(cueIndex) {
+  if (cueIndex < 0 || cueIndex >= playerState.cues.length) return;
+  seekToCue(cueIndex);
+  playerState.pauseAt = playerState.cues[cueIndex].end;
   $("video")
     .play()
     .catch(() => {});
 }
 
-// ---------------------------------------------------------------- mining
+// This section handles mining.
 
 function cueIndexOf(node) {
   const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
@@ -865,53 +884,59 @@ function snapshot(video) {
 
 // The picture of a line that isn't on screen, taken by the server (a hidden <video> doesn't load reliably in Safari).
 async function frameAt(time) {
-  return api(`/player/api/videos/${P.video.id}/frame`, { time });
+  return api(`/player/api/videos/${playerState.video.id}/frame`, { time });
 }
 
-// The picture on screen when the looked-up line is the one shown (instant, and exactly what you saw), else the
-// middle of the line, from the server. With several lines selected, the clicked line gives the picture.
+// The picture is the frame on screen when the looked-up line is the one shown, since it is instant and exactly what the user saw.
+// Otherwise the server gives the middle of the line, and with several lines selected, the clicked line gives the picture.
 function getImage(node) {
   const video = $("video");
-  if (!P.video || !P.video.video_codec) return null;
-  const i = cueIndexOf(node);
-  const t = video.currentTime;
-  if (video.videoWidth && (i === null || (P.cues[i].start - 0.5 <= t && t <= P.cues[i].end + 0.5))) {
+  if (!playerState.video || !playerState.video.video_codec) return null;
+  const cueIndex = cueIndexOf(node);
+  const now = video.currentTime;
+  if (
+    video.videoWidth &&
+    (cueIndex === null ||
+      (playerState.cues[cueIndex].start - 0.5 <= now && now <= playerState.cues[cueIndex].end + 0.5))
+  ) {
     try {
       return snapshot(video);
     } catch {
-      /* e.g. the frame isn't decoded yet: ask the server */
+      // When the frame is not decoded yet, the server gives the picture.
     }
   }
-  const time = i === null ? video.currentTime : (P.cues[i].start + P.cues[i].end) / 2;
+  const time =
+    cueIndex === null ? video.currentTime : (playerState.cues[cueIndex].start + playerState.cues[cueIndex].end) / 2;
   return frameAt(time);
 }
 
-// ---------------------------------------------------------------- lines selected for a card
+// This section handles lines selected for a card.
 
-// A sentence split across subtitle lines: select its lines in the list (one click per line, the lines in between
-// come with them), then look up a word in one of them. The card gets them all, with one piece of audio.
-const inSelection = (i) => Boolean(P.selection && i >= P.selection.first && i <= P.selection.last);
+// A sentence split across subtitle lines is selected in the list, one click per line, and the lines in between come with them.
+// A word looked up in one of them then gives a card with all the lines and one piece of audio.
+const inSelection = (cueIndex) =>
+  Boolean(playerState.selection && cueIndex >= playerState.selection.first && cueIndex <= playerState.selection.last);
 
-function toggleSelect(i) {
-  const sel = P.selection;
-  if (!sel) P.selection = { first: i, last: i };
-  else if (i < sel.first) sel.first = i;
-  else if (i > sel.last) sel.last = i;
-  else if (sel.first === sel.last) P.selection = null;
-  else if (i === sel.first) sel.first += 1;
-  else if (i === sel.last) sel.last -= 1;
-  else sel.last = i; // a line in the middle: the selection ends there
+function toggleSelect(cueIndex) {
+  const sel = playerState.selection;
+  if (!sel) playerState.selection = { first: cueIndex, last: cueIndex };
+  else if (cueIndex < sel.first) sel.first = cueIndex;
+  else if (cueIndex > sel.last) sel.last = cueIndex;
+  else if (sel.first === sel.last) playerState.selection = null;
+  else if (cueIndex === sel.first) sel.first += 1;
+  else if (cueIndex === sel.last) sel.last -= 1;
+  else sel.last = cueIndex; // A line in the middle ends the selection there.
   renderSelection();
 }
 
 function clearSelection() {
-  if (!P.selection) return;
-  P.selection = null;
+  if (!playerState.selection) return;
+  playerState.selection = null;
   renderSelection();
 }
 
 function renderSelection() {
-  const sel = P.selection;
+  const sel = playerState.selection;
   for (const li of $("cues").children) {
     const on = inSelection(Number(li.dataset.i));
     li.classList.toggle("selected", on);
@@ -920,94 +945,99 @@ function renderSelection() {
   $("cue-selection").hidden = !sel;
   if (sel) {
     const count = sel.last - sel.first + 1;
-    const start = P.cues[sel.first].start,
+    const start = playerState.cues[sel.first].start,
       end = rangeEnd(sel);
     $("cue-selection-text").textContent =
       `${count} line${count > 1 ? "s" : ""} for the next card · ` +
       `${formatTime(start)}–${formatTime(end)} (${(end - start).toFixed(1)} s)`;
   }
-  P.active = null; // marks the selected lines over the video too
+  playerState.active = null; // Clearing the active line marks the selected lines over the video too.
   update();
 }
 
-const rangeEnd = (range) => Math.max(...P.cues.slice(range.first, range.last + 1).map((c) => c.end));
+const rangeEnd = (range) => Math.max(...playerState.cues.slice(range.first, range.last + 1).map((cue) => cue.end));
 
 // The lines a lookup in line `node` takes: the selection when the line is in it, else the line alone.
 function rangeOf(node) {
-  const i = cueIndexOf(node);
-  if (i === null || !P.cues[i]) return null;
-  return inSelection(i) ? { ...P.selection, clicked: i } : { first: i, last: i, clicked: i };
+  const cueIndex = cueIndexOf(node);
+  if (cueIndex === null || !playerState.cues[cueIndex]) return null;
+  return inSelection(cueIndex)
+    ? { ...playerState.selection, clicked: cueIndex }
+    : { first: cueIndex, last: cueIndex, clicked: cueIndex };
 }
 
 // The selected lines, one per line: two sentences on two lines aren't glued together.
 function expandSentence(node, sentence) {
-  const r = rangeOf(node);
-  if (!r || r.first === r.last) return sentence;
+  const range = rangeOf(node);
+  if (!range || range.first === range.last) return sentence;
   const before =
-    P.cues
-      .slice(r.first, r.clicked)
-      .map((c) => `${c.text}\n`)
+    playerState.cues
+      .slice(range.first, range.clicked)
+      .map((cue) => `${cue.text}\n`)
       .join("") + sentence.before;
   const after =
     sentence.after +
-    P.cues
-      .slice(r.clicked + 1, r.last + 1)
-      .map((c) => `\n${c.text}`)
+    playerState.cues
+      .slice(range.clicked + 1, range.last + 1)
+      .map((cue) => `\n${cue.text}`)
       .join("");
   return { text: `${before}${sentence.word}${after}`, before, word: sentence.word, after };
 }
 
-// The card's sentence translation: the second subtitles' lines at the time of the line(s), when the settings
-// say so. null (no second track, nothing at that time): the sentence is translated offline.
+// The card's sentence translation comes from the second subtitles at the time of the lines, when the settings say so.
+// It is null when there is no second track or nothing at that time, so the sentence is translated offline.
 function getTranslation(node) {
-  const r = rangeOf(node);
-  if (!r || !P.settings.secondary_translation || !P.second.length) return null;
-  const start = P.cues[r.first].start,
-    end = rangeEnd(r);
-  // the tracks' timings differ a little: a second line counts when it overlaps half of its own span or of the lines'
-  const lines = P.second.filter(
-    (c) => Math.min(c.end, end) - Math.max(c.start, start) > Math.min(c.end - c.start, end - start) / 2,
+  const range = rangeOf(node);
+  if (!range || !playerState.settings.secondary_translation || !playerState.second.length) return null;
+  const start = playerState.cues[range.first].start,
+    end = rangeEnd(range);
+  // Track timings differ a little, so a second line counts when it overlaps half of its own span or of the lines' span.
+  const lines = playerState.second.filter(
+    (cue) => Math.min(cue.end, end) - Math.max(cue.start, start) > Math.min(cue.end - cue.start, end - start) / 2,
   );
-  return lines.length ? lines.map((c) => c.text).join("\n") : null;
+  return lines.length ? lines.map((line) => line.text).join("\n") : null;
 }
 
 function getSource(node) {
-  if (!P.video) return "";
-  const r = rangeOf(node);
-  const time = r ? P.cues[r.first].start : $("video").currentTime;
-  return `${P.video.title} (${formatTime(time, true)})`;
+  if (!playerState.video) return "";
+  const range = rangeOf(node);
+  const time = range ? playerState.cues[range.first].start : $("video").currentTime;
+  return `${playerState.video.title} (${formatTime(time, true)})`;
 }
 
 async function sentenceClip(_text, node) {
-  const r = rangeOf(node);
-  if (!r) return null;
-  const data = await api(`/player/api/videos/${P.video.id}/clip`, { start: P.cues[r.first].start, end: rangeEnd(r) });
+  const range = rangeOf(node);
+  if (!range) return null;
+  const data = await api(`/player/api/videos/${playerState.video.id}/clip`, {
+    start: playerState.cues[range.first].start,
+    end: rangeEnd(range),
+  });
   return { data: data.data, name: data.name };
 }
 
-// For the card creator's waveform: the lines' span in the file, with the settings' margins around it…
+// The card creator's waveform gets the lines' span in the file, with the settings' margins around it.
 function sentenceRange(_text, node) {
-  const r = rangeOf(node);
-  if (!r) return null;
+  const range = rangeOf(node);
+  if (!range) return null;
   return {
-    start: P.cues[r.first].start,
-    end: rangeEnd(r),
-    before: P.settings.audio_before / 1000,
-    after: P.settings.audio_after / 1000,
+    start: playerState.cues[range.first].start,
+    end: rangeEnd(range),
+    before: playerState.settings.audio_before / 1000,
+    after: playerState.settings.audio_after / 1000,
   };
 }
 
 // …and any span of the audio, as is: WAV for the waveform, the format of the settings for the card.
 async function audioSpan(start, end, format = "card") {
-  const data = await api(`/player/api/videos/${P.video.id}/clip`, { start, end, exact: true, format });
+  const data = await api(`/player/api/videos/${playerState.video.id}/clip`, { start, end, exact: true, format });
   return { data: data.data, name: data.name };
 }
 
 function playSentence(_text, node) {
-  const r = rangeOf(node);
-  if (!r) return;
-  seekToCue(r.first);
-  P.pauseAt = rangeEnd(r);
+  const range = rangeOf(node);
+  if (!range) return;
+  seekToCue(range.first);
+  playerState.pauseAt = rangeEnd(range);
   $("video")
     .play()
     .catch(() => {});
@@ -1016,74 +1046,76 @@ function playSentence(_text, node) {
 function pauseForLookup() {
   const video = $("video");
   if (!video.paused) video.pause();
-  P.pauseAt = null;
+  playerState.pauseAt = null;
 }
 
-// ---------------------------------------------------------------- settings
+// This section handles settings.
 
 function syncSettingsForm() {
-  const s = P.settings;
-  document.documentElement.style.setProperty("--sub-size", `${s.sub_size}px`);
-  $("set-sub-size").value = s.sub_size;
-  $("out-sub-size").textContent = `${s.sub_size}px`;
+  const settings = playerState.settings;
+  document.documentElement.style.setProperty("--sub-size", `${settings.sub_size}px`);
+  $("set-sub-size").value = settings.sub_size;
+  $("out-sub-size").textContent = `${settings.sub_size}px`;
   for (const [group, lines, display] of [
-    ["set-display", "sub-primary", s.sub_display],
-    ["set-second-display", "sub-secondary", s.second_display],
+    ["set-display", "sub-primary", settings.sub_display],
+    ["set-second-display", "sub-secondary", settings.second_display],
   ]) {
-    for (const b of $(group).children) {
-      b.setAttribute("aria-pressed", String(b.dataset.value === display));
-      b.classList.toggle("active", b.dataset.value === display);
+    for (const button of $(group).children) {
+      button.setAttribute("aria-pressed", String(button.dataset.value === display));
+      button.classList.toggle("active", button.dataset.value === display);
     }
     $(lines).classList.toggle("blur", display === "blur");
     $(lines).classList.toggle("hidden", display === "hidden");
   }
-  $("set-auto-pause").checked = s.auto_pause;
-  $("set-secondary-translation").checked = s.secondary_translation;
-  $("set-fullwidth-punctuation").checked = s.fullwidth_punctuation;
+  $("set-auto-pause").checked = settings.auto_pause;
+  $("set-secondary-translation").checked = settings.secondary_translation;
+  $("set-fullwidth-punctuation").checked = settings.fullwidth_punctuation;
   $("punctuation-setting").hidden = !["zh", "yue", "nan", "ja"].includes(STUDY.id);
-  $("set-colors").value = s.colors;
-  $("set-audio-before").value = s.audio_before;
-  $("set-audio-after").value = s.audio_after;
-  document.body.classList.toggle("no-list", !s.list);
+  $("set-colors").value = settings.colors;
+  $("set-audio-before").value = settings.audio_before;
+  $("set-audio-after").value = settings.audio_after;
+  document.body.classList.toggle("no-list", !settings.list);
 }
 
 function syncVideoSettings() {
-  const v = P.video;
+  const video = playerState.video;
   // Only the forms of the language studied (Mandarin: traditional or simplified characters).
-  const detected = STUDY.tags.find((t) => t.tag === v.language);
+  const detected = STUDY.tags.find((tag) => tag.tag === video.language);
   $("set-language").replaceChildren(
-    new Option(`Automatic (${detected ? detected.label : v.language || STUDY.name})`, ""),
-    ...STUDY.tags.map((t) => new Option(t.label, t.tag)),
+    new Option(`Automatic (${detected ? detected.label : video.language || STUDY.name})`, ""),
+    ...STUDY.tags.map((tag) => new Option(tag.label, tag.tag)),
   );
-  // a tag set elsewhere (zh-TW from the converter) is kept, under its own name
-  const lang = P.prefs.language || "";
-  if (lang && !STUDY.tags.some((t) => t.tag === lang)) $("set-language").append(new Option(lang, lang));
+  // A tag set elsewhere, such as zh-TW from the converter, is kept under its own name.
+  const lang = playerState.prefs.language || "";
+  if (lang && !STUDY.tags.some((tag) => tag.tag === lang)) $("set-language").append(new Option(lang, lang));
   $("set-language").value = lang;
   $("language-setting").hidden = STUDY.tags.length <= 1;
   const options = (none) => [
     new Option(none, ""),
-    ...(v.tracks || []).map((t) => new Option(`${t.label} · ${t.cues} lines`, t.id)),
+    ...(video.tracks || []).map((track) => new Option(`${track.label} · ${track.cues} lines`, track.id)),
   ];
   $("set-primary").replaceChildren(...options("None"));
   $("set-secondary").replaceChildren(...options("None"));
   const from = $("second-from").value;
   $("second-from").replaceChildren(...options("None").slice(1));
-  $("second-from").value = (v.tracks || []).some((t) => t.id === from)
+  $("second-from").value = (video.tracks || []).some((item) => item.id === from)
     ? from
-    : P.prefs.primary || ((v.tracks || [])[0] || {}).id || "";
+    : playerState.prefs.primary || ((video.tracks || [])[0] || {}).id || "";
   syncSecondGenerate();
-  $("audio-setting").hidden = P.audioTracks.length < 2;
-  $("set-audio").replaceChildren(...P.audioTracks.map((t) => new Option(t.label, String(t.index))));
-  $("set-audio").value = String(P.prefs.audio_track || 0);
+  $("audio-setting").hidden = playerState.audioTracks.length < 2;
+  $("set-audio").replaceChildren(
+    ...playerState.audioTracks.map((audioTrack) => new Option(audioTrack.label, String(audioTrack.index))),
+  );
+  $("set-audio").value = String(playerState.prefs.audio_track || 0);
 }
 
-// ---------------------------------------------------------------- second subtitles
+// This section handles second subtitles.
 
 // "Generate second subtitles": a track translated, in the background, to the language of the settings.
 function syncSecondGenerate(job = null) {
-  const target = P.translationTarget;
+  const target = playerState.translationTarget;
   const running = Boolean(job && job.state === "running");
-  const hasTracks = Boolean(P.video && P.video.tracks && P.video.tracks.length);
+  const hasTracks = Boolean(playerState.video && playerState.video.tracks && playerState.video.tracks.length);
   $("second-from").disabled = running || !hasTracks;
   $("second-generate-btn").disabled = running || !hasTracks || !target;
   const status = $("second-generate-status");
@@ -1108,7 +1140,7 @@ function syncSecondGenerate(job = null) {
     status.textContent = "Add subtitles to translate first.";
   } else {
     status.replaceChildren(
-      `Second subtitles will be generated in ${target.name} with ${P.translationModel} (`,
+      `Second subtitles will be generated in ${target.name} with ${playerState.translationModel} (`,
       Object.assign(document.createElement("a"), {
         href: "/settings/#translation",
         target: "_blank",
@@ -1121,57 +1153,57 @@ function syncSecondGenerate(job = null) {
 
 async function generateSecondSubtitles() {
   const trackId = $("second-from").value;
-  if (!P.video || !trackId) return;
+  if (!playerState.video || !trackId) return;
   try {
-    const { translation } = await api(`/player/api/videos/${P.video.id}/subtitles/${trackId}/translate`, {});
+    const { translation } = await api(`/player/api/videos/${playerState.video.id}/subtitles/${trackId}/translate`, {});
     syncSecondGenerate(translation);
-    followTranslation(P.token);
+    followTranslation(playerState.token);
   } catch (err) {
     showError(err);
   }
 }
 
-// Follows the translation of the video's subtitles (also one started before the page was reloaded); once it's done,
-// the new track becomes the second subtitles.
+// This follows the translation of the video's subtitles, even one started before a page reload.
+// Once it is done, the new track becomes the second subtitles.
 async function followTranslation(token) {
-  clearTimeout(P.translationTimer);
+  clearTimeout(playerState.translationTimer);
   try {
-    const data = await api(`/player/api/videos/${P.video.id}/translation`);
-    if (token !== P.token) return;
+    const data = await api(`/player/api/videos/${playerState.video.id}/translation`);
+    if (token !== playerState.token) return;
     const job = data.translation;
     if (job.state === "running") {
       syncSecondGenerate(job);
-      P.translationTimer = setTimeout(() => followTranslation(token), POLL_MS);
+      playerState.translationTimer = setTimeout(() => followTranslation(token), POLL_MS);
       return;
     }
-    if (job.state === "done" && job.track && !P.video.tracks.some((t) => t.id === job.track.id)) {
-      P.video.tracks = data.tracks;
-      P.prefs = data.prefs;
+    if (job.state === "done" && job.track && !playerState.video.tracks.some((track) => track.id === job.track.id)) {
+      playerState.video.tracks = data.tracks;
+      playerState.prefs = data.prefs;
       syncVideoSettings();
       await loadTracks();
       osd(`Second subtitles: ${job.track.label}`);
     }
     syncSecondGenerate(job.state === "error" ? job : null);
   } catch {
-    /* the video was closed or deleted */
+    // The video was closed or deleted.
   }
 }
 
 async function loadTranslationTarget() {
   try {
     const { languages, chosen, model } = await api("/api/translate/languages");
-    P.translationTarget = languages.find((l) => l.id === chosen) || null;
-    P.translationModel = model;
+    playerState.translationTarget = languages.find((language) => language.id === chosen) || null;
+    playerState.translationModel = model;
   } catch {
-    P.translationTarget = null;
+    playerState.translationTarget = null;
   }
 }
 
 async function saveSettings(changes) {
-  Object.assign(P.settings, changes);
+  Object.assign(playerState.settings, changes);
   syncSettingsForm();
   try {
-    P.settings = await api("/player/api/settings", changes);
+    playerState.settings = await api("/player/api/settings", changes);
   } catch (err) {
     showError(err);
   }
@@ -1180,7 +1212,7 @@ async function saveSettings(changes) {
 
 async function savePrefs(changes) {
   try {
-    P.prefs = await api(`/player/api/videos/${P.video.id}/prefs`, changes);
+    playerState.prefs = await api(`/player/api/videos/${playerState.video.id}/prefs`, changes);
   } catch (err) {
     showError(err);
   }
@@ -1190,38 +1222,38 @@ function osd(text) {
   const box = $("osd");
   box.textContent = text;
   box.classList.add("show");
-  clearTimeout(P.osdTimer);
-  P.osdTimer = setTimeout(() => box.classList.remove("show"), 1400);
+  clearTimeout(playerState.osdTimer);
+  playerState.osdTimer = setTimeout(() => box.classList.remove("show"), 1400);
 }
 
-// ---------------------------------------------------------------- timing of each track
+// This section handles timing of each track.
 
 const TRACK_NAMES = { primary: "Subtitles", secondary: "Second subtitles" };
-const trackOf = (which) => (which === "primary" ? P.primaryId : P.secondaryId);
+const trackOf = (which) => (which === "primary" ? playerState.primaryId : playerState.secondaryId);
 
-function timingText(t) {
-  const text = `${t.offset >= 0 ? "+" : "−"}${Math.abs(t.offset).toFixed(2)} s`;
-  return t.scale === 1 ? text : `${text}, speed ×${t.scale.toFixed(4)}`;
+function timingText(timing) {
+  const text = `${timing.offset >= 0 ? "+" : "−"}${Math.abs(timing.offset).toFixed(2)} s`;
+  return timing.scale === 1 ? text : `${text}, speed ×${timing.scale.toFixed(4)}`;
 }
 
 function syncTimings() {
   for (const which of ["primary", "secondary"]) {
     const id = trackOf(which);
     $(`out-timing-${which}`).textContent = id ? timingText(timingOf(id)) : "";
-    for (const b of $(`timing-${which}`).querySelectorAll("button")) b.disabled = !id;
+    for (const button of $(`timing-${which}`).querySelectorAll("button")) button.disabled = !id;
   }
-  $("timing-secondary").hidden = !P.secondaryId;
+  $("timing-secondary").hidden = !playerState.secondaryId;
 }
 
 function setTiming(which, timing) {
   const id = trackOf(which);
-  P.prefs.timings = { ...(P.prefs.timings || {}), [id]: timing };
+  playerState.prefs.timings = { ...(playerState.prefs.timings || {}), [id]: timing };
   applyTimings();
   syncTimings();
   if (which === "primary") {
-    // the list shows the video's times
+    // The list shows the video's times.
     for (const li of $("cues").children)
-      li.querySelector(".cue-time").textContent = formatTime(P.cues[Number(li.dataset.i)].start);
+      li.querySelector(".cue-time").textContent = formatTime(playerState.cues[Number(li.dataset.i)].start);
     renderSelection();
   }
   update();
@@ -1232,7 +1264,7 @@ function shiftOffset(which, delta) {
   const id = trackOf(which);
   if (!id) return;
   const current = timingOf(id);
-  // to the millisecond: an auto-aligned +8.02 s stays on its hundredths
+  // Rounding to the millisecond keeps an auto-aligned +8.02 s on its hundredths.
   const timing = delta === 0 ? NO_TIMING : { ...current, offset: Math.round((current.offset + delta) * 1000) / 1000 };
   setTiming(which, timing);
   $("timing-status").textContent = "";
@@ -1248,9 +1280,9 @@ async function autoAlign(which) {
   const status = $("timing-status");
   status.textContent = "Aligning…";
   try {
-    const data = await api(`/player/api/videos/${P.video.id}/subtitles/${id}/align`, {});
-    if (trackOf(which) !== id) return; // another track was chosen meanwhile
-    P.prefs = data.prefs;
+    const data = await api(`/player/api/videos/${playerState.video.id}/subtitles/${id}/align`, {});
+    if (trackOf(which) !== id) return; // Another track was chosen meanwhile.
+    playerState.prefs = data.prefs;
     setTiming(which, data.timing);
     status.textContent =
       `${TRACK_NAMES[which]} aligned on ${data.reference}: ${timingText(data.timing)} ` +
@@ -1265,22 +1297,22 @@ const DISPLAYS = ["shown", "blur", "hidden"];
 const DISPLAY_LABELS = { shown: "shown", blur: "blurred (hover to read)", hidden: "hidden" };
 
 function cycleDisplay(key, name) {
-  const next = DISPLAYS[(DISPLAYS.indexOf(P.settings[key]) + 1) % DISPLAYS.length];
+  const next = DISPLAYS[(DISPLAYS.indexOf(playerState.settings[key]) + 1) % DISPLAYS.length];
   saveSettings({ [key]: next });
   osd(`${name} ${DISPLAY_LABELS[next]}`);
 }
 
 function toggleAutoPause() {
-  saveSettings({ auto_pause: !P.settings.auto_pause });
-  P.pauseAt = null;
-  osd(P.settings.auto_pause ? "Auto-pause on" : "Auto-pause off");
+  saveSettings({ auto_pause: !playerState.settings.auto_pause });
+  playerState.pauseAt = null;
+  osd(playerState.settings.auto_pause ? "Auto-pause on" : "Auto-pause off");
 }
 
 function toggleList() {
-  saveSettings({ list: !P.settings.list });
+  saveSettings({ list: !playerState.settings.list });
 }
 
-// The settings panel (a Bootstrap offcanvas)
+// The settings panel is a Bootstrap offcanvas.
 function togglePanel(force) {
   const panel = bootstrap.Offcanvas.getOrCreateInstance($("settings-panel"));
   if (force === undefined) panel.toggle();
@@ -1311,78 +1343,78 @@ function changeSpeed(delta) {
 function wireSettings() {
   $("settings-btn").addEventListener("click", () => togglePanel());
   $("list-btn").addEventListener("click", toggleList);
-  $("i1-only").addEventListener("change", (e) => $("cues").classList.toggle("i1-only", e.target.checked));
+  $("i1-only").addEventListener("change", (event) => $("cues").classList.toggle("i1-only", event.target.checked));
   if (window.MiningCatMining) MiningCatMining.onAnalysis(showComprehension);
   $("fullscreen-btn").addEventListener("click", toggleFullscreen);
-  $("set-sub-size").addEventListener("input", (e) => {
-    document.documentElement.style.setProperty("--sub-size", `${e.target.value}px`);
-    $("out-sub-size").textContent = `${e.target.value}px`;
+  $("set-sub-size").addEventListener("input", (event) => {
+    document.documentElement.style.setProperty("--sub-size", `${event.target.value}px`);
+    $("out-sub-size").textContent = `${event.target.value}px`;
   });
-  $("set-sub-size").addEventListener("change", (e) => saveSettings({ sub_size: Number(e.target.value) }));
-  for (const b of $("set-display").children)
-    b.addEventListener("click", () => saveSettings({ sub_display: b.dataset.value }));
-  for (const b of $("set-second-display").children)
-    b.addEventListener("click", () => saveSettings({ second_display: b.dataset.value }));
-  $("set-auto-pause").addEventListener("change", (e) => {
-    saveSettings({ auto_pause: e.target.checked });
-    P.pauseAt = null;
+  $("set-sub-size").addEventListener("change", (event) => saveSettings({ sub_size: Number(event.target.value) }));
+  for (const button of $("set-display").children)
+    button.addEventListener("click", () => saveSettings({ sub_display: button.dataset.value }));
+  for (const button of $("set-second-display").children)
+    button.addEventListener("click", () => saveSettings({ second_display: button.dataset.value }));
+  $("set-auto-pause").addEventListener("change", (event) => {
+    saveSettings({ auto_pause: event.target.checked });
+    playerState.pauseAt = null;
   });
-  $("set-colors").addEventListener("change", async (e) => {
-    await saveSettings({ colors: e.target.value });
+  $("set-colors").addEventListener("change", async (event) => {
+    await saveSettings({ colors: event.target.value });
     colourList();
     colourOverlay();
   });
-  $("set-language").addEventListener("change", async (e) => {
-    await savePrefs({ language: e.target.value });
-    if (P.settings.fullwidth_punctuation) return loadTracks(); // the punctuation of the language chosen
+  $("set-language").addEventListener("change", async (event) => {
+    await savePrefs({ language: event.target.value });
+    if (playerState.settings.fullwidth_punctuation) return loadTracks(); // The punctuation follows the chosen language.
     renderList();
-    P.active = null;
+    playerState.active = null;
     update();
   });
-  $("set-primary").addEventListener("change", async (e) => {
-    await savePrefs({ primary: e.target.value });
+  $("set-primary").addEventListener("change", async (event) => {
+    await savePrefs({ primary: event.target.value });
     await loadTracks();
   });
-  $("set-secondary").addEventListener("change", async (e) => {
-    await savePrefs({ secondary: e.target.value });
+  $("set-secondary").addEventListener("change", async (event) => {
+    await savePrefs({ secondary: event.target.value });
     await loadTracks();
   });
-  $("set-fullwidth-punctuation").addEventListener("change", async (e) => {
-    await saveSettings({ fullwidth_punctuation: e.target.checked });
-    if (P.video) await loadTracks();
+  $("set-fullwidth-punctuation").addEventListener("change", async (event) => {
+    await saveSettings({ fullwidth_punctuation: event.target.checked });
+    if (playerState.video) await loadTracks();
   });
-  $("set-secondary-translation").addEventListener("change", (e) =>
-    saveSettings({ secondary_translation: e.target.checked }),
+  $("set-secondary-translation").addEventListener("change", (event) =>
+    saveSettings({ secondary_translation: event.target.checked }),
   );
   $("second-generate-btn").addEventListener("click", generateSecondSubtitles);
-  // the language of the translations may have been changed in the settings meanwhile
+  // The translation language may have changed in the settings meanwhile.
   $("settings-panel").addEventListener("show.bs.offcanvas", async () => {
     await loadTranslationTarget();
-    if (P.video) followTranslation(P.token);
+    if (playerState.video) followTranslation(playerState.token);
   });
   for (const [id, key] of [
     ["set-audio-before", "audio_before"],
     ["set-audio-after", "audio_after"],
   ]) {
-    $(id).addEventListener("change", (e) => saveSettings({ [key]: Number(e.target.value) }));
+    $(id).addEventListener("change", (event) => saveSettings({ [key]: Number(event.target.value) }));
   }
-  for (const b of document.querySelectorAll("[data-offset]")) {
-    b.addEventListener("click", () => shiftOffset(b.dataset.timing, Number(b.dataset.offset)));
+  for (const button of document.querySelectorAll("[data-offset]")) {
+    button.addEventListener("click", () => shiftOffset(button.dataset.timing, Number(button.dataset.offset)));
   }
-  for (const b of document.querySelectorAll("[data-align]"))
-    b.addEventListener("click", () => autoAlign(b.dataset.align));
-  $("set-audio").addEventListener("change", async (e) => {
-    await savePrefs({ audio_track: Number(e.target.value) });
+  for (const button of document.querySelectorAll("[data-align]"))
+    button.addEventListener("click", () => autoAlign(button.dataset.align));
+  $("set-audio").addEventListener("change", async (event) => {
+    await savePrefs({ audio_track: Number(event.target.value) });
     prepareAgain(null);
   });
   $("add-subs").addEventListener("click", () => $("subs-input").click());
-  $("subs-input").addEventListener("change", (e) => {
-    addSubtitles([...e.target.files]);
-    e.target.value = "";
+  $("subs-input").addEventListener("change", (event) => {
+    addSubtitles([...event.target.files]);
+    event.target.value = "";
   });
   $("remove-subs").addEventListener("click", async () => {
     const id = $("set-primary").value;
-    const track = P.video.tracks.find((t) => t.id === id);
+    const track = playerState.video.tracks.find((track) => track.id === id);
     if (!track) return;
     const ok = await showDialog("Remove subtitles", `Remove the subtitles “${track.label}” from this video?`, [
       { label: "Cancel", value: false },
@@ -1390,9 +1422,9 @@ function wireSettings() {
     ]);
     if (!ok) return;
     try {
-      const data = await api(`/player/api/videos/${P.video.id}/subtitles/${id}/delete`, {});
-      P.video.tracks = data.tracks;
-      P.prefs = data.prefs;
+      const data = await api(`/player/api/videos/${playerState.video.id}/subtitles/${id}/delete`, {});
+      playerState.video.tracks = data.tracks;
+      playerState.prefs = data.prefs;
       syncVideoSettings();
       await loadTracks();
     } catch (err) {
@@ -1402,13 +1434,13 @@ function wireSettings() {
 }
 
 async function addSubtitles(files) {
-  const subs = files.filter((f) => SUBTITLE_EXT.test(f.name));
-  if (!subs.length || !P.video) return;
+  const subs = files.filter((file) => SUBTITLE_EXT.test(file.name));
+  if (!subs.length || !playerState.video) return;
   try {
-    const data = await uploadSubtitles(P.video.id, subs);
-    P.video.tracks = data.tracks;
+    const data = await uploadSubtitles(playerState.video.id, subs);
+    playerState.video.tracks = data.tracks;
     if (data.added.length) {
-      P.prefs = await api(`/player/api/videos/${P.video.id}/prefs`, { primary: data.added[0].id });
+      playerState.prefs = await api(`/player/api/videos/${playerState.video.id}/prefs`, { primary: data.added[0].id });
     }
     syncVideoSettings();
     await loadTracks();
@@ -1419,38 +1451,46 @@ async function addSubtitles(files) {
   }
 }
 
-// ---------------------------------------------------------------- keyboard & wiring
+// This section handles keyboard & wiring.
 
 function isEditing(target) {
   return target && target.closest && (target.closest("input, select, textarea, .modal") || target.isContentEditable);
 }
 
-function onKey(e) {
-  if ($("watch").hidden || !P.video || e.ctrlKey || e.metaKey || e.altKey || isEditing(e.target)) return;
+function onKey(event) {
+  if (
+    $("watch").hidden ||
+    !playerState.video ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    isEditing(event.target)
+  )
+    return;
   const video = $("video");
   const popupOpen = window.MiningCatMining && MiningCatMining.isOpen();
-  if (popupOpen && e.key !== " ") return; // the popup's own keys (mining.js)
-  const t = video.currentTime;
-  const cur = lastStarted(t);
-  const inside = cur >= 0 && P.cues[cur].end > t;
+  if (popupOpen && event.key !== " ") return; // The popup handles its own keys (mining.js).
+  const time = video.currentTime;
+  const cur = lastStarted(time);
+  const inside = cur >= 0 && playerState.cues[cur].end > time;
   const actions = {
     " ": () => {
       if (popupOpen) MiningCatMining.hide();
       if (video.paused) video.play().catch(() => {});
       else video.pause();
     },
-    ArrowLeft: () => (e.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : seekToCue(inside ? cur - 1 : cur)),
-    ArrowRight: () => (e.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : seekToCue(cur + 1)),
+    ArrowLeft: () => (event.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : seekToCue(inside ? cur - 1 : cur)),
+    ArrowRight: () => (event.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : seekToCue(cur + 1)),
     ArrowDown: () => playCue(Math.max(0, cur)),
     "[": () => shiftOffset("primary", -0.1),
     "]": () => shiftOffset("primary", 0.1),
-    "{": () => shiftOffset("secondary", -0.1), // Shift + [ ]
+    "{": () => shiftOffset("secondary", -0.1), // These keys are Shift + [ and Shift + ].
     "}": () => shiftOffset("secondary", 0.1),
     "-": () => changeSpeed(-0.1),
     "+": () => changeSpeed(0.1),
     "=": () => changeSpeed(0.1),
     s: () => cycleDisplay("sub_display", "Subtitles"),
-    S: () => cycleDisplay("second_display", "Second subtitles"), // Shift + S
+    S: () => cycleDisplay("second_display", "Second subtitles"), // This key is Shift + S.
     p: toggleAutoPause,
     P: toggleAutoPause,
     l: toggleList,
@@ -1461,10 +1501,10 @@ function onKey(e) {
     F: toggleFullscreen,
     Escape: clearSelection,
   };
-  const action = actions[e.key];
+  const action = actions[event.key];
   if (!action) return;
-  e.preventDefault();
-  e.stopPropagation(); // the <video>'s own keys, when it has the focus, would play and pause it a second time
+  event.preventDefault();
+  event.stopPropagation(); // The focused <video> would otherwise play and pause a second time on its own keys.
   action();
 }
 
@@ -1474,16 +1514,16 @@ function wireWatch() {
   video.addEventListener("play", onPlay);
   video.addEventListener("pause", () => saveProgress(true));
   video.addEventListener("seeked", () => {
-    P.active = null;
+    playerState.active = null;
     update();
   });
   video.addEventListener("timeupdate", update);
   video.addEventListener("error", () => {
-    if (P.video && P.video.status === "ready" && video.getAttribute("src")) unplayable();
+    if (playerState.video && playerState.video.status === "ready" && video.getAttribute("src")) unplayable();
   });
-  // a double click would put the <video> alone in fullscreen, without the subtitles
-  video.addEventListener("dblclick", (e) => {
-    e.preventDefault();
+  // A double click would put the <video> alone in fullscreen, without the subtitles.
+  video.addEventListener("dblclick", (event) => {
+    event.preventDefault();
     toggleFullscreen();
   });
   document.addEventListener("fullscreenchange", () => {
@@ -1496,41 +1536,41 @@ function wireWatch() {
   });
   $("watch").addEventListener("pointermove", showBarForAWhile);
   showBarForAWhile();
-  // the clicked subtitle mustn't move on while it's looked up
-  $("sub-primary").addEventListener("pointerdown", (e) => {
-    if (e.button === 0) pauseForLookup();
+  // The clicked subtitle must not move on while it is looked up.
+  $("sub-primary").addEventListener("pointerdown", (event) => {
+    if (event.button === 0) pauseForLookup();
   });
-  $("cues").addEventListener("click", (e) => {
-    const time = e.target.closest(".cue-time");
+  $("cues").addEventListener("click", (event) => {
+    const time = event.target.closest(".cue-time");
     if (time) seekToCue(Number(time.closest(".cue").dataset.i));
-    const select = e.target.closest(".cue-select");
+    const select = event.target.closest(".cue-select");
     if (select) toggleSelect(Number(select.closest(".cue").dataset.i));
   });
   for (const type of ["wheel", "touchmove"]) {
     $("cue-panel").addEventListener(
       type,
       () => {
-        P.listHoldUntil = Date.now() + 4000;
+        playerState.listHoldUntil = Date.now() + 4000;
       },
       { passive: true },
     );
   }
   $("cue-selection-clear").addEventListener("click", clearSelection);
-  $("back").addEventListener("click", (e) => {
-    e.preventDefault();
+  $("back").addEventListener("click", (event) => {
+    event.preventDefault();
     history.pushState({}, "", "/player/");
     route();
   });
-  document.addEventListener("keydown", onKey, true); // before the focused <video> gets the key
-  window.addEventListener("dragover", (e) => e.preventDefault());
-  window.addEventListener("drop", (e) => {
-    e.preventDefault();
-    if (!$("watch").hidden && e.dataTransfer.files.length) addSubtitles([...e.dataTransfer.files]);
+  document.addEventListener("keydown", onKey, true); // Capturing runs this before the focused <video> gets the key.
+  window.addEventListener("dragover", (event) => event.preventDefault());
+  window.addEventListener("drop", (event) => {
+    event.preventDefault();
+    if (!$("watch").hidden && event.dataTransfer.files.length) addSubtitles([...event.dataTransfer.files]);
   });
   window.addEventListener("pagehide", () => saveProgress(true));
 }
 
-// ---------------------------------------------------------------- routing
+// This section handles routing.
 
 async function route() {
   const match = location.pathname.match(/^\/player\/([0-9a-f]{16})\/?$/);
@@ -1547,7 +1587,7 @@ async function route() {
 }
 
 async function init() {
-  P.settings = await api("/player/api/settings");
+  playerState.settings = await api("/player/api/settings");
   await loadTranslationTarget();
   syncSettingsForm();
   wireLibrary();
@@ -1560,7 +1600,7 @@ async function init() {
       getMode: () => "click",
       isVertical: () => false,
       blockSentence: true,
-      hasAudio: () => Boolean(P.video && P.video.audio && P.video.audio.length),
+      hasAudio: () => Boolean(playerState.video && playerState.video.audio && playerState.video.audio.length),
       playSentence,
       expandSentence,
       getTranslation,
@@ -1578,5 +1618,5 @@ async function init() {
 
 document.addEventListener("DOMContentLoaded", init);
 
-// exposed for debugging and tests
-window.MiningCatPlayer = { state: P, activeAt, seekTo, playCue };
+// This is exposed for debugging and tests.
+window.MiningCatPlayer = { state: playerState, activeAt, seekTo, playCue };

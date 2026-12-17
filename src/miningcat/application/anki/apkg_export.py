@@ -17,7 +17,9 @@ def export_apkg(card_ids: list[int] | None = None, mark_exported: bool = True) -
     """Writes the pending (or given) cards to an .apkg file with MiningCat's own note type."""
     writer = ApkgWriter(note_type_templates())
     cards = (
-        [get_card(i) for i in card_ids] if card_ids else list_cards("pending", 10_000) + list_cards("failed", 10_000)
+        [get_card(card_id) for card_id in card_ids]
+        if card_ids
+        else list_cards("pending", 10_000) + list_cards("failed", 10_000)
     )
     if not cards:
         raise AnkiError("There are no cards to export.")

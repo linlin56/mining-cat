@@ -31,7 +31,7 @@ def _hanji_to_tailo(text: str, punctuation: str = "format") -> str:
         converted = _converter("Tailo", punctuation).get(text)
     except ImportError:
         raise RuntimeError("Reading Hanji needs the taibun package (pip install taibun).")
-    # taibun writes an empty neutral-tone syllable for a "--" already in the text (走--矣 -> tsáu----ah)
+    # Taibun writes an empty neutral-tone syllable for a "--" already in the text (走--矣 -> tsáu----ah).
     return re.sub(r"-{3,}", "--", converted)
 
 
@@ -42,7 +42,7 @@ def convert(text: str, target: str, numbers: bool = False) -> str:
         raise ValueError(f"Unknown Taigi writing system: {target!r}")
     if not text:
         return text
-    # line by line: taibun joins lines and reformats what isn't Hanji (subtitle timecodes...)
+    # The text is converted line by line, because taibun joins lines and reformats what is not Hanji, like timecodes.
     if "\n" in text:
         return "\n".join(convert(line, target, numbers) for line in text.split("\n"))
     if target == "hanji":
@@ -73,10 +73,13 @@ def _hanji_index() -> tuple[dict[tuple[str, ...], str], int]:
         syllables = parse_word(unicodedata.normalize("NFD", reading.strip("-")))
         if not syllables or not HAN.search(word):
             continue
-        key = tuple(s.key for s in syllables)
+        key = tuple(syllable.key for syllable in syllables)
         candidates.setdefault(key, []).append(word)
         longest = max(longest, len(key))
-    score = lambda word: (chinese.get(data.to_simplified(word), 0), sum(counts.get(c, 0) for c in word) / len(word))
+    score = lambda word: (
+        chinese.get(data.to_simplified(word), 0),
+        sum(counts.get(character, 0) for character in word) / len(word),
+    )
     return {key: max(words, key=score) for key, words in candidates.items()}, longest
 
 
@@ -87,27 +90,34 @@ def _chinese_frequencies() -> dict[str, int]:
         jieba.setLogLevel(60)
         jieba.initialize()
         return jieba.dt.FREQ
-    except Exception:  # jieba missing or its dictionary unreadable: the character counts decide
+    except Exception:  # Without jieba or its dictionary, the character counts decide.
         return {}
 
 
 def _word_to_hanji(syllables: list[Syllable], index: dict, longest: int) -> list[tuple[str, bool]]:
     """(text, is_hanji) pieces of a word: the longest dictionary words from the left, a syllable without Hanji as is."""
-    pieces, i = [], 0
-    while i < len(syllables):
-        for n in range(min(longest, len(syllables) - i), 0, -1):
-            key = tuple(s.key for s in syllables[i : i + n])
+    pieces, start = [], 0
+    while start < len(syllables):
+        for length in range(min(longest, len(syllables) - start), 0, -1):
+            key = tuple(syllable.key for syllable in syllables[start : start + length])
             hanji = index.get(key)
-            if hanji is None and n == 1:
-                # a neutral-tone syllable (--ah) or a tone sandhi spelling: any tone of the syllable will do
-                hanji = next((index[k] for t in range(10) if (k := (f"{syllables[i].letters}{t}",)) in index), None)
+            if hanji is None and length == 1:
+                # A neutral-tone syllable (--ah) or a tone sandhi spelling may use any tone of the syllable.
+                hanji = next(
+                    (
+                        index[tone_key]
+                        for tone in range(10)
+                        if (tone_key := (f"{syllables[start].letters}{tone}",)) in index
+                    ),
+                    None,
+                )
             if hanji is not None:
                 pieces.append((hanji, True))
-                i += n
+                start += length
                 break
         else:
-            pieces.append((write_word([syllables[i]]), False))
-            i += 1
+            pieces.append((write_word([syllables[start]]), False))
+            start += 1
     return pieces
 
 
@@ -123,24 +133,26 @@ def to_hanji(text: str) -> str:
         raise RuntimeError("Writing Hanji needs the taibun package (pip install taibun).")
     nfd = unicodedata.normalize("NFD", text)
     out, last = [], 0
-    for m in ROMAN_WORD.finditer(nfd):
-        syllables = parse_word(m.group())
-        if syllables is None or any(s.upper for s in syllables):  # OK, TV: not Taigi
+    for word_match in ROMAN_WORD.finditer(nfd):
+        syllables = parse_word(word_match.group())
+        if syllables is None or any(
+            syllable.upper for syllable in syllables
+        ):  # Words in capitals like OK are not Taigi.
             continue
-        out.append(nfd[last : m.start()])
+        out.append(nfd[last : word_match.start()])
         previous_hanji = None
         for piece, is_hanji in _word_to_hanji(syllables, index, longest):
             if previous_hanji is False or (previous_hanji and not is_hanji):
                 out.append("-")
             out.append(piece)
             previous_hanji = is_hanji
-        last = m.end()
+        last = word_match.end()
     out.append(nfd[last:])
     result = unicodedata.normalize("NFC", "".join(out))
-    # Hanji words aren't separated by spaces, and take full-width punctuation
+    # Hanji words are not separated by spaces, and they take full-width punctuation.
     han = HAN.pattern
     result = re.sub(rf"(?<={han}) +(?={han})", "", result)
-    result = re.sub(rf"(?<={han})[ ]*([,.!?:;]) *", lambda m: m.group(1).translate(_FULL_WIDTH), result)
+    result = re.sub(rf"(?<={han})[ ]*([,.!?:;]) *", lambda match: match.group(1).translate(_FULL_WIDTH), result)
     return result
 
 
@@ -185,6 +197,6 @@ def tokenize(text: str) -> list[str]:
     text = unicodedata.normalize("NFC", text)
     try:
         tokens = _tokens(text)
-    except ImportError:  # one word per character / per run of letters
+    except ImportError:  # Without taibun, each character or run of letters is a word.
         tokens = re.findall(rf"{HAN.pattern}|[^\W\d_](?:[^\W\d_]|[\u0300-\u036f-])*", text)
-    return [t for t in tokens if re.search(r"[^\W\d_]", t)]
+    return [token for token in tokens if re.search(r"[^\W\d_]", token)]

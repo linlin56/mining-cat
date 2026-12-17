@@ -67,7 +67,7 @@ class OcrWorker:
         )
         self._language, self._engine = language, engine
         try:
-            self._answer(self._proc, RESULT_PREFIX)  # {"ready": true}, once the engine is loaded
+            self._answer(self._proc, RESULT_PREFIX)  # The worker answers {"ready": true} once the engine is loaded.
         except OcrWorkerError:
             self._stop()
             raise OcrWorkerError(

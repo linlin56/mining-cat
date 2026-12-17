@@ -12,12 +12,12 @@ def sentence():
 
 SENTENCES = [sentence() for _ in range(300)]
 BOOK = BookText("".join(SENTENCES), "zh")
-START = sum(len(s) for s in SENTENCES[:120])
+START = sum(len(earlier) for earlier in SENTENCES[:120])
 
 
 def misheard(text, every=9):
     """A transcription: one character in `every` wrong."""
-    return "".join("某" if i % every == 4 else c for i, c in enumerate(text))
+    return "".join("某" if index % every == 4 else character for index, character in enumerate(text))
 
 
 def test_a_transcription_is_found_where_it_is_in_the_book():
@@ -37,12 +37,12 @@ def test_a_transcription_not_in_the_book():
 
 
 def test_only_after_a_place():
-    # the same passage twice in a book: the one after `after`
+    # When a book has the same passage twice, the one after `after` is found.
     twice = BookText("".join(SENTENCES[:50] + SENTENCES[10:20] + SENTENCES[50:60]), "zh")
     heard = "".join(SENTENCES[10:14])
-    at = sum(len(s) for s in SENTENCES[:10])
+    at = sum(len(sentence) for sentence in SENTENCES[:10])
     assert twice.locate(heard)[0] == at
-    again = sum(len(s) for s in SENTENCES[:50])
+    again = sum(len(sentence) for sentence in SENTENCES[:50])
     assert twice.locate(heard, after=at + 1)[0] == again
 
 

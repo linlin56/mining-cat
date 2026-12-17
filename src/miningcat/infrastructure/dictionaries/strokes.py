@@ -43,9 +43,13 @@ def _kanjivg(path: Path) -> Iterator[tuple[str, dict, float]]:
             if element.tag != "kanji":
                 continue
             code = element.get("id", "").removeprefix(_KANJIVG_ID)
-            # in the order of their numbers (kvg:05b66-s1, -s2...): a component's strokes can come between another's
-            numbered = [(_stroke_number(p.get("id", "")), p.get("d")) for p in element.iter("path") if p.get("d")]
-            paths = [d for _, d in sorted(numbered, key=lambda item: item[0])]
+            # Strokes are sorted by their numbers (kvg:05b66-s1, -s2), since one component's strokes can come between another's.
+            numbered = [
+                (_stroke_number(path_element.get("id", "")), path_element.get("d"))
+                for path_element in element.iter("path")
+                if path_element.get("d")
+            ]
+            paths = [path_data for _, path_data in sorted(numbered, key=lambda item: item[0])]
             if code and "-" not in code and paths:
                 yield chr(int(code, 16)), {"paths": paths}, raw.tell() / size
             element.clear()

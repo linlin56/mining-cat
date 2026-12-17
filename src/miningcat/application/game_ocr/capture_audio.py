@@ -23,11 +23,11 @@ SILENT_PEAK = 1e-4
 class _Clip:
     at: float
     appeared: bool
-    end: float  # clock time the clip ends at: AFTER_S after `at`, or earlier (see add())
-    start: float = 0.0  # clock time of its first sample, once cut
-    samples: np.ndarray | None = None  # cut out of the ring: up to `read_to`
-    read_to: float | None = None  # clock time the samples go up to: `end` once the line is over
-    span: tuple[float, float] = (0.0, 0.0)  # the line in the clip (s)
+    end: float  # The clip ends at this clock time, AFTER_S after `at` or earlier (see add()).
+    start: float = 0.0  # This is the clock time of its first sample, once cut.
+    samples: np.ndarray | None = None  # This is what was cut out of the ring, up to `read_to`.
+    read_to: float | None = None  # The samples go up to this clock time, which is `end` once the line is over.
+    span: tuple[float, float] = (0.0, 0.0)  # This is where the line is in the clip, in seconds.
 
     @property
     def over(self) -> bool:

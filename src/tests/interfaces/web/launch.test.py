@@ -53,7 +53,7 @@ def test_no_update_at_launch_by_default(outcome):
         (app_updates.Outcome.UPDATED, (True, True)),
         (app_updates.Outcome.UP_TO_DATE, (False, True)),
         (app_updates.Outcome.OFF, (False, False)),
-        (app_updates.Outcome.FAILED, (False, False)),  # the page looks again
+        (app_updates.Outcome.FAILED, (False, False)),  # The page looks again.
     ],
 )
 def test_update_at_launch(outcome, result, expected):
@@ -122,7 +122,7 @@ def test_updated_at_launch_the_new_launcher_runs_the_server(launch):
     user_preferences.save_preferences({"updates": "launch"})
     with pytest.raises(Relaunched) as relaunched:
         web_main.main(["--port", "8080", "--player"])
-    # The browser opens (no page yet); the new launcher knows it's up to date
+    # The browser opens since there is no page yet, and the new launcher knows it's up to date.
     assert relaunched.value.args[0] == ["--port", "8080", "--player", "--up-to-date"]
     assert launch.runs == []
 
@@ -138,7 +138,7 @@ def test_updated_from_the_home_page_the_packages_then_the_new_launcher(launch, c
     launch.codes = [ServerEnd.RESTART.value]
     with pytest.raises(Relaunched) as relaunched:
         web_main.main(["--port", "8080", "--reader"])
-    # Installed with no server running, from the commit before the update; the page is open: no browser again
+    # It installed with no server running, from the commit before the update, and the open page needs no new browser.
     assert launch.installed == ["a" * 40]
     assert relaunched.value.args[0] == ["--port", "8080", "--reader", "--no-browser"]
     assert "MiningCat starts again." in capsys.readouterr().out
@@ -166,7 +166,7 @@ class Child:
         self.codes, self.terminated, self.started = list(codes), False, None
 
     def __call__(self, command, env, stdin):
-        assert stdin is web_main.subprocess.PIPE  # it stops with this process
+        assert stdin is web_main.subprocess.PIPE  # It stops with this process.
         self.started = (command, env)
         return self
 
@@ -184,7 +184,7 @@ class Child:
 
 
 def test_run_server(monkeypatch):
-    child = Child(KeyboardInterrupt(), 0)  # Ctrl+C: the server stops on it, the launcher waits for it
+    child = Child(KeyboardInterrupt(), 0)  # On Ctrl+C the server stops, and the launcher waits for it.
     monkeypatch.setattr(web_main.subprocess, "Popen", child)
     monkeypatch.setenv(UP_TO_DATE_ENV, "1")
     assert web_main.run_server(["--port", "8080"], up_to_date=False) == 0
@@ -245,15 +245,15 @@ def test_relaunch_on_windows(monkeypatch):
     with pytest.raises(SystemExit) as exit_:
         web_main.relaunch(["--port", "8080"])
     assert exit_.value.code == 0
-    assert child.started[0][-2:] == ["8080", WATCH_PARENT]  # it stops with this one
+    assert child.started[0][-2:] == ["8080", WATCH_PARENT]  # It stops with this one.
 
 
 def test_sigterm(monkeypatch):
     child = Child(0)
     monkeypatch.setattr(web_main, "_child", child)
     web_main._on_sigterm(signal.SIGTERM, None)
-    assert child.terminated  # the server stops, then this process
-    monkeypatch.setattr(web_main, "_child", None)  # during an install: at once
+    assert child.terminated  # The server stops, then this process.
+    monkeypatch.setattr(web_main, "_child", None)  # During an install it stops at once.
     with pytest.raises(SystemExit) as exit_:
         web_main._on_sigterm(signal.SIGTERM, None)
     assert exit_.value.code == 143
@@ -266,10 +266,12 @@ def test_watch_parent(monkeypatch):
     pipe = process.watch_parent(stopped.set)
     # The pipe is a copy, which a launcher replaced by exec hands on.
     assert pipe not in (read_end, write_end)
-    assert os.read(read_end, 1) == b""  # stdin is the null device: the processes started next don't inherit the pipe
+    assert (
+        os.read(read_end, 1) == b""
+    )  # Since stdin is the null device, the processes started next don't inherit the pipe.
     os.write(write_end, b"x")
-    assert not stopped.wait(0.2)  # the parent is there
-    os.close(write_end)  # gone
+    assert not stopped.wait(0.2)  # The parent is there.
+    os.close(write_end)  # The parent is gone.
     assert stopped.wait(5)
     os.close(read_end)
 
@@ -297,4 +299,4 @@ def test_the_packages_of_an_unfinished_release_update_are_installed_at_launch(mo
     with pytest.raises(SystemExit, match="start MiningCat again"):
         web_main.install_pending()
     monkeypatch.setattr(updates, "pending_install", lambda: "")
-    web_main.install_pending()  # nothing pending: nothing installed
+    web_main.install_pending()  # With nothing pending, nothing is installed.

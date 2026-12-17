@@ -57,7 +57,7 @@ class ReviewDays:
 
     def __init__(self):
         self._lock = threading.Lock()
-        # deck -> (id of its last review read, reviews per day, {card id: its history})
+        # Each deck has the id of its last review read, its reviews per day, and the history of each card.
         self._decks: dict[str, tuple[int, Counter, dict[int, CardHistory]]] = {}
 
     def _read(self, client: AnkiConnect, decks: list[str], also: list[tuple[str, dict]]) -> list:
@@ -68,8 +68,8 @@ class ReviewDays:
         for deck, rows in zip(decks, results):
             last_id, days, cards = self._decks.get(deck, (0, Counter(), {}))
             days = Counter(days)
-            # [review id (ms), card id, usn, button, interval, last interval, factor, duration, type]. An interval < 0
-            # is in seconds: a learning step.
+            # A review row is [review id (ms), card id, usn, button, interval, last interval, factor, duration, type].
+            # A negative interval is in seconds, for a learning step.
             for row in rows:
                 last_id = max(last_id, row[0])
                 if row[8] in reviews.REVIEW_TYPES:
@@ -131,7 +131,7 @@ class CardNotes:
                 if info.get("cardId"):
                     self._notes[info["cardId"]] = info.get("note")
             for card in unknown:
-                self._notes.setdefault(card, None)  # deleted since
+                self._notes.setdefault(card, None)  # The card was deleted since.
             return {card: self._notes[card] for card in cards}
 
 

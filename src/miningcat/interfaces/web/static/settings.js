@@ -6,7 +6,12 @@ const $ = (id) => document.getElementById(id);
 // Everything here is about the language studied (chosen on the home page, see application/study_language.py).
 const STUDY = document.body.dataset.study;
 
-const S = { languages: [], anki: { decks: [], models: [], connected: false }, config: null, cardFields: {} };
+const settingsState = {
+  languages: [],
+  anki: { decks: [], models: [], connected: false },
+  config: null,
+  cardFields: {},
+};
 
 async function api(path, body) {
   const init =
@@ -26,14 +31,14 @@ async function api(path, body) {
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k === "class") node.className = v;
-    else if (k === "text") node.textContent = v;
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v === true ? "" : v);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
   }
-  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
   return node;
 }
 
@@ -52,22 +57,24 @@ const confirmBox = (title, message, label) =>
 const icon = (name) => el("i", { class: `bi bi-${name}`, "aria-hidden": "true" });
 const EMPTY = "text-body-secondary small m-0";
 
-const langName = (id) => (S.languages.find((l) => l.id === id) || { name: id }).name;
+const langName = (id) => (settingsState.languages.find((language) => language.id === id) || { name: id }).name;
 
 function options(select, values, value) {
-  select.replaceChildren(...values.map((v) => (Array.isArray(v) ? new Option(v[1], v[0]) : new Option(v, v))));
+  select.replaceChildren(
+    ...values.map((value) => (Array.isArray(value) ? new Option(value[1], value[0]) : new Option(value, value))),
+  );
   if (value !== undefined) select.value = value;
 }
 
-// ---------------------------------------------------------------- tabs
+// This section handles tabs.
 
 function showTab() {
   const name = (location.hash || "#dictionaries").slice(1);
-  for (const a of document.querySelectorAll("[data-tab]")) {
-    a.setAttribute("aria-selected", String(a.dataset.tab === name));
-    a.classList.toggle("active", a.dataset.tab === name);
+  for (const tab of document.querySelectorAll("[data-tab]")) {
+    tab.setAttribute("aria-selected", String(tab.dataset.tab === name));
+    tab.classList.toggle("active", tab.dataset.tab === name);
   }
-  for (const p of document.querySelectorAll(".tab-panel")) p.hidden = p.id !== `tab-${name}`;
+  for (const panel of document.querySelectorAll(".tab-panel")) panel.hidden = panel.id !== `tab-${name}`;
   if (name === "cards") loadCards();
   if (name === "languages") loadWords();
   if (name === "anki") refreshAnki();
@@ -79,19 +86,23 @@ function showTab() {
   if (name === "ereader") loadEreader();
 }
 
-// ---------------------------------------------------------------- dictionaries
+// This section handles dictionaries.
 
 // A dictionary that only has word frequencies: listed with the frequency lists, not with the dictionaries.
-const frequencyOnly = (d, frequencyIds) => frequencyIds.has(d.id) && !d.term_count && !d.kanji_count;
+const frequencyOnly = (dictionary, frequencyIds) =>
+  frequencyIds.has(dictionary.id) && !dictionary.term_count && !dictionary.kanji_count;
 
-// The dictionaries and lists MiningCat installs in one click (recommended.js), by kind: drawn again when a
-// dictionary is imported or deleted, to show which ones are installed (an installation redraws its own).
+// These are the one-click pickers by kind (recommended.js), drawn again when a dictionary is imported or deleted.
+// That keeps the installed marks right, while an installation redraws its own picker.
 let recommendedPickers = null;
 
 async function refreshRecommended() {
   if (!STUDY) return;
   if (!recommendedPickers) {
-    const language = { id: STUDY, name: (S.languages || []).find((l) => l.id === STUDY)?.name || STUDY };
+    const language = {
+      id: STUDY,
+      name: (settingsState.languages || []).find((language) => language.id === STUDY)?.name || STUDY,
+    };
     const installed = async () => {
       await loadDictionaries();
       await loadFrequency();
@@ -112,9 +123,11 @@ async function loadDictionaries() {
     api("/api/dict"),
     api(`/api/frequency/lists?language=${STUDY}`),
   ]);
-  const frequencyIds = new Set(lists.map((l) => l.id));
+  const frequencyIds = new Set(lists.map((list) => list.id));
   const box = $("dict-list");
-  const list = dictionaries.filter((d) => d.language === STUDY && !frequencyOnly(d, frequencyIds));
+  const list = dictionaries.filter(
+    (dictionary) => dictionary.language === STUDY && !frequencyOnly(dictionary, frequencyIds),
+  );
   if (!list.length) {
     box.replaceChildren(el("p", { class: EMPTY, text: "No dictionary yet." }));
     return;
@@ -123,16 +136,16 @@ async function loadDictionaries() {
     el(
       "div",
       { class: "list-group" },
-      ...list.map((d, i) => {
+      ...list.map((listed, index) => {
         const enabled = el("input", {
           type: "checkbox",
           class: "form-check-input m-0",
-          checked: Boolean(d.enabled),
-          "aria-label": `Use ${d.title}`,
+          checked: Boolean(listed.enabled),
+          "aria-label": `Use ${listed.title}`,
         });
         enabled.addEventListener("change", async () => {
           try {
-            await api(`/api/dict/${d.id}`, { enabled: enabled.checked });
+            await api(`/api/dict/${listed.id}`, { enabled: enabled.checked });
             loadDictionaries();
             loadFrequency();
           } catch (err) {
@@ -140,10 +153,12 @@ async function loadDictionaries() {
           }
         });
         const move = async (delta) => {
-          const ids = list.map((x) => x.id);
-          const j = i + delta;
-          [ids[i], ids[j]] = [ids[j], ids[i]];
-          const others = dictionaries.filter((x) => !ids.includes(x.id)).map((x) => x.id); // other languages, frequency lists
+          const ids = list.map((dictionary) => dictionary.id);
+          const swapIndex = index + delta;
+          [ids[index], ids[swapIndex]] = [ids[swapIndex], ids[index]];
+          const others = dictionaries
+            .filter((dictionary) => !ids.includes(dictionary.id))
+            .map((dictionary) => dictionary.id); // These are other languages and frequency lists.
           try {
             await api("/api/dict/reorder", { ids: [...ids, ...others] });
             loadDictionaries();
@@ -153,30 +168,30 @@ async function loadDictionaries() {
           }
         };
         const counts = [
-          d.term_count ? `${d.term_count.toLocaleString(UI_LOCALE)} terms` : null,
-          d.kanji_count ? `${d.kanji_count.toLocaleString(UI_LOCALE)} characters` : null,
-          d.stroke_count ? `${d.stroke_count.toLocaleString(UI_LOCALE)} stroke orders` : null,
-          // the makers of a stroke order, as their licenses ask (taiwan-strokes: the Ministry of Education)
-          d.stroke_count && d.author ? `© ${d.author}` : null,
-          d.meta_count ? `${d.meta_count.toLocaleString(UI_LOCALE)} frequency/pitch entries` : null,
+          listed.term_count ? `${listed.term_count.toLocaleString(UI_LOCALE)} terms` : null,
+          listed.kanji_count ? `${listed.kanji_count.toLocaleString(UI_LOCALE)} characters` : null,
+          listed.stroke_count ? `${listed.stroke_count.toLocaleString(UI_LOCALE)} stroke orders` : null,
+          // The makers of a stroke order are credited as their licenses ask, such as the Ministry of Education for taiwan-strokes.
+          listed.stroke_count && listed.author ? `© ${listed.author}` : null,
+          listed.meta_count ? `${listed.meta_count.toLocaleString(UI_LOCALE)} frequency/pitch entries` : null,
         ]
           .filter(Boolean)
           .join(" · ");
-        const panel = displayPanel(d);
-        panel.hidden = !openDisplays.has(d.id);
+        const panel = displayPanel(listed);
+        panel.hidden = !openDisplays.has(listed.id);
         const shown = el(
           "button",
           {
             class: "btn btn-sm btn-outline-secondary",
             type: "button",
             title: "What the popup and the cards show",
-            "aria-label": `What the popup and the cards show of ${d.title}`,
+            "aria-label": `What the popup and the cards show of ${listed.title}`,
             "aria-expanded": String(!panel.hidden),
-            onclick: (e) => {
+            onclick: (event) => {
               panel.hidden = !panel.hidden;
-              e.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
-              if (panel.hidden) openDisplays.delete(d.id);
-              else openDisplays.add(d.id);
+              event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
+              if (panel.hidden) openDisplays.delete(listed.id);
+              else openDisplays.add(listed.id);
             },
           },
           icon("sliders"),
@@ -187,11 +202,13 @@ async function loadDictionaries() {
           enabled,
           el(
             "div",
-            { class: `flex-grow-1 fw-semibold${d.enabled ? "" : " text-body-secondary text-decoration-line-through"}` },
-            d.title,
+            {
+              class: `flex-grow-1 fw-semibold${listed.enabled ? "" : " text-body-secondary text-decoration-line-through"}`,
+            },
+            listed.title,
             el("small", {
               class: "d-block fw-normal text-body-secondary",
-              text: [d.revision, counts].filter(Boolean).join(" · "),
+              text: [listed.revision, counts].filter(Boolean).join(" · "),
             }),
           ),
           el(
@@ -204,7 +221,7 @@ async function loadDictionaries() {
                 type: "button",
                 title: "Move up",
                 "aria-label": "Move up",
-                disabled: i === 0,
+                disabled: index === 0,
                 onclick: () => move(-1),
               },
               icon("arrow-up"),
@@ -216,7 +233,7 @@ async function loadDictionaries() {
                 type: "button",
                 title: "Move down",
                 "aria-label": "Move down",
-                disabled: i === list.length - 1,
+                disabled: index === list.length - 1,
                 onclick: () => move(1),
               },
               icon("arrow-down"),
@@ -229,18 +246,18 @@ async function loadDictionaries() {
               class: "btn btn-sm btn-outline-danger",
               type: "button",
               title: "Delete",
-              "aria-label": `Delete ${d.title}`,
+              "aria-label": `Delete ${listed.title}`,
               onclick: async () => {
                 if (
                   !(await confirmBox(
                     "Delete dictionary",
-                    `Delete “${d.title}”? You can import it again later.`,
+                    `Delete “${listed.title}”? You can import it again later.`,
                     "Delete",
                   ))
                 )
                   return;
                 try {
-                  await api(`/api/dict/${d.id}/delete`, {});
+                  await api(`/api/dict/${listed.id}/delete`, {});
                   loadDictionaries();
                   loadFrequency();
                   refreshRecommended().catch(showError);
@@ -258,8 +275,8 @@ async function loadDictionaries() {
   );
 }
 
-// The parts of a dictionary's definitions (catalog.PARTS): what the popup shows, and what the card creator ticks at
-// first (it still offers the others).
+// These are the parts of a dictionary's definitions (catalog.PARTS) that the popup shows and the card creator ticks at first.
+// The card creator still offers the others.
 const DEFINITION_PARTS = [
   ["translations", "Translations"],
   ["monolingual", "Definitions in the word's language"],
@@ -268,19 +285,23 @@ const DEFINITION_PARTS = [
   ["notes", "Notes (grammar, etymology, spellings)"],
   ["source", "Source link"],
 ];
-const openDisplays = new Set(); // the dictionaries whose panel is open, kept open when the list is drawn again
+const openDisplays = new Set(); // These dictionaries keep their panel open when the list is drawn again.
 
-function displayPanel(d) {
+function displayPanel(display) {
   const row = (where, label, chosen) => {
     const boxes = DEFINITION_PARTS.map(([key, text]) => {
       const box = el("input", { type: "checkbox", class: "form-check-input", checked: chosen.includes(key) });
       box.addEventListener("change", async () => {
-        const parts = DEFINITION_PARTS.filter((_, i) => boxes[i].querySelector("input").checked).map(([k]) => k);
-        // after the dictionary's last change: quick clicks are saved in their order, the last one last
-        const saved = (d.saving || Promise.resolve()).then(() => api(`/api/dict/${d.id}/display`, { [where]: parts }));
-        d.saving = saved.catch(() => {});
+        const parts = DEFINITION_PARTS.filter((_, index) => boxes[index].querySelector("input").checked).map(
+          ([item]) => item,
+        );
+        // Saving waits for the dictionary's last change, so quick clicks are saved in order and the last one wins.
+        const saved = (display.saving || Promise.resolve()).then(() =>
+          api(`/api/dict/${display.id}/display`, { [where]: parts }),
+        );
+        display.saving = saved.catch(() => {});
         try {
-          d.display = (await saved).display;
+          display.display = (await saved).display;
         } catch (err) {
           box.checked = !box.checked;
           showError(err);
@@ -303,8 +324,8 @@ function displayPanel(d) {
   return el(
     "div",
     { class: "w-100 vstack gap-2 small border-top pt-2 mt-1" },
-    row("popup", "Popup", d.display.popup),
-    row("card", "Cards: ticked at first", d.display.card || ["translations"]),
+    row("popup", "Popup", display.display.popup),
+    row("card", "Cards: ticked at first", display.display.card || ["translations"]),
     el("p", {
       class: "text-body-secondary m-0",
       text: "The card creator ticks these parts at first; you can still tick or untick them for each card.",
@@ -312,7 +333,7 @@ function displayPanel(d) {
   );
 }
 
-// ---------------------------------------------------------------- frequency lists
+// This section handles frequency lists.
 
 async function loadFrequency() {
   const {
@@ -323,21 +344,21 @@ async function loadFrequency() {
     limit_per_known_word: perWord,
   } = await api(`/api/frequency/lists?language=${STUDY}`);
   const box = $("freq-lists");
-  // the ticked lists are combined (see frequency.py)
+  // The ticked lists are combined (see frequency.py).
   box.replaceChildren(
     ...(lists.length
-      ? lists.map((l) => {
-          const id = `freq-list-${l.id}`;
+      ? lists.map((list) => {
+          const id = `freq-list-${list.id}`;
           const check = el("input", {
             type: "checkbox",
             class: "form-check-input",
             id,
-            value: String(l.id),
-            checked: chosen.includes(l.id),
-            disabled: !l.enabled,
+            value: String(list.id),
+            checked: chosen.includes(list.id),
+            disabled: !list.enabled,
           });
           check.addEventListener("change", async () => {
-            const ids = [...box.querySelectorAll("input:checked")].map((c) => Number(c.value));
+            const ids = [...box.querySelectorAll("input:checked")].map((checkbox) => Number(checkbox.value));
             try {
               await api("/api/frequency/list", { language: STUDY, ids });
               loadFrequency();
@@ -351,15 +372,15 @@ async function loadFrequency() {
               class: "btn btn-sm btn-link text-danger p-0",
               type: "button",
               title: "Delete",
-              "aria-label": `Delete ${l.title}`,
+              "aria-label": `Delete ${list.title}`,
               onclick: async () => {
-                const what = l.has_terms
-                  ? `“${l.title}” is a dictionary too: its definitions will be deleted as well.`
-                  : `Delete “${l.title}”?`;
+                const what = list.has_terms
+                  ? `“${list.title}” is a dictionary too: its definitions will be deleted as well.`
+                  : `Delete “${list.title}”?`;
                 if (!(await confirmBox("Delete frequency list", `${what} You can import it again later.`, "Delete")))
                   return;
                 try {
-                  await api(`/api/dict/${l.id}/delete`, {});
+                  await api(`/api/dict/${list.id}/delete`, {});
                   loadDictionaries();
                   loadFrequency();
                   refreshRecommended().catch(showError);
@@ -372,14 +393,14 @@ async function loadFrequency() {
           );
           // A disabled list that is a dictionary too is enabled again with the dictionaries; one that isn't, here.
           const enable =
-            !l.enabled && !l.has_terms
+            !list.enabled && !list.has_terms
               ? el("button", {
                   class: "btn btn-sm btn-link p-0",
                   type: "button",
                   text: "Enable",
                   onclick: async () => {
                     try {
-                      await api(`/api/dict/${l.id}`, { enabled: true });
+                      await api(`/api/dict/${list.id}`, { enabled: true });
                       loadFrequency();
                     } catch (err) {
                       showError(err);
@@ -397,11 +418,11 @@ async function loadFrequency() {
               el(
                 "label",
                 { class: "form-check-label", for: id },
-                l.enabled ? l.title : `${l.title} (disabled)`,
-                l.meta_count
+                list.enabled ? list.title : `${list.title} (disabled)`,
+                list.meta_count
                   ? el("small", {
                       class: "text-body-secondary ms-2",
-                      text: `${l.meta_count.toLocaleString(UI_LOCALE)} entries`,
+                      text: `${list.meta_count.toLocaleString(UI_LOCALE)} entries`,
                     })
                   : "",
               ),
@@ -437,12 +458,12 @@ async function importDictionary(file, kind = "dict") {
     const data = await res.json();
     if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
     $(`${kind}-progress-text`).textContent = `Importing “${data.title}”…`;
-    // a frequency list joins the lists used (the server adds it)
-    const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
+    // The server adds an imported frequency list to the lists used.
+    const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {
       $(`${kind}-progress-bar`).style.width = `${Math.round(fraction * 100)}%`;
       $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${message}`;
     });
-    $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
+    $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(imported)}.`;
     loadDictionaries();
     loadFrequency();
     refreshRecommended().catch(showError);
@@ -454,12 +475,12 @@ async function importDictionary(file, kind = "dict") {
   }
 }
 
-// ---------------------------------------------------------------- languages & words
+// This section handles languages & words.
 
 async function loadLanguages() {
   const data = await api("/api/mining/languages");
-  S.languages = data.languages;
-  const study = S.languages.find((l) => l.id === STUDY);
+  settingsState.languages = data.languages;
+  const study = settingsState.languages.find((language) => language.id === STUDY);
   const radios = (language, choices, current, path, key) => {
     const row = el(
       "div",
@@ -533,20 +554,20 @@ async function loadLanguages() {
       taiwan.checked = data.taiwan_readings;
       taiwan.onchange = () =>
         api("/api/mining/taiwan-readings", { enabled: taiwan.checked }).catch((err) => {
-          taiwan.checked = !taiwan.checked; // the setting didn't change
+          taiwan.checked = !taiwan.checked; // The setting did not change, so the box goes back.
           showError(err);
         });
     }
   }
 
-  const c = data.counts[STUDY];
+  const counts = data.counts[STUDY];
   $("word-counts").replaceChildren(
-    c
+    counts
       ? el(
           "div",
           { class: "d-inline-block border rounded bg-body-tertiary px-3 py-2 small" },
           el("strong", { class: "d-block", text: study.name }),
-          `${c.known || 0} known · ${c.learning || 0} learning${c.ignored ? ` · ${c.ignored} ignored` : ""}`,
+          `${counts.known || 0} known · ${counts.learning || 0} learning${counts.ignored ? ` · ${counts.ignored} ignored` : ""}`,
         )
       : el("p", { class: EMPTY, text: "No words yet: look words up in the reader, mark them or make cards." }),
   );
@@ -563,27 +584,30 @@ async function loadWords() {
     el(
       "thead",
       { class: "sticky-top" },
-      el("tr", {}, ...["Word", "Reading", "Status", "From", "Added", ""].map((t) => el("th", { text: t }))),
+      el("tr", {}, ...["Word", "Reading", "Status", "From", "Added", ""].map((title) => el("th", { text: title }))),
     ),
     el(
       "tbody",
       {},
-      ...words.map((w) =>
+      ...words.map((word) =>
         el(
           "tr",
           {},
-          el("td", { class: "fs-5", lang: w.language, text: w.expression }),
-          el("td", { text: w.reading }),
+          el("td", { class: "fs-5", lang: word.language, text: word.expression }),
+          el("td", { text: word.reading }),
           el(
             "td",
             {},
-            el("span", { class: `badge rounded-pill ${STATUS_BADGES[w.status] || STATUS_BADGES.new}`, text: w.status }),
+            el("span", {
+              class: `badge rounded-pill ${STATUS_BADGES[word.status] || STATUS_BADGES.new}`,
+              text: word.status,
+            }),
           ),
-          el("td", { text: { manual: "you", card: "card", anki: "Anki" }[w.source] || w.source }),
+          el("td", { text: { manual: "you", card: "card", anki: "Anki" }[word.source] || word.source }),
           el("td", {
             class: "text-body-secondary",
-            title: new Date(w.added * 1000).toLocaleString(UI_LOCALE),
-            text: new Date(w.added * 1000).toLocaleDateString(UI_LOCALE),
+            title: new Date(word.added * 1000).toLocaleString(UI_LOCALE),
+            text: new Date(word.added * 1000).toLocaleDateString(UI_LOCALE),
           }),
           el(
             "td",
@@ -594,13 +618,13 @@ async function loadWords() {
                 class: "btn btn-sm btn-link link-secondary",
                 type: "button",
                 title: "Forget this word",
-                "aria-label": `Forget ${w.expression}`,
+                "aria-label": `Forget ${word.expression}`,
                 onclick: async () => {
                   try {
                     await api("/api/words/status", {
-                      language: w.language,
-                      expression: w.expression,
-                      reading: w.reading,
+                      language: word.language,
+                      expression: word.expression,
+                      reading: word.reading,
                       status: "new",
                     });
                     loadWords();
@@ -623,25 +647,25 @@ async function loadWords() {
     );
 }
 
-// ---------------------------------------------------------------- Anki
+// This section handles Anki.
 
 async function refreshAnki() {
   const { config, card_fields, audio_formats } = await api("/api/anki/config");
-  S.config = config;
-  S.cardFields = card_fields;
-  S.audioFormats = audio_formats;
+  settingsState.config = config;
+  settingsState.cardFields = card_fields;
+  settingsState.audioFormats = audio_formats;
   $("anki-url").value = config.url;
   $("known-interval").value = config.known_interval;
   renderCardAudio();
   $("anki-state").textContent = "Checking Anki…";
   $("anki-state").className = "small text-body-secondary m-0";
-  S.anki = await api("/api/anki/status");
+  settingsState.anki = await api("/api/anki/status");
   const state = $("anki-state");
-  if (S.anki.connected) {
-    state.textContent = `Connected to Anki (AnkiConnect ${S.anki.version}): ${S.anki.decks.length} decks, ${S.anki.models.length} note types.`;
+  if (settingsState.anki.connected) {
+    state.textContent = `Connected to Anki (AnkiConnect ${settingsState.anki.version}): ${settingsState.anki.decks.length} decks, ${settingsState.anki.models.length} note types.`;
     state.className = "small text-success m-0";
   } else {
-    state.textContent = S.anki.error;
+    state.textContent = settingsState.anki.error;
     state.className = "small text-danger m-0";
   }
   renderNoteSetup();
@@ -650,20 +674,24 @@ async function refreshAnki() {
 
 function selectWith(values, value, placeholder) {
   const list = [...values];
-  if (value && !list.includes(value)) list.unshift(value); // keep a saved value even when Anki is closed
+  if (value && !list.includes(value)) list.unshift(value); // A saved value is kept even when Anki is closed.
   const select = el("select", { class: "form-select" });
-  options(select, [["", placeholder], ...list.map((v) => [v, v])], value || "");
+  options(select, [["", placeholder], ...list.map((value) => [value, value])], value || "");
   return select;
 }
 
 async function renderNoteSetup() {
   const language = STUDY;
-  const setup = (S.config.notes || {})[language] || { deck: "", model: "", fields: {}, tags: "mining-cat" };
-  const deck = selectWith(S.anki.decks, setup.deck, S.anki.connected ? "Choose a deck" : "Open Anki to list decks");
+  const setup = (settingsState.config.notes || {})[language] || { deck: "", model: "", fields: {}, tags: "mining-cat" };
+  const deck = selectWith(
+    settingsState.anki.decks,
+    setup.deck,
+    settingsState.anki.connected ? "Choose a deck" : "Open Anki to list decks",
+  );
   const model = selectWith(
-    S.anki.models,
+    settingsState.anki.models,
     setup.model,
-    S.anki.connected ? "Choose a note type" : "Open Anki to list note types",
+    settingsState.anki.connected ? "Choose a note type" : "Open Anki to list note types",
   );
   deck.id = "note-deck";
   model.id = "note-model";
@@ -672,7 +700,7 @@ async function renderNoteSetup() {
   $("note-tags").value = setup.tags || "mining-cat";
   renderVoices(language);
   model.addEventListener("change", () => renderMapping(model.value, {}));
-  $("deck-create").disabled = !S.anki.connected;
+  $("deck-create").disabled = !settingsState.anki.connected;
   renderNoteTypeOffer();
   await renderMapping(setup.model, setup.fields);
 }
@@ -682,9 +710,9 @@ async function createDeck() {
   $("deck-create").disabled = true;
   try {
     const { deck } = await api("/api/anki/deck", { language: STUDY });
-    if (!S.anki.decks.includes(deck)) S.anki.decks = [...S.anki.decks, deck].sort();
+    if (!settingsState.anki.decks.includes(deck)) settingsState.anki.decks = [...settingsState.anki.decks, deck].sort();
     const select = $("note-deck");
-    if (![...select.options].some((o) => o.value === deck)) select.add(new Option(deck, deck));
+    if (![...select.options].some((option) => option.value === deck)) select.add(new Option(deck, deck));
     select.value = deck;
     $("note-saved").textContent = $("note-model").value
       ? `${deck} is ready in Anki: Save to use it.`
@@ -692,15 +720,15 @@ async function createDeck() {
   } catch (err) {
     showError(err);
   }
-  $("deck-create").disabled = !S.anki.connected;
+  $("deck-create").disabled = !settingsState.anki.connected;
 }
 
 // MiningCat's own note type: created in Anki, or updated once there.
 const NOTE_TYPE = "MiningCat";
 
 function renderNoteTypeOffer() {
-  const installed = S.anki.models.includes(NOTE_TYPE);
-  $("note-type-install").disabled = !S.anki.connected;
+  const installed = settingsState.anki.models.includes(NOTE_TYPE);
+  $("note-type-install").disabled = !settingsState.anki.connected;
   $("note-type-install-label").textContent = installed
     ? `Update the ${NOTE_TYPE} note type`
     : `Create ${NOTE_TYPE}'s note type in Anki`;
@@ -713,9 +741,10 @@ async function installNoteType() {
   $("note-type-install").disabled = true;
   try {
     const { model, templates } = await api("/api/anki/note-type", { language: STUDY });
-    if (!S.anki.models.includes(model)) S.anki.models = [...S.anki.models, model].sort();
+    if (!settingsState.anki.models.includes(model))
+      settingsState.anki.models = [...settingsState.anki.models, model].sort();
     const select = $("note-model");
-    if (![...select.options].some((o) => o.value === model)) select.add(new Option(model, model));
+    if (![...select.options].some((option) => option.value === model)) select.add(new Option(model, model));
     select.value = model;
     await renderMapping(model, templates);
     $("note-saved").textContent = $("note-deck").value
@@ -736,7 +765,7 @@ async function renderVoices(language) {
       select,
       [
         ["", voices.length ? "None: generate by hand" : "No voice for this language"],
-        ...voices.map((v) => [v.id, v.label]),
+        ...voices.map((voice) => [voice.id, voice.label]),
       ],
       chosen,
     );
@@ -746,15 +775,15 @@ async function renderVoices(language) {
   }
 }
 
-// OmniVoice, the local voice of every language (see infrastructure/speech/omnivoice_tts.py): its quality, whether
-// Edge's voices are used instead when they answer, and another voice for the language studied. Saved right away.
+// OmniVoice is the local voice of every language (see infrastructure/speech/omnivoice_tts.py), and its options are saved right away.
+// They cover its quality, whether Edge's voices take over when they answer, and another voice for the studied language.
 const STEP_LABELS = { 8: "Fast (8 steps)", 16: "Better (16 steps, 2× slower)", 32: "Best (32 steps, 4× slower)" };
 
 async function renderLocalVoice() {
   try {
     const voice = await api(`/api/tts/local-voice?language=${encodeURIComponent(STUDY)}`);
     $("tts-use-edge").checked = voice.use_edge;
-    const taigi = Boolean(voice.mms); // Edge has no Taigi voice: MMS or OmniVoice
+    const taigi = Boolean(voice.mms); // Edge has no Taigi voice, so Taigi uses MMS or OmniVoice.
     $("edge-option").hidden = taigi;
     $("tts-intro").textContent = taigi
       ? "Sentences are read by Meta's MMS or by OmniVoice, voices running on your computer (saved right away). MMS is generally faster."
@@ -762,12 +791,12 @@ async function renderLocalVoice() {
     renderTaigiVoice(taigi);
     options(
       $("tts-steps"),
-      voice.steps.map((s) => [String(s), STEP_LABELS[s] || `${s} steps`]),
+      voice.steps.map((step) => [String(step), STEP_LABELS[step] || `${step} steps`]),
       String(voice.chosen_steps),
     );
     $("local-voice-options").hidden = !voice.installed;
     $("local-voice-install").hidden = voice.installed;
-    $("mms-voice").hidden = !voice.mms || voice.mms.installed; // Taigi's own voice
+    $("mms-voice").hidden = !voice.mms || voice.mms.installed; // This is Taigi's own voice.
     if ((voice.mms && !voice.mms.installed) || (taigi && !voice.installed)) followInstall();
     const state = $("local-voice-state");
     if (taigi) {
@@ -785,7 +814,7 @@ async function renderLocalVoice() {
         ? `Without OmniVoice, sentences can't be read when Edge doesn't answer. Large: about 4 GB with its model (or ${voice.install_command}).`
         : `Without OmniVoice or edge-tts, sentences can't be read. Large: about 4 GB with its model (or ${voice.install_command}).`;
       state.className = "small text-warning-emphasis m-0";
-      followInstall(); // an install started before the page loaded
+      followInstall(); // An install may have started before the page loaded.
     }
   } catch (err) {
     showError(err);
@@ -801,7 +830,7 @@ async function renderTaigiVoice(taigi) {
     const { voices, chosen } = await api(`/api/tts/voices?language=${encodeURIComponent(STUDY)}`);
     options(
       $("taigi-voice"),
-      voices.map((v) => [v.id, v.label]),
+      voices.map((voice) => [voice.id, voice.label]),
       chosen,
     );
     box.hidden = voices.length < 2;
@@ -812,7 +841,7 @@ async function renderTaigiVoice(taigi) {
 
 async function saveTaigiVoice() {
   try {
-    S.config = (await api("/api/anki/config", { tts_voices: { [STUDY]: $("taigi-voice").value } })).config;
+    settingsState.config = (await api("/api/anki/config", { tts_voices: { [STUDY]: $("taigi-voice").value } })).config;
     renderVoices(STUDY);
   } catch (err) {
     showError(err);
@@ -821,14 +850,17 @@ async function saveTaigiVoice() {
 
 // The sentence audio's format, and the bitrates of that format (its default marked).
 function renderCardAudio() {
-  const fmt = S.config.audio_format;
-  const { bitrates, default: standard } = S.audioFormats[fmt];
+  const fmt = settingsState.config.audio_format;
+  const { bitrates, default: standard } = settingsState.audioFormats[fmt];
   $("audio-format").value = fmt;
-  $("audio-voice-filter").checked = S.config.audio_voice_filter;
+  $("audio-voice-filter").checked = settingsState.config.audio_voice_filter;
   options(
     $("audio-bitrate"),
-    bitrates.map((b) => [String(b), b === standard ? `${b} kb/s (default)` : `${b} kb/s`]),
-    String(S.config.audio_bitrate),
+    bitrates.map((bitrate) => [
+      String(bitrate),
+      bitrate === standard ? `${bitrate} kb/s (default)` : `${bitrate} kb/s`,
+    ]),
+    String(settingsState.config.audio_bitrate),
   );
 }
 
@@ -837,7 +869,7 @@ async function saveCardAudio(event) {
   const values = { audio_format: $("audio-format").value, audio_voice_filter: $("audio-voice-filter").checked };
   if (event.target.id !== "audio-format") values.audio_bitrate = Number($("audio-bitrate").value);
   try {
-    S.config = (await api("/api/anki/config", values)).config;
+    settingsState.config = (await api("/api/anki/config", values)).config;
   } catch (err) {
     showError(err);
   }
@@ -846,21 +878,21 @@ async function saveCardAudio(event) {
 
 async function saveLocalVoice() {
   try {
-    S.config = (
+    settingsState.config = (
       await api("/api/anki/config", {
         tts_use_edge: $("tts-use-edge").checked,
         tts_steps: Number($("tts-steps").value),
       })
     ).config;
     renderLocalVoice();
-    renderVoices(STUDY); // Edge's voices are only listed with edge-tts
+    renderVoices(STUDY); // Edge's voices are listed only with edge-tts.
   } catch (err) {
     showError(err);
   }
 }
 
-// ElevenLabs, the online voice of the user's own account (see application/elevenlabs.py): the key (never shown back,
-// only its end), then the model, the voice of the language studied and whether it's the main voice.
+// ElevenLabs is the online voice of the user's own account (see application/elevenlabs.py).
+// The key is never shown back, only its end, followed by the model, the voice of the studied language, and whether it is the main voice.
 async function renderElevenLabs() {
   try {
     const el11 = await api(`/api/tts/elevenlabs?language=${encodeURIComponent(STUDY)}`);
@@ -882,19 +914,22 @@ async function renderElevenLabs() {
   }
 }
 
-// The models and the credits left, asked to ElevenLabs with the key: an error there is most often a permission the
-// key lacks, shown under the options.
+// The models and remaining credits are asked from ElevenLabs with the key.
+// An error there is most often a permission the key lacks, so it is shown under the options.
 async function renderElevenLabsAccount(el11) {
   const state = $("el-state");
   const voice = el11.voice ? `Voice: ${el11.voice_name || el11.voice}.` : "Add a voice ID to use ElevenLabs.";
   options($("el-model"), [["", "Latest"], ...(el11.model ? [[el11.model, el11.model]] : [])], el11.model);
   try {
     const { models, credits } = await api("/api/tts/elevenlabs/account");
-    const label = (m) =>
-      `${m.name}${m.languages.length && !m.languages.includes(STUDY) ? " - doesn't list this language" : ""}`;
-    const latest = models.find((m) => m.languages.includes(STUDY)) || models[0];
-    const listed = [["", latest ? `Latest (now ${latest.name})` : "Latest"], ...models.map((m) => [m.id, label(m)])];
-    if (el11.model && !models.some((m) => m.id === el11.model)) listed.splice(1, 0, [el11.model, el11.model]);
+    const label = (model) =>
+      `${model.name}${model.languages.length && !model.languages.includes(STUDY) ? " - doesn't list this language" : ""}`;
+    const latest = models.find((model) => model.languages.includes(STUDY)) || models[0];
+    const listed = [
+      ["", latest ? `Latest (now ${latest.name})` : "Latest"],
+      ...models.map((model) => [model.id, label(model)]),
+    ];
+    if (el11.model && !models.some((model) => model.id === el11.model)) listed.splice(1, 0, [el11.model, el11.model]);
     options($("el-model"), listed, el11.model);
     const left =
       credits.limit != null
@@ -912,7 +947,7 @@ async function renderElevenLabsAccount(el11) {
 async function saveElevenLabs(values) {
   try {
     await api("/api/tts/elevenlabs", { language: STUDY, ...values });
-    S.config = (await api("/api/anki/config")).config; // the sentence voice follows the main option
+    settingsState.config = (await api("/api/anki/config")).config; // The sentence voice follows the main option.
     await renderElevenLabs();
     renderVoices(STUDY);
   } catch (err) {
@@ -926,8 +961,8 @@ async function saveElevenLabsKey() {
   await saveElevenLabs({ api_key: key });
 }
 
-// Main voice: every sentence without audio is then read by ElevenLabs when a card is made, and it's the converter's
-// first voice. Each one uses credits: asked before.
+// As the main voice, ElevenLabs reads every sentence without audio when a card is made, and it is the converter's first voice.
+// Each reading uses credits, so the user is asked first.
 async function toggleElevenLabsMain() {
   const box = $("el-main");
   if (box.checked) {
@@ -980,17 +1015,17 @@ async function installTaigiVoice() {
   }
 }
 
-// The log of an install started here, from the converter's events (they start over with each job); an install the
-// Converter page offered keeps its log there. `id`: the element showing it. Returns a function closing it.
+// This shows the log of an install started here from the converter's events, which start over with each job.
+// An install offered by the Converter page keeps its log there, `id` names the element showing it, and the result is a function that closes it.
 function showInstallLog(id = "install-log") {
   const log = $(id);
   log.textContent = "";
-  let install = false; // the events are those of an install started here (and not of another job)
+  let install = false; // This says the events belong to an install started here and not to another job.
   const source = new EventSource("/api/events?last=0");
-  source.onmessage = (e) => {
+  source.onmessage = (event) => {
     let ev;
     try {
-      ev = JSON.parse(e.data);
+      ev = JSON.parse(event.data);
     } catch {
       return;
     }
@@ -1012,7 +1047,7 @@ async function followInstall() {
   if (installPoll) return;
   const buttons = [$("tts-install"), $("mms-install")];
   const states = [$("tts-install-state"), $("mms-install-state")];
-  let seen = false; // the install was seen running: its end is reported
+  let seen = false; // Once the install was seen running, its end is reported.
   let closeLog = null;
   const check = async () => {
     let job;
@@ -1064,9 +1099,13 @@ async function renderTranslation() {
   try {
     const { languages, chosen } = await api("/api/translate/languages");
     // Translating to the language studied is pointless: it's only listed if it was chosen before.
-    const targets = languages.filter((l) => l.id !== STUDY || l.id === chosen);
-    options($("translation-language"), [["", "None: no translation"], ...targets.map((l) => [l.id, l.name])], chosen);
-    S.translationModel = null;
+    const targets = languages.filter((language) => language.id !== STUDY || language.id === chosen);
+    options(
+      $("translation-language"),
+      [["", "None: no translation"], ...targets.map((target) => [target.id, target.name])],
+      chosen,
+    );
+    settingsState.translationModel = null;
     renderModels(await api("/api/translate/models"));
   } catch (err) {
     showError(err);
@@ -1075,23 +1114,28 @@ async function renderTranslation() {
 
 const megabytes = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
 const chosenModel = () =>
-  S.translationModels.find((m) => m.id === $("translation-model").value) || S.translationModels[0];
+  settingsState.translationModels.find((translationModel) => translationModel.id === $("translation-model").value) ||
+  settingsState.translationModels[0];
 
 let modelPoll = null;
 function renderModels({ model, models, job, cards_with_context }) {
-  const wasRunning = S.translationJob === "running";
+  const wasRunning = settingsState.translationJob === "running";
   const running = job.state === "running";
-  S.translationJob = job.state;
-  S.translationModels = models;
-  // the model chosen in the list stays, saved or not
-  S.translationModel ??= model;
-  if ($("translation-model").value) S.translationModel = $("translation-model").value;
+  settingsState.translationJob = job.state;
+  settingsState.translationModels = models;
+  // The model chosen in the list stays, saved or not.
+  settingsState.translationModel ??= model;
+  if ($("translation-model").value) settingsState.translationModel = $("translation-model").value;
   options(
     $("translation-model"),
-    models.map((m) => [m.id, `${m.label} (${megabytes(m.size)}${m.installed ? "" : ", not downloaded"})`]),
-    S.translationModel,
+    models.map((model) => [
+      model.id,
+      `${model.label} (${megabytes(model.size)}${model.installed ? "" : ", not downloaded"})`,
+    ]),
+    settingsState.translationModel,
   );
-  if (S.cardsWithContext === undefined) $("cards-context").checked = S.cardsWithContext = cards_with_context;
+  if (settingsState.cardsWithContext === undefined)
+    $("cards-context").checked = settingsState.cardsWithContext = cards_with_context;
   renderCardsContext();
 
   $("model-list").replaceChildren(
@@ -1101,26 +1145,29 @@ function renderModels({ model, models, job, cards_with_context }) {
       el(
         "tbody",
         {},
-        ...models.map((m) =>
+        ...models.map((model) =>
           el(
             "tr",
             {},
-            el("td", { text: m.label }),
-            el("td", { class: "text-body-secondary", text: m.installed ? megabytes(m.size) : "not downloaded" }),
+            el("td", { text: model.label }),
+            el("td", {
+              class: "text-body-secondary",
+              text: model.installed ? megabytes(model.size) : "not downloaded",
+            }),
             el(
               "td",
               { class: "text-end" },
-              m.installed
+              model.installed
                 ? el(
                     "button",
                     {
                       type: "button",
                       class: "btn btn-sm btn-outline-danger",
                       title: "Remove",
-                      "aria-label": `Remove ${m.label}`,
+                      "aria-label": `Remove ${model.label}`,
                       onclick: async () => {
                         try {
-                          renderModels(await api(`/api/translate/models/${m.id}/delete`, {}));
+                          renderModels(await api(`/api/translate/models/${model.id}/delete`, {}));
                         } catch (err) {
                           showError(err);
                         }
@@ -1134,10 +1181,10 @@ function renderModels({ model, models, job, cards_with_context }) {
                       type: "button",
                       class: "btn btn-sm btn-outline-secondary",
                       disabled: running,
-                      onclick: () => installModel(m),
+                      onclick: () => installModel(model),
                     },
                     icon("download"),
-                    ` Download (${megabytes(m.size)})`,
+                    ` Download (${megabytes(model.size)})`,
                   ),
             ),
           ),
@@ -1148,7 +1195,7 @@ function renderModels({ model, models, job, cards_with_context }) {
 
   $("model-progress").hidden = !running && job.state !== "error";
   if (running) {
-    const label = (models.find((m) => m.id === job.model) || { label: job.model }).label;
+    const label = (models.find((model) => model.id === job.model) || { label: job.model }).label;
     $("model-progress-bar").style.width = `${job.total ? (100 * job.done) / job.total : 0}%`;
     $("model-progress-text").textContent = `${label}: ${
       job.step === "packages"
@@ -1179,20 +1226,20 @@ function renderCardsContext() {
 }
 
 // A model is downloaded once, in the background (with the packages of its engine, when they're missing).
-async function installModel(m) {
-  const about = m.context
+async function installModel(model) {
+  const about = model.context
     ? "It translates subtitles with the lines before them as context, better but slower. It needs an NVIDIA GPU or an " +
       "Apple Silicon Mac, with 16 GB of memory."
     : "Its license (CC-BY-NC 4.0) only allows non-commercial use.";
   const install = await confirmBox(
-    `Download ${m.label}?`,
-    `${m.label} is downloaded once (${megabytes(m.size)}) and translates every language, on your computer. ${about}` +
-      `\n\nYou can also run \`make install-translation TRANSLATION=${m.id}\`.`,
+    `Download ${model.label}?`,
+    `${model.label} is downloaded once (${megabytes(model.size)}) and translates every language, on your computer. ${about}` +
+      `\n\nYou can also run \`make install-translation TRANSLATION=${model.id}\`.`,
     "Download",
   );
   if (!install) return false;
   try {
-    renderModels(await api(`/api/translate/models/${m.id}/install`, {}));
+    renderModels(await api(`/api/translate/models/${model.id}/install`, {}));
   } catch (err) {
     showError(err);
     return false;
@@ -1201,22 +1248,22 @@ async function installModel(m) {
 }
 
 async function saveTranslation() {
-  const m = chosenModel();
+  const chosen = chosenModel();
   const target = $("translation-language").value;
-  // a model not downloaded yet: offered first (the choice is saved either way)
-  if (target && !m.installed && S.translationJob !== "running") await installModel(m);
+  // A model not downloaded yet is offered first, and the choice is saved either way.
+  if (target && !chosen.installed && settingsState.translationJob !== "running") await installModel(chosen);
   try {
-    S.config = (
+    settingsState.config = (
       await api("/api/anki/config", {
-        translation_model: m.id,
+        translation_model: chosen.id,
         translation_language: target,
         translation_cards_with_context: $("cards-context").checked,
       })
     ).config;
-    S.cardsWithContext = $("cards-context").checked;
-    // the cards' sentences need an NLLB model
-    const nllb = S.translationModels.filter((x) => !x.context);
-    if (target && m.context && !$("cards-context").checked && !nllb.some((x) => x.installed)) {
+    settingsState.cardsWithContext = $("cards-context").checked;
+    // The cards' sentences need an NLLB model.
+    const nllb = settingsState.translationModels.filter((model) => !model.context);
+    if (target && chosen.context && !$("cards-context").checked && !nllb.some((model) => model.installed)) {
       dialog(
         "Cards",
         `The cards' sentences are translated with ${nllb[0].label}, which isn't downloaded yet: download it under Models.`,
@@ -1239,7 +1286,7 @@ async function renderMapping(model, saved) {
   }
   let fields = Object.keys(saved || {});
   let guess = {};
-  if (S.anki.connected) {
+  if (settingsState.anki.connected) {
     try {
       const data = await api(
         `/api/anki/fields?model=${encodeURIComponent(model)}&language=${encodeURIComponent(STUDY)}`,
@@ -1250,7 +1297,10 @@ async function renderMapping(model, saved) {
       showError(err);
     }
   }
-  const markers = [["", "(leave empty)"], ...Object.entries(S.cardFields).map(([k, v]) => [`{${k}}`, v])];
+  const markers = [
+    ["", "(leave empty)"],
+    ...Object.entries(settingsState.cardFields).map(([key, value]) => [`{${key}}`, value]),
+  ];
   const rows = fields.map((name) => {
     const value = saved && name in saved ? saved[name] : guess[name] || "";
     const select = el("select", {
@@ -1258,7 +1308,7 @@ async function renderMapping(model, saved) {
       "data-field": name,
       "aria-label": `Content of ${name}`,
     });
-    const known = markers.some(([m]) => m === value);
+    const known = markers.some(([marker]) => marker === value);
     options(select, known ? markers : [...markers, [value, value]], value);
     return el("tr", {}, el("th", { class: "w-50", scope: "row", text: name }), el("td", {}, select));
   });
@@ -1282,7 +1332,7 @@ async function saveNoteSetup() {
       },
       ...($("note-voice").disabled ? {} : { tts_voices: { [language]: $("note-voice").value } }),
     });
-    S.config = config;
+    settingsState.config = config;
     $("note-saved").textContent = "Saved.";
     setTimeout(() => {
       $("note-saved").textContent = "";
@@ -1295,7 +1345,7 @@ async function saveNoteSetup() {
 function renderSyncSources() {
   const box = $("sync-sources");
   const rows = [];
-  for (const s of (S.config.sync || {})[STUDY] || []) rows.push(s);
+  for (const entry of (settingsState.config.sync || {})[STUDY] || []) rows.push(entry);
   box.replaceChildren(...rows.map(syncRow));
   if (!rows.length)
     box.append(
@@ -1307,7 +1357,7 @@ function renderSyncSources() {
 }
 
 function syncRow(source = {}) {
-  const deck = selectWith(S.anki.decks, source.deck, "Deck");
+  const deck = selectWith(settingsState.anki.decks, source.deck, "Deck");
   deck.dataset.role = "deck";
   const labelled = (text, control) => el("label", {}, el("span", { class: "form-label d-block", text }), control);
   const fieldSelects = (fields, field, reading) => {
@@ -1322,7 +1372,7 @@ function syncRow(source = {}) {
   const readingLabel = labelled("Reading field", pickReading);
   // The field lists follow the deck chosen, the values chosen being kept when the new deck has them too.
   const renderFields = async (field, reading, deckChanged = false) => {
-    const fields = deck.value && S.anki.connected ? await deckFields(deck.value) : [];
+    const fields = deck.value && settingsState.anki.connected ? await deckFields(deck.value) : [];
     const kept = (value) => (!deckChanged || fields.includes(value) ? value : "");
     const [pick, pickReading] = fieldSelects(fields, kept(field), kept(reading));
     fieldLabel.lastChild.replaceWith(pick);
@@ -1380,7 +1430,7 @@ async function saveSync() {
     known_interval: $("known-interval").value,
     sync,
   });
-  S.config = config;
+  settingsState.config = config;
   return config;
 }
 
@@ -1391,10 +1441,10 @@ async function syncNow() {
     report.textContent = "Syncing…";
     const result = await api("/api/anki/sync", {});
     const parts = [`Cards sent: ${result.cards.sent}${result.cards.failed ? `, refused: ${result.cards.failed}` : ""}`];
-    const r = result.languages[STUDY];
-    if (r) {
+    const languageResult = result.languages[STUDY];
+    if (languageResult) {
       parts.push(
-        `${langName(STUDY)}: ${r.notes} notes read, ${r.known} known, ${r.learning} learning${r.kept ? `, ${r.kept} kept as you set them` : ""}`,
+        `${langName(STUDY)}: ${languageResult.notes} notes read, ${languageResult.known} known, ${languageResult.learning} learning${languageResult.kept ? `, ${languageResult.kept} kept as you set them` : ""}`,
       );
     }
     report.textContent = parts.join(" · ");
@@ -1406,10 +1456,10 @@ async function syncNow() {
   }
 }
 
-// ---------------------------------------------------------------- cards
+// This section handles cards.
 
 const CARD_STATUS = { pending: "waiting", failed: "refused", sent: "in Anki", exported: "exported" };
-// The colours of the word and card statuses
+// These are the colours of the word and card statuses.
 // biome-ignore format: a table, kept dense
 const STATUS_BADGES = {
   new: "text-bg-secondary", ignored: "text-bg-secondary", learning: "text-bg-warning", pending: "text-bg-warning",
@@ -1426,39 +1476,41 @@ async function loadCards() {
     el(
       "thead",
       { class: "sticky-top" },
-      el("tr", {}, ...["Word", "Sentence", "Status", ""].map((t) => el("th", { text: t }))),
+      el("tr", {}, ...["Word", "Sentence", "Status", ""].map((title) => el("th", { text: title }))),
     ),
     el(
       "tbody",
       {},
-      ...cards.map((c) => {
+      ...cards.map((cardItem) => {
         const sentence = el("td");
-        sentence.textContent = c.fields.sentence.replace(/<[^>]+>/g, "");
+        sentence.textContent = cardItem.fields.sentence.replace(/<[^>]+>/g, "");
         return el(
           "tr",
           {},
-          el("td", { class: "fs-5", lang: c.language, text: c.expression }),
+          el("td", { class: "fs-5", lang: cardItem.language, text: cardItem.expression }),
           sentence,
           el(
             "td",
             {},
             el("span", {
-              class: `badge rounded-pill ${STATUS_BADGES[c.status] || STATUS_BADGES.new}`,
-              text: CARD_STATUS[c.status] || c.status,
+              class: `badge rounded-pill ${STATUS_BADGES[cardItem.status] || STATUS_BADGES.new}`,
+              text: CARD_STATUS[cardItem.status] || cardItem.status,
             }),
-            c.error && c.status !== "sent" ? el("div", { class: "small text-danger", text: c.error }) : null,
+            cardItem.error && cardItem.status !== "sent"
+              ? el("div", { class: "small text-danger", text: cardItem.error })
+              : null,
           ),
           el(
             "td",
             { class: "text-end text-nowrap" },
-            c.status !== "sent"
+            cardItem.status !== "sent"
               ? el("button", {
                   class: "btn btn-sm btn-outline-secondary me-1",
                   type: "button",
                   text: "Send",
                   onclick: async () => {
                     try {
-                      const { card } = await api(`/api/cards/${c.id}/send`, {});
+                      const { card } = await api(`/api/cards/${cardItem.id}/send`, {});
                       if (card.status !== "sent") showError({ title: "Not sent", message: card.error });
                       loadCards();
                       updateBadge();
@@ -1474,18 +1526,18 @@ async function loadCards() {
                 class: "btn btn-sm btn-outline-danger",
                 type: "button",
                 title: "Delete",
-                "aria-label": `Delete the card for ${c.expression}`,
+                "aria-label": `Delete the card for ${cardItem.expression}`,
                 onclick: async () => {
                   if (
                     !(await confirmBox(
                       "Delete card",
-                      `Delete the card for “${c.expression}” from MiningCat? (A card already in Anki stays there.)`,
+                      `Delete the card for “${cardItem.expression}” from MiningCat? (A card already in Anki stays there.)`,
                       "Delete",
                     ))
                   )
                     return;
                   try {
-                    await api(`/api/cards/${c.id}/delete`, {});
+                    await api(`/api/cards/${cardItem.id}/delete`, {});
                     loadCards();
                     updateBadge();
                   } catch (err) {
@@ -1512,11 +1564,11 @@ async function updateBadge() {
       api(`/api/cards?status=pending&language=${STUDY}`),
       api(`/api/cards?status=failed&language=${STUDY}`),
     ]);
-    const n = pending.length + failed.length;
-    $("pending-badge").hidden = n === 0;
-    $("pending-badge").textContent = String(n);
+    const count = pending.length + failed.length;
+    $("pending-badge").hidden = count === 0;
+    $("pending-badge").textContent = String(count);
   } catch {
-    /* ignore */
+    // The badge keeps its last count when the server does not answer.
   }
 }
 
@@ -1534,10 +1586,10 @@ async function exportCards() {
     }
     const blob = await res.blob();
     const name = (res.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)"?/);
-    const a = el("a", { href: URL.createObjectURL(blob), download: name ? name[1] : "miningcat.apkg" });
-    document.body.append(a);
-    a.click();
-    a.remove();
+    const link = el("a", { href: URL.createObjectURL(blob), download: name ? name[1] : "miningcat.apkg" });
+    document.body.append(link);
+    link.click();
+    link.remove();
     loadCards();
     updateBadge();
   } catch (err) {
@@ -1545,7 +1597,7 @@ async function exportCards() {
   }
 }
 
-// ---------------------------------------------------------------- e-reader (KOReader plugin)
+// This section handles e-reader (KOReader plugin).
 
 async function copyText(text) {
   try {
@@ -1564,20 +1616,20 @@ const copyButton = (text) =>
     " Copy",
   );
 
-function renderEreader(c) {
-  $("ereader-enabled").checked = c.enabled;
-  $("ereader-port").value = c.port;
-  $("ereader-firewall").hidden = !c.listening;
+function renderEreader(ereader) {
+  $("ereader-enabled").checked = ereader.enabled;
+  $("ereader-port").value = ereader.port;
+  $("ereader-firewall").hidden = !ereader.listening;
   const state = $("ereader-state");
-  state.className = `small m-0 ${c.error ? "text-danger" : c.listening ? "text-success" : "text-body-secondary"}`;
-  state.textContent = c.error
-    ? c.error
-    : c.listening
-      ? `On: the e-reader can send words to port ${c.port}.`
+  state.className = `small m-0 ${ereader.error ? "text-danger" : ereader.listening ? "text-success" : "text-body-secondary"}`;
+  state.textContent = ereader.error
+    ? ereader.error
+    : ereader.listening
+      ? `On: the e-reader can send words to port ${ereader.port}.`
       : "Off: the e-reader can't reach MiningCat.";
   $("ereader-addresses").replaceChildren(
-    ...(c.addresses.length
-      ? c.addresses.map((address) =>
+    ...(ereader.addresses.length
+      ? ereader.addresses.map((address) =>
           el(
             "div",
             { class: "d-flex flex-wrap align-items-center gap-2" },
@@ -1587,8 +1639,8 @@ function renderEreader(c) {
         )
       : [el("p", { class: EMPTY, text: "This computer isn't on a local network." })]),
   );
-  $("ereader-token").textContent = c.token;
-  $("ereader-token-copy").onclick = () => copyText(c.token);
+  $("ereader-token").textContent = ereader.token;
+  $("ereader-token-copy").onclick = () => copyText(ereader.token);
 }
 
 async function loadEreader() {
@@ -1624,7 +1676,7 @@ async function renewEreaderToken() {
   }
 }
 
-// ---------------------------------------------------------------- user preferences: Discord and the updates (the colours: theme.js)
+// This section handles user preferences: Discord and the updates (the colours: theme.js).
 // The buttons of a preference (data-mc-<key>-choice), the chosen one pressed.
 function markChoice(key, choice) {
   for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
@@ -1651,7 +1703,7 @@ async function loadChoices() {
   }
 }
 
-// ---------------------------------------------------------------- user preferences: the vocabulary goals (the home page)
+// This section handles user preferences: the vocabulary goals (the home page).
 const goalDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(UI_LOCALE, { dateStyle: "long" });
 
 function goalOutcome(goal) {
@@ -1680,10 +1732,10 @@ function renderGoals(goals) {
     );
     return;
   }
-  // the goals in progress first, then the past ones, the latest first
+  // Goals in progress come first, then the past ones, latest first.
   const ordered = [
-    ...goals.filter((g) => g.status === "active"),
-    ...goals.filter((g) => g.status !== "active").reverse(),
+    ...goals.filter((goal) => goal.status === "active"),
+    ...goals.filter((goal) => goal.status !== "active").reverse(),
   ];
   list.replaceChildren(
     ...ordered.map((goal) => {
@@ -1713,7 +1765,7 @@ function renderGoals(goals) {
           showError(err);
         }
       });
-      const i = el("i", { class: `bi bi-${icon} ${color} fs-5`, "aria-hidden": "true" });
+      const iconNode = el("i", { class: `bi bi-${icon} ${color} fs-5`, "aria-hidden": "true" });
       const text = el(
         "div",
         { class: "flex-grow-1" },
@@ -1723,20 +1775,20 @@ function renderGoals(goals) {
         }),
         el("span", { class: "small text-body-secondary", text: outcome }),
       );
-      return el("li", { class: "list-group-item d-flex align-items-center gap-3" }, i, text, remove);
+      return el("li", { class: "list-group-item d-flex align-items-center gap-3" }, iconNode, text, remove);
     }),
   );
 }
 
 async function loadGoals() {
-  // tomorrow, in local time (the server compares with the local day)
+  // Tomorrow is in local time, since the server compares with the local day.
   const tomorrow = new Date();
   tomorrow.setDate(tomorrow.getDate() + 1);
   $("goal-by").min = [tomorrow.getFullYear(), tomorrow.getMonth() + 1, tomorrow.getDate()]
-    .map((n) => String(n).padStart(2, "0"))
+    .map((value) => String(value).padStart(2, "0"))
     .join("-");
-  $("goal-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
+  $("goal-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
     try {
       renderGoals(
         (await api("/api/goals", { language: STUDY, words: $("goal-words").value, by: $("goal-by").value })).goals,
@@ -1749,16 +1801,16 @@ async function loadGoals() {
   renderGoals((await api(`/api/goals?language=${encodeURIComponent(STUDY)}`)).goals);
 }
 
-// ---------------------------------------------------------------- init
+// This section handles init.
 
-// ---------------------------------------------------------------- components
+// This section handles components.
 
 // What's installed (infrastructure/system/components.py) and the OCR engines (infrastructure/ocr/engine.py).
 const ONLINE_COMPANIES = { glens: "Google", bing: "Microsoft", gvision: "Google Cloud (your account)" };
 
 async function loadComponents() {
   const data = await api("/api/components");
-  S.components = data;
+  settingsState.components = data;
   const { pytorch } = data;
   $("pytorch-state").textContent = pytorch.installed
     ? `PyTorch is installed (${pytorch.installed === "cuda" ? "NVIDIA GPU" : pytorch.installed === "cpu" ? "CPU" : "this Mac's"} build).`
@@ -1767,14 +1819,16 @@ async function loadComponents() {
         ? ": with an NVIDIA GPU, its CUDA build is much faster (about 3 GB), the CPU one is lighter (about 300 MB)."
         : ".");
   for (const group of ["speech", "ocr", "capture"]) {
-    $(`components-${group}`).replaceChildren(...data.components.filter((c) => c.group === group).map(componentRow));
+    $(`components-${group}`).replaceChildren(
+      ...data.components.filter((component) => component.group === group).map(componentRow),
+    );
   }
   renderOcrEngines(data.ocr);
 }
 
-function componentRow(c) {
-  const running = S.componentsBusy;
-  const size = `${c.size_mb >= 1000 ? `${(c.size_mb / 1000).toFixed(1)} GB` : `${c.size_mb} MB`}${c.pytorch ? " + PyTorch" : ""}`;
+function componentRow(component) {
+  const running = settingsState.componentsBusy;
+  const size = `${component.size_mb >= 1000 ? `${(component.size_mb / 1000).toFixed(1)} GB` : `${component.size_mb} MB`}${component.pytorch ? " + PyTorch" : ""}`;
   return el(
     "div",
     { class: "d-flex flex-wrap align-items-center gap-2 border-bottom pb-2" },
@@ -1784,16 +1838,16 @@ function componentRow(c) {
       el(
         "div",
         { class: "fw-medium" },
-        c.label,
-        c.online ? el("span", { class: "badge text-bg-warning ms-2", text: "online" }) : null,
+        component.label,
+        component.online ? el("span", { class: "badge text-bg-warning ms-2", text: "online" }) : null,
       ),
-      el("div", { class: "small text-body-secondary", text: c.description }),
+      el("div", { class: "small text-body-secondary", text: component.description }),
     ),
-    c.installed
+    component.installed
       ? el("span", { class: "badge text-bg-success" }, icon("check2"), " Installed")
       : el("span", { class: "small text-body-secondary", text: size }),
-    c.installed
-      ? ["qwen", "taigi", "omnivoice"].includes(c.id)
+    component.installed
+      ? ["qwen", "taigi", "omnivoice"].includes(component.id)
         ? null
         : el(
             "button",
@@ -1802,7 +1856,7 @@ function componentRow(c) {
               class: "btn btn-sm btn-outline-danger",
               disabled: running,
               title: "Uninstall",
-              onclick: () => uninstallComponent(c),
+              onclick: () => uninstallComponent(component),
             },
             icon("trash"),
           )
@@ -1812,7 +1866,7 @@ function componentRow(c) {
             type: "button",
             class: "btn btn-sm btn-outline-primary",
             disabled: running,
-            onclick: () => installComponent(c),
+            onclick: () => installComponent(component),
           },
           icon("download"),
           " Install",
@@ -1820,23 +1874,25 @@ function componentRow(c) {
   );
 }
 
-// PyTorch's build, when the component brings it: CUDA or CPU with an NVIDIA GPU. Resolves to the build, "" for the
-// default one, or null when the user cancels.
-async function choosePytorch(c) {
-  const { pytorch } = S.components;
-  if (!c.pytorch || pytorch.installed || pytorch.builds.length < 2) {
+// This asks for PyTorch's build when the component brings it, CUDA or CPU, with an NVIDIA GPU.
+// It resolves to the build, "" for the default one, or null when the user cancels.
+async function choosePytorch(component) {
+  const { pytorch } = settingsState.components;
+  if (!component.pytorch || pytorch.installed || pytorch.builds.length < 2) {
     const sure = await confirmBox(
-      `Install ${c.label}?`,
-      `${c.description}\n\nIt downloads about ${c.size_mb} MB` +
-        (c.pytorch && !pytorch.installed ? `, and PyTorch (about ${pytorch.sizes_mb[pytorch.builds[0]]} MB)` : "") +
+      `Install ${component.label}?`,
+      `${component.description}\n\nIt downloads about ${component.size_mb} MB` +
+        (component.pytorch && !pytorch.installed
+          ? `, and PyTorch (about ${pytorch.sizes_mb[pytorch.builds[0]]} MB)`
+          : "") +
         ", then installs it on this computer (a few minutes).",
       "Install",
     );
     return sure ? "" : null;
   }
   const value = await MiningCatUI.dialog(
-    `Install ${c.label}?`,
-    `${c.description}\n\nIt needs PyTorch. This computer has an NVIDIA GPU: PyTorch's CUDA build uses it (much faster, ` +
+    `Install ${component.label}?`,
+    `${component.description}\n\nIt needs PyTorch. This computer has an NVIDIA GPU: PyTorch's CUDA build uses it (much faster, ` +
       `about ${pytorch.sizes_mb.cuda} MB to download); the CPU build is lighter (about ${pytorch.sizes_mb.cpu} MB).`,
     [
       { label: "Cancel", value: "" },
@@ -1847,26 +1903,26 @@ async function choosePytorch(c) {
   return value || null;
 }
 
-async function installComponent(c) {
-  const pytorch = await choosePytorch(c);
+async function installComponent(component) {
+  const pytorch = await choosePytorch(component);
   if (pytorch === null) return;
   try {
-    await api(`/api/components/${c.id}/install`, pytorch ? { pytorch } : {});
+    await api(`/api/components/${component.id}/install`, pytorch ? { pytorch } : {});
     followComponents();
   } catch (err) {
     showError(err);
   }
 }
 
-async function uninstallComponent(c) {
+async function uninstallComponent(component) {
   const sure = await confirmBox(
-    `Uninstall ${c.label}?`,
+    `Uninstall ${component.label}?`,
     "Its packages are removed (PyTorch stays: other components use it).",
     "Uninstall",
   );
   if (!sure) return;
   try {
-    await api(`/api/components/${c.id}/uninstall`, {});
+    await api(`/api/components/${component.id}/uninstall`, {});
     followComponents();
   } catch (err) {
     showError(err);
@@ -1887,8 +1943,8 @@ async function followComponents() {
     }
     const busy = job.running && job.kind === "install";
     if (busy && !closeLog) closeLog = showInstallLog("components-log");
-    if (busy !== Boolean(S.componentsBusy)) {
-      S.componentsBusy = busy;
+    if (busy !== Boolean(settingsState.componentsBusy)) {
+      settingsState.componentsBusy = busy;
       await loadComponents().catch(showError);
     }
     if (busy) return;
@@ -1903,15 +1959,15 @@ async function followComponents() {
 
 function renderOcrEngines(ocr) {
   const select = $("ocr-engine");
-  const auto = ocr.engines.find((e) => e.auto && e.installed);
+  const auto = ocr.engines.find((engine) => engine.auto && engine.installed);
   select.replaceChildren(
     new Option(`Automatic${auto ? ` (${auto.label})` : " (none installed)"}`, "auto"),
-    ...ocr.engines.map((e) => {
+    ...ocr.engines.map((engine) => {
       const option = new Option(
-        `${e.label}${e.online ? " · online" : ""}${e.installed ? "" : " (not installed)"}`,
-        e.name,
+        `${engine.label}${engine.online ? " · online" : ""}${engine.installed ? "" : " (not installed)"}`,
+        engine.name,
       );
-      option.disabled = !e.installed;
+      option.disabled = !engine.installed;
       return option;
     }),
   );
@@ -1919,7 +1975,7 @@ function renderOcrEngines(ocr) {
   const online = ONLINE_COMPANIES[ocr.preferred];
   $("ocr-online-warning").hidden = !online;
   $("ocr-online-company").textContent = online || "";
-  const gvisionPackages = S.components.components.find((c) => c.id === "gvision");
+  const gvisionPackages = settingsState.components.components.find((component) => component.id === "gvision");
   $("gvision-key").hidden = !(gvisionPackages && gvisionPackages.installed);
   $("gvision-remove").hidden = !ocr.google_vision_key;
   $("gvision-state").textContent = ocr.google_vision_key ? "A key is saved." : "No key yet.";
@@ -1934,7 +1990,7 @@ async function saveOcrEngine() {
       "Use it",
     );
     if (!sure) {
-      $("ocr-engine").value = S.components.ocr.preferred;
+      $("ocr-engine").value = settingsState.components.ocr.preferred;
       return;
     }
   }
@@ -1981,17 +2037,17 @@ async function init() {
     await loadDictionaries();
     refreshRecommended().catch(showError);
     $("dict-pick").addEventListener("click", () => $("dict-file").click());
-    $("dict-file").addEventListener("change", (e) => {
-      const f = e.target.files[0];
-      e.target.value = "";
-      importDictionary(f);
+    $("dict-file").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      importDictionary(file);
     });
     await loadFrequency();
     $("freq-pick").addEventListener("click", () => $("freq-file").click());
-    $("freq-file").addEventListener("change", (e) => {
-      const f = e.target.files[0];
-      e.target.value = "";
-      importDictionary(f, "freq");
+    $("freq-file").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      importDictionary(file, "freq");
     });
     $("words-filter").addEventListener("change", loadWords);
     $("words-order").addEventListener("change", loadWords);
@@ -2038,8 +2094,8 @@ async function init() {
     $("cards-filter").addEventListener("change", loadCards);
     $("cards-send").addEventListener("click", async () => {
       try {
-        const r = await api("/api/cards/send-pending", { language: STUDY });
-        dialog("Cards", `${r.sent} sent to Anki, ${r.failed} refused, ${r.pending} still waiting.`);
+        const result = await api("/api/cards/send-pending", { language: STUDY });
+        dialog("Cards", `${result.sent} sent to Anki, ${result.failed} refused, ${result.pending} still waiting.`);
         loadCards();
         updateBadge();
       } catch (err) {
@@ -2052,13 +2108,13 @@ async function init() {
     $("ereader-token-new").addEventListener("click", renewEreaderToken);
     $("ocr-engine").addEventListener("change", saveOcrEngine);
     $("gvision-pick").addEventListener("click", () => $("gvision-file").click());
-    $("gvision-file").addEventListener("change", (e) => {
-      const f = e.target.files[0];
-      e.target.value = "";
-      uploadGoogleVisionKey(f);
+    $("gvision-file").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      event.target.value = "";
+      uploadGoogleVisionKey(file);
     });
     $("gvision-remove").addEventListener("click", removeGoogleVisionKey);
-    loadComponents().then(followComponents).catch(showError); // an install started before the page loaded
+    loadComponents().then(followComponents).catch(showError); // An install may have started before the page loaded.
     window.addEventListener("hashchange", showTab);
     showTab();
     updateBadge();

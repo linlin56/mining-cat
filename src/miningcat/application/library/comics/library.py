@@ -88,7 +88,7 @@ def import_file(path: Path, title: str | None = None, filename: str | None = Non
     with lock:
         if (folder / "meta.json").exists():
             return {**get_meta(comic_id), "new": False}
-        shutil.rmtree(folder, ignore_errors=True)  # leftovers of an interrupted import
+        shutil.rmtree(folder, ignore_errors=True)  # These are leftovers of an interrupted import.
         try:
             image = _is_image(path)
             pages = _add_image(path, folder / "pages", owned) if image else _unpack(path, folder / "pages")
@@ -138,10 +138,10 @@ def _unpack(archive: Path, target: Path) -> list[dict]:
                 untar(archive, tmp)
         except ArchiveError as exc:
             raise ComicError(str(exc))
-        names = sorted((str(p.relative_to(tmp)) for p in tmp.rglob("*") if p.is_file() and _is_page(str(p.relative_to(tmp)))),
+        names = sorted((str(path.relative_to(tmp)) for path in tmp.rglob("*") if path.is_file() and _is_page(str(path.relative_to(tmp)))),
                        key=_natural_key)
         target.mkdir(parents=True, exist_ok=True)
-        return [page for i, name in enumerate(names, 1) if (page := add_page(tmp / name, target, i)) is not None]
+        return [page for number, name in enumerate(names, 1) if (page := add_page(tmp / name, target, number)) is not None]
 
 
 def is_album(meta: dict) -> bool:
@@ -183,7 +183,7 @@ def append_image(comic_id: str, image_id: str) -> dict:
 def make_album(image_ids: list[str], title) -> dict:
     """An album of the pictures `image_ids`, in that order, named `title` (a folder of pictures imported): the first
     picture becomes the album, the others its pages (see append_image)."""
-    ids = list(dict.fromkeys(str(i) for i in image_ids))  # a picture twice in the folder: one page
+    ids = list(dict.fromkeys(str(given_id) for given_id in image_ids))  # A picture found twice in the folder makes one page.
     if len(ids) < 2:
         raise ComicError("An album needs two pictures or more.")
     with lock:
@@ -219,7 +219,7 @@ def list_comics() -> list[dict]:
             "percent": progress.get("percent", 0),
             "language": read_json(folder / "prefs.json", {}).get("language") or "",
         })
-    comics.sort(key=lambda c: (c["opened"] or 0, c["added"] or 0), reverse=True)
+    comics.sort(key=lambda comic: (comic["opened"] or 0, comic["added"] or 0), reverse=True)
     return comics
 
 

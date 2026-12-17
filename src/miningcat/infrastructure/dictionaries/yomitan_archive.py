@@ -53,7 +53,7 @@ class YomitanArchive:
     def banks(self, prefix: str) -> list[str]:
         """The bank files of a kind (term_bank, term_meta_bank, kanji_bank...), in their order."""
         pattern = re.compile(rf"^(?:.*/)?{prefix}_(\d+)\.json$")
-        found = [(int(m.group(1)), name) for name in self._zf.namelist() if (m := pattern.match(name))]
+        found = [(int(match.group(1)), name) for name in self._zf.namelist() if (match := pattern.match(name))]
         return [name for _, name in sorted(found)]
 
     def rows(self, bank: str) -> list:
@@ -74,7 +74,7 @@ class YomitanArchive:
                     samples.append((str(row[0]), ""))
         kanji_banks = self.banks("kanji_bank")
         if not samples and kanji_banks:
-            # the readings tell the language: on'yomi in katakana for Japanese, pinyin for Chinese
+            # The readings tell the language, with on'yomi in katakana for Japanese and pinyin for Chinese.
             for row in self.rows(kanji_banks[0])[:SAMPLE_ROWS]:
                 if isinstance(row, list) and len(row) >= 3:
                     samples.append((str(row[0]), f"{row[1]} {row[2]}"))
@@ -100,7 +100,9 @@ class YomitanArchive:
     def meta_rows(self, bank: str, dict_id: int) -> list[tuple]:
         """Frequencies, pitch accents and IPA of words."""
         return [
-            (dict_id, str(r[0]), str(r[1]), _json(r[2])) for r in self.rows(bank) if isinstance(r, list) and len(r) >= 3
+            (dict_id, str(row[0]), str(row[1]), _json(row[2]))
+            for row in self.rows(bank)
+            if isinstance(row, list) and len(row) >= 3
         ]
 
     # Only single characters are kept: some dictionaries (CC-CEDICT Hanzi) also put whole words in their kanji banks.
@@ -108,7 +110,7 @@ class YomitanArchive:
         for row in self.rows(bank):
             if not isinstance(row, list) or len(row) < 5 or len(str(row[0])) != 1:
                 continue
-            meanings = [str(m) for m in row[4]] if isinstance(row[4], list) else [str(row[4])]
+            meanings = [str(meaning) for meaning in row[4]] if isinstance(row[4], list) else [str(row[4])]
             stats = row[5] if len(row) > 5 and isinstance(row[5], dict) else {}
             yield (
                 dict_id,
@@ -122,23 +124,23 @@ class YomitanArchive:
 
     def kanji_meta_rows(self, bank: str, dict_id: int) -> list[tuple]:
         return [
-            (dict_id, str(r[0]), str(r[1]), _json(r[2]))
-            for r in self.rows(bank)
-            if isinstance(r, list) and len(r) >= 3 and len(str(r[0])) == 1
+            (dict_id, str(row[0]), str(row[1]), _json(row[2]))
+            for row in self.rows(bank)
+            if isinstance(row, list) and len(row) >= 3 and len(str(row[0])) == 1
         ]
 
     def tag_rows(self, bank: str, dict_id: int) -> list[tuple]:
         return [
             (
                 dict_id,
-                str(r[0]),
-                str(r[1] or ""),
-                int(r[2] or 0) if isinstance(r[2], (int, float)) else 0,
-                str(r[3] or ""),
-                int(r[4] or 0) if isinstance(r[4], (int, float)) else 0,
+                str(row[0]),
+                str(row[1] or ""),
+                int(row[2] or 0) if isinstance(row[2], (int, float)) else 0,
+                str(row[3] or ""),
+                int(row[4] or 0) if isinstance(row[4], (int, float)) else 0,
             )
-            for r in self.rows(bank)
-            if isinstance(r, list) and len(r) >= 5
+            for row in self.rows(bank)
+            if isinstance(row, list) and len(row) >= 5
         ]
 
     def extract_media(self, target: Path) -> None:
@@ -152,7 +154,7 @@ class YomitanArchive:
                 dest.write_bytes(self._zf.read(name))
 
     def _read_index(self) -> dict:
-        index_name = next((n for n in self._zf.namelist() if n.rsplit("/", 1)[-1] == "index.json"), None)
+        index_name = next((name for name in self._zf.namelist() if name.rsplit("/", 1)[-1] == "index.json"), None)
         if index_name is None:
             raise DictionaryError("This zip has no index.json: it isn't a Yomitan dictionary.")
         try:

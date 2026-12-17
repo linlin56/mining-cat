@@ -4,7 +4,7 @@ import pytest
 
 from miningcat.domain.languages import Language
 
-# vocab_annotation_pattern :
+# These tests cover vocab_annotation_pattern.
 
 MANDARIN_PATTERN = re.compile(Language.MANDARIN_TW.profile.vocab_annotation_pattern)
 JAPANESE_PATTERN = re.compile(Language.JAPANESE.profile.vocab_annotation_pattern)
@@ -28,9 +28,9 @@ def test_mandarin_vocab_annotation_pattern(text, expected):
 @pytest.mark.parametrize(
     "text",
     [
-        "学习很重要",  # no annotation
-        "[abc]",  # letters, not digits - should NOT match
-        "[ 1]",  # space before digit - should NOT match
+        "学习很重要",  # There is no annotation.
+        "[abc]",  # Letters are not digits, so this must not match.
+        "[ 1]",  # A space before the digit must not match.
     ],
 )
 def test_mandarin_vocab_annotation_no_false_positives(text):
@@ -54,9 +54,9 @@ def test_cantonese_vocab_annotation_pattern(text, expected):
 @pytest.mark.parametrize(
     "text",
     [
-        "學習好緊要",  # no annotation
-        "[abc]",  # letters, not digits - should NOT match
-        "[ 1]",  # space before digit - should NOT match
+        "學習好緊要",  # There is no annotation.
+        "[abc]",  # Letters are not digits, so this must not match.
+        "[ 1]",  # A space before the digit must not match.
     ],
 )
 def test_cantonese_vocab_annotation_no_false_positives(text):
@@ -79,8 +79,8 @@ def test_japanese_vocab_annotation_pattern(text, expected):
 @pytest.mark.parametrize(
     "text",
     [
-        "[＃半角bracket]",  # opening bracket is ASCII - should NOT match
-        "［＃",  # unclosed - should NOT match (no closing ］)
+        "[＃半角bracket]",  # An ASCII opening bracket must not match.
+        "［＃",  # An unclosed bracket, without ］, must not match.
         "普通のテキスト",
     ],
 )
@@ -88,7 +88,7 @@ def test_japanese_vocab_annotation_no_false_positives(text):
     assert JAPANESE_PATTERN.sub("", text) == text
 
 
-# iso639_2 used for subtitles in mp4
+# These tests cover iso639_2, used for subtitles in mp4.
 
 
 def test_iso639_2_values():
@@ -109,7 +109,7 @@ def test_iso639_2_values():
     assert Language.CANTONESE_HK.profile.iso639_2 == "yue"
 
 
-# from_id / from_label / ids / all_labels
+# These tests cover from_id, from_label, ids and all_labels.
 
 
 def test_from_id_case_insensitive():
@@ -168,7 +168,7 @@ def test_all_labels():
     assert len(labels) == len(list(Language))
 
 
-# LanguageProfile: built with LanguageProfileBuilder, one per Language
+# These tests cover LanguageProfile, built with LanguageProfileBuilder, one per Language.
 
 
 def test_builder_defaults():
@@ -182,7 +182,7 @@ def test_builder_defaults():
         .ocr(apple="xx-XX", easyocr="xx")
         .build()
     )
-    assert profile.tag == "xx-XX"  # the Apple OCR code, when no tag is given
+    assert profile.tag == "xx-XX"  # The Apple OCR code is used when no tag is given.
     assert profile.youtube_caption_codes == ("xx",)
     assert profile.ocr_script is scripts.LATIN_LETTER
     assert profile.word_segmentation is WordSegmentation.SPACES

@@ -80,7 +80,7 @@ class LocalService:
 
     def ensure(self) -> dict:
         """Starts the service if it isn't running. Returns its status."""
-        # one at a time: a second service would replace the first one, whose end closes it
+        # Services start one at a time, because a second one would replace the first, whose end closes it.
         with self._starting:
             current = self.status()
             if current is not None:
@@ -165,7 +165,7 @@ class RemoteVideoStream(VideoStream):
                     continue
                 if response.status != 200:
                     self._fail(self._refusal(response.status))
-                    number = "0"  # the image is sent again when the device is back, even unchanged
+                    number = "0"  # The image is sent again when the device is back, even unchanged.
                     self._renew_now()
                     self._stopping.wait(_RETRY_S)
                     continue
@@ -189,7 +189,9 @@ class RemoteVideoStream(VideoStream):
         self._renewed_at = time.monotonic()
         try:
             self._renew()
-        except Exception as exc:  # the next images, or the next renew, tell
+        except (
+            Exception
+        ) as exc:  # The failure is reported, and the next images or the next renewal tell whether it lasts.
             self._fail(str(exc) if isinstance(exc, CaptureError) else f"{type(exc).__name__}: {exc}")
 
 

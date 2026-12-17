@@ -19,7 +19,7 @@ class UpdateCommand(Command):
             check = updates.check()
             for line in app_updates.describe(check, changes=True):
                 print(line)
-            if check.error:  # failed this time: exit code 1, as the update
+            if check.error:  # A failed check exits with code 1, as a failed update does.
                 sys.exit(1)
             return
         outcome = app_updates.update_now()

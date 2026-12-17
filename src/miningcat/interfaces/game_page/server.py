@@ -25,7 +25,7 @@ DEFAULT_INTERVAL_S = 0.5
 
 PAGE_FILE = Path(__file__).parent / "page.html"
 STYLE_FILE = Path(__file__).parent / "page.css"
-# Bootstrap, its icons and MiningCat's colours: the web GUI's own files
+# Bootstrap, its icons and MiningCat's colours are the web GUI's own files.
 WEB_STATIC_DIR = Path(__file__).parent.parent / "web" / "static"
 
 _HISTORY_MAX = 200
@@ -66,9 +66,14 @@ class Hub:
         self.history: list[dict] = []
 
     async def broadcast(self, payload: dict) -> None:
-        # a live line that went on after a pause takes the place of its beginning
+        # A live line that went on after a pause takes the place of its beginning.
         index = next(
-            (i for i, p in enumerate(self.history) if payload.get("live") and p.get("id") == payload["id"]), None
+            (
+                position
+                for position, sent in enumerate(self.history)
+                if payload.get("live") and sent.get("id") == payload["id"]
+            ),
+            None,
         )
         if index is None:
             self.history = (self.history + [payload])[-_HISTORY_MAX:]
@@ -93,7 +98,7 @@ class Hub:
 
     async def _send_all(self, payload: dict) -> None:
         dead = []
-        for ws in list(self.sockets):  # tabs come and go meanwhile
+        for ws in list(self.sockets):  # Tabs come and go meanwhile.
             try:
                 await ws.send_json(payload)
             except ConnectionResetError:
@@ -107,10 +112,10 @@ LANGUAGE_KEY = web.AppKey("language", Language)
 HUB_KEY = web.AppKey("hub", Hub)
 EXECUTOR_KEY = web.AppKey("executor", ThreadPoolExecutor)
 AUTO_KEY = web.AppKey("auto", bool)
-HOTKEY_KEY = web.AppKey("hotkey", object)  # Hotkey | None
+HOTKEY_KEY = web.AppKey("hotkey", object)  # It holds a Hotkey or None.
 PORT_KEY = web.AppKey("port", int)
 INTERVAL_KEY = web.AppKey("interval", float)
-AUDIO_KEY = web.AppKey("audio", object)  # CaptureAudio | None
+AUDIO_KEY = web.AppKey("audio", object)  # It holds a CaptureAudio or None.
 # The captures' ids: unique across runs too, as a page left open keeps the captures of the previous run.
 IDS_KEY = web.AppKey("ids", object)
 
@@ -148,9 +153,9 @@ async def capture_and_broadcast(app: web.Application, force: bool) -> tuple[dict
     return payload, ""
 
 
-# The clip of a capture's line, once cut. A silent one is said like a skipped capture: else the cards have no sound,
-# without anything telling why (a muted microphone records zeros).
-# With its capture's id: a page that doesn't show the capture (no new word in it) says nothing.
+# This tells the clip of a capture's line once cut, and a silent clip like a skipped capture.
+# Otherwise the cards would have no sound without anything telling why, since a muted microphone records zeros.
+# The capture's id lets a page that doesn't show the capture (no new word in it) say nothing.
 async def tell_audio(app: web.Application, info: dict) -> None:
     if info.pop("silent", False):
         print(f"[capture] no sound: {SILENT_REASON}", flush=True)
@@ -172,7 +177,7 @@ async def _auto_capture_loop(app: web.Application) -> None:
             if str(exc) != last_error:
                 print(f"[auto capture] failed: {exc}", flush=True)
                 last_error = str(exc)
-                # a folder's screenshots stop arriving (folder moved, disk unplugged...): else nothing tells it
+                # Screenshots that stop arriving (folder moved, disk unplugged) would otherwise go unnoticed.
                 if app[SESSION_KEY].takes_shots:
                     await app[HUB_KEY].notice({"type": "failed", "reason": str(exc)})
             delay = max(interval, _ERROR_BACKOFF_S)
@@ -210,15 +215,15 @@ async def _auto_capture_ctx(app: web.Application):
         pass
 
 
-# Starts listening to a global key, and stops with the server.
-# A key that can't be set up (missing permission...) is explained in the log, but doesn't stop the capture:
-# the page's buttons still work.
+# This listens to a global key until the server stops.
+# A key that can't be set up, such as for a missing permission, is explained in the log without stopping the capture.
+# The page's buttons still work.
 async def _key_ctx(app: web.Application, hotkey: Hotkey, action, path: str):
     loop = asyncio.get_running_loop()
 
     def report(future) -> None:
         exc = future.exception()
-        if exc is not None and not isinstance(exc, CaptureError):  # a CaptureError is told already
+        if exc is not None and not isinstance(exc, CaptureError):  # A CaptureError was told already.
             print(f"[{path}] failed: {exc}", flush=True)
 
     # Called from the hotkey's own thread.
@@ -352,7 +357,7 @@ def create_app(
     app[PORT_KEY] = port
     app[AUDIO_KEY] = audio
     run = uuid.uuid4().hex[:8]
-    app[IDS_KEY] = (f"{run}-{n}" for n in itertools.count(1))
+    app[IDS_KEY] = (f"{run}-{number}" for number in itertools.count(1))
     app.router.add_get("/", handle_index)
     app.router.add_get("/page.css", handle_style)
     app.router.add_static("/static/", WEB_STATIC_DIR)
@@ -367,7 +372,7 @@ def create_app(
         session,
         app[EXECUTOR_KEY],
         audio=live_audio,
-        # continuous capture fills the history already
+        # Continuous capture fills the history already.
         on_line=None if auto else add_line,
     )
     app.router.add_get("/live", live.handle_live)
@@ -397,7 +402,7 @@ def create_app(
 # Blocks until the server is stopped (Ctrl+C, or SIGTERM from the GUI's Stop button).
 def run(app: web.Application, port: int = DEFAULT_PORT, open_browser: bool = True) -> None:
     if open_browser:
-        # on_startup runs just before the socket starts listening: give it a moment.
+        # The on_startup hook runs just before the socket starts listening, so this waits a moment.
         async def open_page(_app):
             asyncio.get_running_loop().call_later(0.5, webbrowser.open, page_url(port))
 

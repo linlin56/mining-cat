@@ -27,8 +27,8 @@ MODELS = {"qwen3-0.6b": "Qwen/Qwen3-ASR-0.6B-hf", "qwen3-1.7b": "Qwen/Qwen3-ASR-
 DEFAULT_MODEL = "qwen3-0.6b"
 # The CLI's Whisper sizes, for a language transcribed by Qwen3-ASR: the large ones get the large model.
 _FROM_WHISPER_SIZE = {"medium": "qwen3-1.7b", "large": "qwen3-1.7b", "turbo": "qwen3-1.7b"}
-# Qwen3-ASR's language for ours (Minnan is one of its Chinese dialects). No context: it's written out as is on
-# music and silences ("臺語（閩南語）。").
+# This maps our languages to Qwen3-ASR's, where Minnan is one of its Chinese dialects.
+# No context is given, since Qwen3-ASR writes it out as is on music and silences ("臺語（閩南語）。").
 # fmt: off
 QWEN_LANGUAGES = {
     "zh": "Chinese", "yue": "Cantonese", "nan": "Chinese", "ja": "Japanese", "ko": "Korean", "vi": "Vietnamese",
@@ -38,8 +38,8 @@ QWEN_LANGUAGES = {
 # fmt: on
 
 MAX_UTTERANCE_SECONDS = 20
-# Speech probability above which the voice activity detector hears speech. Its default (0.5) misses the lines shouted
-# or spoken over music (anime, films): lower, they're kept, still without the songs and the silences.
+# Above this speech probability, the voice activity detector hears speech.
+# Its default of 0.5 misses lines shouted or spoken over music (anime, films), while this one still skips songs and silences.
 VAD_THRESHOLD = 0.2
 BATCH_SIZE = 8
 MAX_NEW_TOKENS = 256
@@ -64,7 +64,7 @@ class _Model:
         """The text of each (samples, sample rate) of `audio`, in `language` (one of QWEN_LANGUAGES' names)."""
         import torch
 
-        samples = [s for s, _ in audio]
+        samples = [samples_item for samples_item, _ in audio]
         inputs = self.processor.apply_transcription_request(
             audio=samples, language=language, processor_kwargs={"sampling_rate": SAMPLE_RATE}
         ).to(self.model.device, self.model.dtype)
@@ -82,14 +82,13 @@ def load_model(name: str | None = None) -> _Model:
             "with `make install-qwen`."
         )
     device = torch_device()
-    # bfloat16 on NVIDIA GPUs; float32 elsewhere (half precision is slow on CPUs and unreliable on Apple's GPUs)
+    # NVIDIA GPUs use bfloat16 and others float32, since half precision is slow on CPUs and unreliable on Apple's GPUs.
     dtype = torch.bfloat16 if device == "cuda" else torch.float32
     repo = MODELS[model_name(name)]
     print(f"Loading Qwen3-ASR ({repo}) on {device}...")
     path = local_model(repo)
     processor = transformers.AutoProcessor.from_pretrained(path)
-    # Loaded on the CPU, then moved: loading this model straight on Apple's GPU (device_map="mps") crashes transformers
-    # 5.27 (OmniVoice's loads fine).
+    # The model is loaded on the CPU, then moved, because loading it straight on Apple's GPU crashes transformers 5.27.
     model = transformers.Qwen3ASRForConditionalGeneration.from_pretrained(path, dtype=dtype).to(device).eval()
     return _Model(processor, model)
 
@@ -119,7 +118,7 @@ def installed() -> bool:
     """Whether a transformers with Qwen3-ASR is installed (`make install-qwen`), with the speech component it runs with
     (faster-whisper finds the utterances): it's optional, its models and packages are large. The Qwen3 translation
     model brings the same transformers, not the speech component."""
-    importlib.invalidate_caches()  # it may have been installed while the server runs
+    importlib.invalidate_caches()  # It may have been installed while the server runs.
     if importlib.util.find_spec("transformers") is None or importlib.util.find_spec("faster_whisper") is None:
         return False
     try:
@@ -131,7 +130,7 @@ def installed() -> bool:
 
 def _version_tuple(version: str) -> tuple[int, ...]:
     """(5, 27) for "5.27.1": its first two numbers."""
-    return tuple(int(n) for n in re.findall(r"\d+", version)[:2])
+    return tuple(int(number) for number in re.findall(r"\d+", version)[:2])
 
 
 def max_subtitle_chars(lang: Language) -> int:
@@ -142,7 +141,7 @@ def max_subtitle_chars(lang: Language) -> int:
 def _split_times(text: str, start: float, end: float, max_chars: int = 30) -> list[tuple[float, float, str]]:
     """The text of an utterance cut into sentences (the commas of a long one), its time shared between them."""
     pieces = split_sentences(text, max_chars)
-    total = sum(len(p) for p in pieces) or 1
+    total = sum(len(text_piece) for text_piece in pieces) or 1
     timed, position = [], start
     for piece in pieces:
         length = (end - start) * len(piece) / total
@@ -163,14 +162,16 @@ def transcribe(model, audio_file, language: str = "nan", progress: bool = True, 
         batch = spans[first : first + BATCH_SIZE]
         try:
             results = model.transcribe(
-                audio=[(samples[s:e], SAMPLE_RATE) for s, e in batch],
+                audio=[(samples[batch_start:batch_end], SAMPLE_RATE) for batch_start, batch_end in batch],
                 language=QWEN_LANGUAGES.get(language),
             )
-        except Exception as exc:  # out of memory, a model that couldn't be downloaded...
+        except Exception as exc:  # This covers running out of memory or a model that couldn't be downloaded.
             raise SpeechError(f"Qwen3-ASR couldn't transcribe the audio: {exc}") from exc
-        for (s, e), result in zip(batch, results):
+        for (batch_start, batch_end), result in zip(batch, results):
             text = (result or "").strip()
-            for start, end, piece in _split_times(text, s / SAMPLE_RATE, e / SAMPLE_RATE, max_chars) if text else ():
+            for start, end, piece in (
+                _split_times(text, batch_start / SAMPLE_RATE, batch_end / SAMPLE_RATE, max_chars) if text else ()
+            ):
                 segments.append(Segment(0, round(start, 3), round(end, 3), piece))
     return segments
 

@@ -75,8 +75,8 @@ def api_events():
 def api_install_engines():
     body = json_body()
     engines = body.get("engines")
-    # Any component (components.py): the language's speech engines, Whisper when a run needs it... OmniVoice is
-    # offered by Settings › Voice, which follows the install with /api/state and shows its log.
+    # Any component (components.py) can be installed, such as the language's speech engines or Whisper when a run needs it.
+    # Settings › Voice offers OmniVoice, following the install with /api/state and showing its log.
     if engines not in components.COMPONENTS:
         raise UserError("Unknown engines", f"Unknown speech engines: {engines!r}")
     page = "settings" if body.get("page") == "settings" else "converter"

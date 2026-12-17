@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-# config/ -> miningcat/ -> src/ -> project root
+# The parents go from config/ to miningcat/, src/ and the project root.
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 # The user's data, the only folder to take along when moving MiningCat (see ProjectPaths).
 DATA_FOLDER = "my-data"
@@ -32,7 +32,7 @@ class ProjectPaths:
                 return legacy
         return self.root / name
 
-    # Sources: the user's inputs
+    # This section holds the sources, the user's inputs.
 
     @property
     def sources(self) -> Path:
@@ -61,7 +61,7 @@ class ProjectPaths:
         """The profiles of the video game capture, one per game (application/game_ocr/profiles.py)."""
         return self.sources / "game_profiles.json"
 
-    # Output: what the converter makes
+    # This section holds the output, what the converter makes.
 
     @property
     def output(self) -> Path:
@@ -102,7 +102,7 @@ class ProjectPaths:
         """Word frequency and character lists."""
         return self.output / "frequency"
 
-    # Library: what the reader, the player and the dictionaries keep
+    # This section holds the library, what the reader, the player and the dictionaries keep.
 
     @property
     def library(self) -> Path:
@@ -156,7 +156,7 @@ class ProjectPaths:
     def player_settings(self) -> Path:
         return self.library / "player_settings.json"
 
-    # User: the user's own settings
+    # This section holds the user's own settings.
 
     @property
     def user(self) -> Path:
@@ -179,7 +179,7 @@ class ProjectPaths:
         back under the same name."""
         return self.user / "airplay.json"
 
-    # References to files under the root
+    # This section turns files under the root into references.
 
     def to_ref(self, path: Path) -> str:
         """A path relative to the root (my-data/), or to legacy_root for a folder not moved yet, as the web GUI shows it."""
@@ -194,7 +194,7 @@ class ProjectPaths:
         folder = self._folder(first) if first in LEGACY_FOLDERS else self.root / first
         return folder / rest if rest else folder
 
-    # The folders of the versions before my-data/
+    # This section holds the folders of the versions before my-data/.
 
     def legacy_folders(self) -> list[str]:
         """The folders of LEGACY_FOLDERS still at legacy_root."""
@@ -218,7 +218,7 @@ class ProjectPaths:
             try:
                 self.root.mkdir(exist_ok=True)
                 old.rename(new)
-            except OSError as exc:  # Windows: a file of it open in another program
+            except OSError as exc:  # On Windows, one of its files may be open in another program.
                 print(
                     f"{old} couldn't be moved into {self.root} ({exc}): MiningCat uses it where it is, and tries again at the next launch."
                 )

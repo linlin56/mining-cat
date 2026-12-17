@@ -70,13 +70,13 @@ class Nllb:
     LANGUAGES = LANGUAGES
 
     def __init__(self):
-        self._loaded: tuple[str, object, object] | None = None  # (name, translator, tokenizer)
+        self._loaded: tuple[str, object, object] | None = None  # It is (name, translator, tokenizer).
         self._lock = threading.Lock()
 
     @staticmethod
     def available() -> bool:
         """Whether its packages are installed (CTranslate2 and SentencePiece)."""
-        return all(importlib.util.find_spec(m) is not None for m in ("ctranslate2", "sentencepiece"))
+        return all(importlib.util.find_spec(module) is not None for module in ("ctranslate2", "sentencepiece"))
 
     @staticmethod
     def installed(name: str) -> bool:
@@ -125,7 +125,7 @@ class Nllb:
                 beam_size=BEAM_SIZE,
                 max_decoding_length=MAX_TOKENS,
             )
-        # each hypothesis starts with the target language's code
+        # Each hypothesis starts with the target language's code.
         return [tokenizer.decode(result.hypotheses[0][1:]) for result in results]
 
     def translate_lines(

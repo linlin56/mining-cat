@@ -10,14 +10,14 @@ const MODE_HELP = {
   "Generate audio": "Book only: audio is generated with a text-to-speech voice, with matching subtitles.",
 };
 
-const S = {
+const appState = {
   opts: null,
-  lang: null, // language options object from /api/options
+  lang: null, // This is the language options object from /api/options.
   source: "Audiobook / Ebook",
   precision: "Base (default)",
-  audio: [], // [{path, name}]
-  ebook: [], // [{path, name}]
-  chapters: [], // [{index, title}]
+  audio: [], // Each entry is {path, name}.
+  ebook: [], // Each entry is {path, name}.
+  chapters: [], // Each entry is {index, title}.
   selected: new Set(),
   chaptersLoading: false,
   uploads: 0,
@@ -26,16 +26,16 @@ const S = {
     mode: "From web", website: "Instagram", url: "",
     file: null, tracks: [], track: null,
     ocr: false, region: null, fps: 4,
-    subtitles: [],            // [{index, label}]: the subtitle tracks of the local file
+    subtitles: [], // These are the subtitle tracks of the local file, as {index, label}.
     second: false, secondFrom: "main",
   },
   running: false,
-  jobKind: null, // kind of the running job ("audiobook", "video" or "game")
+  jobKind: null, // This is the kind of the running job ("audiobook", "video" or "game").
   lastVideoSrt: null,
-  replayUntil: 0, // events up to this id are a replay (page reload): no dialogs
+  replayUntil: 0, // Events up to this id are a replay after a page reload, so they open no dialogs.
 };
 
-// ---------------------------------------------------------------- API
+// This section handles API.
 
 class ApiError extends Error {
   constructor(title, message) {
@@ -67,22 +67,23 @@ async function api(path, body) {
 // Uploads with a progress readout (audiobooks can weigh hundreds of MB).
 function upload(kind, fileList, statusEl) {
   const form = new FormData();
-  for (const f of fileList) form.append("files", f, f.name);
-  S.uploads += 1;
+  for (const file of fileList) form.append("files", file, file.name);
+  appState.uploads += 1;
   refreshBusy();
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", `/api/upload/${kind}`);
     xhr.setRequestHeader("X-MiningCat", "1");
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable && statusEl) statusEl.textContent = `Copying… ${Math.round((e.loaded / e.total) * 100)}%`;
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && statusEl)
+        statusEl.textContent = `Copying… ${Math.round((event.loaded / event.total) * 100)}%`;
     };
     xhr.onload = () => {
       let data = {};
       try {
         data = JSON.parse(xhr.responseText);
       } catch {
-        /* keep {} */
+        // The data stays {} when the answer is not JSON.
       }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
       else reject(new ApiError(data.title || "Upload failed", data.error || `Upload failed (${xhr.status})`));
@@ -90,13 +91,13 @@ function upload(kind, fileList, statusEl) {
     xhr.onerror = () => reject(new ApiError("Upload failed", "The file could not be sent to MiningCat."));
     xhr.send(form);
   }).finally(() => {
-    S.uploads -= 1;
+    appState.uploads -= 1;
     if (statusEl) statusEl.textContent = "";
     refreshBusy();
   });
 }
 
-// ---------------------------------------------------------------- dialogs
+// This section handles dialogs.
 
 // Resolves to whether the button of value true was clicked (ui.js).
 function showDialog(title, message, buttons) {
@@ -138,7 +139,7 @@ async function offerReader() {
   try {
     if (choice === "folder") await api("/api/open-folder", { which: "final" });
     if (choice === "reader") {
-      const { id } = await api("/api/reader/from-output", { ebook: S.ebook.map((f) => f.path) });
+      const { id } = await api("/api/reader/from-output", { ebook: appState.ebook.map((file) => file.path) });
       location.href = `/reader/${id}`;
     }
   } catch (err) {
@@ -168,7 +169,7 @@ async function offerPlayer() {
   }
 }
 
-// ---------------------------------------------------------------- helpers
+// This section handles helpers.
 
 // A file or window label: dimmed until something is chosen.
 function setSelected(label, selected) {
@@ -177,34 +178,33 @@ function setSelected(label, selected) {
 }
 
 function fillSelect(select, values, value) {
-  select.replaceChildren(...values.map((v) => new Option(v, v)));
+  select.replaceChildren(...values.map((value) => new Option(value, value)));
   select.value = values.includes(value) ? value : values[0];
 }
 
-// ---------------------------------------------------------------- language / source / mode
+// This section handles language / source / mode.
 
 function onLanguageChange() {
-  S.lang = S.opts.languages.find((l) => l.id === $("language").value);
+  appState.lang = appState.opts.languages.find((language) => language.id === $("language").value);
   const convert = $("convert");
-  fillSelect(convert, S.lang.convert, "No conversion");
-  convert.disabled = S.lang.convert.length <= 1;
-  fillSelect($("voice"), S.lang.voices, S.lang.default_voice);
+  fillSelect(convert, appState.lang.convert, "No conversion");
+  convert.disabled = appState.lang.convert.length <= 1;
+  fillSelect($("voice"), appState.lang.voices, appState.lang.default_voice);
   renderSecondSubtitles();
-  if (!S.lang.precision.includes(S.precision)) S.precision = S.lang.precision[0];
+  if (!appState.lang.precision.includes(appState.precision)) appState.precision = appState.lang.precision[0];
   fillPrecision();
   updateFreqButtons();
-  if (S.lang.needs_install) offerInstall();
+  if (appState.lang.needs_install) offerInstall();
 }
 
-// The language's speech engines aren't installed (Taigi's): offered once per page load, the installation then runs as
-// a job (its log is the page's).
+// The language's speech engines (Taigi's) are offered once per page load when missing, and the installation then runs as a job.
 async function offerInstall() {
-  if (S.installOffered || S.running) return;
-  S.installOffered = true;
+  if (appState.installOffered || appState.running) return;
+  appState.installOffered = true;
   const install = await askInstall();
   if (!install) return;
   try {
-    await api("/api/install-engines", { engines: S.lang.needs_install });
+    await api("/api/install-engines", { engines: appState.lang.needs_install });
   } catch (err) {
     showError(err);
   }
@@ -219,85 +219,86 @@ const INSTALL_ENGINES = {
 const askInstall = () =>
   showDialog(
     "Install the speech engines?",
-    `${S.lang.label} is ${INSTALL_ENGINES[S.lang.needs_install]}. ` +
+    `${appState.lang.label} is ${INSTALL_ENGINES[appState.lang.needs_install]}. ` +
       "The install is large (several GB with the models, a few minutes) and runs on your computer.\n\n" +
-      `Install them now? You can also run \`make install-${S.lang.needs_install}\`.`,
+      `Install them now? You can also run \`make install-${appState.lang.needs_install}\`.`,
     [
       { label: "Not now", value: false },
       { label: "Install", value: true, primary: true },
     ],
   );
 
-// Qwen3-ASR's models only transcribe: they aren't offered to align a book (the Standard mode)
+// Qwen3-ASR models only transcribe, so they are not offered to align a book in the Standard mode.
 function fillPrecision() {
   const aligning = $("mode").value === "Standard";
   for (const sel of document.querySelectorAll(".precision-select")) {
-    const values = aligning && sel.id === "precision" ? S.lang.align_precision : S.lang.precision;
-    // like the server: a model not offered gives the default one
-    fillSelect(sel, values, values.includes(S.precision) ? S.precision : S.opts.default_precision);
+    const values = aligning && sel.id === "precision" ? appState.lang.align_precision : appState.lang.precision;
+    // Like the server, a model that is not offered falls back to the default one.
+    fillSelect(sel, values, values.includes(appState.precision) ? appState.precision : appState.opts.default_precision);
   }
 }
 
 function renderSource() {
   for (const btn of $("source").children) {
-    btn.setAttribute("aria-checked", String(btn.dataset.value === S.source));
-    btn.classList.toggle("active", btn.dataset.value === S.source);
+    btn.setAttribute("aria-checked", String(btn.dataset.value === appState.source));
+    btn.classList.toggle("active", btn.dataset.value === appState.source);
   }
-  $("screen-audiobook").hidden = S.source !== "Audiobook / Ebook";
-  $("screen-video").hidden = S.source !== "Video";
-  $("screen-game").hidden = S.source !== "Video game / Screen share";
-  $("game-actions").hidden = S.source !== "Video game / Screen share";
-  const csv = S.source === "CSV to cards";
+  $("screen-audiobook").hidden = appState.source !== "Audiobook / Ebook";
+  $("screen-video").hidden = appState.source !== "Video";
+  $("screen-game").hidden = appState.source !== "Video game / Screen share";
+  $("game-actions").hidden = appState.source !== "Video game / Screen share";
+  const csv = appState.source === "CSV to cards";
   $("screen-csv").hidden = $("csv-actions").hidden = !csv;
-  // cards are made in the language studied: its variant and script conversions don't apply
+  // Cards are made in the studied language, so its variant and script conversions do not apply.
   $("convert-field").hidden = csv;
-  $("language-field").hidden = csv || S.opts.languages.length <= 1;
+  $("language-field").hidden = csv || appState.opts.languages.length <= 1;
 }
 
 function renderMode() {
   const mode = $("mode").value;
   $("mode-help").textContent = MODE_HELP[mode] || "";
-  // Precision is only used when Whisper runs (not in TTS mode)
+  // Precision only matters when Whisper runs, which is not the case in TTS mode.
   $("precision-field").hidden = mode === "Generate audio";
-  if (S.lang) fillPrecision();
+  if (appState.lang) fillPrecision();
   $("audio-panel").hidden = mode === "Generate audio";
   $("voice-panel").hidden = mode !== "Generate audio";
   $("ebook-panel").hidden = mode === "Generate subtitles";
   $("freq-panel").hidden = mode === "Generate subtitles";
 }
 
-// ---------------------------------------------------------------- audio files
+// This section handles audio files.
 
 function renderAudio() {
   const list = $("audio-list");
   list.replaceChildren(
-    ...S.audio.map((f) => {
+    ...appState.audio.map((audioFile) => {
       const item = document.createElement("div");
       item.className = "list-group-item d-flex align-items-center gap-2 py-1";
       const name = document.createElement("span");
       name.className = "text-truncate flex-grow-1";
-      name.textContent = f.name;
-      name.title = f.name;
+      name.textContent = audioFile.name;
+      name.title = audioFile.name;
       const rm = document.createElement("button");
       rm.type = "button";
       rm.className = "btn btn-sm btn-link link-secondary";
       rm.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-      rm.title = `Remove ${f.name}`;
-      rm.setAttribute("aria-label", `Remove ${f.name}`);
-      rm.addEventListener("click", () => removeAudio(f));
+      rm.title = `Remove ${audioFile.name}`;
+      rm.setAttribute("aria-label", `Remove ${audioFile.name}`);
+      rm.addEventListener("click", () => removeAudio(audioFile));
       item.append(name, rm);
       return item;
     }),
   );
-  list.hidden = S.audio.length === 0;
-  $("audio-empty").hidden = S.audio.length > 0;
+  list.hidden = appState.audio.length === 0;
+  $("audio-empty").hidden = appState.audio.length > 0;
 }
 
 async function addAudio(fileList) {
   if (!fileList.length) return;
   try {
     const { files, rejected } = await upload("audio", fileList, $("audio-upload-status"));
-    for (const f of files) if (!S.audio.some((a) => a.path === f.path)) S.audio.push(f);
+    for (const file of files)
+      if (!appState.audio.some((audioFile) => audioFile.path === file.path)) appState.audio.push(file);
     renderAudio();
     if (rejected.length) alertBox("Unsupported files", `These files were skipped:\n${rejected.join("\n")}`);
   } catch (err) {
@@ -306,44 +307,44 @@ async function addAudio(fileList) {
 }
 
 async function removeAudio(file) {
-  S.audio = S.audio.filter((f) => f !== file);
+  appState.audio = appState.audio.filter((audioFile) => audioFile !== file);
   renderAudio();
   try {
     await api("/api/discard", { path: file.path });
   } catch {
-    /* the list is what matters */
+    // The file leaves the list anyway, which is what matters.
   }
 }
 
-// ---------------------------------------------------------------- ebook & chapters
+// This section handles ebook & chapters.
 
 function renderEbook() {
   const label = $("ebook-label");
-  label.textContent = !S.ebook.length
+  label.textContent = !appState.ebook.length
     ? "No file selected"
-    : S.ebook.length === 1
-      ? S.ebook[0].name
-      : `${S.ebook.length} TXT files selected`;
-  setSelected(label, S.ebook.length > 0);
-  label.title = S.ebook.map((f) => f.name).join("\n");
+    : appState.ebook.length === 1
+      ? appState.ebook[0].name
+      : `${appState.ebook.length} TXT files selected`;
+  setSelected(label, appState.ebook.length > 0);
+  label.title = appState.ebook.map((file) => file.name).join("\n");
 
   const list = $("chapter-list");
-  if (S.chaptersLoading) {
+  if (appState.chaptersLoading) {
     const item = document.createElement("div");
     item.className = "list-group-item text-body-secondary";
     item.textContent = "Loading chapters…";
     list.replaceChildren(item);
   } else {
     list.replaceChildren(
-      ...S.chapters.map((ch) => {
+      ...appState.chapters.map((ch) => {
         const lab = document.createElement("label");
         lab.className = "list-group-item d-flex align-items-center gap-2 py-1";
         const box = document.createElement("input");
         box.type = "checkbox";
         box.className = "form-check-input flex-shrink-0 m-0";
-        box.checked = S.selected.has(ch.index);
+        box.checked = appState.selected.has(ch.index);
         box.addEventListener("change", () => {
-          box.checked ? S.selected.add(ch.index) : S.selected.delete(ch.index);
+          box.checked ? appState.selected.add(ch.index) : appState.selected.delete(ch.index);
           renderChapterCount();
         });
         const num = document.createElement("span");
@@ -358,36 +359,36 @@ function renderEbook() {
       }),
     );
   }
-  list.hidden = !S.chaptersLoading && !S.chapters.length;
+  list.hidden = !appState.chaptersLoading && !appState.chapters.length;
   renderChapterCount();
 }
 
 function renderChapterCount() {
-  const total = S.chapters.length;
-  $("chapter-count").textContent = total ? `${S.selected.size}/${total} chapters` : "";
+  const total = appState.chapters.length;
+  $("chapter-count").textContent = total ? `${appState.selected.size}/${total} chapters` : "";
 }
 
 async function loadChapters() {
-  if (!S.ebook.length) {
-    S.chapters = [];
-    S.selected = new Set();
+  if (!appState.ebook.length) {
+    appState.chapters = [];
+    appState.selected = new Set();
     renderEbook();
     return;
   }
-  S.chaptersLoading = true;
+  appState.chaptersLoading = true;
   renderEbook();
   try {
-    const data = await api("/api/chapters", { files: S.ebook.map((f) => f.path) });
-    S.ebook = data.files;
-    S.chapters = data.chapters;
-    S.selected = new Set(data.chapters.map((c) => c.index));
+    const data = await api("/api/chapters", { files: appState.ebook.map((file) => file.path) });
+    appState.ebook = data.files;
+    appState.chapters = data.chapters;
+    appState.selected = new Set(data.chapters.map((chapter) => chapter.index));
     if (data.error) alertBox("Could not read the book", data.error);
   } catch (err) {
-    S.chapters = [];
-    S.selected = new Set();
+    appState.chapters = [];
+    appState.selected = new Set();
     showError(err);
   } finally {
-    S.chaptersLoading = false;
+    appState.chaptersLoading = false;
     renderEbook();
   }
 }
@@ -399,8 +400,8 @@ async function selectEbook(fileList) {
     const { files, rejected } = await upload("ebook", fileList, $("ebook-upload-status"));
     if (rejected.length) alertBox("Unsupported files", `These files were skipped:\n${rejected.join("\n")}`);
     if (!files.length) return;
-    const previous = S.ebook.filter((old) => !files.some((f) => f.path === old.path));
-    S.ebook = files;
+    const previous = appState.ebook.filter((old) => !files.some((file) => file.path === old.path));
+    appState.ebook = files;
     for (const old of previous) api("/api/discard", { path: old.path }).catch(() => {});
     await loadChapters();
   } catch (err) {
@@ -408,53 +409,52 @@ async function selectEbook(fileList) {
   }
 }
 
-// ---------------------------------------------------------------- video
+// This section handles video.
 
 function hasVideoSource() {
-  return S.video.mode === "Local file" ? S.video.file !== null : S.video.url !== "";
+  return appState.video.mode === "Local file" ? appState.video.file !== null : appState.video.url !== "";
 }
 
 function renderVideo() {
-  const v = S.video;
-  const local = v.mode === "Local file";
+  const video = appState.video;
+  const local = video.mode === "Local file";
   $("video-web").hidden = local;
   $("video-local").hidden = !local;
-  $("video-url").placeholder = S.opts.url_hints[v.website] || "";
+  $("video-url").placeholder = appState.opts.url_hints[video.website] || "";
 
   const label = $("video-file-label");
-  label.textContent = v.file ? v.file.name : "No file selected";
-  setSelected(label, Boolean(v.file));
+  label.textContent = video.file ? video.file.name : "No file selected";
+  setSelected(label, Boolean(video.file));
 
-  const multi = v.tracks.length > 1;
+  const multi = video.tracks.length > 1;
   $("audio-track-field").hidden = !(local && multi);
 
-  $("ocr-region-btn").disabled = !(v.ocr && hasVideoSource());
-  $("ocr-fps-row").hidden = !v.ocr;
-  $("ocr-fps-value").textContent = String(v.fps);
-  $("ocr-hint").hidden = !(v.ocr && v.region === null);
+  $("ocr-region-btn").disabled = !(video.ocr && hasVideoSource());
+  $("ocr-fps-row").hidden = !video.ocr;
+  $("ocr-fps-value").textContent = String(video.fps);
+  $("ocr-hint").hidden = !(video.ocr && video.region === null);
   const summary = $("ocr-region-summary");
-  summary.hidden = !(v.ocr && v.region !== null);
-  if (v.region) {
-    const pct = (x) => `${Math.round(x * 100)}%`;
-    const [x, y, w, h] = v.region;
-    summary.textContent = `Subtitle region: ${pct(w)} × ${pct(h)} of the frame, from ${pct(x)} left / ${pct(y)} top.`;
+  summary.hidden = !(video.ocr && video.region !== null);
+  if (video.region) {
+    const pct = (fraction) => `${Math.round(fraction * 100)}%`;
+    const [regionLeft, regionTop, regionWidth, regionHeight] = video.region;
+    summary.textContent = `Subtitle region: ${pct(regionWidth)} × ${pct(regionHeight)} of the frame, from ${pct(regionLeft)} left / ${pct(regionTop)} top.`;
   }
-  // Whisper never runs when OCR is on
-  $("video-precision-row").hidden = v.ocr;
+  // Whisper never runs when OCR is on.
+  $("video-precision-row").hidden = video.ocr;
   renderSecondSubtitles();
 }
 
-// Second subtitles: a track translated to the language of the settings, from one the video came with or from the
-// generated ones.
+// Second subtitles are a track translated to the language of the settings, from a track of the video or from the generated ones.
 function renderSecondSubtitles() {
-  const v = S.video;
-  const target = S.opts.translation_target;
+  const video = appState.video;
+  const target = appState.opts.translation_target;
   const box = $("second-subs");
-  box.disabled = !target || !S.lang.translatable;
-  if (box.disabled) v.second = false;
-  box.checked = v.second;
+  box.disabled = !target || !appState.lang.translatable;
+  if (box.disabled) video.second = false;
+  box.checked = video.second;
   const hint = $("second-subs-hint");
-  hint.hidden = !v.second && !box.disabled;
+  hint.hidden = !video.second && !box.disabled;
   if (!target)
     hint.replaceChildren(
       "Choose the language sentences are translated to in ",
@@ -464,7 +464,8 @@ function renderSecondSubtitles() {
       }),
       " to generate second subtitles.",
     );
-  else if (!S.lang.translatable) hint.textContent = `${S.lang.label} subtitles can't be translated to ${target.name}.`;
+  else if (!appState.lang.translatable)
+    hint.textContent = `${appState.lang.label} subtitles can't be translated to ${target.name}.`;
   else
     hint.replaceChildren(
       `Second subtitles will be generated in ${target.name} with ${target.model} (`,
@@ -472,20 +473,20 @@ function renderSecondSubtitles() {
       ")",
     );
 
-  const tracks = v.mode === "Local file" ? v.subtitles : [];
-  const values = [...tracks.map((t) => String(t.index)), "main"];
-  if (!values.includes(v.secondFrom)) v.secondFrom = values[0];
+  const tracks = video.mode === "Local file" ? video.subtitles : [];
+  const values = [...tracks.map((track) => String(track.index)), "main"];
+  if (!values.includes(video.secondFrom)) video.secondFrom = values[0];
   const sel = $("second-subs-from");
   sel.replaceChildren(
-    ...tracks.map((t) => new Option(`Track ${t.index + 1} - ${t.label}`, String(t.index))),
+    ...tracks.map((track) => new Option(`Track ${track.index + 1} - ${track.label}`, String(track.index))),
     new Option("Use generated main subtitles", "main"),
   );
-  sel.value = v.secondFrom;
-  $("second-subs-from-field").hidden = !v.second;
+  sel.value = video.secondFrom;
+  $("second-subs-from-field").hidden = !video.second;
 }
 
 function resetOcrRegion() {
-  S.video.region = null;
+  appState.video.region = null;
   renderVideo();
 }
 
@@ -495,21 +496,21 @@ async function selectVideo(fileList) {
     const { files, rejected } = await upload("video", [fileList[0]], $("video-upload-status"));
     if (rejected.length) alertBox("Unsupported file", `This file was skipped:\n${rejected.join("\n")}`);
     if (!files.length) return;
-    const old = S.video.file;
-    S.video.file = files[0];
-    S.video.tracks = [];
-    S.video.track = null;
-    S.video.subtitles = [];
+    const old = appState.video.file;
+    appState.video.file = files[0];
+    appState.video.tracks = [];
+    appState.video.track = null;
+    appState.video.subtitles = [];
     if (old && old.path !== files[0].path) api("/api/discard", { path: old.path }).catch(() => {});
     // A region drawn for a previous video's frame shouldn't silently apply to a different one.
     resetOcrRegion();
     const { tracks, subtitles } = await api("/api/video/tracks", { path: files[0].path });
-    S.video.tracks = tracks;
-    S.video.subtitles = subtitles || [];
+    appState.video.tracks = tracks;
+    appState.video.subtitles = subtitles || [];
     if (tracks.length > 1) {
       const sel = $("audio-track");
-      sel.replaceChildren(...tracks.map((t) => new Option(t.label, String(t.index))));
-      S.video.track = tracks[0].index;
+      sel.replaceChildren(...tracks.map((track) => new Option(track.label, String(track.index))));
+      appState.video.track = tracks[0].index;
       sel.value = String(tracks[0].index);
     }
     renderVideo();
@@ -518,18 +519,18 @@ async function selectVideo(fileList) {
   }
 }
 
-// ---------------------------------------------------------------- OCR region picker
+// This section handles OCR region picker.
 
 // The same picker serves the subtitle region and the video game areas: `open` describes what to load and where to save.
 const ocr = { frames: [], index: 0, region: null, drag: null, token: 0, onOk: null };
 
 function drawOcrRect(region) {
-  const [x, y, w, h] = region;
+  const [regionLeft, regionTop, regionWidth, regionHeight] = region;
   Object.assign($("ocr-rect").style, {
-    left: `${x * 100}%`,
-    top: `${y * 100}%`,
-    width: `${w * 100}%`,
-    height: `${h * 100}%`,
+    left: `${regionLeft * 100}%`,
+    top: `${regionTop * 100}%`,
+    width: `${regionWidth * 100}%`,
+    height: `${regionHeight * 100}%`,
   });
 }
 
@@ -571,60 +572,60 @@ async function openRegionDialog({ title, help, loading, region, load, onOk }) {
 }
 
 function openOcrDialog() {
-  const local = S.video.mode === "Local file";
+  const local = appState.video.mode === "Local file";
   openRegionDialog({
     title: "Select subtitle region",
     help: "Drag a rectangle around the subtitles. Browse frames to find one with dialogue on screen.",
     loading: local ? "Loading preview frames…" : "Downloading the video for preview, please wait…",
-    region: S.video.region || S.opts.ocr.default_region,
-    load: () => api("/api/ocr/preview", local ? { path: S.video.file.path } : { url: S.video.url }),
+    region: appState.video.region || appState.opts.ocr.default_region,
+    load: () => api("/api/ocr/preview", local ? { path: appState.video.file.path } : { url: appState.video.url }),
     onOk: (region) => {
-      S.video.region = region;
+      appState.video.region = region;
       renderVideo();
     },
   });
 }
 
-function ocrPoint(e) {
-  const r = $("ocr-frame").getBoundingClientRect();
+function ocrPoint(event) {
+  const rect = $("ocr-frame").getBoundingClientRect();
   return {
-    x: Math.min(Math.max(e.clientX - r.left, 0), r.width),
-    y: Math.min(Math.max(e.clientY - r.top, 0), r.height),
-    w: r.width,
-    h: r.height,
+    x: Math.min(Math.max(event.clientX - rect.left, 0), rect.width),
+    y: Math.min(Math.max(event.clientY - rect.top, 0), rect.height),
+    w: rect.width,
+    h: rect.height,
   };
 }
 
-function ocrDragRegion(e) {
-  const end = ocrPoint(e);
-  const s = ocr.drag;
-  const left = Math.min(s.x, end.x),
-    right = Math.max(s.x, end.x);
-  const top = Math.min(s.y, end.y),
-    bottom = Math.max(s.y, end.y);
+function ocrDragRegion(event) {
+  const end = ocrPoint(event);
+  const drag = ocr.drag;
+  const left = Math.min(drag.x, end.x),
+    right = Math.max(drag.x, end.x);
+  const top = Math.min(drag.y, end.y),
+    bottom = Math.max(drag.y, end.y);
   return {
     px: [right - left, bottom - top],
-    region: [left / s.w, top / s.h, (right - left) / s.w, (bottom - top) / s.h],
+    region: [left / drag.w, top / drag.h, (right - left) / drag.w, (bottom - top) / drag.h],
   };
 }
 
 function setupOcrDialog() {
   const stage = $("ocr-stage");
-  stage.addEventListener("pointerdown", (e) => {
-    if (e.button !== 0) return;
-    ocr.drag = ocrPoint(e);
-    stage.setPointerCapture(e.pointerId);
-    e.preventDefault();
+  stage.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0) return;
+    ocr.drag = ocrPoint(event);
+    stage.setPointerCapture(event.pointerId);
+    event.preventDefault();
   });
-  stage.addEventListener("pointermove", (e) => {
+  stage.addEventListener("pointermove", (event) => {
     if (!ocr.drag) return;
-    drawOcrRect(ocrDragRegion(e).region);
+    drawOcrRect(ocrDragRegion(event).region);
   });
-  const endDrag = (e) => {
+  const endDrag = (event) => {
     if (!ocr.drag) return;
-    const { px, region } = ocrDragRegion(e);
+    const { px, region } = ocrDragRegion(event);
     ocr.drag = null;
-    // too small to be an intentional selection: keep the previous region
+    // A region this small is not an intentional selection, so the previous one stays.
     if (px[0] >= 4 && px[1] >= 4) ocr.region = region;
     drawOcrRect(ocr.region);
   };
@@ -643,7 +644,7 @@ function setupOcrDialog() {
     showOcrFrame();
   });
   $("ocr-bottom").addEventListener("click", () => {
-    ocr.region = S.opts.ocr.default_region;
+    ocr.region = appState.opts.ocr.default_region;
     drawOcrRect(ocr.region);
   });
   $("ocr-full").addEventListener("click", () => {
@@ -655,13 +656,13 @@ function setupOcrDialog() {
     MiningCatUI.hideModal($("ocr-dialog"));
     if (frames.length && onOk) onOk(region);
   });
-  // closed (OK, Cancel, Esc): frames still loading are dropped
+  // Closing the dialog in any way drops the frames that are still loading.
   $("ocr-dialog").addEventListener("hide.bs.modal", () => {
     ocr.token++;
   });
 }
 
-// ---------------------------------------------------------------- video game / screen share
+// This section handles video game / screen share.
 
 const GAME_AREAS = {
   screenshot: {
@@ -674,10 +675,10 @@ const GAME_AREAS = {
   },
 };
 
-// Server-side state of the capture panel: {supported, backend_label, sources, hotkeys, page_url, running, settings}.
-// `source` is the capture source picked in the panel (a window backend, the webcams, or a phone mirroring to MiningCat):
-// the saved selection only counts while it's the same source.
-const G = { info: null, busy: false, windows: [], source: null };
+// This holds the server-side state of the capture panel: {supported, backend_label, sources, hotkeys, page_url, running, settings}.
+// The `source` field is the capture source picked in the panel (a window backend, the webcams or a mirrored phone).
+// The saved selection only counts while the source stays the same.
+const capture = { info: null, busy: false, windows: [], source: null };
 
 // What the panel's picker selects, by source kind.
 const SOURCE_KINDS = {
@@ -709,7 +710,7 @@ const SOURCE_KINDS = {
     title: "Select the Android phone or tablet",
     hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:",
   },
-  // picked with the system's folder picker, not in the dialog
+  // The folder is picked with the system's folder picker, not in the dialog.
   folder: {
     button: "Select folder…",
     icon: "bi-folder2-open",
@@ -728,7 +729,7 @@ function audioLabel(kind, settings, selected) {
 }
 
 function sourceKind() {
-  const source = G.info && G.info.sources.find((s) => s.id === G.source);
+  const source = capture.info && capture.info.sources.find((candidate) => candidate.id === capture.source);
   const id = source && ["webcam", "airplay", "android", "folder"].find((kind) => source[kind]);
   return SOURCE_KINDS[id || "window"];
 }
@@ -740,31 +741,37 @@ function setLabel(el, text, selected) {
 }
 
 function renderGame() {
-  const info = G.info;
+  const info = capture.info;
   if (!info) return;
-  const s = info.settings;
+  const settings = info.settings;
   renderProfiles();
   const source = $("game-source");
   if (source.options.length !== info.sources.length) {
-    source.replaceChildren(...info.sources.map((x) => new Option(x.label, x.id)));
+    source.replaceChildren(...info.sources.map((sourceInfo) => new Option(sourceInfo.label, sourceInfo.id)));
   }
-  if (!info.sources.some((x) => x.id === G.source)) {
-    G.source = info.sources.some((x) => x.id === s.source) ? s.source : (info.sources[0] || {}).id || null;
+  if (!info.sources.some((candidate) => candidate.id === capture.source)) {
+    capture.source = info.sources.some((candidate) => candidate.id === settings.source)
+      ? settings.source
+      : (info.sources[0] || {}).id || null;
   }
-  source.value = G.source || "";
+  source.value = capture.source || "";
   const kind = sourceKind();
   $("game-window-text").textContent = kind.button;
   $("game-window-icon").className = `bi ${kind.icon}`;
-  const selected = s.has_window && s.source === G.source;
+  const selected = settings.has_window && settings.source === capture.source;
   const none = kind.none;
-  setLabel($("game-window-label"), selected ? s.window_label || none : none, selected);
+  setLabel($("game-window-label"), selected ? settings.window_label || none : none, selected);
   setLabel(
     $("game-screenshot-label"),
-    selected && s.screenshot_region ? "Selected" : selected ? "Whole capture" : "Not selected",
-    selected && !!s.screenshot_region,
+    selected && settings.screenshot_region ? "Selected" : selected ? "Whole capture" : "Not selected",
+    selected && !!settings.screenshot_region,
   );
-  setLabel($("game-text-label"), selected && s.text_region ? "Selected" : "Not selected", selected && !!s.text_region);
-  const idle = info.supported && !G.busy;
+  setLabel(
+    $("game-text-label"),
+    selected && settings.text_region ? "Selected" : "Not selected",
+    selected && !!settings.text_region,
+  );
+  const idle = info.supported && !capture.busy;
   source.disabled = !idle;
   $("game-window-btn").disabled = !idle;
   $("game-screenshot-btn").disabled = !(idle && selected);
@@ -773,44 +780,46 @@ function renderGame() {
   const shots = kind === SOURCE_KINDS.folder;
   $("game-keys-row").hidden = $("game-continuous-row").hidden = shots;
   $("game-shots-hint").hidden = !shots;
-  $("game-continuous").checked = s.continuous;
-  $("game-audio-row").hidden = !(info.sources.find((x) => x.id === G.source) || {}).records_audio;
-  $("game-audio").checked = s.record_audio;
-  $("game-audio-label").textContent = audioLabel(kind, s, selected);
+  $("game-continuous").checked = settings.continuous;
+  $("game-audio-row").hidden = !(info.sources.find((source) => source.id === capture.source) || {}).records_audio;
+  $("game-audio").checked = settings.record_audio;
+  $("game-audio-label").textContent = audioLabel(kind, settings, selected);
   const hotkey = $("game-hotkey");
-  if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, s.hotkey);
-  hotkey.value = s.hotkey;
-  hotkey.disabled = s.continuous;
+  if (hotkey.options.length !== info.hotkeys.length) fillSelect(hotkey, info.hotkeys, settings.hotkey);
+  hotkey.value = settings.hotkey;
+  hotkey.disabled = settings.continuous;
   const freeze = $("game-freeze-hotkey");
   if (!freeze.options.length) {
     freeze.add(new Option("None", ""));
     for (const key of info.hotkeys) freeze.add(new Option(key, key));
   }
-  freeze.value = s.freeze_hotkey;
-  for (const option of freeze.options) option.disabled = !s.continuous && option.value === s.hotkey;
-  $("game-hotkey-hint").hidden = s.continuous;
+  freeze.value = settings.freeze_hotkey;
+  for (const option of freeze.options) option.disabled = !settings.continuous && option.value === settings.hotkey;
+  $("game-hotkey-hint").hidden = settings.continuous;
   const sourceName = $("game-source-name");
-  if (document.activeElement !== sourceName) sourceName.value = s.source_name || "";
-  renderReplacements(s, G.busy || (S.running && S.jobKind === "game"));
+  if (document.activeElement !== sourceName) sourceName.value = settings.source_name || "";
+  renderReplacements(settings, capture.busy || (appState.running && appState.jobKind === "game"));
 
-  const running = S.running && S.jobKind === "game";
+  const running = appState.running && appState.jobKind === "game";
   const start = $("game-start");
   start.textContent = running ? "Stop" : "Start";
-  start.disabled = running ? false : S.running || G.busy || !(info.supported && selected && s.is_ready);
+  start.disabled = running
+    ? false
+    : appState.running || capture.busy || !(info.supported && selected && settings.is_ready);
   $("game-page").disabled = !running;
 }
 
 function renderProfiles() {
-  const { profiles, settings: s } = G.info;
+  const { profiles, settings } = capture.info;
   const select = $("game-profile");
-  select.replaceChildren(new Option("None", ""), ...profiles.map((p) => new Option(p.name, p.id)));
-  const known = profiles.some((p) => p.id === s.profile);
-  select.value = known ? s.profile : "";
-  const locked = G.busy || (S.running && S.jobKind === "game");
+  select.replaceChildren(new Option("None", ""), ...profiles.map((profile) => new Option(profile.name, profile.id)));
+  const known = profiles.some((profile) => profile.id === settings.profile);
+  select.value = known ? settings.profile : "";
+  const locked = capture.busy || (appState.running && appState.jobKind === "game");
   select.disabled = locked || !profiles.length;
   $("game-profile-new").disabled = locked;
   $("game-profile-rename").hidden = $("game-profile-delete").hidden = !known;
-  $("game-profile-rename").disabled = G.busy;
+  $("game-profile-rename").disabled = capture.busy;
   $("game-profile-delete").disabled = locked;
   $("game-profile-hint").textContent = known
     ? "Follows the changes made below."
@@ -819,7 +828,7 @@ function renderProfiles() {
 
 async function profileRequest(path, body) {
   const data = await gameRequest(path, body);
-  G.info.profiles = data.profiles;
+  capture.info.profiles = data.profiles;
   renderGame();
   return data;
 }
@@ -833,10 +842,10 @@ async function selectProfile(id) {
     return;
   }
   if (!id) return;
-  const s = G.info.settings;
-  G.source = null; // the profile's
+  const settings = capture.info.settings;
+  capture.source = null; // The profile's own source is used.
   renderGame();
-  if (s.language) showProfileLanguage(s);
+  if (settings.language) showProfileLanguage(settings);
   try {
     await phoneReady();
   } catch (err) {
@@ -844,19 +853,19 @@ async function selectProfile(id) {
   }
 }
 
-function showProfileLanguage(s) {
-  if (!S.opts.languages.some((l) => l.id === s.language)) {
+function showProfileLanguage(settings) {
+  if (!appState.opts.languages.some((language) => language.id === settings.language)) {
     MiningCatUI.toast(
       "This profile's language isn't a variant of the one you study: change it on the home page.",
       "warning",
     );
     return;
   }
-  if ($("language").value !== s.language) {
-    $("language").value = s.language;
+  if ($("language").value !== settings.language) {
+    $("language").value = settings.language;
     onLanguageChange();
   }
-  if (S.lang.convert.includes(s.convert)) $("convert").value = s.convert;
+  if (appState.lang.convert.includes(settings.convert)) $("convert").value = settings.convert;
 }
 
 // Asks for a profile's name: `submit(name)` makes or renames it, its error is shown in the dialog.
@@ -866,8 +875,8 @@ function askProfileName(title, name, submit) {
   $("profile-title").textContent = title;
   $("profile-error").textContent = "";
   input.value = name;
-  $("profile-form").onsubmit = async (e) => {
-    e.preventDefault();
+  $("profile-form").onsubmit = async (event) => {
+    event.preventDefault();
     try {
       await submit(input.value);
       MiningCatUI.hideModal(box);
@@ -879,23 +888,28 @@ function askProfileName(title, name, submit) {
   MiningCatUI.showModal(box);
 }
 
-const profileName = () => (G.info.profiles.find((p) => p.id === G.info.settings.profile) || {}).name || "";
+const profileName = () =>
+  (capture.info.profiles.find((profile) => profile.id === capture.info.settings.profile) || {}).name || "";
 
 function newProfile() {
-  askProfileName("New profile", G.info.settings.profile ? "" : G.info.settings.source_name || "", async (name) => {
-    await profileRequest("/api/game/profiles", { name, language: S.lang.id, convert: $("convert").value });
-  });
+  askProfileName(
+    "New profile",
+    capture.info.settings.profile ? "" : capture.info.settings.source_name || "",
+    async (name) => {
+      await profileRequest("/api/game/profiles", { name, language: appState.lang.id, convert: $("convert").value });
+    },
+  );
 }
 
 function renameProfile() {
-  const id = G.info.settings.profile;
+  const id = capture.info.settings.profile;
   askProfileName("Rename the profile", profileName(), (name) =>
     profileRequest("/api/game/profiles/rename", { id, name }),
   );
 }
 
 async function deleteProfile() {
-  const id = G.info.settings.profile;
+  const id = capture.info.settings.profile;
   const value = await chooseDialog(
     "Delete the profile?",
     `“${profileName()}” is deleted. What it captures stays selected.`,
@@ -914,9 +928,9 @@ async function deleteProfile() {
 
 // Another window is picked with a profile in use: it would replace its window, and reset its areas. Whether to go on.
 async function windowForProfile() {
-  G.leaveProfile = false;
+  capture.leaveProfile = false;
   const name = profileName();
-  if (!name || !G.info.settings.has_window) return true;
+  if (!name || !capture.info.settings.has_window) return true;
   const value = await chooseDialog(
     `Change “${name}”?`,
     "The window picked replaces the one of this profile, and its areas are selected again. For another game, leave the " +
@@ -927,13 +941,13 @@ async function windowForProfile() {
       { label: "Change the profile", value: "change", primary: true },
     ],
   );
-  G.leaveProfile = value === "leave"; // once a window is picked
+  capture.leaveProfile = value === "leave"; // The profile is left once a window is picked.
   return Boolean(value);
 }
 
 async function refreshGame() {
   try {
-    G.info = await api("/api/game/state");
+    capture.info = await api("/api/game/state");
     renderGame();
   } catch (err) {
     showError(err);
@@ -942,40 +956,40 @@ async function refreshGame() {
 
 // Runs a request with the selection buttons disabled (portal dialogs and captures can take a while).
 async function gameRequest(path, body) {
-  G.busy = true;
+  capture.busy = true;
   renderGame();
   try {
     const data = await api(path, body);
-    if (data.settings) G.info.settings = data.settings;
+    if (data.settings) capture.info.settings = data.settings;
     return data;
   } finally {
-    G.busy = false;
+    capture.busy = false;
     renderGame();
   }
 }
 
 async function loadWindowList() {
   const { system_picker, windows, audio_inputs, sound, error } = await api(
-    `/api/game/windows?source=${encodeURIComponent(G.source || "")}`,
+    `/api/game/windows?source=${encodeURIComponent(capture.source || "")}`,
   );
-  G.windows = windows;
+  capture.windows = windows;
   // Android devices: where their sound plays, and the pairing over the Wi-Fi (even when adb couldn't list them).
   $("window-sound-row").hidden = $("window-pair").hidden = !sound;
   if (sound) $("window-sound").value = sound;
   $("window-error").textContent = error || "";
   $("window-error").hidden = !error;
-  $("window-list").replaceChildren(...windows.map((w) => new Option(w.label, String(w.id))));
+  $("window-list").replaceChildren(...windows.map((window) => new Option(window.label, String(window.id))));
   // Cameras: the audio input of their sound, the capture card's own picked when a camera is.
   $("window-audio-row").hidden = !audio_inputs;
   $("window-audio").replaceChildren(
     new Option("No sound", ""),
-    ...(audio_inputs || []).map((i) => new Option(i.label, i.id)),
+    ...(audio_inputs || []).map((input) => new Option(input.label, input.id)),
   );
   return system_picker;
 }
 
 function suggestWindowAudio() {
-  const window_ = G.windows.find((w) => String(w.id) === $("window-list").value);
+  const window_ = capture.windows.find((listed) => String(listed.id) === $("window-list").value);
   if (window_ && "audio" in window_) $("window-audio").value = window_.audio || "";
 }
 
@@ -996,8 +1010,8 @@ const SOURCE_COMPONENTS = {
 };
 
 // A source's component, offered before its device is picked. Whether it's installed.
-async function componentReady(id = G.source) {
-  const source = G.info.sources.find((s) => s.id === id);
+async function componentReady(id = capture.source) {
+  const source = capture.info.sources.find((candidate) => candidate.id === id);
   if (!source || source.installed !== false || !SOURCE_COMPONENTS[source.id]) return true;
   const { title, text } = SOURCE_COMPONENTS[source.id];
   const value = await chooseDialog(title, text, [
@@ -1017,15 +1031,15 @@ async function componentReady(id = G.source) {
 // Whether the phone of the selection mirrors (true for any other source). If not, asks to connect it and waits.
 // `start`: for the capture to start, with the dialog's button: its page's tab would be blocked without a click.
 async function phoneReady({ start = false } = {}) {
-  const s = G.info.settings;
-  const source = G.info.sources.find((x) => x.id === s.source);
+  const settings = capture.info.settings;
+  const source = capture.info.sources.find((candidate) => candidate.id === settings.source);
   if (!source || !source.airplay) return true;
   if (!(await componentReady(source.id))) return false;
   let state = await api("/api/game/phone", {});
   if (state.ready) return true;
   const box = $("phone-dialog"),
     button = $("phone-start");
-  $("phone-name").textContent = s.window_label || "the phone or tablet";
+  $("phone-name").textContent = settings.window_label || "the phone or tablet";
   $("phone-receiver").textContent = state.receiver;
   $("phone-status").textContent = "Waiting for it…";
   button.hidden = !start;
@@ -1057,7 +1071,7 @@ async function phoneReady({ start = false } = {}) {
     button.onclick = () => {
       started = true;
       MiningCatUI.hideModal(box);
-      resolve(true); // within the click
+      resolve(true); // Resolving within the click keeps the user gesture.
     };
     box.addEventListener(
       "hide.bs.modal",
@@ -1079,10 +1093,10 @@ async function selectGameWindow() {
     if (!(await windowForProfile())) return;
     // A folder: the system's folder picker, which this request waits for.
     if (sourceKind() === SOURCE_KINDS.folder)
-      return await gameRequest("/api/game/folder", { leave_profile: G.leaveProfile });
+      return await gameRequest("/api/game/folder", { leave_profile: capture.leaveProfile });
     // Wayland: the OS shows its own dialog, which this request waits for.
     if (await loadWindowList())
-      return await gameRequest("/api/game/window", { source: G.source, leave_profile: G.leaveProfile });
+      return await gameRequest("/api/game/window", { source: capture.source, leave_profile: capture.leaveProfile });
   } catch (err) {
     return showError(err);
   }
@@ -1113,7 +1127,7 @@ async function confirmGameWindow() {
   const value = $("window-list").value;
   if (!value) return;
   MiningCatUI.hideModal($("window-dialog"));
-  const body = { source: G.source, id: Number(value), leave_profile: G.leaveProfile };
+  const body = { source: capture.source, id: Number(value), leave_profile: capture.leaveProfile };
   if (!$("window-audio-row").hidden) body.audio = $("window-audio").value || null;
   if (!$("window-sound-row").hidden) body.sound = $("window-sound").value;
   try {
@@ -1157,7 +1171,7 @@ async function setGameTrigger(change) {
 }
 
 async function toggleGame() {
-  if (S.running && S.jobKind === "game") {
+  if (appState.running && appState.jobKind === "game") {
     $("game-start").disabled = true;
     setStatus("Stopping…", 100);
     try {
@@ -1167,12 +1181,12 @@ async function toggleGame() {
     }
     return;
   }
-  if (G.starting) return; // a double click
-  G.starting = true;
+  if (capture.starting) return; // This ignores a double click.
+  capture.starting = true;
   try {
     await startGame();
   } finally {
-    G.starting = false;
+    capture.starting = false;
   }
 }
 
@@ -1186,7 +1200,7 @@ async function startGame() {
   const tab = window.open("/game/", "miningcat-game");
   try {
     setRunning(true, "game");
-    await api("/api/game/start", { language: S.lang.id, convert: $("convert").value });
+    await api("/api/game/start", { language: appState.lang.id, convert: $("convert").value });
   } catch (err) {
     if (tab) tab.close();
     setRunning(false);
@@ -1194,12 +1208,12 @@ async function startGame() {
   }
 }
 
-// ---- names replaced in the lines: a row per name, replaced by a pronoun of the language or by the user's own text
+// This section handles names replaced in the lines: a row per name, replaced by a pronoun of the language or by the user's own text.
 
 const CUSTOM_REPLACEMENT = "\u0000custom";
 
 function pronouns() {
-  return (G.info.pronouns || {})[S.lang && S.lang.id] || [];
+  return (capture.info.pronouns || {})[appState.lang && appState.lang.id] || [];
 }
 
 function replacementRow({ name = "", replacement } = {}) {
@@ -1217,7 +1231,7 @@ function replacementRow({ name = "", replacement } = {}) {
   const choice = document.createElement("select");
   choice.className = "form-select replacement-choice";
   choice.setAttribute("aria-label", "Replaced by");
-  choice.append(...options.map((p) => new Option(p, p)), new Option("Custom…", CUSTOM_REPLACEMENT));
+  choice.append(...options.map((option) => new Option(option, option)), new Option("Custom…", CUSTOM_REPLACEMENT));
   const custom = Object.assign(document.createElement("input"), {
     type: "text",
     className: "form-control replacement-custom",
@@ -1251,12 +1265,12 @@ function replacementRow({ name = "", replacement } = {}) {
 }
 
 // Rebuilt only when the saved names (or the language, and so its pronouns) changed: not under the user's typing, nor when a new row is still empty.
-function renderReplacements(s, locked) {
-  const key = JSON.stringify([S.lang && S.lang.id, s.replacements]);
+function renderReplacements(settings, locked) {
+  const key = JSON.stringify([appState.lang && appState.lang.id, settings.replacements]);
   const box = $("game-replacements");
-  if (key !== G.replacementsKey) {
-    G.replacementsKey = key;
-    box.replaceChildren(...(s.replacements || []).map(replacementRow));
+  if (key !== capture.replacementsKey) {
+    capture.replacementsKey = key;
+    box.replaceChildren(...(settings.replacements || []).map(replacementRow));
   }
   for (const el of box.querySelectorAll("input, select, button")) el.disabled = locked;
   $("game-replacement-add").disabled = locked;
@@ -1278,17 +1292,17 @@ async function saveReplacements() {
   });
   try {
     const data = await api("/api/game/replacements", { replacements });
-    G.info.settings = data.settings;
-    G.replacementsKey = JSON.stringify([S.lang && S.lang.id, data.settings.replacements]);
+    capture.info.settings = data.settings;
+    capture.replacementsKey = JSON.stringify([appState.lang && appState.lang.id, data.settings.replacements]);
   } catch (err) {
     showError(err);
   }
 }
 
-async function setGameSourceName(e) {
+async function setGameSourceName(event) {
   try {
-    const data = await api("/api/game/source-name", { source_name: e.target.value });
-    G.info.settings = data.settings;
+    const data = await api("/api/game/source-name", { source_name: event.target.value });
+    capture.info.settings = data.settings;
   } catch (err) {
     showError(err);
   }
@@ -1296,21 +1310,21 @@ async function setGameSourceName(e) {
 }
 
 function setupGame() {
-  $("game-source").addEventListener("change", (e) => {
-    G.source = e.target.value;
+  $("game-source").addEventListener("change", (event) => {
+    capture.source = event.target.value;
     renderGame();
   });
-  $("game-profile").addEventListener("change", (e) => selectProfile(e.target.value));
+  $("game-profile").addEventListener("change", (event) => selectProfile(event.target.value));
   $("game-profile-new").addEventListener("click", newProfile);
   $("game-profile-rename").addEventListener("click", renameProfile);
   $("game-profile-delete").addEventListener("click", deleteProfile);
   $("game-window-btn").addEventListener("click", selectGameWindow);
   $("game-screenshot-btn").addEventListener("click", () => selectGameArea("screenshot"));
   $("game-text-btn").addEventListener("click", () => selectGameArea("text"));
-  $("game-hotkey").addEventListener("change", (e) => setGameTrigger({ hotkey: e.target.value }));
-  $("game-freeze-hotkey").addEventListener("change", (e) => setGameTrigger({ freeze_hotkey: e.target.value }));
-  $("game-continuous").addEventListener("change", (e) => setGameTrigger({ continuous: e.target.checked }));
-  $("game-audio").addEventListener("change", (e) => setGameTrigger({ record_audio: e.target.checked }));
+  $("game-hotkey").addEventListener("change", (event) => setGameTrigger({ hotkey: event.target.value }));
+  $("game-freeze-hotkey").addEventListener("change", (event) => setGameTrigger({ freeze_hotkey: event.target.value }));
+  $("game-continuous").addEventListener("change", (event) => setGameTrigger({ continuous: event.target.checked }));
+  $("game-audio").addEventListener("change", (event) => setGameTrigger({ record_audio: event.target.checked }));
   $("game-source-name").addEventListener("change", setGameSourceName);
   $("game-replacement-add").addEventListener("click", addReplacement);
   $("game-start").addEventListener("click", toggleGame);
@@ -1322,22 +1336,22 @@ function setupGame() {
   $("window-list").addEventListener("change", suggestWindowAudio);
 }
 
-// ---------------------------------------------------------------- frequency lists
+// This section handles frequency lists.
 
 function updateFreqButtons() {
-  const charOk = S.lang && S.lang.char_list;
+  const charOk = appState.lang && appState.lang.char_list;
   $("char-freq").disabled = !charOk;
-  $("video-word-freq").disabled = !S.lastVideoSrt;
-  $("video-char-freq").disabled = !(S.lastVideoSrt && charOk);
+  $("video-word-freq").disabled = !appState.lastVideoSrt;
+  $("video-char-freq").disabled = !(appState.lastVideoSrt && charOk);
 }
 
 async function runFrequency(kind, source, button) {
   button.disabled = true;
   try {
-    const body = { kind, source, language: S.lang.id };
+    const body = { kind, source, language: appState.lang.id };
     if (source === "book") {
-      body.ebook = S.ebook.map((f) => f.path);
-      body.chapters = [...S.selected];
+      body.ebook = appState.ebook.map((file) => file.path);
+      body.chapters = [...appState.selected];
     }
     const data = await api("/api/frequency", body);
     await offerOpenFolder("Done", data.message, "frequency");
@@ -1349,31 +1363,31 @@ async function runFrequency(kind, source, button) {
   }
 }
 
-// ---------------------------------------------------------------- run
+// This section handles run.
 
 function refreshBusy() {
-  $("controls").disabled = S.running;
-  const blocked = S.running || S.uploads > 0;
+  $("controls").disabled = appState.running;
+  const blocked = appState.running || appState.uploads > 0;
   $("start").disabled = blocked;
   $("video-start").disabled = blocked;
   renderGame();
-  renderCsvActions(); // csv_cards.js
+  renderCsvActions(); // This function comes from csv_cards.js.
 }
 
 function setRunning(running, kind = null) {
-  S.running = running;
-  S.jobKind = running ? kind : null;
+  appState.running = running;
+  appState.jobKind = running ? kind : null;
   refreshBusy();
 }
 
 function common() {
-  return { language: S.lang.id, convert: $("convert").value, precision: S.precision };
+  return { language: appState.lang.id, convert: $("convert").value, precision: appState.precision };
 }
 
-// Whisper (the speech component) isn't in the downloaded MiningCat: offered before a run that needs it. Resolves to
-// whether the run goes on.
+// The downloaded MiningCat ships without Whisper, so it is offered before a run that needs it.
+// This resolves to whether the run goes on.
 async function speechReady(why, optional = false) {
-  if (S.opts.speech_installed) return true;
+  if (appState.opts.speech_installed) return true;
   const value = await chooseDialog(
     "Install Whisper?",
     `${why} Whisper (transcription & alignment) isn't installed yet. It runs on this computer: a large install ` +
@@ -1408,9 +1422,9 @@ async function startAudiobook() {
     ...common(),
     mode: $("mode").value,
     voice: $("voice").value,
-    audio: S.audio.map((f) => f.path),
-    ebook: S.ebook.map((f) => f.path),
-    chapters: [...S.selected],
+    audio: appState.audio.map((file) => file.path),
+    ebook: appState.ebook.map((file) => file.path),
+    chapters: [...appState.selected],
   };
   try {
     setRunning(true, "audiobook");
@@ -1422,12 +1436,12 @@ async function startAudiobook() {
 }
 
 async function startVideo() {
-  const v = S.video;
-  // without subtitles (from the platform or by OCR), the video is transcribed
-  if (!v.ocr && !(await speechReady("A video without subtitles is transcribed by Whisper.", true))) return;
-  if (v.mode !== "Local file" && v.url) {
+  const video = appState.video;
+  // A video without subtitles from the platform or from OCR is transcribed.
+  if (!video.ocr && !(await speechReady("A video without subtitles is transcribed by Whisper.", true))) return;
+  if (video.mode !== "Local file" && video.url) {
     try {
-      const { error } = await api("/api/video/validate", { url: v.url, website: v.website });
+      const { error } = await api("/api/video/validate", { url: video.url, website: video.website });
       if (error) return alertBox("URL mismatch", error);
     } catch (err) {
       return showError(err);
@@ -1435,16 +1449,16 @@ async function startVideo() {
   }
   const body = {
     ...common(),
-    input_mode: v.mode,
-    website: v.website,
-    url: v.url,
-    path: v.file ? v.file.path : null,
-    audio_track: v.tracks.length > 1 ? v.track : null,
-    ocr: v.ocr,
-    ocr_region: v.region,
-    ocr_fps: v.fps,
-    second_subtitles: v.second,
-    second_from: v.secondFrom,
+    input_mode: video.mode,
+    website: video.website,
+    url: video.url,
+    path: video.file ? video.file.path : null,
+    audio_track: video.tracks.length > 1 ? video.track : null,
+    ocr: video.ocr,
+    ocr_region: video.region,
+    ocr_fps: video.fps,
+    second_subtitles: video.second,
+    second_from: video.secondFrom,
   };
   try {
     setRunning(true, "video");
@@ -1460,14 +1474,14 @@ async function clearOutput() {
   if (!ok) return;
   try {
     await api("/api/clear-output", {});
-    S.lastVideoSrt = null;
+    appState.lastVideoSrt = null;
     updateFreqButtons();
   } catch (err) {
     showError(err);
   }
 }
 
-// ---------------------------------------------------------------- progress & log (Server-Sent Events)
+// This section handles progress & log (Server-Sent Events).
 
 const LOG_MAX_CHARS = 400_000;
 
@@ -1487,10 +1501,10 @@ function setStatus(text, pct) {
 // The languages' options after an install: the engines are there, the Qwen3-ASR models offered.
 async function reloadOptions() {
   try {
-    S.opts = await api("/api/options");
-    S.installOffered = false;
+    appState.opts = await api("/api/options");
+    appState.installOffered = false;
     const id = $("language").value;
-    S.lang = S.opts.languages.find((l) => l.id === id);
+    appState.lang = appState.opts.languages.find((language) => language.id === id);
     onLanguageChange();
     await alertBox(
       "Done",
@@ -1502,16 +1516,16 @@ async function reloadOptions() {
 }
 
 function handleEvent(id, ev) {
-  const replay = id <= S.replayUntil;
+  const replay = id <= appState.replayUntil;
   switch (ev.type) {
     case "start":
       // An install started from Settings › Voice has its log there: only its progress is shown here.
-      S.logElsewhere = ev.page === "settings";
-      $("log").textContent = S.logElsewhere ? "Installing from Settings › Voice: its log is shown there.\n" : "";
+      appState.logElsewhere = ev.page === "settings";
+      $("log").textContent = appState.logElsewhere ? "Installing from Settings › Voice: its log is shown there.\n" : "";
       setRunning(true, ev.kind);
       break;
     case "log":
-      if (!S.logElsewhere) appendLog(ev.text);
+      if (!appState.logElsewhere) appendLog(ev.text);
       break;
     case "status":
       setStatus(ev.text, ev.pct);
@@ -1526,10 +1540,10 @@ function handleEvent(id, ev) {
       }
       // On a replay, /api/state already gave the current subtitles (the output may have been cleared since).
       if (ev.kind === "video" && !replay) {
-        S.lastVideoSrt = ev.has_srt ? true : null;
+        appState.lastVideoSrt = ev.has_srt ? true : null;
         updateFreqButtons();
       }
-      if (!replay && ev.kind === "audiobook" && S.ebook.length && $("mode").value !== "Generate subtitles") {
+      if (!replay && ev.kind === "audiobook" && appState.ebook.length && $("mode").value !== "Generate subtitles") {
         offerReader();
       } else if (!replay && ev.kind === "video") {
         offerPlayer();
@@ -1554,18 +1568,18 @@ function connectEvents() {
   source.onerror = () => {
     conn.textContent = "Connection lost, retrying…";
   };
-  source.onmessage = (e) => {
+  source.onmessage = (event) => {
     let ev;
     try {
-      ev = JSON.parse(e.data);
+      ev = JSON.parse(event.data);
     } catch {
       return;
     }
-    handleEvent(Number(e.lastEventId) || 0, ev);
+    handleEvent(Number(event.lastEventId) || 0, ev);
   };
 }
 
-// ---------------------------------------------------------------- drag & drop
+// This section handles drag & drop.
 
 // A drop zone while files are dragged over it.
 const DRAG_OVER = ["border-primary", "bg-primary-subtle"];
@@ -1574,24 +1588,24 @@ function setupDropzones() {
   const handlers = { audio: addAudio, ebook: selectEbook, video: selectVideo, csv: selectCsv };
   for (const zone of document.querySelectorAll("[data-dropzone]")) {
     const handler = handlers[zone.dataset.dropzone];
-    zone.addEventListener("dragover", (e) => {
-      if (S.running || !e.dataTransfer.types.includes("Files")) return;
-      e.preventDefault();
+    zone.addEventListener("dragover", (event) => {
+      if (appState.running || !event.dataTransfer.types.includes("Files")) return;
+      event.preventDefault();
       zone.classList.add(...DRAG_OVER);
     });
     zone.addEventListener("dragleave", () => zone.classList.remove(...DRAG_OVER));
-    zone.addEventListener("drop", (e) => {
-      e.preventDefault();
+    zone.addEventListener("drop", (event) => {
+      event.preventDefault();
       zone.classList.remove(...DRAG_OVER);
-      if (!S.running) handler([...e.dataTransfer.files]);
+      if (!appState.running) handler([...event.dataTransfer.files]);
     });
   }
   // Dropping a file anywhere else must not navigate away from the app.
-  window.addEventListener("dragover", (e) => e.preventDefault());
-  window.addEventListener("drop", (e) => e.preventDefault());
+  window.addEventListener("dragover", (event) => event.preventDefault());
+  window.addEventListener("drop", (event) => event.preventDefault());
 }
 
-// ---------------------------------------------------------------- wiring
+// This section handles wiring.
 
 function filePicker(buttonId, inputId, accept, handler) {
   const input = $(inputId);
@@ -1605,103 +1619,114 @@ function filePicker(buttonId, inputId, accept, handler) {
 }
 
 function wire() {
-  const o = S.opts;
-  $("repo-link").href = o.github_url;
+  const options = appState.opts;
+  $("repo-link").href = options.github_url;
 
-  // header: the variants of the language studied (Mandarin: Taiwan or China), hidden when there's only one
+  // The header shows the variants of the studied language (Mandarin in Taiwan or China) and hides when there is only one.
   const langSel = $("language");
-  langSel.replaceChildren(...o.languages.map((l) => new Option(l.label, l.id)));
-  langSel.value = o.default_language;
+  langSel.replaceChildren(...options.languages.map((language) => new Option(language.label, language.id)));
+  langSel.value = options.default_language;
   langSel.addEventListener("change", onLanguageChange);
-  $("language-field").hidden = o.languages.length <= 1;
+  $("language-field").hidden = options.languages.length <= 1;
 
   const src = $("source");
   src.replaceChildren(
-    ...o.sources.map((s) => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "btn btn-outline-primary";
-      b.role = "radio";
-      b.dataset.value = s;
-      b.textContent = s;
-      b.addEventListener("click", () => {
-        S.source = s;
+    ...options.sources.map((source) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-outline-primary";
+      button.role = "radio";
+      button.dataset.value = source;
+      button.textContent = source;
+      button.addEventListener("click", () => {
+        appState.source = source;
         renderSource();
       });
-      return b;
+      return button;
     }),
   );
 
   for (const sel of document.querySelectorAll(".precision-select")) {
     sel.addEventListener("change", () => {
-      S.precision = sel.value;
+      appState.precision = sel.value;
       fillPrecision();
     });
   }
-  S.precision = o.default_precision;
+  appState.precision = options.default_precision;
 
-  // audiobook screen
-  fillSelect($("mode"), o.modes, "Standard");
+  // This section fills the audiobook screen.
+  fillSelect($("mode"), options.modes, "Standard");
   $("mode").addEventListener("change", renderMode);
-  $("audio-exts").textContent = `(${o.audio_extensions.map((e) => e.toUpperCase()).join(", ")})`;
-  filePicker("audio-add", "audio-input", o.audio_extensions.map((e) => `.${e}`).join(","), addAudio);
+  $("audio-exts").textContent =
+    `(${options.audio_extensions.map((audio_extension) => audio_extension.toUpperCase()).join(", ")})`;
+  filePicker(
+    "audio-add",
+    "audio-input",
+    options.audio_extensions.map((extension) => `.${extension}`).join(","),
+    addAudio,
+  );
   filePicker("ebook-select", "ebook-input", ".epub,.txt", selectEbook);
   $("chapters-all").addEventListener("click", () => {
-    S.selected = new Set(S.chapters.map((c) => c.index));
+    appState.selected = new Set(appState.chapters.map((chapter) => chapter.index));
     renderEbook();
   });
   $("chapters-none").addEventListener("click", () => {
-    S.selected = new Set();
+    appState.selected = new Set();
     renderEbook();
   });
-  $("word-freq").addEventListener("click", (e) => runFrequency("word", "book", e.currentTarget));
-  $("char-freq").addEventListener("click", (e) => runFrequency("char", "book", e.currentTarget));
+  $("word-freq").addEventListener("click", (event) => runFrequency("word", "book", event.currentTarget));
+  $("char-freq").addEventListener("click", (event) => runFrequency("char", "book", event.currentTarget));
   $("start").addEventListener("click", startAudiobook);
 
-  // video screen
-  fillSelect($("video-input-mode"), o.input_modes, S.video.mode);
-  $("video-input-mode").addEventListener("change", (e) => {
-    S.video.mode = e.target.value;
+  // This section fills the video screen.
+  fillSelect($("video-input-mode"), options.input_modes, appState.video.mode);
+  $("video-input-mode").addEventListener("change", (event) => {
+    appState.video.mode = event.target.value;
     renderVideo();
   });
-  fillSelect($("video-website"), o.websites, S.video.website);
-  $("video-website").addEventListener("change", (e) => {
-    S.video.website = e.target.value;
+  fillSelect($("video-website"), options.websites, appState.video.website);
+  $("video-website").addEventListener("change", (event) => {
+    appState.video.website = event.target.value;
     renderVideo();
   });
-  $("video-url").addEventListener("input", (e) => {
-    const url = e.target.value.trim();
-    if (url === S.video.url) return;
-    S.video.url = url;
+  $("video-url").addEventListener("input", (event) => {
+    const url = event.target.value.trim();
+    if (url === appState.video.url) return;
+    appState.video.url = url;
     // A region drawn for a previous URL's frame shouldn't silently apply to a different one.
     resetOcrRegion();
   });
-  filePicker("video-select", "video-input", o.video_extensions.map((e) => `.${e}`).join(","), selectVideo);
-  $("audio-track").addEventListener("change", (e) => {
-    S.video.track = Number(e.target.value);
+  filePicker(
+    "video-select",
+    "video-input",
+    options.video_extensions.map((extension) => `.${extension}`).join(","),
+    selectVideo,
+  );
+  $("audio-track").addEventListener("change", (event) => {
+    appState.video.track = Number(event.target.value);
   });
-  $("use-ocr").addEventListener("change", (e) => {
-    S.video.ocr = e.target.checked;
+  $("use-ocr").addEventListener("change", (event) => {
+    appState.video.ocr = event.target.checked;
     renderVideo();
   });
-  $("second-subs").addEventListener("change", (e) => {
-    S.video.second = e.target.checked;
+  $("second-subs").addEventListener("change", (event) => {
+    appState.video.second = event.target.checked;
     renderVideo();
   });
-  $("second-subs-from").addEventListener("change", (e) => {
-    S.video.secondFrom = e.target.value;
+  $("second-subs-from").addEventListener("change", (event) => {
+    appState.video.secondFrom = event.target.value;
   });
   const fps = $("ocr-fps");
-  fps.min = o.ocr.fps_min;
-  fps.max = o.ocr.fps_max;
-  fps.value = S.video.fps = o.ocr.fps_default;
+  fps.min = options.ocr.fps_min;
+  fps.max = options.ocr.fps_max;
+  fps.value = appState.video.fps = options.ocr.fps_default;
   fps.addEventListener("input", () => {
-    S.video.fps = Number(fps.value);
+    appState.video.fps = Number(fps.value);
     renderVideo();
   });
   $("ocr-region-btn").addEventListener("click", openOcrDialog);
-  $("video-word-freq").addEventListener("click", (e) => runFrequency("word", "video", e.currentTarget));
-  $("video-char-freq").addEventListener("click", (e) => runFrequency("char", "video", e.currentTarget));
+  $("video-word-freq").addEventListener("click", (event) => runFrequency("word", "video", event.currentTarget));
+  $("video-char-freq").addEventListener("click", (event) => runFrequency("char", "video", event.currentTarget));
   $("video-start").addEventListener("click", startVideo);
 
   for (const btn of document.querySelectorAll('[data-action="clear-output"]'))
@@ -1714,8 +1739,8 @@ function wire() {
 
 async function init() {
   try {
-    S.opts = await api("/api/options");
-    if (!S.opts.languages.length) {
+    appState.opts = await api("/api/options");
+    if (!appState.opts.languages.length) {
       // The language studied has no converter (e.g. Taigi): only the reader and the player work with it.
       $("no-converter").hidden = false;
       for (const id of ["controls", "game-actions"]) $(id).hidden = true;
@@ -1729,13 +1754,13 @@ async function init() {
     renderVideo();
 
     const { job, files } = await api("/api/state");
-    S.replayUntil = job.last_event_id || 0;
-    S.lastVideoSrt = job.last_video_srt;
+    appState.replayUntil = job.last_event_id || 0;
+    appState.lastVideoSrt = job.last_video_srt;
     setRunning(job.running, job.kind);
     setStatus(job.status || "", job.pct || 0);
     updateFreqButtons();
-    S.audio = files.audio;
-    S.ebook = files.ebook;
+    appState.audio = files.audio;
+    appState.ebook = files.ebook;
     renderAudio();
     connectEvents();
     await refreshGame();

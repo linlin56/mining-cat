@@ -43,7 +43,7 @@ class LanListener:
                     sock.bind(("0.0.0.0", config["port"]))
                     sock.listen(128)
                     self._server = make_server("0.0.0.0", config["port"], self._wsgi, threaded=True, fd=sock.fileno())
-            except OSError as exc:  # the port is taken...
+            except OSError as exc:  # The port may be taken.
                 self.error = f"Port {config['port']} can't be opened: {exc.strerror or exc}"
                 return
             threading.Thread(target=self._server.serve_forever, name="miningcat-lan", daemon=True).start()

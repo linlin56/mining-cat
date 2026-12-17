@@ -17,7 +17,7 @@ from miningcat.domain.languages import LANGUAGES, Language, SpeechEngine
 from miningcat.infrastructure.files.srt_files import save_srt
 from miningcat.infrastructure.media.video_file import extract_audio, mux_subtitles, source_subtitles
 
-# (SRT file, title of the track in players), and its ISO 639-2 language when it isn't the video's (a translation)
+# Each track is an SRT file, its title in players, and its ISO 639-2 language when it differs from the video's, for a translation.
 Track = tuple[Path, str] | tuple[Path, str, str]
 # The suffix of the SRT file of a transcription, after its engine: <video>_whisper.srt, <video>_qwen.srt.
 SRT_SUFFIXES = {SpeechEngine.WHISPER: "whisper", SpeechEngine.QWEN3_ASR: "qwen"}
@@ -110,8 +110,8 @@ class VideoSubtitles:
         found = source_subtitles(video_file, paths.temp)
         multiple = len(found) > 1
         tracks = []
-        for i, (srt_file, tag) in enumerate(found):
-            copy = paths.srt / f"{video_file.stem}_source{f'_{i}' if multiple else ''}.srt"
+        for index, (srt_file, tag) in enumerate(found):
+            copy = paths.srt / f"{video_file.stem}_source{f'_{index}' if multiple else ''}.srt"
             shutil.copy(srt_file, copy)
             print(f"Existing subtitles found: {srt_file.name} -> {copy}")
             tracks.append((copy, f"Source ({tag})" if multiple else "Source"))

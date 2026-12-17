@@ -15,8 +15,8 @@ from miningcat.infrastructure.speech import elevenlabs_tts
 from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabs, ElevenLabsError
 
 _SETTING = "elevenlabs"
-LATEST = ""  # the model setting meaning "ElevenLabs' latest model that reads the language"
-_latest: dict[tuple[str, str], str] = {}  # (key, language) -> the latest model, asked once per run
+LATEST = ""  # This model setting means ElevenLabs' latest model that reads the language.
+_latest: dict[tuple[str, str], str] = {}  # The latest model for each key and language is asked once per run.
 
 
 def get_settings() -> dict:
@@ -24,22 +24,24 @@ def get_settings() -> dict:
     config = settings.get(_SETTING, {}) or {}
     config.setdefault("api_key", "")
     config.setdefault("model", LATEST)
-    config.setdefault("voices", {})  # study language -> the id of its voice at ElevenLabs
-    config.setdefault("voice_names", {})  # study language -> the voice's name, when the key may read it
-    config.setdefault("main", False)  # ElevenLabs reads everything (it's the default voice)
+    config.setdefault("voices", {})  # Each study language has the id of its voice at ElevenLabs.
+    config.setdefault("voice_names", {})  # Each study language has the voice's name, when the key may read it.
+    config.setdefault("main", False)  # ElevenLabs reads everything when it is the default voice.
     stored = config["api_key"]
     try:
         config["api_key"] = secrets.decrypt(stored)
     except secrets.SecretError as exc:
         config["api_key"], config["key_error"] = "", str(exc)
-    if stored and not secrets.is_encrypted(stored):  # saved before keys were encrypted
+    if stored and not secrets.is_encrypted(stored):  # This key was saved before keys were encrypted.
         _save(config)
     return config
 
 
 def _save(config: dict) -> None:
     stored = {key: value for key, value in config.items() if key != "key_error"}
-    if config.get("key_error") and not config["api_key"]:  # unreadable for now: kept, its key file may come back
+    if (
+        config.get("key_error") and not config["api_key"]
+    ):  # The key is kept while unreadable, because its key file may come back.
         stored["api_key"] = (settings.get(_SETTING, {}) or {}).get("api_key", "")
     else:
         stored["api_key"] = secrets.encrypt(config["api_key"])
@@ -76,7 +78,9 @@ def model(language: str) -> str:
         models = client().models()
         if not models:
             raise ElevenLabsError("ElevenLabs lists no model that reads text.")
-        _latest[key] = next((m["id"] for m in models if language in m["languages"]), models[0]["id"])
+        _latest[key] = next(
+            (model_info["id"] for model_info in models if language in model_info["languages"]), models[0]["id"]
+        )
     return _latest[key]
 
 
@@ -121,7 +125,7 @@ def save_settings(values: dict, language: str) -> dict:
             try:
                 config["voice_names"][language] = ElevenLabs(config["api_key"]).voice_name(voice_id)
             except ElevenLabsError:
-                pass  # no Voices: read permission (or offline): the voice keeps no name
+                pass  # Without the Voices read permission or offline, the voice keeps no name.
     if "main" in values:
         config["main"] = bool(values["main"])
     _save(config)
@@ -129,8 +133,8 @@ def save_settings(values: dict, language: str) -> dict:
     return public_settings(language)
 
 
-# The voice reading the cards' sentences (Settings › Anki) follows the main option: ElevenLabs when it becomes the
-# main voice, the language's default again when it stops being so. "None" (sentences read by hand) is kept.
+# The voice reading the cards' sentences follows the main option, and "None" for sentences read by hand is kept.
+# It becomes ElevenLabs when ElevenLabs becomes the main voice, and the language's default when it stops being so.
 def _sentence_voices(config: dict) -> None:
     chosen = get_config()["tts_voices"]
     changes = {}

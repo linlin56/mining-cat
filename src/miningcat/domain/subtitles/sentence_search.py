@@ -11,7 +11,7 @@ from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.subtitles.srt import Cue
 from miningcat.domain.text.chinese_script import to_simplified
 
-# Fuzzy matching (subtitles transcribed by Whisper don't always match the book's text word for word).
+# Subtitles transcribed by Whisper do not always match the book word for word, so matching is fuzzy.
 FUZZY_MIN_RATIO = 0.6
 
 FUZZY_MAX_CUES = 3
@@ -24,12 +24,11 @@ class SubtitleTrack:
     """The cues of a subtitle file, and their text normalized for searching."""
 
     cues: list[Cue]
-    text: str  # normalized text of all cues
-    starts: list[int]  # where each cue begins in `text`
+    text: str  # This is the normalized text of all cues.
+    starts: list[int]  # This is where each cue begins in `text`.
 
 
-# Punctuation, spaces and case don't count; Chinese is compared in simplified characters
-# (the subtitles may have been converted to the other script).
+# Chinese is compared in simplified characters, since the subtitles may have been converted to the other script.
 def normalize(text: str, language: str = "") -> str:
     text = _NOT_WORD.sub("", unicodedata.normalize("NFKC", text)).lower()
     if language in CHINESE_LANGUAGES:
@@ -79,15 +78,15 @@ def track_of(cues: list[Cue], language: str = "") -> SubtitleTrack:
 def find(tracks: list[SubtitleTrack], needle: str, order: list[int]) -> tuple[int, tuple[float, float]] | None:
     """(track index, (start, end)) of a normalized sentence, the tracks tried in `order`: an exact match in any of
     them first, else the best rough match."""
-    for i in order:
-        span = _exact(tracks[i], needle)
+    for track_index in order:
+        span = _exact(tracks[track_index], needle)
         if span:
-            return i, span
+            return track_index, span
     best = None
-    for i in order:
-        result = _fuzzy(tracks[i], needle)
+    for track_index in order:
+        result = _fuzzy(tracks[track_index], needle)
         if result and (best is None or result[0] > best[0]):
-            best = (result[0], i, result[1])
+            best = (result[0], track_index, result[1])
             if result[0] > 0.9:
                 break
     return (best[1], best[2]) if best else None

@@ -19,6 +19,6 @@ def is_no_space(language: str) -> bool:
     return language in NO_SPACE_LANGUAGES
 
 
-def same_family(a: str, b: str) -> bool:
-    """Whether a text tagged `a` may belong to `b`: book detection can't tell Mandarin from Cantonese."""
-    return a == b or (a in CHINESE_LANGUAGES and b in CHINESE_LANGUAGES)
+def same_family(tagged: str, language: str) -> bool:
+    """Whether a text tagged `tagged` may belong to `language`: book detection can't tell Mandarin from Cantonese."""
+    return tagged == language or (tagged in CHINESE_LANGUAGES and language in CHINESE_LANGUAGES)

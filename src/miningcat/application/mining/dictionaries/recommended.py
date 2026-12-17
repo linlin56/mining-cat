@@ -16,7 +16,7 @@ from miningcat.infrastructure.dictionaries import remote, word_lists
 
 # Part of the progress bar the download takes, the conversion and the import sharing the rest.
 DOWNLOAD_SHARE = 0.5
-_running: set[str] = set()  # the sources being installed
+_running: set[str] = set()  # These are the sources being installed.
 _running_lock = threading.Lock()
 
 
@@ -33,8 +33,10 @@ def _ticked(source: recommended.RecommendedSource, language: str) -> bool:
 def _installed(language: str) -> set[str]:
     """The ids of the language's sources installed: in one click, or imported by hand (recognized by their title)."""
     dictionaries = list_dictionaries()
-    titles = {recommended.bare_title(d["title"]) for d in dictionaries if d["language"] == language}
-    by_hand = {s.id for s in recommended.for_language(language) if s.imported_title in titles}
+    titles = {
+        recommended.bare_title(dictionary["title"]) for dictionary in dictionaries if dictionary["language"] == language
+    }
+    by_hand = {source.id for source in recommended.for_language(language) if source.imported_title in titles}
     return installed_sources(dictionaries) | by_hand
 
 

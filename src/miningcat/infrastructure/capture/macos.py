@@ -51,13 +51,15 @@ class MacOSCapture(CaptureBackend):
         self._sck_filter = None
         self._sck_config = None
 
-    # CaptureBackend
+    # This section implements CaptureBackend.
 
     def list_windows(self) -> list[WindowInfo]:
         self._ensure_permission()
-        Q = self._Quartz
+        quartz = self._Quartz
         # The windows on other Spaces too (a full screen game has its own): they can be captured like the others.
-        infos = Q.CGWindowListCopyWindowInfo(Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID) or []
+        infos = (
+            quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListExcludeDesktopElements, quartz.kCGNullWindowID) or []
+        )
         # Those on screen first: restore() prefers them.
         infos = sorted(infos, key=lambda info: not info.get("kCGWindowIsOnscreen"))
         own_pid = os.getpid()
@@ -93,9 +95,9 @@ class MacOSCapture(CaptureBackend):
         saved = WindowInfo(id=int(state.get("id", 0)), owner=state["owner"], title=state.get("title", ""))
         windows = self.list_windows()
         match = (
-            next((w for w in windows if w.id == saved.id), None)
-            or next((w for w in windows if (w.owner, w.title) == (saved.owner, saved.title)), None)
-            or next((w for w in windows if w.owner == saved.owner), None)
+            next((window for window in windows if window.id == saved.id), None)
+            or next((window for window in windows if (window.owner, window.title) == (saved.owner, saved.title)), None)
+            or next((window for window in windows if window.owner == saved.owner), None)
         )
         if match is None:
             raise CaptureError(
@@ -140,18 +142,18 @@ class MacOSCapture(CaptureBackend):
         _content, sck_window = self._find_sck_window()
         return MacOSVideoStream(self._SCK, sck_window, self._window_bounds, fps, lambda: self._find_sck_window()[1])
 
-    # helpers
+    # This section holds the helpers.
 
     def _ensure_permission(self) -> None:
-        Q = self._Quartz
-        if not Q.CGPreflightScreenCaptureAccess():
+        quartz = self._Quartz
+        if not quartz.CGPreflightScreenCaptureAccess():
             # Shows the system prompt the first time only, then the permission must be granted in System Settings.
-            Q.CGRequestScreenCaptureAccess()
+            quartz.CGRequestScreenCaptureAccess()
             raise CaptureError(PERMISSION_HINT)
 
     def _window_bounds(self) -> dict:
-        Q = self._Quartz
-        infos = Q.CGWindowListCopyWindowInfo(Q.kCGWindowListOptionIncludingWindow, self._window.id) or []
+        quartz = self._Quartz
+        infos = quartz.CGWindowListCopyWindowInfo(quartz.kCGWindowListOptionIncludingWindow, self._window.id) or []
         if not infos or not infos[0].get("kCGWindowBounds"):
             raise CaptureError(f"Window '{self._window.label}' is gone: was it closed?")
         return infos[0]["kCGWindowBounds"]
@@ -199,7 +201,7 @@ class MacOSCapture(CaptureBackend):
         content, error = self._wait(results)
         if content is None:
             self._raise_sck_error(error)
-        match = next((w for w in content.windows() if w.windowID() == self._window.id), None)
+        match = next((candidate for candidate in content.windows() if candidate.windowID() == self._window.id), None)
         if match is None:
             raise CaptureError(f"Window '{self._window.label}' is not capturable: is it open (and not minimized)?")
         return content, match

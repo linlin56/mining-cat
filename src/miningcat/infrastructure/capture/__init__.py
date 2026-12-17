@@ -9,10 +9,10 @@ from miningcat.infrastructure.capture.base import CaptureBackend, CaptureError, 
 class BackendInfo:
     id: str
     label: str
-    platforms: tuple[str, ...]  # sys.platform values
+    platforms: tuple[str, ...]  # These are sys.platform values.
     module: str
     class_name: str
-    records_audio: bool = False  # its audio_recorder() records the window's sound, for the cards
+    records_audio: bool = False  # Its audio_recorder() records the window's sound for the cards.
 
 
 BACKENDS: tuple[BackendInfo, ...] = (
@@ -48,7 +48,7 @@ WEBCAM = BackendInfo(
     platforms=("linux", "darwin", "win32"),
     module="miningcat.infrastructure.capture.webcam",
     class_name="WebcamCapture",
-    records_audio=True,  # a capture card's sound, or an audio input chosen with the camera (see webcam_audio.py)
+    records_audio=True,  # The sound is the capture card's own, or an audio input chosen with the camera (see webcam_audio.py).
 )
 
 
@@ -89,14 +89,14 @@ DEVICES = (WEBCAM, AIRPLAY, ANDROID, FOLDER)
 # Window capture backend of the platform.
 def backend_info(platform: str | None = None) -> BackendInfo | None:
     platform = platform or sys.platform
-    return next((b for b in BACKENDS if platform in b.platforms), None)
+    return next((backend for backend in BACKENDS if platform in backend.platforms), None)
 
 
 def create_backend(platform: str | None = None) -> CaptureBackend:
     platform = platform or sys.platform
     info = backend_info(platform)
     if info is None:
-        supported = ", ".join(b.label for b in BACKENDS)
+        supported = ", ".join(backend.label for backend in BACKENDS)
         raise CaptureError(
             f"Video game / screen share capture isn't supported on '{platform}' yet (supported: {supported})."
         )
@@ -107,11 +107,11 @@ def create_backend(platform: str | None = None) -> CaptureBackend:
 def sources(platform: str | None = None) -> list[BackendInfo]:
     platform = platform or sys.platform
     window = backend_info(platform)
-    return ([window] if window else []) + [s for s in DEVICES if platform in s.platforms]
+    return ([window] if window else []) + [source for source in DEVICES if platform in source.platforms]
 
 
 def source_info(backend_id: str | None, platform: str | None = None) -> BackendInfo | None:
-    return next((s for s in sources(platform) if s.id == backend_id), None)
+    return next((source for source in sources(platform) if source.id == backend_id), None)
 
 
 # Backend of one of sources(), by id (the `backend` saved in the settings).

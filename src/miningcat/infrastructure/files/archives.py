@@ -18,11 +18,11 @@ def unzip(archive: Path, target: Path, keep: Callable[[str], bool]) -> None:
             for info in zf.infolist():
                 if info.is_dir() or not keep(info.filename):
                     continue
-                # the archive's paths are never trusted as they are: no absolute paths, no "..", no drive letters
+                # The archive's paths are never trusted, so absolute paths, ".." and drive letters are dropped.
                 parts = [
-                    p
-                    for p in PurePosixPath(info.filename.replace("\\", "/")).parts
-                    if p not in ("", "/", "..") and ":" not in p
+                    part
+                    for part in PurePosixPath(info.filename.replace("\\", "/")).parts
+                    if part not in ("", "/", "..") and ":" not in part
                 ]
                 if not parts:
                     continue
@@ -45,7 +45,7 @@ def untar(archive: Path, target: Path) -> None:
         raise ArchiveError(
             f"This archive couldn't be unpacked{': ' + detail[-1] if detail else ''}. Try converting it to .cbz."
         )
-    # the extracted names come from the archive: drop anything that escaped the folder (absolute paths, links)
+    # The extracted names come from the archive, so anything that escaped the folder (absolute paths, links) is dropped.
     root = target.resolve()
     for path in list(target.rglob("*")):
         if path.is_symlink() or not path.resolve().is_relative_to(root):

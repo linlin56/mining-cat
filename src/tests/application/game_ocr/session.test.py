@@ -59,7 +59,7 @@ def _session(frame=None, engine=None, language=Language.MANDARIN_TW, **kwargs) -
     return GameOcrSession(FakeBackend(frame), _settings(), language, engine=engine or FakeEngine(), **kwargs)
 
 
-# crops
+# These tests cover the crops.
 def test_crop_region_none_is_whole_image():
     image = Image.new("RGB", (200, 100))
     assert crop_region(image, None).size == (200, 100)
@@ -72,7 +72,7 @@ def test_crop_areas_text_area_is_relative_to_screenshot_area():
     assert text.size == (200, 100)
 
 
-# join_lines
+# These tests cover join_lines.
 @pytest.mark.parametrize(
     "language, expected",
     [
@@ -86,40 +86,40 @@ def test_join_lines_depends_on_language(language, expected):
     assert join_lines("今天天氣很好\n 我們去散步 \n\n", language) == expected
 
 
-# ChangeDetector
+# These tests cover ChangeDetector.
 def _solid(color):
     return Image.new("RGB", (64, 32), color)
 
 
 def test_change_detector_waits_for_a_stable_area_then_reads_once():
     detector = ChangeDetector()
-    assert detector.should_read(_solid("white")) is False  # first poll
-    assert detector.should_read(_solid("white")) is True  # stable -> read
-    assert detector.should_read(_solid("white")) is False  # already read
+    assert detector.should_read(_solid("white")) is False  # This is the first poll.
+    assert detector.should_read(_solid("white")) is True  # The image is stable, so it is read.
+    assert detector.should_read(_solid("white")) is False  # It was already read.
 
 
 def test_change_detector_skips_while_text_is_still_drawing():
     detector = ChangeDetector()
     detector.should_read(_solid("white"))
     detector.should_read(_solid("white"))
-    assert detector.should_read(_solid("black")) is False  # changed: wait
-    assert detector.should_read(_solid("gray")) is False  # still changing
-    assert detector.should_read(_solid("gray")) is True  # settled on new text
+    assert detector.should_read(_solid("black")) is False  # It changed, so it waits.
+    assert detector.should_read(_solid("gray")) is False  # It is still changing.
+    assert detector.should_read(_solid("gray")) is True  # It settled on new text.
 
 
 def test_change_detector_tells_when_the_text_it_reads_appeared():
     times = iter([10.0, 11.0, 12.0, 13.0, 14.0])
     detector = ChangeDetector(clock=lambda: next(times))
-    detector.should_read(_solid("white"))  # 10: first poll
-    assert detector.should_read(_solid("white")) is True  # 11
+    detector.should_read(_solid("white"))  # At 10, this is the first poll.
+    assert detector.should_read(_solid("white")) is True  # This poll is at 11.
     assert detector.changed_at == 10.0
-    assert detector.should_read(_solid("black")) is False  # 12: the new text appeared since the poll at 11
-    assert detector.should_read(_solid("gray")) is False  # 13: still drawing
-    assert detector.should_read(_solid("gray")) is True  # 14
+    assert detector.should_read(_solid("black")) is False  # At 12, the new text appeared since the poll at 11.
+    assert detector.should_read(_solid("gray")) is False  # At 13, it is still drawing.
+    assert detector.should_read(_solid("gray")) is True  # This poll is at 14.
     assert detector.changed_at == 11.0
 
 
-# GameOcrSession.read
+# These tests cover GameOcrSession.read.
 def test_read_keeps_every_line_and_joins_them():
     engine = FakeEngine("第一行\n第二行")
     assert _session(engine=engine).read(Image.new("RGB", (10, 10))) == "第一行第二行"
@@ -148,7 +148,7 @@ def test_convert_target_ignored_for_non_chinese_language():
     assert text == "Bonjour"
 
 
-# GameOcrSession.capture
+# These tests cover GameOcrSession.capture.
 def test_capture_force_reads_immediately():
     result, reason = _session().capture(force=True)
     assert reason == ""
@@ -178,17 +178,17 @@ def test_capture_skips_repeated_text_until_forgotten():
 
 def _continuous_session(engine):
     session = _session(engine=engine)
-    session._detector.should_read = lambda _crop: True  # every poll sees a changed, settled text area
+    session._detector.should_read = lambda _crop: True  # Every poll sees a changed, settled text area.
     return session
 
 
 @pytest.mark.parametrize(
     "first, again",
     [
-        ("今天天氣很好我們一起去散步", "今天天氣很好我們一起去散歩"),  # one OCR jitter character
-        ("她說\n今天天氣很好我們一起去散步", "今天天氣很好我們一起去散步"),  # a line dropped out
-        ("今天天氣很好\n我們一起去散步", "今天天氣很好我們一起去散步"),  # lines read run together
-        ("今天天氣很好\n我們一起去散步", "我們一起去散步\n今天天氣很好"),  # lines swapped
+        ("今天天氣很好我們一起去散步", "今天天氣很好我們一起去散歩"),  # One character is OCR jitter.
+        ("她說\n今天天氣很好我們一起去散步", "今天天氣很好我們一起去散步"),  # A line dropped out.
+        ("今天天氣很好\n我們一起去散步", "今天天氣很好我們一起去散步"),  # The lines read run together.
+        ("今天天氣很好\n我們一起去散步", "我們一起去散步\n今天天氣很好"),  # The lines are swapped.
     ],
 )
 def test_continuous_capture_skips_near_duplicate_readings(first, again):
@@ -212,7 +212,7 @@ def test_key_capture_only_skips_exact_repeats():
     session = _session(engine=engine)
     session.capture(force=True)
     assert session.capture(force=True)[1] == "same text as the previous capture"
-    engine.text = "好吧"  # close, but asked for with the key: a real new line
+    engine.text = "好吧"  # It is close, but asked for with the key, so it is a real new line.
     assert session.capture(force=True)[0].text == "好吧"
 
 
@@ -229,7 +229,7 @@ def test_session_builds_ocr_engine_for_language_by_default():
     engine_cls.assert_called_once_with(Language.JAPANESE, preferred="auto")
 
 
-# open_saved_window
+# These tests cover open_saved_window.
 def test_open_saved_window_restores_and_saves_new_state():
     backend = FakeBackend(Image.new("RGB", (1, 1)))
     settings = _settings()
@@ -241,7 +241,7 @@ def test_open_saved_window_restores_and_saves_new_state():
         assert game_session.open_saved_window(settings, save=save) is backend
     assert backend.restored_with == {"id": 1, "owner": "Game"}
     assert settings.backend_state == {"token": "new"}
-    assert settings.window_label == "Game"  # FakeBackend has no label: the saved one is kept
+    assert settings.window_label == "Game"  # FakeBackend has no label, so the saved one is kept.
     save.assert_called_once_with(settings)
 
 
@@ -295,7 +295,7 @@ class LinesEngine:
 def test_read_blocks_places_the_text_in_the_screenshot():
     session = _session(
         engine=LinesEngine([("你好", 20.0, 10.0, 40.0, 20.0)])
-    )  # text area: the bottom half of 200 x 100
+    )  # The text area is the bottom half of 200 x 100.
     assert session.read_blocks(Image.new("RGB", (200, 100)))[0]["box"] == [0.1, 0.6, 0.2, 0.2]
 
 
@@ -323,7 +323,7 @@ def test_convert_blocks_converts_a_word_cut_by_the_end_of_a_line():
     assert _texts(converted) == ["我的頭", "髮很長"]
     assert converted[0]["text"] == "我的頭髮很長"
     assert all(line["converted"] for line in converted[0]["lines"])
-    assert _texts(blocks) == ["我的头", "发很长"]  # the reading is kept, for the other pages
+    assert _texts(blocks) == ["我的头", "发很长"]  # The reading is kept for the other pages.
     assert session.convert_blocks(blocks, None) == blocks
 
 
@@ -382,7 +382,7 @@ def test_each_screenshot_of_a_folder_is_read_once_as_it_arrives():
     result, reason = session.capture()
     assert (result.text, reason) == ("你好", "")
     engine.text = "再見"
-    assert session.capture()[0].text == "再見"  # no change detection: each is read
+    assert session.capture()[0].text == "再見"  # Without change detection, each one is read.
     assert session.capture() == (None, game_session.NO_NEW_SHOT)
 
 
@@ -419,9 +419,9 @@ def test_the_names_are_replaced_whether_written_before_or_after_the_conversion()
         convert_target="s",
         engine=FakeEngine("張偉來了"),
     )
-    # the name in the game's characters
+    # The name is in the game's characters.
     assert session.capture(force=True)[0].text == "他来了"
-    # or in the converted ones
+    # The name can also be in the converted characters.
     settings.replacements = {"张伟": "他"}
     session.forget_last_text()
     assert session.capture(force=True)[0].text == "他来了"

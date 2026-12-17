@@ -14,13 +14,13 @@ from miningcat.infrastructure.speech import omnivoice_tts, qwen3_asr
 from miningcat.infrastructure.system import pip
 
 QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"
-# What Qwen3-ASR ran with before transformers had it: it pinned transformers 4.57.6. Uninstalled by its install, as
-# by the Makefile's, once the new transformers is in: an install failing before still finds it, and updates retry.
+# Qwen3-ASR ran with this package, which pinned transformers 4.57.6, before transformers supported it.
+# Its install removes it once the new transformers is in, as the Makefile does, so a failed install still finds it and updates retry.
 LEGACY_QWEN_ASR = "qwen-asr"
 # Installed apart, with --no-deps: it pins packages only its demo and its training use (gradio, tensorboardX...).
 OMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"
 # Downloaded by the install (2.4 GB), not by the first sentence read, which would wait minutes with no word of it.
-OMNIVOICE_MODEL = "k2-fsa/OmniVoice"  # same as omnivoice_worker.MODEL
+OMNIVOICE_MODEL = "k2-fsa/OmniVoice"  # This is the same as omnivoice_worker.MODEL.
 
 
 def _omnivoice_commands() -> list[list[str]]:

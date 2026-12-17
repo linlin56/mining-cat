@@ -13,19 +13,19 @@ def _item_to_text(item) -> str:
         for tag in soup(["script", "style"]):
             tag.decompose()
         text = soup.get_text(separator="\n", strip=True)
-        lines = [l.strip() for l in text.splitlines() if l.strip() and len(l.strip()) > 1]
+        lines = [line.strip() for line in text.splitlines() if line.strip() and len(line.strip()) > 1]
         return "\n".join(lines)
     except Exception:
         return ""
 
 
-# href may have a fragment (e.g. "chapter1.html#section2"), but the spine items only reference the base file (e.g. "chapter1.html").
+# An href may have a fragment ("chapter1.html#section2"), but spine items only reference the base file ("chapter1.html").
 def _href_basename(href: str) -> str:
     return href.split("#")[0].rsplit("/", 1)[-1]
 
 
 def _extract_title_from_text(text: str) -> str:
-    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
     if lines and len(lines[0]) < 60:
         return lines[0]
     return ""
@@ -55,58 +55,56 @@ def _get_spine_documents(book) -> list:
 
 def _find_spine_idx(spine_items: list, href: str) -> int:
     target = _href_basename(href)
-    for i, item in enumerate(spine_items):
+    for index, item in enumerate(spine_items):
         basename = item.file_name.rsplit("/", 1)[-1]
         if basename == target or item.file_name == href or item.file_name.endswith("/" + href):
-            return i
+            return index
     return -1
 
 
 def _extract_chapters(book) -> list[tuple[str, str]]:
-    # Extract chapters from the TOC, including spine items that fall between
-    # two TOC entries but are not referenced by the TOC (orphan items).
-    # Falls back to one-item-per-chapter if no TOC is present.
+    # Chapters follow the TOC, including orphan spine items that fall between two TOC entries without being referenced.
+    # Without a TOC, each spine item is a chapter.
     toc_links = _get_top_level_toc(book)
     spine_items = _get_spine_documents(book)
 
     if not toc_links:
         result = []
-        for i, item in enumerate(spine_items, 1):
+        for index, item in enumerate(spine_items, 1):
             text = _item_to_text(item)
             if text:
-                result.append((f"Section {i}", text))
+                result.append((f"Section {index}", text))
         return result
 
     toc_starts = []
     toc_referenced_idxs = set()
     for link in toc_links:
-        # Get index of spine item for this TOC entry
         idx = _find_spine_idx(spine_items, link.href)
-        # If found, add to list of chapter starts and mark this index as referenced by the TOC
+        # A found item starts a chapter and is marked as referenced by the TOC.
         if idx != -1:
             toc_starts.append((idx, link.title))
             toc_referenced_idxs.add(idx)
-    toc_starts.sort(key=lambda x: x[0])
+    toc_starts.sort(key=lambda start: start[0])
 
     all_starts = list(toc_starts)
-    for j in range(len(toc_starts) - 1):
-        start_idx = toc_starts[j][0]
-        end_idx = toc_starts[j + 1][0]
-        # Handle any spine items between start_idx and end_idx that are not referenced by the TOC (orphans)
-        for k in range(start_idx + 1, end_idx):
-            if k not in toc_referenced_idxs:
-                text = _item_to_text(spine_items[k])
+    for index in range(len(toc_starts) - 1):
+        start_idx = toc_starts[index][0]
+        end_idx = toc_starts[index + 1][0]
+        # Spine items between start_idx and end_idx that the TOC doesn't reference are orphans.
+        for index in range(start_idx + 1, end_idx):
+            if index not in toc_referenced_idxs:
+                text = _item_to_text(spine_items[index])
                 if len(text.strip()) > 100:
-                    title = _extract_title_from_text(text) or f"[untitled spine {k}]"
-                    all_starts.append((k, title))
-    all_starts.sort(key=lambda x: x[0])
+                    title = _extract_title_from_text(text) or f"[untitled spine {index}]"
+                    all_starts.append((index, title))
+    all_starts.sort(key=lambda start: start[0])
 
     chapters = []
     # For each chapter start, take the spine items from that start to the next one (or end of spine) and concatenate text to get chapter content.
-    for j, (start_idx, title) in enumerate(all_starts):
-        end_idx = all_starts[j + 1][0] if j + 1 < len(all_starts) else len(spine_items)
+    for index, (start_idx, title) in enumerate(all_starts):
+        end_idx = all_starts[index + 1][0] if index + 1 < len(all_starts) else len(spine_items)
         texts = [_item_to_text(item) for item in spine_items[start_idx:end_idx]]
-        text = "\n\n".join(t for t in texts if t)
+        text = "\n\n".join(chapter_text for chapter_text in texts if chapter_text)
         if text.strip():
             chapters.append((title, text))
 

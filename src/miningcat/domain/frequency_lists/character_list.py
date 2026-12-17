@@ -21,11 +21,11 @@ def compute(text: str, language: Language) -> Counter:
 
 
 def build_json(name: str, language: Language, counter: Counter, group_size: int = 1000) -> dict:
-    sorted_chars = [ch for ch, _ in counter.most_common()]
+    sorted_chars = [character for character, _ in counter.most_common()]
     groups = []
-    for i in range(0, len(sorted_chars), group_size):
-        group_chars = sorted_chars[i : i + group_size]
-        rank = i + group_size
+    for group_start in range(0, len(sorted_chars), group_size):
+        group_chars = sorted_chars[group_start : group_start + group_size]
+        rank = group_start + group_size
         groups.append(
             {
                 "name": f"Top {rank // 1000}k characters",

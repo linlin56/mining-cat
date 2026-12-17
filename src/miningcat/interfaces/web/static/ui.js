@@ -1,4 +1,4 @@
-// What the pages share on top of Bootstrap: a message dialog (a modal) and toasts.
+// What the pages share on top of Bootstrap: a message dialog (a modal), toasts and icons.
 "use strict";
 
 // The language of the interface: its dates and numbers are written in it, whatever the browser's language.
@@ -29,8 +29,8 @@ window.MiningCatUI = (() => {
     return modal;
   }
 
-  // Resolves to the value of the button clicked, as a string ("" when the dialog is dismissed). One dialog at a
-  // time: the next ones wait for it to close. buttons: [{label, value, primary}]
+  // This resolves to the clicked button's value as a string, or "" when the dialog is dismissed, with buttons as [{label, value, primary}].
+  // Only one dialog shows at a time, and the next ones wait for it to close.
   function dialog(title, message, buttons = [{ label: "OK", value: true, primary: true }]) {
     const answer = queue.then(
       () =>
@@ -41,13 +41,13 @@ window.MiningCatUI = (() => {
           box.querySelector(".modal-title").textContent = title;
           box.querySelector(".modal-body p").textContent = message;
           box.querySelector(".modal-footer").replaceChildren(
-            ...buttons.map((b) => {
+            ...buttons.map((spec) => {
               const button = document.createElement("button");
               button.type = "button";
-              button.className = b.primary ? "btn btn-primary" : "btn btn-outline-secondary";
-              button.textContent = b.label;
+              button.className = spec.primary ? "btn btn-primary" : "btn btn-outline-secondary";
+              button.textContent = spec.label;
               button.addEventListener("click", () => {
-                value = String(b.value);
+                value = String(spec.value);
                 instance.hide();
               });
               return button;
@@ -67,7 +67,7 @@ window.MiningCatUI = (() => {
   const hideModal = (element) => bootstrap.Modal.getOrCreateInstance(element).hide();
   const isModalOpen = () => Boolean(document.querySelector(".modal.show"));
 
-  // kind: "info", "success", "warning" or "error"
+  // The kind is "info", "success", "warning" or "error".
   const TOAST_COLOURS = {
     info: "text-bg-dark",
     success: "text-bg-success",
@@ -91,13 +91,13 @@ window.MiningCatUI = (() => {
     }
     toastBox.className = `toast align-items-center border-0 ${TOAST_COLOURS[kind] || TOAST_COLOURS.info}`;
     toastBox.querySelector(".toast-body").textContent = message;
-    toastBox.querySelector(".btn-close").classList.toggle("btn-close-white", kind !== "warning"); // dark text on yellow
-    // shown again from the start (and for the whole delay) when a toast is already up
+    toastBox.querySelector(".btn-close").classList.toggle("btn-close-white", kind !== "warning"); // Warnings use dark text on yellow.
+    // A toast already up is shown again from the start, for the whole delay.
     bootstrap.Toast.getOrCreateInstance(toastBox, { delay: 3500 }).show();
   }
 
-  // Follows a dictionary import (an upload's or an installation's, /api/dict/import/<job>) until it's done, calling
-  // `report(message, fraction)` at each step: returns the dictionary imported.
+  // This follows a dictionary import (/api/dict/import/<job>) until it is done and returns the imported dictionary.
+  // It calls `report(message, fraction)` at each step.
   async function followImport(job, report) {
     for (;;) {
       await new Promise((resolve) => setTimeout(resolve, 600));
@@ -111,16 +111,24 @@ window.MiningCatUI = (() => {
   }
 
   // "12,345 terms" (or characters, stroke orders, or frequencies) of a dictionary imported.
-  function importedCount(d) {
-    const [count, unit] = d.term_count
-      ? [d.term_count, "terms"]
-      : d.kanji_count
-        ? [d.kanji_count, "characters"]
-        : d.stroke_count
-          ? [d.stroke_count, "stroke orders"]
-          : [d.meta_count, "frequencies"];
+  function importedCount(data) {
+    const [count, unit] = data.term_count
+      ? [data.term_count, "terms"]
+      : data.kanji_count
+        ? [data.kanji_count, "characters"]
+        : data.stroke_count
+          ? [data.stroke_count, "stroke orders"]
+          : [data.meta_count, "frequencies"];
     return `${count.toLocaleString(UI_LOCALE)} ${unit}`;
   }
 
-  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount };
+  // Icons are decorative: the text next to them says the same thing to screen readers.
+  function icon(name, classes = "") {
+    const element = document.createElement("i");
+    element.className = `bi bi-${name}${classes ? ` ${classes}` : ""}`;
+    element.setAttribute("aria-hidden", "true");
+    return element;
+  }
+
+  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon };
 })();

@@ -1,4 +1,4 @@
-MiningCat — portable version
+MiningCat: portable version
 ============================
 
 Everything MiningCat needs to start is in this folder: there is nothing to install.

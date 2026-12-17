@@ -61,8 +61,8 @@ class ChapterSubtitles(ABC):
         self.model = self._load_model()
         print()
 
-        for i, chapter in enumerate(tqdm(chapters, desc="Chapters"), start=start_idx):
-            ch_num = i + 1
+        for number, chapter in enumerate(tqdm(chapters, desc="Chapters"), start=start_idx):
+            ch_num = number + 1
             srt_path = paths.srt / (chapter[0].stem + ".srt")
             if srt_path.exists() and self.from_ch is None:
                 tqdm.write(f"  Ch.{ch_num:03d} skip")

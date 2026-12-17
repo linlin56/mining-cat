@@ -63,8 +63,7 @@ def store_media(kind: str, value: dict | None) -> dict | None:
     return None
 
 
-# A linked media (an online recording) is downloaded by MiningCat once, then sent as a file: Anki downloading every
-# link itself gets refused by Wikimedia (429) during a big import, and the card would fail.
+# MiningCat downloads a linked recording once and sends it as a file, because Wikimedia refuses Anki's own downloads (429) in a big import.
 def media_file(media: dict) -> Path:
     """The local file of a card's media, downloaded first when it's a link."""
     path = card_media_dir() / media["filename"]

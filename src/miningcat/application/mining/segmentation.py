@@ -93,9 +93,9 @@ def segment(language: str, text: str) -> Tokens:
 def statuses(language: str, headwords: list[str]) -> dict[str, dict]:
     """{headword: {"form", "status"}}: the form a word is saved under (the script the user learns), and its status."""
     preference = preferences.chinese_script_preference(language) if language in CHINESE_LANGUAGES else None
-    forms = {h: words.preferred_form(language, h, preference) for h in dict.fromkeys(headwords)}
+    forms = {headword: words.preferred_form(language, headword, preference) for headword in dict.fromkeys(headwords)}
     found = words.statuses_for(language, list(set(forms.values())))
-    return {h: {"form": form, "status": found.get(form, "new")} for h, form in forms.items()}
+    return {headword: {"form": form, "status": found.get(form, "new")} for headword, form in forms.items()}
 
 
 def colour(language: str, text: str) -> dict:
@@ -103,17 +103,22 @@ def colour(language: str, text: str) -> dict:
     "sentences": [[start, end]]}. Words missing from the dictionaries have the index -1. The sentences are for the
     comprehension and the recommended sentences (see comprehension.py)."""
     tokens = segment(language, text)
-    headwords = list(dict.fromkeys(t[2] for t in tokens if t[2] is not None))
-    index = {h: i for i, h in enumerate(headwords)}
+    headwords = list(dict.fromkeys(token[2] for token in tokens if token[2] is not None))
+    index = {headword: position for position, headword in enumerate(headwords)}
     info = statuses(language, headwords)
     ranker = Ranker(language)
     return {
         "language": language,
-        # rank: in the language's frequency list (None without one, or for a word it doesn't have)
-        "words": [{"headword": h, **info[h], "rank": ranker.rank(h, info[h]["form"])} for h in headwords],
-        # the recommended sentences only teach words ranked up to frequency["limit"] (see frequency.py)
+        # The rank is in the language's frequency list, and None without one or for a word it does not have.
+        "words": [
+            {"headword": headword, **info[headword], "rank": ranker.rank(headword, info[headword]["form"])}
+            for headword in headwords
+        ],
+        # The recommended sentences only teach words ranked up to frequency["limit"] (see frequency.py).
         "frequency": ranker.frontier,
-        "tokens": [[start, length, index[h] if h is not None else -1] for start, length, h in tokens],
+        "tokens": [
+            [start, length, index[headword] if headword is not None else -1] for start, length, headword in tokens
+        ],
         "sentences": [list(span) for span in sentence_spans(text)] if tokens else [],
     }
 

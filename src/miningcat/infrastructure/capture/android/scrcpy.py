@@ -37,14 +37,15 @@ _AUDIO_DISABLED, _AUDIO_ERROR = 0, 1
 # The size of the longest side: enough for OCR, and what any device's encoder takes.
 MAX_SIZE = 1920
 VIDEO_BIT_RATE = 8_000_000
-# Android versions (SDK) for the sound: 30 (Android 11) records the whole output, which then plays on the computer
-# only; 33 (Android 13) records the apps' playback, which can also go on playing on the device.
+# These are the Android SDK versions for the sound.
+# SDK 30 (Android 11) records the whole output, which then plays on the computer only.
+# SDK 33 (Android 13) records the apps' playback, which can also go on playing on the device.
 SDK_OUTPUT_AUDIO, SDK_PLAYBACK_AUDIO = 30, 33
 
 
 @dataclass(frozen=True)
 class Packet:
-    kind: str  # "session" (the video's new size in `size`), "config" or "media"
+    kind: str  # It is "session" (the video's new size in `size`), "config" or "media".
     pts: int = 0
     key: bool = False
     payload: bytes = b""
@@ -126,7 +127,7 @@ class Sound:
 
     def feed(self, packet: Packet) -> np.ndarray | None:
         if packet.kind == "config":
-            self._decoder.extradata = packet.payload  # the OpusHead
+            self._decoder.extradata = packet.payload  # This packet is the OpusHead.
             return None
         if packet.kind != "media":
             return None
@@ -156,7 +157,7 @@ class Session:
         self.screen = Screen()
         self.device_name = ""
         self.play_here = False
-        self.error: str | None = None  # why it ended, when it did by itself
+        self.error: str | None = None  # This says why the session ended, when it ended by itself.
         self._process = None
         self._sockets: list[socket.socket] = []
         self._port = 0
@@ -203,7 +204,7 @@ class Session:
         self._log_thread = threading.Thread(target=self._read_log, daemon=True, name="scrcpy-log")
         self._log_thread.start()
         video = self._connect_first()
-        self._sockets = sockets = [video]  # closed by close() from now on, whatever fails next
+        self._sockets = sockets = [video]  # From now on close() closes them, whatever fails next.
         if "audio=true" in audio:
             sockets.append(socket.create_connection(("127.0.0.1", self._port), timeout=_CONNECT_TIMEOUT_S))
         self.device_name = read_exact(video, _DEVICE_NAME).rstrip(b"\0").decode(errors="replace")
@@ -220,7 +221,7 @@ class Session:
         deadline = time.monotonic() + _CONNECT_TIMEOUT_S
         while True:
             if self._process.poll() is not None:
-                self._log_thread.join(timeout=2)  # its last lines say why
+                self._log_thread.join(timeout=2)  # Its last lines say why.
                 raise CaptureError(self.error or "scrcpy's server stopped on the device: see the log.")
             sock = None
             try:

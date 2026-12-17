@@ -9,77 +9,77 @@ class CInt:
     """A C int (`unsigned` False) or unsigned int (`unsigned` True). Python ints never mix in: literals are wrapped
     with lit()."""
 
-    __slots__ = ("unsigned", "v")
+    __slots__ = ("unsigned", "value")
 
     def __init__(self, value: int, unsigned: bool):
         value &= _MASK
         if not unsigned and value >= 0x80000000:
             value -= 0x100000000
-        self.v = value
+        self.value = value
         self.unsigned = unsigned
 
     def __repr__(self):
-        return f"CInt({self.v}, {'unsigned' if self.unsigned else 'int'})"
+        return f"CInt({self.value}, {'unsigned' if self.unsigned else 'int'})"
 
     def __index__(self):
-        if self.v < 0:
-            raise IndexError(f"negative index {self.v}")
-        return self.v
+        if self.value < 0:
+            raise IndexError(f"negative index {self.value}")
+        return self.value
 
-    # usual arithmetic conversions: unsigned wins, values then taken modulo 2**32
+    # The usual arithmetic conversions make unsigned win, and the values are then taken modulo 2**32.
     def _pair(self, other):
         unsigned = self.unsigned or other.unsigned
         if unsigned:
-            return self.v & _MASK, other.v & _MASK, True
-        return self.v, other.v, False
+            return self.value & _MASK, other.value & _MASK, True
+        return self.value, other.value, False
 
     def __add__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a + b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left + right, is_unsigned)
 
     def __sub__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a - b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left - right, is_unsigned)
 
     def __mul__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a * b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left * right, is_unsigned)
 
     def __truediv__(self, other):
-        a, b, u = self._pair(other)
-        q = abs(a) // abs(b)
-        return CInt(q if (a >= 0) == (b >= 0) else -q, u)
+        left, right, is_unsigned = self._pair(other)
+        quotient = abs(left) // abs(right)
+        return CInt(quotient if (left >= 0) == (right >= 0) else -quotient, is_unsigned)
 
     def __mod__(self, other):
-        a, b, u = self._pair(other)
-        q = abs(a) // abs(b)
-        q = q if (a >= 0) == (b >= 0) else -q
-        return CInt(a - b * q, u)
+        left, right, is_unsigned = self._pair(other)
+        quotient = abs(left) // abs(right)
+        quotient = quotient if (left >= 0) == (right >= 0) else -quotient
+        return CInt(left - right * quotient, is_unsigned)
 
     def __and__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a & b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left & right, is_unsigned)
 
     def __or__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a | b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left | right, is_unsigned)
 
     def __xor__(self, other):
-        a, b, u = self._pair(other)
-        return CInt(a ^ b, u)
+        left, right, is_unsigned = self._pair(other)
+        return CInt(left ^ right, is_unsigned)
 
-    # shifts: the result has the (promoted) left operand's type
+    # A shift result has the type of the promoted left operand.
     def __lshift__(self, other):
-        return CInt(self.v << other.v, self.unsigned)
+        return CInt(self.value << other.value, self.unsigned)
 
     def __rshift__(self, other):
-        return CInt(self.v >> other.v, self.unsigned)  # arithmetic for a negative int, as clang does
+        return CInt(self.value >> other.value, self.unsigned)  # Clang shifts a negative int arithmetically.
 
     def __invert__(self):
-        return CInt(~self.v, self.unsigned)
+        return CInt(~self.value, self.unsigned)
 
     def __neg__(self):
-        return CInt(-self.v, self.unsigned)
+        return CInt(-self.value, self.unsigned)
 
 
 def lit(value: int) -> CInt:
@@ -89,7 +89,7 @@ def lit(value: int) -> CInt:
 
 def unsigned(value: CInt) -> CInt:
     """Assigned to an unsigned int variable."""
-    return CInt(value.v, True)
+    return CInt(value.value, True)
 
 
 class Bytes:
@@ -104,39 +104,39 @@ class Bytes:
         return CInt(self.data[index.__index__()], False)
 
     def __setitem__(self, index, value: CInt) -> None:
-        self.data[index.__index__()] = value.v & 0xFF
+        self.data[index.__index__()] = value.value & 0xFF
 
 
-# The rotations of UxPlay's sap_hash.c and hand_garble.c: their uint8_t parameter narrows the input to a byte, and
-# their return type sets the result's (unsigned char promoted to int, or uint32_t).
+# These are the rotations of UxPlay's sap_hash.c and hand_garble.c, whose uint8_t parameter narrows the input to a byte.
+# Their return type sets the result's type, either unsigned char promoted to int or uint32_t.
 
 
 def rol8(value: CInt, count: CInt) -> CInt:
-    x, n = value.v & 0xFF, count.v
-    return CInt((((x << n) & 0xFF) | (x >> (8 - n))) & 0xFF, False)
+    byte, shift = value.value & 0xFF, count.value
+    return CInt((((byte << shift) & 0xFF) | (byte >> (8 - shift))) & 0xFF, False)
 
 
 def rol8x(value: CInt, count: CInt) -> CInt:
-    x, n = value.v & 0xFF, count.v
-    return CInt((x << n) | (x >> (8 - n)), True)
+    byte, shift = value.value & 0xFF, count.value
+    return CInt((byte << shift) | (byte >> (8 - shift)), True)
 
 
 def weird_ror8(value: CInt, count: CInt) -> CInt:
-    x, n = value.v & 0xFF, count.v
-    if n == 0:
+    byte, shift = value.value & 0xFF, count.value
+    if shift == 0:
         return CInt(0, True)
-    return CInt(((x >> n) & 0xFF) | (x << (8 - n)), True)
+    return CInt(((byte >> shift) & 0xFF) | (byte << (8 - shift)), True)
 
 
 def weird_rol8(value: CInt, count: CInt) -> CInt:
-    x, n = value.v & 0xFF, count.v
-    if n == 0:
+    byte, shift = value.value & 0xFF, count.value
+    if shift == 0:
         return CInt(0, True)
-    return CInt(((x << n) & 0xFF) | (x >> (8 - n)), True)
+    return CInt(((byte << shift) & 0xFF) | (byte >> (8 - shift)), True)
 
 
 def weird_rol32(value: CInt, count: CInt) -> CInt:
-    x, n = value.v & 0xFF, count.v
-    if n == 0:
+    byte, shift = value.value & 0xFF, count.value
+    if shift == 0:
         return CInt(0, True)
-    return CInt((x << n) ^ (x >> (8 - n)), True)
+    return CInt((byte << shift) ^ (byte >> (8 - shift)), True)

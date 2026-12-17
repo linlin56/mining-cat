@@ -13,7 +13,7 @@ from miningcat.infrastructure.dictionaries.yomitan_archive import YomitanArchive
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.dictionary_repository import DictionaryRepository
 
-# progress(fraction, message), called along an import.
+# Progress is reported as (fraction, message) along an import.
 Progress = Callable[[float, str], None]
 
 

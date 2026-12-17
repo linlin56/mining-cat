@@ -10,16 +10,16 @@ from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.dictionary_repository import DictionaryRepository
 from miningcat.infrastructure.persistence.settings_store import settings
 
-# The parts of a dictionary's definitions (the blocks of the popup and the card creator): definitions in another
-# language, definitions in the word's language, examples, forms of other words (Wiktionary's "non-lemma": casa is also
-# a form of casar), notes (grammar, etymology, spellings), and the link to the entry on the dictionary's site.
+# The parts of a dictionary's definitions are the blocks of the popup and the card creator.
+# They are definitions in another language or in the word's language, examples, and forms of other words (casa as a form of casar).
+# They are also notes (grammar, etymology, spellings) and the link to the entry on the dictionary's site.
 PARTS = ("translations", "monolingual", "examples", "forms", "notes", "source")
-_DISPLAY_SETTING = "dictionary_display"  # dict id -> {"popup": [parts], "card": [parts]}
+_DISPLAY_SETTING = "dictionary_display"  # Each dictionary id maps to {"popup": [parts], "card": [parts]}.
 # The setting is read, changed and written back: two requests at once (two boxes ticked quickly) would lose one change.
 _display_lock = threading.Lock()
 # The recommended dictionaries installed (application/mining/dictionaries/recommended.py): source id -> dict id.
 _SOURCES_SETTING = "recommended_dictionaries"
-_sources_lock = threading.Lock()  # installs of a dictionary and of a list can end at once
+_sources_lock = threading.Lock()  # Installs of a dictionary and of a list can end at the same time.
 
 
 def list_dictionaries() -> list[dict]:
@@ -37,7 +37,7 @@ def get_dictionary(dict_id: int) -> dict:
 
 def installed_sources(dictionaries: list[dict] | None = None) -> set[str]:
     """The recommended sources installed, and not deleted since (`dictionaries`: list_dictionaries(), when read)."""
-    existing = {d["id"] for d in (list_dictionaries() if dictionaries is None else dictionaries)}
+    existing = {dictionary["id"] for dictionary in (list_dictionaries() if dictionaries is None else dictionaries)}
     return {source for source, dict_id in (settings.get(_SOURCES_SETTING, {}) or {}).items() if dict_id in existing}
 
 
@@ -87,14 +87,14 @@ def set_display(dict_id: int, popup=None, card=None) -> dict:
     """Changes what the popup shows of a dictionary and what its cards take (None: unchanged)."""
     get_dictionary(dict_id)
     for parts in (popup, card):
-        if parts is not None and (not isinstance(parts, list) or any(p not in PARTS for p in parts)):
+        if parts is not None and (not isinstance(parts, list) or any(part not in PARTS for part in parts)):
             raise DictionaryError(f"The parts of a definition are {', '.join(PARTS)}.")
     with _display_lock:
         stored = settings.get(_DISPLAY_SETTING, {}) or {}
         entry = dict(stored.get(str(dict_id)) or {})
         for key, parts in (("popup", popup), ("card", card)):
             if parts is not None:
-                entry[key] = [p for p in PARTS if p in parts]
+                entry[key] = [part for part in PARTS if part in parts]
         settings.set(_DISPLAY_SETTING, {**stored, str(dict_id): entry})
     return display(dict_id)
 
@@ -102,18 +102,20 @@ def set_display(dict_id: int, popup=None, card=None) -> dict:
 def delete_dictionary(dict_id: int) -> None:
     with database.session() as conn:
         DictionaryRepository(conn).delete(dict_id)
-    with database.session() as conn:  # once the deletion is committed: refreshing the statistics can't undo it
+    with (
+        database.session() as conn
+    ):  # The deletion is committed first, so that refreshing the statistics cannot undo it.
         DictionaryRepository(conn).refresh_statistics()
-    # Once the dictionary is gone (its choices stay when the deletion fails), the settings that name it forget it:
-    # SQLite gives its id to the next dictionary imported.
+    # SQLite gives a deleted dictionary's id to the next one imported, so the settings that name it forget it once it is gone.
+    # Its choices stay when the deletion fails.
     with _display_lock:
         stored = settings.get(_DISPLAY_SETTING, {}) or {}
         if str(dict_id) in stored:
-            settings.set(_DISPLAY_SETTING, {k: v for k, v in stored.items() if k != str(dict_id)})
+            settings.set(_DISPLAY_SETTING, {key: value for key, value in stored.items() if key != str(dict_id)})
     with _sources_lock:
         stored = settings.get(_SOURCES_SETTING, {}) or {}
         if dict_id in stored.values():
-            settings.set(_SOURCES_SETTING, {k: v for k, v in stored.items() if v != dict_id})
+            settings.set(_SOURCES_SETTING, {key: value for key, value in stored.items() if value != dict_id})
     frequency.forget_list(dict_id)
     shutil.rmtree(paths.dictionary_media(dict_id), ignore_errors=True)
 

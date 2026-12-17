@@ -40,7 +40,7 @@ class FakeBackend(CaptureBackend):
         self.closed = True
 
 
-# choose_window
+# These tests cover choose_window.
 def test_choose_window_by_query_is_case_insensitive():
     assert cli.choose_window(WINDOWS, "quest") == WINDOWS[1]
 
@@ -63,7 +63,7 @@ def test_choose_window_asks_until_valid(capsys):
     assert out.count("Invalid choice") == 2
 
 
-# select_window
+# These tests cover select_window.
 def test_select_window_from_list_saves_settings():
     backend, settings = FakeBackend(), GameOcrSettings()
     with patch.object(cli.capture, "backend_info", return_value=MACOS):
@@ -82,7 +82,7 @@ def test_select_window_with_system_picker_does_not_list(capsys):
     assert "system dialog" in capsys.readouterr().out
 
 
-# select_areas
+# These tests cover select_areas.
 def test_select_areas_saves_both_regions():
     settings = GameOcrSettings(backend="macos", backend_state={"id": 2})
     regions = iter([(0.0, 0.0, 0.5, 1.0), (0.0, 0.5, 1.0, 0.5)])
@@ -90,7 +90,7 @@ def test_select_areas_saves_both_regions():
         "miningcat.interfaces.cli.area_picker.pick_region", side_effect=lambda image, *_a, **_k: next(regions)
     ) as pick:
         assert cli.select_areas(FakeBackend(), settings) is True
-    assert pick.call_args_list[1][0][0].size == (100, 100)  # text area picked on the screenshot area
+    assert pick.call_args_list[1][0][0].size == (100, 100)  # The text area is picked on the screenshot area.
     saved = GameOcrSettings.load()
     assert saved.screenshot_region == (0.0, 0.0, 0.5, 1.0)
     assert saved.text_region == (0.0, 0.5, 1.0, 0.5)
@@ -108,7 +108,7 @@ def test_select_areas_cancelled_on_text_area_keeps_screenshot_area():
     assert GameOcrSettings.load().screenshot_region == (0.0, 0.0, 1.0, 1.0)
 
 
-# setup
+# These tests cover setup.
 def test_setup_selects_window_then_areas_and_closes_backend():
     backend = FakeBackend()
     with (
@@ -161,7 +161,7 @@ def test_setup_cancelled_exits():
             cli.setup(window_query="quest")
 
 
-# serve
+# These tests cover serve.
 def test_serve_without_selection_exits():
     with pytest.raises(SystemExit, match="game setup"):
         cli.serve(Language.JAPANESE)
@@ -247,7 +247,7 @@ def test_serve_without_recording_the_sound():
     assert not recorder.started
 
 
-# main
+# These tests cover main.
 def _args(**overrides):
     values = dict(
         game_command="serve",
@@ -395,5 +395,5 @@ def test_serve_reads_a_folder_as_its_screenshots_arrive(capsys):
         cli.serve(Language.MANDARIN_TW, auto=False, hotkey="F9", freeze_hotkey="F10", open_browser=False)
     assert create_app.call_args[1]["auto"] is True
     assert create_app.call_args[1]["hotkey"] is None
-    assert create_app.call_args[1]["freeze_hotkey"] is None  # no Live view to freeze
-    assert "curl" not in capsys.readouterr().out  # nothing to capture by hand
+    assert create_app.call_args[1]["freeze_hotkey"] is None  # There is no Live view to freeze.
+    assert "curl" not in capsys.readouterr().out  # There is nothing to capture by hand.

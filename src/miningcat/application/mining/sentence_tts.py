@@ -17,8 +17,8 @@ class TtsError(Exception):
     pass
 
 
-# "zh-TW-HsiaoChenNeural" -> "zh", "zh-HK-HiuMaanNeural" -> "yue" (Edge's Hong Kong voices speak Cantonese),
-# "yue-OmniVoice" -> "yue", "zh-ElevenLabs" -> "zh".
+# A voice id gives its language, like "zh-TW-HsiaoChenNeural" -> "zh", "yue-OmniVoice" -> "yue" or "zh-ElevenLabs" -> "zh".
+# Edge's Hong Kong voices speak Cantonese, so "zh-HK-HiuMaanNeural" -> "yue".
 def _voice_language(voice_id: str) -> str:
     if omnivoice_tts.is_voice(voice_id):
         return omnivoice_tts.voice_language(voice_id)
@@ -36,15 +36,17 @@ def voices(language: str) -> dict:
     for lang in Language:
         variant_voices = language_voices(lang)
         for voice in variant_voices:
-            if _voice_language(voice.voice_id) != language or voice.voice_id in {v["id"] for v in found}:
+            if _voice_language(voice.voice_id) != language or voice.voice_id in {
+                found_voice["id"] for found_voice in found
+            }:
                 continue
             found.append({"id": voice.voice_id, "label": voice.label})
             if not default and voice == variant_voices[0]:
                 default = voice.voice_id
     if not (default and may_default(default)):
-        default = next((v["id"] for v in found if may_default(v["id"])), "")
-    # ElevenLabs' after the voices of every variant (before them when it's the main voice), as in language_voices
-    found.sort(key=lambda v: elevenlabs_tts.is_voice(v["id"]) != elevenlabs.is_main())
+        default = next((found_voice["id"] for found_voice in found if may_default(found_voice["id"])), "")
+    # ElevenLabs comes after the voices of every variant, or before them when it is the main voice, as in language_voices.
+    found.sort(key=lambda voice_entry: elevenlabs_tts.is_voice(voice_entry["id"]) != elevenlabs.is_main())
     return {"voices": found, "default": default}
 
 
@@ -52,7 +54,9 @@ def default_voice(language: str) -> str:
     """The voice chosen in the settings for a language ("" when sentences aren't read), else the language's default."""
     available = voices(language)
     chosen = get_config()["tts_voices"].get(language)
-    if chosen == "" or (chosen in {v["id"] for v in available["voices"]} and may_default(chosen)):
+    if chosen == "" or (
+        chosen in {available_voice["id"] for available_voice in available["voices"]} and may_default(chosen)
+    ):
         return chosen
     return available["default"]
 
@@ -69,8 +73,8 @@ def preload(voice: str) -> None:
 
 @dataclass
 class Speech:
-    audio: bytes  # MP3
-    notice: str = ""  # why another voice than the one asked for read it, for the user
+    audio: bytes  # The audio is MP3.
+    notice: str = ""  # This tells the user why another voice than the one asked for read it.
 
 
 def synthesize(language: str, text: str, voice: str) -> Speech:
@@ -81,14 +85,14 @@ def synthesize(language: str, text: str, voice: str) -> Speech:
         raise TtsError("There's no sentence to read.")
     if len(text) > MAX_CHARS:
         raise TtsError(f"Sentences are limited to {MAX_CHARS} characters.")
-    if voice not in {v["id"] for v in voices(language)["voices"]}:
+    if voice not in {known_voice["id"] for known_voice in voices(language)["voices"]}:
         raise TtsError(f"Unknown voice: {voice!r}")
     if mms_tts.is_local(voice):
         try:
             return Speech(mms_tts.synthesize_mp3(text, voice))
         except SpeechError as exc:
             raise TtsError(str(exc))
-        except Exception as exc:  # a model that couldn't be downloaded...
+        except Exception as exc:  # A model may not have been downloaded.
             raise TtsError(f"The voice couldn't be generated: {exc}")
     if omnivoice_tts.is_voice(voice):
         return Speech(_omnivoice(language, text))
@@ -104,7 +108,7 @@ def synthesize(language: str, text: str, voice: str) -> Speech:
     except TtsError as edge_error:
         if not (omnivoice_tts.installed() and omnivoice_tts.supports(language)):
             raise
-        try:  # Edge is down or offline: the local voice takes over
+        try:  # Edge is down or offline, so the local voice takes over.
             audio = _omnivoice(language, text)
         except TtsError as exc:
             raise TtsError(f"{edge_error} The local voice couldn't take over: {exc}")
@@ -116,7 +120,7 @@ def _omnivoice(language: str, text: str) -> bytes:
         return omnivoice_tts.synthesize_mp3(text, language, get_config()["tts_steps"])
     except SpeechError as exc:
         raise TtsError(str(exc))
-    except Exception as exc:  # a model that couldn't be downloaded...
+    except Exception as exc:  # A model may not have been downloaded.
         raise TtsError(f"The voice couldn't be generated: {exc}")
 
 
@@ -152,7 +156,7 @@ def _edge(text: str, voice: str) -> bytes:
         audio = tts.synthesize(text, voice)
     except ImportError:
         raise TtsError("Text-to-speech needs the edge-tts package (pip install edge-tts).")
-    except Exception as exc:  # network errors, Edge refusing the request...
+    except Exception as exc:  # Network errors or Edge refusing the request end up here.
         raise TtsError(f"The voice couldn't be generated: {exc}")
     if not audio:
         raise TtsError("The voice couldn't be generated: Edge returned no audio.")

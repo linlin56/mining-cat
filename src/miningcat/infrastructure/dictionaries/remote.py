@@ -16,7 +16,7 @@ GITHUB_API = "https://api.github.com/repos/{}/releases/latest"
 def _json(url: str) -> dict:
     try:
         data = json.loads(http.get(url, timeout=20))
-    except urllib.error.HTTPError as exc:  # GitHub's limit of requests an hour: 403, its reason in a JSON body
+    except urllib.error.HTTPError as exc:  # GitHub's hourly request limit answers 403, with its reason in a JSON body.
         try:
             reason = json.loads(exc.read()).get("message") or ""
         except ValueError, AttributeError:
@@ -39,7 +39,7 @@ def resolve(download: Download) -> str:
     if download.github:
         repository, pattern = download.github
         release = _json(GITHUB_API.format(repository))
-        if "assets" not in release:  # an error: GitHub's limit of requests an hour, mostly
+        if "assets" not in release:  # This is an error, mostly GitHub's hourly request limit.
             message = release.get("message") or "no answer"
             raise DictionaryError(
                 f"GitHub didn't give the latest release of {repository} ({message}): try again later."

@@ -6,7 +6,7 @@ import pytest
 
 from miningcat.infrastructure.capture import CaptureError, linux_wayland
 
-W, H = 4, 2
+WIDTH, HEIGHT = 4, 2
 
 
 class FakeBus:
@@ -56,7 +56,7 @@ def _fake_gi(bus):
     Gst.StateChangeReturn.FAILURE = "failure"
     Gst.parse_launch.return_value.set_state.return_value = "success"
     GstVideo = MagicMock()
-    GstVideo.VideoInfo.new_from_caps.return_value = SimpleNamespace(width=W, height=H, stride=[W * 3])
+    GstVideo.VideoInfo.new_from_caps.return_value = SimpleNamespace(width=WIDTH, height=HEIGHT, stride=[WIDTH * 3])
     return Gio, GLib, Gst, GstVideo
 
 
@@ -69,7 +69,7 @@ def _fake_portal(responses=None):
 
 
 def _options(bus, method):
-    variant = next(v for m, v in bus.calls if m == method)
+    variant = next(value for method_name, value in bus.calls if method_name == method)
     return variant[1][-1]
 
 
@@ -135,7 +135,7 @@ def test_select_window_cancelled_without_streams_raises():
 
 
 def test_portal_timeout_raises():
-    with _fake_portal({}):  # the portal never answers
+    with _fake_portal({}):  # The portal never answers.
         backend = linux_wayland.WaylandPortalCapture()
         with pytest.raises(CaptureError, match="timeout"):
             backend._request("CreateSession", ({},), timeout=0.01)
@@ -159,11 +159,11 @@ def test_grab_frame_converts_the_pipewire_sample():
         backend = linux_wayland.WaylandPortalCapture()
         backend.select_window()
         buffer = MagicMock()
-        buffer.map.return_value = (True, SimpleNamespace(data=bytes([10, 20, 30]) * (W * H)))
+        buffer.map.return_value = (True, SimpleNamespace(data=bytes([10, 20, 30]) * (WIDTH * HEIGHT)))
         sample = MagicMock(**{"get_buffer.return_value": buffer})
         Gst.parse_launch.return_value.get_by_name.return_value.emit.return_value = sample
         image = backend.grab_frame()
-    assert image.size == (W, H)
+    assert image.size == (WIDTH, HEIGHT)
     assert image.getpixel((0, 0)) == (10, 20, 30)
     buffer.unmap.assert_called_once()
 
@@ -195,6 +195,6 @@ def test_close_stops_pipeline_and_closes_session_even_if_dbus_fails():
         backend.select_window()
         bus.call_sync = MagicMock(side_effect=GLib.Error("gone"))
         backend.close()
-        backend.close()  # idempotent
+        backend.close()  # Closing twice is harmless.
     Gst.parse_launch.return_value.set_state.assert_called_with(Gst.State.NULL)
     bus.call_sync.assert_called_once()

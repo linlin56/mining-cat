@@ -21,24 +21,24 @@ def api_lookup():
     body = json_body()
     text = str(body.get("text") or "")[:200]
     language = study_language(body.get("language"))
-    # a known reading (a CSV's pinyin column): tells the entry of that pronunciation (還 huán, not hái)
+    # A known reading (a CSV's pinyin column) picks the entry of that pronunciation (還 huán, not hái).
     wanted = str(body.get("reading") or "").strip()[:100]
-    # exact: the text selected in the page, an entry even when no dictionary has it
+    # An exact lookup takes the text selected in the page, giving an entry even when no dictionary has it.
     result = lookup.lookup_selection(language, text) if body.get("exact") else lookup.lookup(language, text)
     ranker = frequency.Ranker(language)
     for entry in result["entries"]:
         entry["display_reading"] = words.display_reading(language, entry["expression"], entry.get("reading") or "")
         taiwan = entry.get("taiwan_reading")
-        if taiwan and taiwan["replaced"]:  # the dictionaries' reading, struck through in the popup
+        if taiwan and taiwan["replaced"]:  # The dictionaries' reading is struck through in the popup.
             taiwan["display_replaced"] = words.display_reading(language, entry["expression"], taiwan["replaced"])
-        # rank in the frequency lists of the language (combined), shown in the popup and the card creator
+        # This is the combined rank in the language's frequency lists, shown in the popup and the card creator.
         entry["frequency_rank"] = ranker.rank(entry["expression"], entry.get("form") or "")
         if wanted:
             entry["reading_match"] = reading_match(wanted, entry.get("reading") or "", language)
     result["frequency"] = ranker.frontier
-    # what the popup shows of each dictionary, and what the card creator takes (Settings › Dictionaries)
-    definitions = [d for entry in result["entries"] for d in entry.get("definitions") or ()]
-    shown = dictionaries.displays({d["dict_id"] for d in definitions})
+    # This is what the popup shows of each dictionary, and what the card creator takes (Settings › Dictionaries).
+    definitions = [found for entry in result["entries"] for found in entry.get("definitions") or ()]
+    shown = dictionaries.displays({found["dict_id"] for found in definitions})
     for definition in definitions:
         definition["display"] = shown[definition["dict_id"]]
     return jsonify(result)
@@ -82,8 +82,8 @@ def api_choose_frequency_list():
     body = json_body()
     language = study_language(body.get("language"))
     try:
-        # the lists combined for the recommendations, none to recommend every i+1 sentence
-        frequency.choose(language, [int(i) for i in body.get("ids") or []])
+        # These lists are combined for the recommendations, and none recommends every i+1 sentence.
+        frequency.choose(language, [int(list_id) for list_id in body.get("ids") or []])
     except (ValueError, TypeError) as exc:
         raise UserError("Frequency list", str(exc))
     return jsonify(frontier=frequency.frontier(language))
@@ -92,8 +92,11 @@ def api_choose_frequency_list():
 @bp.get("/api/dict")
 def api_dictionaries():
     listed = dictionaries.list_dictionaries()
-    shown = dictionaries.displays([d["id"] for d in listed])
-    return jsonify(dictionaries=[{**d, "display": shown[d["id"]]} for d in listed], parts=dictionaries.PARTS)
+    shown = dictionaries.displays([dictionary["id"] for dictionary in listed])
+    return jsonify(
+        dictionaries=[{**dictionary, "display": shown[dictionary["id"]]} for dictionary in listed],
+        parts=dictionaries.PARTS,
+    )
 
 
 # What the popup shows of a dictionary's definitions, and what the card creator puts in the card by default.
@@ -178,7 +181,7 @@ def api_reorder_dictionaries():
     ids = json_body().get("ids")
     if not isinstance(ids, list):
         raise UserError("Error", "Expected a list of dictionary ids.")
-    dictionaries.reorder([int(i) for i in ids])
+    dictionaries.reorder([int(dictionary_id) for dictionary_id in ids])
     return jsonify(ok=True)
 
 

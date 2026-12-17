@@ -36,7 +36,7 @@ def test_whisper_drops_tritons_gpu_kernels_with_the_cpu_build(installed, monkeyp
     assert components.commands(components.SPEECH, pip.CPU)[-1] == uninstall
     assert uninstall not in components.commands(components.SPEECH, pip.CUDA)
     installed["pytorch"] = pip.CPU
-    assert components.commands(components.SPEECH, dependencies=False)[-1] == uninstall  # an update's too
+    assert components.commands(components.SPEECH, dependencies=False)[-1] == uninstall  # An update uninstalls it too.
 
 
 def test_pytorch_isnt_installed_twice(installed):
@@ -88,7 +88,7 @@ def test_uninstalling_android_keeps_what_airplay_needs_and_removes_its_tools(ins
     from miningcat.infrastructure.capture.android import tools
 
     installed["components"] = {components.AIRPLAY, components.ANDROID}
-    assert components.uninstall_commands(components.ANDROID) == []  # PyAV and sounddevice are AirPlay's too
+    assert components.uninstall_commands(components.ANDROID) == []  # PyAV and sounddevice belong to AirPlay too.
     assert components.can_uninstall(components.ANDROID)
     removed = []
     monkeypatch.setattr(pip, "run", lambda commands: 0)
@@ -146,8 +146,8 @@ def test_an_update_installs_again_only_what_changed(installed):
     assert components.reinstall_commands({"requirements/base.txt"}, False) == []
     assert components.reinstall_commands({"requirements/speech.txt"}, False) == [
         pip_install("-r", str(components.PROJECT_ROOT / "requirements/speech.txt"))
-    ]  # no PyTorch again
-    assert len(components.reinstall_commands(set(), True)) == 2  # components.py's install lines changed
+    ]  # PyTorch is not installed again.
+    assert len(components.reinstall_commands(set(), True)) == 2  # The install lines of components.py changed.
 
 
 def test_uninstall_leaves_pytorch(installed):
@@ -159,7 +159,9 @@ def test_uninstall_leaves_pytorch(installed):
 
 
 def test_uninstall_keeps_what_another_package_needs(installed, monkeypatch):
-    monkeypatch.setattr(components, "_needed_by_others", lambda names: names & {"onnxruntime"})  # pymupdf's
+    monkeypatch.setattr(
+        components, "_needed_by_others", lambda names: names & {"onnxruntime"}
+    )  # This is what pymupdf needs.
     assert components.uninstall_commands(components.RAPIDOCR) == [
         [components.PYTHON, "-m", "pip", "uninstall", "-y", "rapidocr"]
     ]
@@ -176,8 +178,8 @@ def test_packages_needed_by_others(monkeypatch):
         "distributions",
         lambda: [
             FakeDistribution("PyMuPDF", ["onnxruntime"]),
-            FakeDistribution("owocr", ['easyocr; extra == "easyocr"']),  # an extra's need doesn't count
-            FakeDistribution("rapidocr", ["shapely"]),  # uninstalled together
+            FakeDistribution("owocr", ['easyocr; extra == "easyocr"']),  # An extra's need doesn't count.
+            FakeDistribution("rapidocr", ["shapely"]),  # These are uninstalled together.
         ],
     )
     assert components._needed_by_others({"onnxruntime", "easyocr", "shapely", "rapidocr"}) == {"onnxruntime"}
@@ -191,13 +193,13 @@ def test_a_component_another_needs_stays(installed):
 
 def test_cuda_index_from_the_driver_and_the_gpu(monkeypatch):
     def nvidia_smi(output):
-        monkeypatch.setattr(pip.subprocess, "run", lambda *a, **k: type("R", (), {"stdout": output})())
+        monkeypatch.setattr(pip.subprocess, "run", lambda *args, **kwargs: type("R", (), {"stdout": output})())
 
     nvidia_smi("580.82.07, 8.6\n")
     assert pip.cuda_index() == pip.PYTORCH_CUDA_INDEX
-    nvidia_smi("570.10, 12.0\n")  # an RTX 50 whose driver is too old for CUDA 13
+    nvidia_smi("570.10, 12.0\n")  # This RTX 50 has a driver too old for CUDA 13.
     assert pip.cuda_index() == pip.PYTORCH_OLD_CUDA_INDEX
-    nvidia_smi("590.1, 6.1\n")  # a Pascal GPU (GTX 10): CUDA 13 dropped it
+    nvidia_smi("590.1, 6.1\n")  # CUDA 13 dropped Pascal GPUs (GTX 10).
     assert pip.cuda_index() == pip.PYTORCH_OLD_CUDA_INDEX
     nvidia_smi("garbage")
     assert pip.cuda_index() == pip.PYTORCH_OLD_CUDA_INDEX

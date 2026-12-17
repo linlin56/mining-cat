@@ -3,7 +3,7 @@
 
 const $ = (id) => document.getElementById(id);
 const STUDY = document.body.dataset.study;
-let loads = 0; // the number of the last load: an older one that answers later is ignored
+let loads = 0; // Each load gets a number, so an older one that answers later is ignored.
 
 async function api(path, body) {
   const init =
@@ -23,14 +23,14 @@ async function api(path, body) {
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (v === undefined || v === null || v === false) continue;
-    if (k === "class") node.className = v;
-    else if (k === "text") node.textContent = v;
-    else if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-    else node.setAttribute(k, v === true ? "" : v);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === "class") node.className = value;
+    else if (key === "text") node.textContent = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else node.setAttribute(key, value === true ? "" : value);
   }
-  for (const c of children.flat()) if (c !== null && c !== undefined && c !== false) node.append(c);
+  for (const child of children.flat()) if (child !== null && child !== undefined && child !== false) node.append(child);
   return node;
 }
 
@@ -39,20 +39,20 @@ const showError = (err) => MiningCatUI.dialog(err.title || "Error", err.message 
 const message = (text) => el("tr", {}, el("td", { colspan: "6", class: "text-body-secondary text-center py-4", text }));
 
 async function setStatus(word, status, buttons) {
-  for (const b of buttons) b.disabled = true;
+  for (const button of buttons) button.disabled = true;
   try {
     await api("/api/words/status", { language: STUDY, expression: word.expression, reading: "", status });
     await load();
   } catch (err) {
-    for (const b of buttons) b.disabled = false;
+    for (const button of buttons) button.disabled = false;
     showError(err);
   }
 }
 
-function row(word, i) {
+function row(word, index) {
   const buttons = [];
   const button = (status, label, name) => {
-    const b = el(
+    const button = el(
       "button",
       {
         type: "button",
@@ -63,17 +63,17 @@ function row(word, i) {
       },
       icon(name),
     );
-    buttons.push(b);
-    return b;
+    buttons.push(button);
+    return button;
   };
   return el(
     "tr",
     {},
-    el("td", { class: "text-end text-body-secondary", text: String(i + 1) }),
+    el("td", { class: "text-end text-body-secondary", text: String(index + 1) }),
     el("td", { class: "text-end font-monospace small", text: `#${word.rank.toLocaleString(UI_LOCALE)}` }),
     el("td", { class: "fs-5", lang: STUDY, text: word.expression }),
-    el("td", { class: "text-nowrap", text: word.reading || "—" }),
-    el("td", { class: "small", text: word.meaning || "—" }),
+    el("td", { class: "text-nowrap", text: word.reading || "-" }),
+    el("td", { class: "small", text: word.meaning || "-" }),
     el(
       "td",
       { class: "text-end text-nowrap" },

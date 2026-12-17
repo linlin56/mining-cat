@@ -10,15 +10,16 @@ from miningcat.config.runtime import PYTHON
 
 # On Linux without an NVIDIA GPU, PyTorch's default build drags several GB of useless CUDA packages (as `make install`).
 PYTORCH_CPU_INDEX = "https://download.pytorch.org/whl/cpu"
-# With an NVIDIA GPU, on Windows and Linux (PyPI's Windows build is the CPU one). PyTorch builds new versions for a few
-# CUDA releases only (cu128 stopped at 2.11): CUDA 13.0, Blackwell GPUs (RTX 50) included, needs a driver 580+ and a
-# Turing GPU or newer (CUDA 13 dropped Maxwell, Pascal and Volta); CUDA 12.6 runs the older ones.
+# This index serves NVIDIA GPUs on Windows and Linux, since PyPI's Windows build is the CPU one.
+# PyTorch builds new versions for a few CUDA releases only, and cu128 stopped at 2.11.
+# CUDA 13.0 covers Blackwell GPUs (RTX 50) but needs a 580+ driver and a Turing GPU or newer.
+# CUDA 12.6 runs the older Maxwell, Pascal and Volta GPUs.
 PYTORCH_CUDA_INDEX = "https://download.pytorch.org/whl/cu130"
 PYTORCH_OLD_CUDA_INDEX = "https://download.pytorch.org/whl/cu126"
 CUDA_13_MIN_DRIVER = 580
 CUDA_13_MIN_COMPUTE = (7, 5)
-# Installed together: stable-ts and MMS need torchaudio, EasyOCR torchvision. One install keeps their versions in step
-# (torchvision and torchaudio pin the torch they were built with).
+# These are installed together because stable-ts and MMS need torchaudio, and EasyOCR needs torchvision.
+# One install keeps their versions in step, since torchvision and torchaudio pin the torch they were built with.
 PYTORCH_PACKAGES = ("torch", "torchaudio", "torchvision")
 CPU, CUDA, DEFAULT = "cpu", "cuda", "default"
 

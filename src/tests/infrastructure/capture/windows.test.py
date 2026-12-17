@@ -7,14 +7,14 @@ import pytest
 
 from miningcat.infrastructure.capture import CaptureError, WindowInfo, windows
 
-W, H = 4, 2
-# BGRA pixels: pure blue (B=255) once converted to RGB
-_BGRA_BLUE = bytes([255, 0, 0, 255]) * (W * H)
+WIDTH, HEIGHT = 4, 2
+# These BGRA pixels are pure blue (B=255) once converted to RGB.
+_BGRA_BLUE = bytes([255, 0, 0, 255]) * (WIDTH * HEIGHT)
 
 _WS_EX_TOOLWINDOW = windows._WS_EX_TOOLWINDOW
 _OWN_PID = os.getpid()
 
-# hwnd -> window data. Order matters: it's the GetTopWindow / GetWindow(NEXT) z-order the fake API walks.
+# This maps hwnd to window data, in the GetTopWindow and GetWindow(NEXT) z-order the fake API walks.
 WINDOWS = {
     10: dict(
         title="Sample Quest", class_name="SampleAppWnd", pid=100, proc_name="SampleApp.exe", rect=(0, 0, 800, 600)
@@ -84,13 +84,13 @@ def _fake_kernel32():
     kernel32 = MagicMock()
 
     def open_process(_flags, _inherit, pid):
-        entry = next((w for w in WINDOWS.values() if w["pid"] == pid), None)
+        entry = next((window for window in WINDOWS.values() if window["pid"] == pid), None)
         return pid if entry and entry["proc_name"] else 0
 
     kernel32.OpenProcess.side_effect = open_process
 
     def query_image_name(handle, _flags, buf, _size_ptr):
-        entry = next(w for w in WINDOWS.values() if w["pid"] == handle)
+        entry = next(window for window in WINDOWS.values() if window["pid"] == handle)
         buf.value = f"C:\\Games\\{entry['proc_name']}"
         return True
 
@@ -122,14 +122,14 @@ def _windows_modules(user32=None, gdi32=None, kernel32=None, dwmapi=None):
         yield dlls
 
 
-# init
+# These tests cover init.
 def test_init_without_windows_api_raises():
     with patch.object(windows.ctypes, "WinDLL", MagicMock(side_effect=OSError("boom")), create=True):
         with pytest.raises(CaptureError, match="Windows API"):
             windows.WindowsCapture()
 
 
-# list_windows
+# These tests cover list_windows.
 def test_list_windows_filters_out_everything_but_real_app_windows():
     with _windows_modules():
         result = windows.WindowsCapture().list_windows()
@@ -139,11 +139,11 @@ def test_list_windows_filters_out_everything_but_real_app_windows():
 def test_list_windows_falls_back_to_class_name_without_a_process_name():
     with _windows_modules() as dlls:
         windows.WindowsCapture().list_windows()
-    # pid 100 (hwnd 10) resolves and is closed; pid 101 (hwnd 11) never got a handle, so there's nothing to close for it.
+    # Pid 100 (hwnd 10) resolves and is closed, while pid 101 (hwnd 11) never got a handle to close.
     dlls["kernel32"].CloseHandle.assert_called_once()
 
 
-# select / restore / state
+# These tests cover select, restore and state.
 def test_select_window_requires_a_window():
     with _windows_modules():
         with pytest.raises(CaptureError):
@@ -162,9 +162,12 @@ def test_state_and_label_follow_selected_window():
 @pytest.mark.parametrize(
     "state, expected_id",
     [
-        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # same window id
-        ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # app restarted: same owner + title
-        ({"id": 999, "owner": "MenuWndClass", "title": "Old title"}, 11),  # title changed: same owner
+        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # The window id is the same.
+        (
+            {"id": 999, "owner": "SampleApp", "title": "Sample Quest"},
+            10,
+        ),  # The app restarted, with the same owner and title.
+        ({"id": 999, "owner": "MenuWndClass", "title": "Old title"}, 11),  # The title changed, with the same owner.
     ],
 )
 def test_restore_finds_the_saved_window(state, expected_id):
@@ -186,7 +189,7 @@ def test_restore_without_saved_window_raises():
             windows.WindowsCapture().restore({})
 
 
-# grab_frame
+# These tests cover grab_frame.
 def test_grab_frame_without_window_raises():
     with _windows_modules():
         with pytest.raises(CaptureError, match="No window selected"):
@@ -206,7 +209,7 @@ def test_grab_frame_window_closed_raises():
 def test_grab_frame_rect_unavailable_raises():
     user32 = _fake_user32()
     user32.GetWindowRect.side_effect = None
-    user32.GetWindowRect.return_value = False  # window closed between IsWindow() and the rect lookup
+    user32.GetWindowRect.return_value = False  # The window closed between IsWindow() and the rect lookup.
     with _windows_modules(user32=user32):
         backend = windows.WindowsCapture()
         backend.select_window(WindowInfo(10, "SampleApp", "Sample Quest"))
@@ -276,7 +279,7 @@ def test_grab_frame_reads_the_captured_bitmap():
 
     def get_window_rect(_hwnd, rect_ptr):
         rect_ptr.contents.left, rect_ptr.contents.top = 0, 0
-        rect_ptr.contents.right, rect_ptr.contents.bottom = W, H
+        rect_ptr.contents.right, rect_ptr.contents.bottom = WIDTH, HEIGHT
         return True
 
     user32.GetWindowRect.side_effect = get_window_rect
@@ -285,7 +288,7 @@ def test_grab_frame_reads_the_captured_bitmap():
 
     def get_dibits(_mem_dc, _bitmap, _start, _lines, buffer, _info_ptr, _usage):
         ctypes.memmove(buffer, _BGRA_BLUE, len(_BGRA_BLUE))
-        return H
+        return HEIGHT
 
     gdi32.GetDIBits.side_effect = get_dibits
 
@@ -293,7 +296,7 @@ def test_grab_frame_reads_the_captured_bitmap():
         backend = windows.WindowsCapture()
         backend.select_window(WindowInfo(10, "SampleApp", "Sample Quest"))
         image = backend.grab_frame()
-    assert image.size == (W, H)
+    assert image.size == (WIDTH, HEIGHT)
     assert image.getpixel((0, 0)) == (0, 0, 255)
     gdi32.DeleteObject.assert_called_once()
     gdi32.DeleteDC.assert_called_once()

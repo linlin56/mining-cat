@@ -9,10 +9,10 @@ import numpy as np
 from miningcat.infrastructure.capture.base import CaptureError
 from miningcat.infrastructure.capture.video import VideoStream
 
-_BGRA = 0x42475241  # kCVPixelFormatType_32BGRA
-_READ_ONLY = 1  # kCVPixelBufferLock_ReadOnly
+_BGRA = 0x42475241  # This is kCVPixelFormatType_32BGRA.
+_READ_ONLY = 1  # This is kCVPixelBufferLock_ReadOnly.
 _TIMEOUT_S = 5
-_USER_STOPPED = -3817  # SCStreamErrorUserStopped: from the menu bar
+_USER_STOPPED = -3817  # This is SCStreamErrorUserStopped, sent when the user stops it from the menu bar.
 
 _sink_class = None
 
@@ -40,7 +40,7 @@ def _video_sink_class():
                 if output_type != ScreenCaptureKit.SCStreamOutputTypeScreen:
                     return
                 buffer = CoreMedia.CMSampleBufferGetImageBuffer(sample_buffer)
-                if buffer is None:  # nothing changed in the window
+                if buffer is None:  # Nothing changed in the window.
                     return
                 Quartz.CVPixelBufferLockBaseAddress(buffer, _READ_ONLY)
                 try:
@@ -48,7 +48,7 @@ def _video_sink_class():
                     width = Quartz.CVPixelBufferGetWidth(buffer)
                     row = Quartz.CVPixelBufferGetBytesPerRow(buffer)
                     data = Quartz.CVPixelBufferGetBaseAddress(buffer).as_buffer(row * height)
-                    # copied: the buffer goes back to the stream
+                    # The pixels are copied because the buffer goes back to the stream.
                     pixels = np.frombuffer(data, np.uint8).reshape(height, row // 4, 4)[:, :width].copy()
                 finally:
                     Quartz.CVPixelBufferUnlockBaseAddress(buffer, _READ_ONLY)
@@ -69,7 +69,7 @@ class MacOSVideoStream(VideoStream):
     def __init__(self, SCK, sck_window, bounds, fps: int, find):
         super().__init__()
         self._SCK, self._bounds, self._fps, self._find = SCK, bounds, fps, find
-        self._lock = threading.Lock()  # each page watching calls check()
+        self._lock = threading.Lock()  # Each page watching the capture calls check().
         self._started = self._stopped = False
         self._open(sck_window)
 
@@ -93,7 +93,7 @@ class MacOSVideoStream(VideoStream):
                 f"Couldn't show the window live: {error.localizedDescription() if error else 'unknown error'}"
             )
 
-    # macOS stopped the stream (the display slept...): check() starts it again, unless the user stopped it.
+    # When macOS stops the stream (the display slept), check() starts it again unless the user stopped it.
     def _on_stopped(self, message: str, code: int) -> None:
         self._fail(message)
         self._stopped = code != _USER_STOPPED
@@ -109,7 +109,7 @@ class MacOSVideoStream(VideoStream):
                 try:
                     self._call(self._stream.stopCaptureWithCompletionHandler_, "stop the live view")
                 except CaptureError:
-                    pass  # stopped already (window closed)
+                    pass  # It was stopped already, with its window closed.
 
     # A resized window: the stream would keep sending images of its first size. A closed one sends nothing more.
     def check(self) -> None:
@@ -128,7 +128,7 @@ class MacOSVideoStream(VideoStream):
                         lambda done: self._stream.updateConfiguration_completionHandler_(self._config(size), done),
                         "follow the window's size",
                     )
-                    self._size = size  # once it worked: else it's tried again
+                    self._size = size  # The size is kept only once it worked, so that a failure is tried again.
             except CaptureError as exc:
                 self._fail(str(exc))
 

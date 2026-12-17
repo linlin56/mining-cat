@@ -38,13 +38,13 @@ class Video:
     one AES-CTR keystream over all of them."""
 
     def __init__(self, key: bytes, stream_id: int):
-        stream_id %= 2**64  # sent as an unsigned 64-bit integer, which plistlib may read as a negative one
+        stream_id %= 2**64  # It is sent as an unsigned 64-bit integer, which plistlib may read as a negative one.
         stream_key = hashlib.sha512(f"AirPlayStreamKey{stream_id}".encode() + key).digest()[:16]
         stream_iv = hashlib.sha512(f"AirPlayStreamIV{stream_id}".encode() + key).digest()[:16]
         self._cipher = Cipher(algorithms.AES(stream_key), modes.CTR(stream_iv)).decryptor()
         self._parameter_sets = b""
         self._decoder = av.CodecContext.create("h264", "r")
-        # each frame as soon as it's decoded: phones send them in order
+        # Each frame is output as soon as it's decoded, since phones send them in order.
         self._decoder.flags |= av.codec.context.Flags.low_delay
         self.frame: av.VideoFrame | None = None
         self.frames = 0
@@ -81,7 +81,7 @@ class Video:
                 self.frame = frame
                 self.frames += 1
         except av.error.FFmpegError:
-            pass  # a frame lost or damaged: the next keyframe repairs the picture
+            pass  # A lost or damaged frame is skipped because the next keyframe repairs the picture.
 
 
 def _annex_b_parameter_sets(avcc: bytes) -> bytes:
@@ -106,8 +106,8 @@ class Audio:
 
     def __init__(self, key: bytes, iv: bytes):
         self._key, self._iv = key, iv
-        self._next: int | None = None  # sequence number of the next frame to decode
-        self._waiting: dict[int, bytes] = {}  # frames received ahead of it, by sequence number
+        self._next: int | None = None  # This is the sequence number of the next frame to decode.
+        self._waiting: dict[int, bytes] = {}  # These are frames received ahead of it, by sequence number.
         self._decoder = av.CodecContext.create("aac", "r")
         self._decoder.extradata = _AAC_ELD_CONFIG
         self._decoder.sample_rate = AUDIO_RATE
@@ -122,7 +122,7 @@ class Audio:
         if self._next is None:
             self._next = sequence
         elif _ahead(self._next, sequence) >= _SEQUENCES // 2 or sequence in self._waiting:
-            return []  # before the next one: a copy already decoded, or too late
+            return []  # A frame before the next one is a copy already decoded, or comes too late.
         payload = packet[_RTP_HEADER:]
         whole = len(payload) // 16 * 16
         decryptor = Cipher(algorithms.AES(self._key), modes.CBC(self._iv)).decryptor()
@@ -133,7 +133,9 @@ class Audio:
                 ready.append(self._waiting.pop(self._next))
                 self._next = (self._next + 1) % _SEQUENCES
             elif len(self._waiting) > REORDER_PACKETS:
-                self._next = min(self._waiting, key=lambda s: _ahead(self._next, s))  # the missing one is lost
+                self._next = min(
+                    self._waiting, key=lambda sequence: _ahead(self._next, sequence)
+                )  # The missing frame is given up as lost.
             else:
                 break
         return ready
@@ -143,9 +145,9 @@ class Audio:
         chunks = []
         for frame in self.frames(packet):
             try:
-                chunks += [f.to_ndarray() for f in self._decoder.decode(av.Packet(frame))]
+                chunks += [decoded_frame.to_ndarray() for decoded_frame in self._decoder.decode(av.Packet(frame))]
             except av.error.FFmpegError:
-                pass  # a damaged frame: the next ones decode
+                pass  # A damaged frame is skipped so that the next ones still decode.
         return np.concatenate(chunks, axis=1) if chunks else None
 
 

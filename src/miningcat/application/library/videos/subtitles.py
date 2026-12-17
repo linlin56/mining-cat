@@ -34,8 +34,8 @@ def _clean(text: str) -> str:
 
 def parse_subtitles(text: str) -> list[dict]:
     """{"start", "end", "text"} of each line of an SRT file, without formatting, in order."""
-    cues = [{"start": round(c.start, 3), "end": round(c.end, 3), "text": _clean(c.text)} for c in parse_srt(text)]
-    return sorted((c for c in cues if c["text"] and c["end"] > c["start"]), key=lambda c: c["start"])
+    cues = [{"start": round(parsed_cue.start, 3), "end": round(parsed_cue.end, 3), "text": _clean(parsed_cue.text)} for parsed_cue in parse_srt(text)]
+    return sorted((parsed_cue for parsed_cue in cues if parsed_cue["text"] and parsed_cue["end"] > parsed_cue["start"]), key=lambda cue: cue["start"])
 
 
 def add_subtitles(video_id: str, filename: str, data: bytes, origin: str = "file", label: str | None = None) -> dict:
@@ -46,14 +46,14 @@ def add_subtitles(video_id: str, filename: str, data: bytes, origin: str = "file
     found = parse_subtitles(text)
     if not found:
         raise VideoError(f"No subtitles found in {filename}.")
-    digest = hashlib.sha256("\n".join(f"{c['start']} {c['text']}" for c in found).encode()).hexdigest()[:16]
+    digest = hashlib.sha256("\n".join(f"{cue['start']} {cue['text']}" for cue in found).encode()).hexdigest()[:16]
     folder = video_folder(video_id)
     with lock:
         tracks = read_meta(video_id).get("tracks", [])
-        same = next((t for t in tracks if t.get("sha") == digest), None)
+        same = next((existing_track for existing_track in tracks if existing_track.get("sha") == digest), None)
         if same:
             return same
-        number = 1 + max((int(t["id"]) for t in tracks), default=0)
+        number = 1 + max((int(existing_track["id"]) for existing_track in tracks), default=0)
         (folder / "subs").mkdir(exist_ok=True)
         (folder / "subs" / f"{number:03d}.srt").write_text(text, encoding="utf-8")
         track = {"id": str(number), "label": label or Path(filename).stem, "origin": origin,
@@ -64,7 +64,7 @@ def add_subtitles(video_id: str, filename: str, data: bytes, origin: str = "file
 
 def subtitle_path(video_id: str, track_id: str) -> Path:
     """The SRT file of a track."""
-    if not track_id.isdigit() or not any(t["id"] == track_id for t in read_meta(video_id).get("tracks", [])):
+    if not track_id.isdigit() or not any(track["id"] == track_id for track in read_meta(video_id).get("tracks", [])):
         raise VideoError("No such subtitle track.")
     return video_folder(video_id) / "subs" / f"{int(track_id):03d}.srt"
 
@@ -74,17 +74,17 @@ def cues(video_id: str, track_id: str, punctuation: str = "") -> list[dict]:
     path = subtitle_path(video_id, track_id)
     found = parse_subtitles(path.read_text(encoding="utf-8", errors="replace"))
     if punctuation:
-        found = [{**c, "text": fullwidth_punctuation(c["text"], punctuation)} for c in found]
+        found = [{**cue, "text": fullwidth_punctuation(cue["text"], punctuation)} for cue in found]
     return found
 
 
 def remove_subtitles(video_id: str, track_id: str) -> list[dict]:
     with lock:
         tracks = read_meta(video_id).get("tracks", [])
-        if not any(t["id"] == track_id for t in tracks) or not track_id.isdigit():
+        if not any(track["id"] == track_id for track in tracks) or not track_id.isdigit():
             raise VideoError("No such subtitle track.")
         (video_folder(video_id) / "subs" / f"{int(track_id):03d}.srt").unlink(missing_ok=True)
-        tracks = [t for t in tracks if t["id"] != track_id]
+        tracks = [track for track in tracks if track["id"] != track_id]
         update_meta(video_id, tracks=tracks)
         prefs = read_file(video_id, "prefs.json", {})
         for key in ("primary", "secondary"):
@@ -102,10 +102,10 @@ def add_embedded_subtitles(video_id: str, source: Path) -> None:
         return
     with tempfile.TemporaryDirectory(prefix="miningcat-subs-") as tmp:
         extract_subtitle_streams(source, streams, Path(tmp))
-        for s in streams:
-            path = Path(tmp) / f"{s['index']}.srt"
+        for stream in streams:
+            path = Path(tmp) / f"{stream['index']}.srt"
             try:
                 if path.is_file() and path.stat().st_size:
-                    add_subtitles(video_id, path.name, path.read_bytes(), origin="embedded", label=s["label"])
+                    add_subtitles(video_id, path.name, path.read_bytes(), origin="embedded", label=stream["label"])
             except VideoError:
                 pass

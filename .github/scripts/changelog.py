@@ -27,7 +27,9 @@ def locate(text):
 def drop_empty_headings(body):
     """Remove '### Added' etc. when nothing is listed under them."""
     blocks = re.split(r"(?m)^(?=### )", body)
-    kept = [b.strip() for b in blocks if b.strip() and (not b.startswith("### ") or "\n" in b.strip())]
+    kept = [
+        block.strip() for block in blocks if block.strip() and (not block.startswith("### ") or "\n" in block.strip())
+    ]
     return "\n\n".join(kept)
 
 

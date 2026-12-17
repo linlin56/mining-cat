@@ -59,16 +59,16 @@ def test_chapters_of_taigi(tmp_path):
             return [Segment(0, 0, 1, "我欲"), Segment(0, 1, 2, "。食飯")]
 
     segs = transcription.transcribe(Transcriber(), tmp_path / "a.mp3", Language.TAIGI)
-    assert [s.text for s in segs] == ["我欲。", "食飯"]
+    assert [segment.text for segment in segs] == ["我欲。", "食飯"]
 
     class Aligner:
         def align(self, audio, text, lang):
-            return [Segment(0, i, i + 1, s) for i, s in enumerate(split_sentences(text))]
+            return [Segment(0, index, index + 1, sentence) for index, sentence in enumerate(split_sentences(text))]
 
     text = tmp_path / "chapter_001.txt"
     text.write_text("我欲食飯[1]。\n你好！", encoding="utf-8")
     segs, length = transcription.align_chapter(Aligner(), tmp_path / "a.mp3", text, Language.TAIGI)
-    assert [s.text for s in segs] == ["我欲食飯。", "你好！"] and length == len("我欲食飯。\n你好！")
+    assert [segment.text for segment in segs] == ["我欲食飯。", "你好！"] and length == len("我欲食飯。\n你好！")
 
 
 def test_tts_run_with_a_local_voice(monkeypatch, tmp_path):
@@ -114,7 +114,10 @@ def test_sentence_tts_with_a_local_voice(monkeypatch):
 
 def test_converter_options_for_taigi():
     assert options.precision_values_for(Language.TAIGI) == options.QWEN3_PRECISION_VALUES
-    assert [options.model_from_precision(v) for v in options.QWEN3_PRECISION_VALUES] == ["qwen3-0.6b", "qwen3-1.7b"]
+    assert [options.model_from_precision(precision) for precision in options.QWEN3_PRECISION_VALUES] == [
+        "qwen3-0.6b",
+        "qwen3-1.7b",
+    ]
     assert options.model_from_precision("Base (default)") == "base"
     assert options.model_for(None, Language.TAIGI) == "qwen3-0.6b"
     assert options.convert_labels_for(Language.TAIGI)[1:] == ["Hanji (漢字)", "Tâi-lô", "Pe̍h-ōe-jī (POJ)"]

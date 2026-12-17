@@ -71,14 +71,14 @@ MAKERS: dict[str, FrequencyListMaker] = {"word": WordFrequencyList(), "char": Ch
 
 def save_csv(counter: Counter, output_path: Path, min_count: int = 1) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        f.write("word,count\n")
+    with open(output_path, "w", encoding="utf-8") as output_file:
+        output_file.write("word,count\n")
         for word, count in counter.most_common():
             if count >= min_count:
-                f.write(f"{word},{count}\n")
+                output_file.write(f"{word},{count}\n")
 
 
 def save_json(data: dict, output_path: Path) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
+    with open(output_path, "w", encoding="utf-8") as output_file:
+        json.dump(data, output_file, ensure_ascii=False, indent=2)

@@ -10,7 +10,7 @@ _WM_KEYDOWN = 0x0100
 _WM_SYSKEYDOWN = 0x0104
 _WM_QUIT = 0x0012
 
-# Virtual key codes (winuser.h's VK_F1...VK_F12)
+# These are virtual key codes (winuser.h's VK_F1 to VK_F12).
 # fmt: off
 _WINDOWS_VK_CODES = {
     "F1": 0x70, "F2": 0x71, "F3": 0x72, "F4": 0x73, "F5": 0x74, "F6": 0x75,
@@ -29,8 +29,8 @@ class _KBDLLHOOKSTRUCT(ctypes.Structure):
     ]
 
 
-# Declares argtypes/restypes: ctypes defaults to a 32-bit int otherwise, which overflows or truncates
-# pointer-sized values (HHOOK, LPARAM...) on 64-bit Windows.
+# This declares argtypes and restypes, since ctypes defaults to a 32-bit int.
+# That int overflows or truncates pointer-sized values (HHOOK, LPARAM) on 64-bit Windows.
 def _configure_winapi(user32) -> None:
     user32.SetWindowsHookExW.restype = wintypes.HANDLE
     user32.SetWindowsHookExW.argtypes = [ctypes.c_int, ctypes.c_void_p, wintypes.HMODULE, wintypes.DWORD]
@@ -54,7 +54,9 @@ class WindowsHotkey(Hotkey):
         _configure_winapi(self._user32)
         self._vk_code = _WINDOWS_VK_CODES[key]
         self._hook = None
-        self._hook_ref = None  # keeps the ctypes callback alive: the hook stops firing once it's garbage collected
+        self._hook_ref = (
+            None  # This keeps the ctypes callback alive, because the hook stops firing once it's garbage collected.
+        )
         self._thread_id: int | None = None
 
     def start(self, on_press: Callable[[], None], capture_url: str) -> None:
@@ -101,4 +103,4 @@ class WindowsHotkey(Hotkey):
             self._thread_id = None
 
 
-# Linux (GNOME), tested on Ubuntu 26
+# This section handles Linux (GNOME), tested on Ubuntu 26.

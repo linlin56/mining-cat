@@ -48,7 +48,7 @@ def resolve_ref(ref: str, base: Path | None = None, must_exist: bool = True) -> 
 def resolve_refs(refs: list, base: Path | None = None) -> list[Path]:
     if not isinstance(refs, list):
         raise InvalidPathError("Expected a list of file paths.")
-    return [resolve_ref(r, base) for r in refs]
+    return [resolve_ref(ref, base) for ref in refs]
 
 
 def allowed(filename: str, extensions: list[str] | tuple[str, ...]) -> bool:
@@ -62,7 +62,7 @@ def save_uploads(kind: str, uploads, extensions) -> tuple[list[dict], list[str]]
     saved, rejected = [], []
     for upload in uploads:
         name = Path(upload.filename or "").name
-        # secure_filename() drops non-ASCII characters (e.g. Chinese book titles): only fall back to it when needed.
+        # Since secure_filename() drops non-ASCII characters such as Chinese titles, it is only a fallback.
         if not name or name.startswith(".") or "/" in name or "\\" in name:
             name = secure_filename(upload.filename or "")
         if not name or not allowed(name, extensions):
@@ -87,4 +87,4 @@ def discard(ref: str) -> bool:
 def preload() -> dict:
     """The files already in sources/, shown when the page opens."""
     found = source_files.sources()
-    return {kind: [describe(f) for f in files] for kind, files in found.items()}
+    return {kind: [describe(file) for file in files] for kind, files in found.items()}

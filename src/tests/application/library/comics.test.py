@@ -19,10 +19,10 @@ from miningcat.interfaces.web.jobs import AppState
 HEADERS = {"X-MiningCat": "1"}
 
 
-# ---------------------------------------------------------------- grouping lines into blocks
+# These tests cover grouping lines into blocks.
 
 def test_vertical_columns_of_a_bubble_are_one_block_read_right_to_left():
-    # two bubbles of two columns each (as Apple Live Text reads them), and a horizontal caption
+    # There are two bubbles of two columns each (as Apple Live Text reads them), and a horizontal caption.
     lines = [
         layout.Line("名前はまだ無い", 600, 80, 36, 276),
         layout.Line("吾輩は猫である", 650, 82, 36, 276),
@@ -31,23 +31,23 @@ def test_vertical_columns_of_a_bubble_are_one_block_read_right_to_left():
         layout.Line("何でも薄暗いじめじめした所で", 78, 950, 506, 46),
     ]
     blocks = layout.group_lines(lines, right_to_left=True)
-    assert [layout.block_text(b, no_space=True) for b in blocks] == [
+    assert [layout.block_text(block, no_space=True) for block in blocks] == [
         "吾輩は猫である名前はまだ無い", "どこで生れたかとんと見当がつかぬ", "何でも薄暗いじめじめした所で"]
-    assert [b.vertical for b in blocks] == [True, True, False]
+    assert [block.vertical for block in blocks] == [True, True, False]
 
 
 def test_horizontal_lines_of_a_bubble_are_one_block_read_top_to_bottom():
     lines = [
         layout.Line("you doing here?", 105, 160, 150, 22),
         layout.Line("What are", 120, 130, 90, 22),
-        layout.Line("Far away", 600, 130, 90, 22),  # another bubble, beside it
+        layout.Line("Far away", 600, 130, 90, 22),  # Another bubble is beside it.
     ]
     blocks = layout.group_lines(lines, right_to_left=False)
-    assert [layout.block_text(b, no_space=False) for b in blocks] == ["What are you doing here?", "Far away"]
+    assert [layout.block_text(block, no_space=False) for block in blocks] == ["What are you doing here?", "Far away"]
 
 
 def test_lines_of_very_different_sizes_stay_apart():
-    # a big sound effect next to a small dialogue column
+    # A big sound effect stands next to a small dialogue column.
     lines = [layout.Line("ドン", 300, 100, 120, 260), layout.Line("なに", 260, 100, 30, 70)]
     assert len(layout.group_lines(lines)) == 2
 
@@ -66,7 +66,7 @@ def test_blocks_as_json_are_fractions_of_the_page():
                      "lines": [{"text": "猫", "box": [0.5, 0.5, 0.1, 0.4]}]}]
 
 
-# ---------------------------------------------------------------- library
+# These tests cover the library.
 
 def page_bytes(color, size=(60, 90), fmt="PNG"):
     buf = io.BytesIO()
@@ -76,8 +76,8 @@ def page_bytes(color, size=(60, 90), fmt="PNG"):
 
 def make_cbz(path, names):
     with zipfile.ZipFile(path, "w") as zf:
-        for i, name in enumerate(names):
-            zf.writestr(name, page_bytes((i * 20, 0, 0), fmt="JPEG" if name.endswith(".jpg") else "PNG"))
+        for index, name in enumerate(names):
+            zf.writestr(name, page_bytes((index * 20, 0, 0), fmt="JPEG" if name.endswith(".jpg") else "PNG"))
         zf.writestr("info.txt", "not a page")
         zf.writestr("__MACOSX/._page1.png", "resource fork")
     return path
@@ -109,15 +109,15 @@ def client(library, tmp_path, monkeypatch):
 def test_import_sorts_pages_naturally_and_skips_other_files(library, tmp_path):
     archive = make_cbz(tmp_path / "Neko vol 1.cbz", ["ch1/page10.png", "ch1/page2.jpg", "ch1/page1.png", "ch2/page1.png"])
     meta = comics.import_file(archive, title="Neko vol 1")
-    assert [p["file"] for p in meta["pages"]] == ["0001.png", "0002.jpg", "0003.png", "0004.png"]
+    assert [page["file"] for page in meta["pages"]] == ["0001.png", "0002.jpg", "0003.png", "0004.png"]
     assert meta["pages"][0] == {"file": "0001.png", "width": 60, "height": 90}
     folder = comics.comics_dir() / meta["id"]
-    # page2 (red 20) comes before page10 (red 0... the first written)
+    # Page 2 (red 20) comes before page 10 (red 0), although page 10 was written first.
     with Image.open(folder / "pages" / "0002.jpg") as img:
         assert abs(img.getpixel((30, 45))[0] - 20) < 8
     assert (folder / "thumb.jpg").is_file()
     assert meta["new"]
-    # the same archive again: the same comic
+    # The same archive again gives the same comic.
     again = comics.import_file(archive)
     assert again["id"] == meta["id"] and not again["new"]
 
@@ -128,7 +128,7 @@ def test_import_never_writes_outside_the_comic(library, tmp_path):
         zf.writestr("../../escaped.png", page_bytes("red"))
         zf.writestr("/abs/page.png", page_bytes("blue"))
     meta = comics.import_file(archive)
-    assert len(meta["pages"]) == 1  # the absolute path lands inside; the one going up is skipped
+    assert len(meta["pages"]) == 1  # The absolute path lands inside, and the one going up is skipped.
     assert not (tmp_path / "escaped.png").exists() and not (library / "escaped.png").exists()
 
 
@@ -137,7 +137,7 @@ def test_import_a_single_image_as_a_comic_of_one_page(library, tmp_path):
     picture.write_bytes(page_bytes("blue", fmt="WEBP"))
     meta = comics.import_file(picture, title="Sign")
     assert meta["image"] and meta["pages"] == [{"file": "0001.webp", "width": 60, "height": 90}]
-    assert picture.exists()  # copied, not moved
+    assert picture.exists()  # It is copied, not moved.
     assert (comics.comics_dir() / meta["id"] / "thumb.jpg").is_file()
     assert comics.list_comics()[0]["image"]
 
@@ -178,8 +178,8 @@ def make_pdf(path, colors, size=(60, 90)):
 def test_import_a_pdf_renders_its_pages_at_the_resolution_of_its_scans(library, tmp_path):
     pdf = make_pdf(tmp_path / "Scan vol 1.pdf", [(200, 0, 0), (0, 0, 200)])
     meta = comics.import_file(pdf, title="Scan vol 1")
-    assert [p["file"] for p in meta["pages"]] == ["0001.jpg", "0002.jpg"]
-    assert (meta["pages"][0]["width"], meta["pages"][0]["height"]) == (240, 360)  # the scans' 4x, not the 72 dpi page
+    assert [page["file"] for page in meta["pages"]] == ["0001.jpg", "0002.jpg"]
+    assert (meta["pages"][0]["width"], meta["pages"][0]["height"]) == (240, 360)  # This is the scans' 4x, not the 72 dpi page.
     with Image.open(comics.comics_dir() / meta["id"] / "pages" / "0002.jpg") as img:
         assert img.getpixel((120, 180))[2] > 180
     assert (comics.comics_dir() / meta["id"] / "thumb.jpg").is_file()
@@ -210,9 +210,9 @@ def test_import_tar_archives_with_bsdtar(library, tmp_path):
     import tarfile
     archive = tmp_path / "book.cbt"
     with tarfile.open(archive, "w") as tf:
-        for i in (1, 2):
+        for index in (1, 2):
             data = page_bytes("green")
-            info = tarfile.TarInfo(f"p{i}.png")
+            info = tarfile.TarInfo(f"p{index}.png")
             info.size = len(data)
             tf.addfile(info, io.BytesIO(data))
     assert len(comics.import_file(archive)["pages"]) == 2
@@ -229,7 +229,7 @@ def test_ocr_language_follows_the_script():
         comics.ocr_language("ar")
 
 
-# ---------------------------------------------------------------- web API
+# These tests cover the web API.
 
 class FakeWorker:
     def __init__(self):
@@ -250,22 +250,22 @@ def test_api_import_read_and_text(client, tmp_path, monkeypatch):
     comic_id = res.json["comic"]["id"]
 
     listing = client.get("/reader/api/comics").json
-    assert [c["id"] for c in listing["comics"]] == [comic_id] and listing["comics"][0]["language"] == "ja"
+    assert [comic["id"] for comic in listing["comics"]] == [comic_id] and listing["comics"][0]["language"] == "ja"
     assert client.get(f"/reader/comic/{comic_id}").status_code == 200
     assert client.get(f"/reader/api/comics/{comic_id}/pages/2").status_code == 200
     assert client.get(f"/reader/api/comics/{comic_id}/pages/3").status_code == 400
 
     text = client.get(f"/reader/api/comics/{comic_id}/pages/1/text").json
-    # the two columns are one bubble, read right to left (Japanese); the noise without Japanese is dropped
-    assert [b["text"] for b in text["blocks"]] == ["吾輩は猫である名前はまだ無い"]
-    # read once, then from the cache…
+    # The two columns are one bubble, read right to left in Japanese, and the noise without Japanese is dropped.
+    assert [block["text"] for block in text["blocks"]] == ["吾輩は猫である名前はまだ無い"]
+    # It is read once, then comes from the cache.
     client.get(f"/reader/api/comics/{comic_id}/pages/1/text")
     assert worker.calls == [("JAPANESE", "0001.png")]
-    # …unless asked again, or read in another script
+    # It is read again when asked, or in another script.
     client.get(f"/reader/api/comics/{comic_id}/pages/1/text?again=1")
     client.post(f"/reader/api/comics/{comic_id}/prefs", json={"direction": "ltr"}, headers=HEADERS)
     text = client.get(f"/reader/api/comics/{comic_id}/pages/1/text").json
-    assert text["blocks"][0]["text"] == "名前はまだ無い吾輩は猫である"  # left to right now
+    assert text["blocks"][0]["text"] == "名前はまだ無い吾輩は猫である"  # It now reads left to right.
     assert len(worker.calls) == 2
 
     assert client.post(f"/reader/api/comics/{comic_id}/progress", json={"page": 2}, headers=HEADERS).json["percent"] == 100
@@ -284,7 +284,7 @@ def test_api_comprehension_reads_the_other_pages_in_the_background(client, tmp_p
 
     client.get(f"/reader/api/comics/{comic_id}/pages/1/text")
     first = client.get(f"/reader/api/comics/{comic_id}/comprehension").json
-    # not every page read: nothing yet (it would change as the pages are read)
+    # With pages still unread there is nothing yet, since it would change as the pages are read.
     assert first["read"] == 1 and first["pages"] == 2 and first["comprehension"] is None
     for thread in threading.enumerate():
         if thread.name == "ocr-background":
@@ -294,7 +294,7 @@ def test_api_comprehension_reads_the_other_pages_in_the_background(client, tmp_p
     done = client.get(f"/reader/api/comics/{comic_id}/comprehension").json
     assert done["read"] == 2 and done["comprehension"] is not None
     assert (comics.comics_dir() / comic_id / "comprehension.json").is_file()
-    assert len(worker.calls) == 2  # every page read: nothing more to read
+    assert len(worker.calls) == 2  # Every page is read, so there is nothing more to read.
 
 
 def test_api_a_pdf_with_text_gives_its_text_without_ocr(client, tmp_path, monkeypatch):
@@ -306,19 +306,19 @@ def test_api_a_pdf_with_text_gives_its_text_without_ocr(client, tmp_path, monkey
     page = doc.new_page(width=300, height=400)
     page.insert_text((20, 50), "吾輩は猫である。", fontname="japan", fontsize=14)
     page.insert_text((20, 70), "名前はまだ無い。", fontname="japan", fontsize=14)
-    doc.new_page(width=300, height=400)  # a page without text: read by OCR
+    doc.new_page(width=300, height=400)  # A page without text is read by OCR.
     doc.save(pdf)
     comic_id = client.post("/reader/api/comics?name=manuel.pdf", data=pdf.read_bytes(), headers=HEADERS).json["comic"]["id"]
-    assert client.get("/reader/api/comics").json["comics"][0]["pdf"]  # shown as a document
+    assert client.get("/reader/api/comics").json["comics"][0]["pdf"]  # It is shown as a document.
 
     text = client.get(f"/reader/api/comics/{comic_id}/pages/1/text").json
-    assert [b["text"] for b in text["blocks"]] == ["吾輩は猫である。名前はまだ無い。"]
+    assert [block["text"] for block in text["blocks"]] == ["吾輩は猫である。名前はまだ無い。"]
     box = text["blocks"][0]["box"]
-    assert 0 < box[0] < 0.2 and 0.05 < box[1] < 0.2  # where the text is on the page
-    assert worker.calls == []  # never read by OCR…
-    assert client.get(f"/reader/api/comics/{comic_id}/comprehension").json["read"] == 2  # (the blank page has no text)
+    assert 0 < box[0] < 0.2 and 0.05 < box[1] < 0.2  # This is where the text is on the page.
+    assert worker.calls == []  # It is never read by OCR.
+    assert client.get(f"/reader/api/comics/{comic_id}/comprehension").json["read"] == 2  # The blank page has no text.
     assert worker.calls == []
-    # …unless asked to read it again: what the OCR read is then the page's text
+    # When asked to read it again, what the OCR reads becomes the page's text.
     again = client.get(f"/reader/api/comics/{comic_id}/pages/1/text?again=1").json
     assert worker.calls == [("JAPANESE", "0001.jpg")] and again["blocks"][0]["text"] == "吾輩は猫である名前はまだ無い"
 
@@ -348,17 +348,17 @@ def test_a_page_the_ocr_cant_read_doesnt_stop_the_comprehension(client, tmp_path
     comic_id = client.post("/reader/api/comics?name=neko.cbz", data=archive.read_bytes(), headers=HEADERS).json["comic"]["id"]
     client.get(f"/reader/api/comics/{comic_id}/comprehension")
     wait_for_background_reading()
-    # the page that failed is tried again once…
+    # The page that failed is tried again once.
     retry = client.get(f"/reader/api/comics/{comic_id}/comprehension").json
     assert retry["comprehension"] is None and retry["read"] == 1
     wait_for_background_reading()
     assert len(worker.calls) == 3
-    # …then the comprehension is made without it
+    # The comprehension is then made without it.
     done = client.get(f"/reader/api/comics/{comic_id}/comprehension").json
     assert done["read"] == 2 and done["failed"] == 1 and done["comprehension"] is not None and not done.get("error")
     assert len(worker.calls) == 3
     client.get(f"/reader/api/comics/{comic_id}/pages/1/text")
-    assert len(worker.calls) == 4  # read again when it's shown
+    assert len(worker.calls) == 4  # It is read again when it's shown.
 
 
 def test_background_reading_doesnt_write_into_a_removed_comic(client, tmp_path, monkeypatch):
@@ -367,7 +367,7 @@ def test_background_reading_doesnt_write_into_a_removed_comic(client, tmp_path, 
 
     class RemovingWorker(FakeWorker):
         def read(self, language, image, engine="auto"):
-            comics.delete_comic(comic_id)  # while the page is read
+            comics.delete_comic(comic_id)  # This happens while the page is read.
             return super().read(language, image)
 
     monkeypatch.setattr(page_text, "_worker", RemovingWorker())
@@ -389,7 +389,7 @@ def test_a_temporary_ocr_failure_is_tried_again(client, tmp_path, monkeypatch):
     client.get(f"/reader/api/comics/{comic_id}/comprehension")
     wait_for_background_reading()
     assert "stopped" in client.get(f"/reader/api/comics/{comic_id}/comprehension").json["error"]
-    # the OCR works again (a page read in the reader): the comic is read
+    # Once the OCR works again (a page read in the reader), the comic is read.
     monkeypatch.setattr(page_text, "_worker", FakeWorker())
     client.get(f"/reader/api/comics/{comic_id}/pages/1/text")
     assert client.get(f"/reader/api/comics/{comic_id}/comprehension").json["comprehension"] is not None
@@ -411,17 +411,17 @@ def test_pdf_text_of_a_rotated_page_is_where_it_is_shown(tmp_path):
     page = doc.new_page(width=300, height=400)
     page.insert_text((100, 150), "MMMM", fontsize=20)
     page.set_rotation(90)
-    [[text, x, y, w, h]] = page_lines(page, 2)
+    [[text, left, top, line_width, line_height]] = page_lines(page, 2)
     pixmap = page.get_pixmap(matrix=pymupdf.Matrix(2, 2))
     assert text == "MMMM" and (pixmap.width, pixmap.height) == (800, 600)
-    assert h > w and 480 < x < 520 and 190 < y < 210  # the line turned with the page (its ink: x 500-528, y 203-329)
+    assert line_height > line_width and 480 < left < 520 and 190 < top < 210  # The line turned with the page, its ink at x 500-528 and y 203-329.
 
 
 def test_a_scan_with_a_few_words_of_text_is_read_by_ocr(library, tmp_path):
     pymupdf = pytest.importorskip("pymupdf")
     pdf = make_pdf(tmp_path / "scan.pdf", ["red"])
     with pymupdf.open(pdf) as doc:
-        doc[0].insert_text((5, 85), "p. 1", fontsize=4)  # a page number over the scan
+        doc[0].insert_text((5, 85), "p. 1", fontsize=4)  # A page number sits over the scan.
         doc.save(tmp_path / "numbered.pdf")
     meta = comics.import_file(tmp_path / "numbered.pdf")
     assert not (comics.comics_dir() / meta["id"] / "text").exists()
@@ -450,7 +450,7 @@ def test_comic_settings_are_validated(client):
     assert saved["text"] == "always" and saved["spread"] == "auto" and saved["first_single"] is False
 
 
-# ---------------------------------------------------------------- the real OCR (macOS)
+# These tests use the real OCR of macOS.
 
 @pytest.mark.skipif(sys.platform != "darwin", reason="Apple Live Text is macOS only")
 def test_worker_reads_vertical_japanese(tmp_path):
@@ -461,8 +461,8 @@ def test_worker_reads_vertical_japanese(tmp_path):
         pytest.skip("Hiragino isn't installed")
     img = Image.new("RGB", (400, 500), "white")
     draw = ImageDraw.Draw(img)
-    for i, ch in enumerate("吾輩は猫である"):
-        draw.text((300, 60 + i * 40), ch, font=font, fill="black")
+    for index, ch in enumerate("吾輩は猫である"):
+        draw.text((300, 60 + index * 40), ch, font=font, fill="black")
     img.save(tmp_path / "page.png")
     worker = OcrWorker()
     try:

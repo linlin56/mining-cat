@@ -10,9 +10,9 @@ def _block(text, box=BOX):
 def test_a_line_drawn_letter_by_letter_appeared_with_its_first_letters():
     lines = LiveLines()
     ids = []
-    for i, text in enumerate(["我們", "我們去圖書", "我們去圖書館吧"]):
-        block = _block(text, [0.1, 0.8, 0.1 * (i + 1), 0.1])
-        assert lines.update([block], appeared_at=10.0 + i, now=10.5 + i) == []
+    for index, text in enumerate(["我們", "我們去圖書", "我們去圖書館吧"]):
+        block = _block(text, [0.1, 0.8, 0.1 * (index + 1), 0.1])
+        assert lines.update([block], appeared_at=10.0 + index, now=10.5 + index) == []
         ids.append(block["id"])
     assert len(set(ids)) == 1
     assert lines.get(ids[0]).at == 10.0
@@ -68,8 +68,8 @@ def test_a_line_skipped_before_it_settles_is_told_before_the_next_one():
     lines = LiveLines()
     lines.update([_block("我們去圖書館吧")], 10.0, 10.2, "a")
     lines.update([_block("時間不多了")], 10.6, 10.8, "b")
-    assert [l.text for l in lines.settled(11.7)] == ["我們去圖書館吧"]
-    assert [l.text for l in lines.settled(12.4)] == ["時間不多了"]
+    assert [line.text for line in lines.settled(11.7)] == ["我們去圖書館吧"]
+    assert [line.text for line in lines.settled(12.4)] == ["時間不多了"]
 
 
 def test_a_line_told_lately_is_not_told_again_until_the_history_is_cleared():
@@ -144,8 +144,8 @@ def test_closing_tells_the_lines_left_once():
     block = _block("我們去圖書館吧")
     lines.update([block], 10.0, 10.0, "a")
     gone, told = lines.close(10.5)
-    assert [(l.id, l.end) for l in gone] == [(block["id"], 10.5)]
-    assert [l.text for l in told] == ["我們去圖書館吧"]
+    assert [(line.id, line.end) for line in gone] == [(block["id"], 10.5)]
+    assert [line.text for line in told] == ["我們去圖書館吧"]
     assert lines.settled(700.0) == []
 
 
@@ -158,7 +158,7 @@ def test_a_character_misread_once_is_not_shown():
     right = _block("我們去圖書館吧")
     assert _shown(steady, [right]) == [right]
     assert _shown(steady, [_block("我們去圖書館巴")]) == [right]
-    assert steady.unsure  # to be read again at once
+    assert steady.unsure  # It is to be read again at once.
     again = _block("我們去圖書館吧")
     assert _shown(steady, [again]) == [again]
     assert not steady.unsure
@@ -233,5 +233,5 @@ def test_a_block_gone_for_good_goes_after_one_reading():
     steady.update([_block("我們去圖書館吧")])
     following = _block("時間不多了")
     assert _shown(steady, [following]) == [following]
-    assert _shown(steady, []) == [following]  # missed once: stays until the next reading
+    assert _shown(steady, []) == [following]  # A line missed once stays until the next reading.
     assert _shown(steady, []) == []

@@ -27,9 +27,8 @@ _PLIST = "application/x-apple-binary-plist"
 _BINARY = "application/octet-stream"
 # AirPlay volumes: dB from -30 (quietest) to 0, and -144 for muted.
 _MUTED_DB = -144.0
-# A mirroring that sent nothing for this long (no request, no screen packet: the phone keeps sending /feedback every
-# few seconds, and the screen stream its heartbeats) is gone without saying so (out of the Wi-Fi...): another phone, or
-# the same one again, can take over.
+# A mirroring silent for this long is gone without saying so (out of the Wi-Fi), so another phone can take over.
+# Silent means no request and no screen packet, since a live phone sends /feedback every few seconds and screen heartbeats.
 IDLE_S = 10.0
 _REASONS = {200: "OK", 400: "Bad Request", 403: "Forbidden"}
 
@@ -39,10 +38,10 @@ class StreamPorts:
     """The ports of a mirroring's streams: fixed, so that a firewall can let them through (see the docs); 0 for any
     free port (or when the fixed one is taken)."""
 
-    screen: int = 0  # TCP
-    timing: int = 0  # UDP
-    audio: int = 0  # UDP
-    control: int = 0  # UDP
+    screen: int = 0  # This is a TCP port.
+    timing: int = 0  # This is a UDP port.
+    audio: int = 0  # This is a UDP port.
+    control: int = 0  # This is a UDP port.
 
     @classmethod
     def after(cls, port: int) -> StreamPorts:
@@ -65,9 +64,12 @@ def info(identity: Identity, name: str) -> dict:
         "keepAliveLowPower": True,
         "keepAliveSendStatsAsBody": True,
         "audioFormats": [
-            {"type": t, "audioInputFormats": 67108860, "audioOutputFormats": 67108860} for t in (100, 101)
+            {"type": latency_type, "audioInputFormats": 67108860, "audioOutputFormats": 67108860}
+            for latency_type in (100, 101)
         ],
-        "audioLatencies": [{"type": t, "audioType": "default", "inputLatencyMicros": False} for t in (100, 101)],
+        "audioLatencies": [
+            {"type": latency_type, "audioType": "default", "inputLatencyMicros": False} for latency_type in (100, 101)
+        ],
         "displays": [
             {
                 "uuid": "e0ff8a27-6738-3d56-8a16-cc53aacee925",
@@ -105,7 +107,7 @@ class Mirroring:
         clock: Callable[[], float] = time.monotonic,
     ):
         self.device, self.peer = device, peer
-        self.device_id = device_id or peer  # the phone's own id when it gives it, else its address
+        self.device_id = device_id or peer  # The phone's own id is used when it gives one, else its address.
         self._clock = clock
         self.seen_at = clock()
         self.key, self.iv = key, iv
@@ -165,7 +167,7 @@ async def _bind(create, port: int):
 
 
 def _ntp_now() -> bytes:
-    now = time.time() + 2208988800  # seconds from 1900, NTP's epoch
+    now = time.time() + 2208988800  # NTP counts seconds from 1900.
     return struct.pack(">II", int(now), int((now % 1) * 2**32))
 
 
@@ -237,14 +239,17 @@ class Receiver:
                 lines = head.decode("utf-8", "replace").split("\r\n")
                 method, path, protocol = lines[0].split(" ", 2)
                 headers = {
-                    k.strip().lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:] if line)
+                    key.strip().lower(): value.strip()
+                    for key, _, value in (line.partition(":") for line in lines[1:] if line)
                 }
                 body = await reader.readexactly(int(headers.get("content-length", 0)))
                 if state["mirroring"] is not None:
                     state["mirroring"].heard()
                 try:
                     status, payload, content_type = await self._answer(state, peer, method, path, body)
-                except Exception as exc:  # a request MiningCat can't answer: the phone gives up, the receiver goes on
+                except (
+                    Exception
+                ) as exc:  # The phone gives up on a request MiningCat can't answer, but the receiver goes on.
                     self.log(f"{method} {path}: {exc}")
                     status, payload, content_type = 500, b"", None
                 out = {"CSeq": headers["cseq"]} if "cseq" in headers else {}
@@ -255,7 +260,7 @@ class Receiver:
                 reason = _REASONS.get(status, "Internal Server Error")
                 writer.write(
                     f"{protocol} {status} {reason}\r\n".encode()
-                    + "".join(f"{k}: {v}\r\n" for k, v in out.items()).encode()
+                    + "".join(f"{key}: {value}\r\n" for key, value in out.items()).encode()
                     + b"\r\n"
                     + payload
                 )
@@ -291,8 +296,8 @@ class Receiver:
         if method == "TEARDOWN":
             streams = plistlib.loads(body).get("streams", []) if body.startswith(b"bplist") else []
             mirroring = state["mirroring"]
-            if mirroring is not None and streams and all(s.get("type") == 96 for s in streams):
-                mirroring.audio = None  # only the sound stops (no sound played for a while)
+            if mirroring is not None and streams and all(stream.get("type") == 96 for stream in streams):
+                mirroring.audio = None  # Only the sound stops, as phones do after a while with no sound played.
             elif mirroring is not None and mirroring is self.mirroring:
                 self._stop_mirroring()
         return 200, b"", None
@@ -331,7 +336,9 @@ class Receiver:
             if stream.get("type") == 110:
                 mirroring.video = Video(mirroring.key, int(stream["streamConnectionID"]))
                 server = await _bind(
-                    lambda port, m=mirroring: asyncio.start_server(lambda r, w: self._screen(m, r, w), "0.0.0.0", port),
+                    lambda port, mirroring_state=mirroring: asyncio.start_server(
+                        lambda reader, writer: self._screen(mirroring_state, reader, writer), "0.0.0.0", port
+                    ),
                     self.ports.screen,
                 )
                 mirroring.on_close(server.close)
@@ -342,8 +349,9 @@ class Receiver:
                     continue
                 mirroring.audio = Audio(mirroring.key, mirroring.iv)
                 data, _ = await _bind(
-                    lambda port, m=mirroring: loop.create_datagram_endpoint(
-                        lambda: _Datagrams(lambda packet: self._sound(m, packet)), local_addr=("0.0.0.0", port)
+                    lambda port, mirroring_state=mirroring: loop.create_datagram_endpoint(
+                        lambda: _Datagrams(lambda packet: self._sound(mirroring_state, packet)),
+                        local_addr=("0.0.0.0", port),
                     ),
                     self.ports.audio,
                 )
@@ -383,7 +391,7 @@ class Receiver:
                 mirroring.heard()
                 if mirroring.video is not None:
                     mirroring.video.feed(header, payload)
-                    # wakes up the ones waiting now; the next ones wait for the next image
+                    # This wakes up the current waiters, while later ones wait for the next image.
                     self._new_frame.set()
                     self._new_frame = asyncio.Event()
         except StreamError as exc:

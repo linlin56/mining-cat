@@ -1,20 +1,20 @@
 from PIL import ImageDraw, ImageFont
 
-# Font candidates for video overlay (ordered by Unicode/CJK coverage)
+# These are fonts for the video overlay, ordered by Unicode and CJK coverage.
 FONT_CANDIDATES = [
-    # macOS - CJK support
+    # These macOS fonts support CJK.
     "/System/Library/Fonts/PingFang.ttc",
     "/System/Library/Fonts/STHeiti Light.ttc",
     "/Library/Fonts/Arial Unicode.ttf",
     "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
-    # Linux - CJK support
+    # These Linux fonts support CJK.
     "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
     "/usr/share/fonts/noto-cjk/NotoSansCJKsc-Regular.otf",
-    # Windows - CJK support
+    # These Windows fonts support CJK.
     "C:/Windows/Fonts/msyh.ttc",
     "C:/Windows/Fonts/simsun.ttc",
-    # Latin fallbacks
+    # These are the Latin fallbacks.
     "/System/Library/Fonts/Helvetica.ttc",
     "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
 ]

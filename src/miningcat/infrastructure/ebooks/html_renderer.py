@@ -46,9 +46,9 @@ class RenderContext:
 
     def __init__(self, book_id: str, chapter_path: str, spine_index: dict[str, int], resources: set[str]):
         self.book_id = book_id
-        self.chapter_path = chapter_path  # path of the chapter inside the EPUB ("" for TXT/HTML)
-        self.spine_index = spine_index  # EPUB path -> chapter number
-        self.resources = resources  # EPUB paths of extracted images
+        self.chapter_path = chapter_path  # This is the chapter's path inside the EPUB, empty for TXT and HTML.
+        self.spine_index = spine_index  # It maps an EPUB path to its chapter number.
+        self.resources = resources  # These are the EPUB paths of the extracted images.
 
     def resolve(self, ref: str) -> tuple[str, str]:
         parts = urlsplit(ref)
@@ -77,7 +77,7 @@ class RenderContext:
 
 def _sanitize_element(el, ctx: RenderContext) -> None:
     for child in list(el):
-        if not isinstance(child.tag, str):  # comments, processing instructions
+        if not isinstance(child.tag, str):  # Comments and processing instructions have no string tag.
             _remove_keep_tail(child)
             continue
         name = local_name(child.tag)
@@ -180,8 +180,8 @@ def _find_body(root):
     return root
 
 
-# Counts characters the way the reader does: every text node that isn't only whitespace,
-# except ruby annotations (<rt>/<rp>), which aren't part of the reading position.
+# Characters are counted as the reader does, in every text node that isn't only whitespace.
+# Ruby annotations (<rt>, <rp>) are left out because they aren't part of the reading position.
 def _in_ruby_text(el) -> bool:
     while el is not None:
         if isinstance(el.tag, str) and local_name(el.tag) in ("rt", "rp"):
@@ -214,7 +214,7 @@ def render_document(data: bytes, ctx: RenderContext) -> tuple[str, int, str]:
     etree.cleanup_namespaces(container)
     fragment = etree.tostring(container, method="html", encoding="unicode")
     fragment = re.sub(r'\sxmlns(:\w+)?="[^"]*"', "", fragment)
-    # strip the wrapping <div>...</div>
+    # This strips the wrapping <div>...</div>.
     inner = fragment[fragment.index(">") + 1 : fragment.rindex("</div>")]
     text = "".join(container.itertext())
     return inner.strip(), count_chars(container), WHITESPACE.sub(" ", text)[:5000]

@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, patch
 from miningcat.infrastructure.media import video_file as video
 
 
-# extract_audio
+# These tests cover extract_audio.
 def test_extract_audio_builds_expected_path(tmp_path):
     video_file = tmp_path / "reel.mp4"
     output_dir = tmp_path / "audio_out"
@@ -107,7 +107,7 @@ def test_extract_audio_reuses_existing_file(tmp_path, capsys):
     assert "already extracted" in capsys.readouterr().out
 
 
-# list_audio_tracks
+# These tests cover list_audio_tracks.
 def test_list_audio_tracks_returns_audio_streams_only(tmp_path):
     video_file = tmp_path / "movie.mkv"
     probe_result = {
@@ -140,7 +140,7 @@ def test_list_audio_tracks_empty_on_probe_error(tmp_path):
         assert video.list_audio_tracks(video_file) == []
 
 
-# extract_embedded_subtitles
+# These tests cover extract_embedded_subtitles.
 def test_extract_embedded_subtitles_empty_when_no_subtitle_stream(tmp_path):
     video_file = tmp_path / "movie.mkv"
     probe_result = {"streams": [{"codec_type": "video"}, {"codec_type": "audio"}]}
@@ -192,7 +192,7 @@ def test_extract_embedded_subtitles_skips_failed_streams(tmp_path):
     }
 
     def fake_run(cmd, capture_output=True, check=False):
-        # Only the second stream (index 1) converts successfully
+        # Only the second stream (index 1) converts successfully.
         if cmd[cmd.index("-map") + 1] == "0:s:1":
             Path(cmd[-1]).write_text("1\n00:00:00,000 --> 00:00:01,000\nhi\n", encoding="utf-8")
             return MagicMock(returncode=0)
@@ -207,7 +207,7 @@ def test_extract_embedded_subtitles_skips_failed_streams(tmp_path):
     assert result == [(tmp_path / "movie_embedded_1.srt", "eng")]
 
 
-# find_platform_subtitles
+# These tests cover find_platform_subtitles.
 def test_find_platform_subtitles_found(tmp_path):
     (tmp_path / "abc.mp4").touch()
     (tmp_path / "abc.zh-Hant.srt").write_text("1\n", encoding="utf-8")
@@ -232,7 +232,7 @@ def test_find_platform_subtitles_ignores_other_stems(tmp_path):
     assert video.find_platform_subtitles(tmp_path, "abc") == []
 
 
-# mux_subtitles
+# These tests cover mux_subtitles.
 def test_mux_subtitles_single_track(tmp_path, monkeypatch):
     video_file = tmp_path / "reel.mp4"
     video_file.touch()
@@ -248,7 +248,7 @@ def test_mux_subtitles_single_track(tmp_path, monkeypatch):
     cmd = mock_run.call_args[0][0]
     assert str(video_file) in cmd
     assert "mov_text" in cmd
-    assert cmd.count("-i") == 2  # video + one subtitle track
+    assert cmd.count("-i") == 2  # The inputs are the video and one subtitle track.
     assert "title=Whisper" in cmd
     assert output_file.parent.exists()
 
@@ -273,7 +273,7 @@ def test_mux_subtitles_multiple_tracks(tmp_path, monkeypatch):
 
     assert ok is True
     cmd = mock_run.call_args[0][0]
-    assert cmd.count("-i") == 3  # video + two subtitle tracks
+    assert cmd.count("-i") == 3  # The inputs are the video and two subtitle tracks.
     assert "-map" in cmd and "1:0" in cmd and "2:0" in cmd
     assert "title=Source" in cmd
     assert "title=Whisper" in cmd

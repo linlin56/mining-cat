@@ -25,8 +25,9 @@ MP4_AUDIO_CODECS = ("aac", "mp3", "opus", "flac")
 # Escalation when the browser can't play a video: see play_plan().
 LEVELS = ("auto", "remux", "encode")
 
-# Encoding settings measured on an Apple M2 with a 1080p HEVC episode: libx264 "superfast" runs at ~12x real time
-# (veryfast: ~9x, and the hardware H.264 encoder isn't faster); CRF 23 keeps the file about the size of the original.
+# These settings were measured on an Apple M2 with a 1080p HEVC episode.
+# The libx264 preset "superfast" runs at about 12x real time, against 9x for "veryfast", and the hardware H.264 encoder isn't faster.
+# CRF 23 keeps the file about the size of the original.
 # Decoding uses the hardware when there is one.
 ENCODE_PRESET = "superfast"
 
@@ -51,10 +52,14 @@ def probe(path: Path) -> dict:
         raise VideoError(f"This file can't be read as a video: {exc.stderr.decode(errors='replace').strip()[-300:]}")
     streams = data.get("streams", [])
     video = next(
-        (s for s in streams if s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic")),
+        (
+            stream
+            for stream in streams
+            if stream.get("codec_type") == "video" and not (stream.get("disposition") or {}).get("attached_pic")
+        ),
         None,
     )
-    audio = [s for s in streams if s.get("codec_type") == "audio"]
+    audio = [stream for stream in streams if stream.get("codec_type") == "audio"]
     try:
         duration = float(data.get("format", {}).get("duration") or 0)
     except ValueError:
@@ -67,13 +72,13 @@ def probe(path: Path) -> dict:
         "pix_fmt": video.get("pix_fmt") if video else None,
         "audio": [
             {
-                "index": i,
-                "codec": s.get("codec_name"),
-                "channels": s.get("channels"),
-                "language": (s.get("tags") or {}).get("language", ""),
-                "title": (s.get("tags") or {}).get("title", ""),
+                "index": index,
+                "codec": stream.get("codec_name"),
+                "channels": stream.get("channels"),
+                "language": (stream.get("tags") or {}).get("language", ""),
+                "title": (stream.get("tags") or {}).get("title", ""),
             }
-            for i, s in enumerate(audio)
+            for index, stream in enumerate(audio)
         ],
     }
 
@@ -100,7 +105,7 @@ def play_plan(ext: str, info: dict, audio_track: int = 0, level: str = "auto") -
         "audio": None if acodec is None else "copy" if acodec in MP4_AUDIO_CODECS else "aac",
         "audio_track": audio_track if audio else None,
         "hevc": vcodec == "hevc",
-        # 4K and more is brought down to 1080p: much faster to encode, and enough for a screenshot
+        # 4K and more is brought down to 1080p, which is much faster to encode and enough for a screenshot.
         "scale": encode and max(info.get("width") or 0, info.get("height") or 0) > ENCODE_MAX_SIZE,
     }
 
@@ -108,7 +113,7 @@ def play_plan(ext: str, info: dict, audio_track: int = 0, level: str = "auto") -
 def ffmpeg_command(source: Path, target: Path, plan: dict) -> list[str]:
     cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-nostats", "-progress", "pipe:1", "-y"]
     if plan["video"] == "h264":
-        cmd += ["-hwaccel", "auto"]  # hardware decoding when available, else ffmpeg decodes as usual
+        cmd += ["-hwaccel", "auto"]  # Without hardware decoding, ffmpeg decodes as usual.
     cmd += ["-i", str(source)]
     if plan["video"]:
         cmd += ["-map", "0:V:0"]

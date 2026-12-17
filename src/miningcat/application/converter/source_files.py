@@ -22,7 +22,7 @@ def sources() -> dict[str, list[Path]]:
 
 def normalize_ebook_selection(files: list[Path]) -> list[Path]:
     """One EPUB, or one or several text files (one chapter per file)."""
-    epubs = [p for p in files if p.suffix.lower() == ".epub"]
+    epubs = [path for path in files if path.suffix.lower() == ".epub"]
     if epubs:
         return [epubs[0]]
     return sorted(files)
@@ -32,15 +32,15 @@ def read_chapters(ebook_files: list[Path]) -> Chapters:
     """(title, text) of the chapters of an EPUB, of a text file (one chapter), or of several text files."""
     if len(ebook_files) > 1:
         chapters = []
-        for p in ebook_files:
-            text = p.read_text(encoding="utf-8").strip()
+        for path in ebook_files:
+            text = path.read_text(encoding="utf-8").strip()
             if text:
-                chapters.append((p.stem, text))
+                chapters.append((path.stem, text))
         return chapters
-    f = ebook_files[0]
-    if f.suffix.lower() == ".txt":
-        return [(f.stem, f.read_text(encoding="utf-8"))]
-    return EpubBook.open(f).chapters()
+    first_file = ebook_files[0]
+    if first_file.suffix.lower() == ".txt":
+        return [(first_file.stem, first_file.read_text(encoding="utf-8"))]
+    return EpubBook.open(first_file).chapters()
 
 
 class ChapterCache:
@@ -55,7 +55,7 @@ class ChapterCache:
     def load(self, ebook_files: list[Path]) -> Chapters:
         if not ebook_files:
             return []
-        key = tuple((str(p), p.stat().st_mtime_ns) for p in ebook_files)
+        key = tuple((str(path), path.stat().st_mtime_ns) for path in ebook_files)
         with self._lock:
             if key == self._key:
                 return self._chapters
@@ -74,18 +74,18 @@ def load_chapters(ebook_files: list[Path]) -> Chapters:
 
 def _replace_files(files: list[Path], folder: Path, label: str, in_place: str, log: Callable[[str], None]) -> None:
     """Copies the files to a sources/ folder, emptied first, unless they're already there."""
-    if not [f for f in files if f.parent != folder]:
+    if not [file for file in files if file.parent != folder]:
         log(f"  {label} : {in_place}\n")
         return
     if folder.exists():
-        for f in folder.iterdir():
-            if f.is_file():
-                f.unlink()
+        for file in folder.iterdir():
+            if file.is_file():
+                file.unlink()
     else:
         folder.mkdir(parents=True, exist_ok=True)
-    for f in files:
-        shutil.copy2(f, folder / f.name)
-        log(f"  {label} : {f.name}\n")
+    for file in files:
+        shutil.copy2(file, folder / file.name)
+        log(f"  {label} : {file.name}\n")
 
 
 def copy_sources(audio_files: list[Path], ebook_files: list[Path], log: Callable[[str], None]) -> None:

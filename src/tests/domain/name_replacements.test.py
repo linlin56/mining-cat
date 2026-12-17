@@ -13,7 +13,7 @@ def test_cleaned_keeps_the_pairs_with_a_name():
         {"name": "阿明"},
         "not a pair",
     ]
-    assert cleaned(pairs) == {"小美": "她"}  # 阿明 has nothing to replace it with
+    assert cleaned(pairs) == {"小美": "她"}  # The name 阿明 has nothing to replace it with.
     assert cleaned("not a list") == {}
 
 
@@ -60,9 +60,9 @@ def test_a_pronoun_starting_a_sentence_takes_a_capital(text, expected):
 @pytest.mark.parametrize(
     "text, expected",
     [
-        ("Tuấn đến rồi.", "Tuấn đến rồi."),  # a letter of Latin Extended Additional
+        ("Tuấn đến rồi.", "Tuấn đến rồi."),  # This letter is from Latin Extended Additional.
         ("Tu đến rồi.", "Nó đến rồi."),
-        ("Tu\u0301 đến.", "Tu\u0301 đến."),  # a combining accent
+        ("Tu\u0301 đến.", "Tu\u0301 đến."),  # This is a combining accent.
     ],
 )
 def test_a_vietnamese_name_is_only_replaced_as_a_whole_word(text, expected):

@@ -62,8 +62,8 @@ class MacOSAudioRecorder(AudioRecorder):
         )
         config = SCK.SCStreamConfiguration.alloc().init()
         config.setCapturesAudio_(True)
-        # "The current process" is the app MiningCat was launched from (Terminal, VS Code...): a game launched from the
-        # same terminal would be silent.
+        # "The current process" is the app MiningCat was launched from (Terminal, VS Code).
+        # Excluding it would silence a game launched from the same terminal.
         config.setExcludesCurrentProcessAudio_(False)
         config.setSampleRate_(RATE)
         config.setChannelCount_(1)

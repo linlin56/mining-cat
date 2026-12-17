@@ -5,29 +5,25 @@ from collections import Counter
 from miningcat.domain.ocr.text_similarity import TEXT_SIMILARITY_THRESHOLD, is_near_duplicate, text_similarity
 from miningcat.domain.subtitles.segment import Segment
 
-# Consecutive blank frames required before closing a line.
+# A line is only closed after this many consecutive blank frames.
 EMPTY_FRAME_TOLERANCE = 2
 
-# baseline max character edits for two adjacent segments to be considered the same line
-# This is because OCR can make mistakes, especially with poor quality frames, and we want to merge segments that are likely the same subtitle line even if they have minor differences in the detected text.
+# OCR makes mistakes on poor frames, so adjacent segments this many character edits apart are still the same line.
 NEAR_DUPLICATE_MAX_EDITS = 1
 
-# ratio of the anchor text length to the maximum allowed edits for two segments to be considered near-duplicates
+# Near duplicates may differ by up to this share of the anchor text's length.
 CLUSTER_EDIT_RATIO = 0.3
 
-# Two segments with zero gap between them (one ends exactly when the next starts) are almost always the same subtitle line caught mid-transition
-# a real line change is rare to land with no blank frame at all in between.
+# Two segments without any gap are almost always one line caught mid-transition, since a real change rarely has no blank frame.
 CLUSTER_EDIT_RATIO_CONTIGUOUS = 0.5
-# The epsilon value for determining if two segments are contiguous (i.e., have no gap between them). This accounts for floating-point inaccuracies in timestamp calculations.
+# Segments closer than this are contiguous, which absorbs floating-point errors in the timestamps.
 _CONTIGUOUS_EPSILON = 1e-6
 
-# A brief OCR dropout (a few frames where the line failed to read at all) can leave a real gap between two segments that are still the same line
-# a full second is generous enough to bridge that without risk merging genuine cases.
+# A brief OCR dropout can leave a gap inside one line, and a full second bridges it without merging distinct lines.
 DEFAULT_MAX_MERGE_GAP = 1.0
 
 
-# frame_records: list of (timestamp, text) pairs in increasing timestamp order,
-# one per sampled frame - text is "" (or blank) when no subtitle was detected.
+# The frame records are (timestamp, text) pairs in increasing order, with a blank text when no subtitle was read.
 def build_segments(frame_records: list[tuple[float, str]], frame_duration: float = 1.0) -> list[Segment]:
     segments: list[Segment] = []
     active_start: float | None = None
@@ -79,11 +75,8 @@ def _cluster_max_edits(anchor_text: str, max_edits: int, is_contiguous: bool) ->
     return max(max_edits, round(len(anchor_text) * ratio))
 
 
-# A multi-line subtitle (embedded "\n") sometimes has one of its lines drop out entirely for a frame while the other stays stable
-# comparing the whole blob as one string then treats that as a huge difference and blocks the merge.
-# Only requiring each line of the SHORTER reading to match some line of the longer one tolerates a missing line without having to guess which position it dropped from
-# it also incidentally tolerates the rarer case of two lines swapping order.
-# Reduces to a plain single-line comparison when neither text has a "\n".
+# A multi-line subtitle sometimes loses one of its lines for a frame, which a whole-text comparison would see as a big change.
+# Each line of the shorter reading only has to match some line of the longer one, which also tolerates swapped lines.
 def lines_are_near_duplicate(anchor_text: str, candidate_text: str, max_edits: int, is_contiguous: bool) -> bool:
     anchor_lines = anchor_text.split("\n")
     candidate_lines = candidate_text.split("\n")
@@ -97,8 +90,7 @@ def lines_are_near_duplicate(anchor_text: str, candidate_text: str, max_edits: i
         for line in shorter
     ):
         return True
-    # The OCR sometimes reads a multi-line subtitle's lines run together as a single line instead (no line break detected that frame)
-    #  if the other reading is just one line, also check it against the longer reading's lines joined together with no separator, trying both the given order and reversed (lines can swap which one gets read first).
+    # The OCR sometimes reads the lines of a subtitle run together as one line, in either order.
     if len(shorter) == 1:
         joined = "".join(longer)
         allowed = _cluster_max_edits(joined, max_edits, is_contiguous)
@@ -110,29 +102,32 @@ def lines_are_near_duplicate(anchor_text: str, candidate_text: str, max_edits: i
     return False
 
 
-# Reconstructs a single "best guess" line from a set of OCR readings of what is presumed to be the same line
-# by voting on the most frequent character at each position.
-# OCR misreads are scattered essentially at random across positions, so the correct character is almost always the majority at its position even when no single reading is fully correct.
-# Falls back to the first reading's character on ties
+# OCR misreads are scattered at random, so a vote at each position finds the right line even when no reading is fully right.
+# On a tie, the character of the first reading wins.
 def _consensus_line(texts: list[str]) -> str:
     if len(texts) == 1:
         return texts[0]
-    common_length, _ = Counter(len(t) for t in texts).most_common(1)[0]
-    candidates = [t for t in texts if len(t) == common_length]
-    return "".join(Counter(t[i] for t in candidates).most_common(1)[0][0] for i in range(common_length))
+    common_length, _ = Counter(len(text) for text in texts).most_common(1)[0]
+    candidates = [text for text in texts if len(text) == common_length]
+    return "".join(
+        Counter(candidate[position] for candidate in candidates).most_common(1)[0][0]
+        for position in range(common_length)
+    )
 
 
-# Same idea as _consensus_line, but for a cluster of (possibly multi-line) readings
+# Readings of several lines vote line by line, among those with the most common number of lines.
 def _consensus_text(texts: list[str]) -> str:
     if len(texts) == 1:
         return texts[0]
-    lines_per_text = [t.split("\n") for t in texts]
+    lines_per_text = [text.split("\n") for text in texts]
     common_line_count, _ = Counter(len(lines) for lines in lines_per_text).most_common(1)[0]
     candidates = [lines for lines in lines_per_text if len(lines) == common_line_count]
-    return "\n".join(_consensus_line([lines[i] for lines in candidates]) for i in range(common_line_count))
+    return "\n".join(
+        _consensus_line([lines[line_index] for lines in candidates]) for line_index in range(common_line_count)
+    )
 
 
-# Post-processing pass over already-built segments to merge any that are likely the same sub split due to OCR issues.
+# OCR problems can split one subtitle into several segments, which are merged back once all segments are built.
 def merge_near_duplicates(
     segments: list[Segment],
     max_edits: int = NEAR_DUPLICATE_MAX_EDITS,

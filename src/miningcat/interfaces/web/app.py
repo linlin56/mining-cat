@@ -108,13 +108,13 @@ def main(
     except OSError as exc:
         print(f"{port_taken(port)} ({exc.strerror or exc})")
         return ServerEnd.PORT_TAKEN
-    # The files uploaded and not used before the last stop (not before: another MiningCat, on the port, uses its own)
+    # This clears the files uploaded and not used before the last stop, not before, since another MiningCat on the port uses its own.
     uploads.clear_staging()
     end = ServerEnd.STOPPED
 
     def stop_server(why: ServerEnd) -> None:
-        # The server stops, the finally below cleans up. A little later, for the home page's request asking how the
-        # update goes to get its answer (it asks every 2 s).
+        # The server stops and the finally below cleans up.
+        # It waits a little so that the home page, asking every 2 s how the update goes, gets its answer.
         nonlocal end
         end = why
         threading.Timer(3.0, server.shutdown).start()
@@ -134,7 +134,7 @@ def main(
             print(f"E-reader access off: {lan.error}")
         if open_browser:
             threading.Timer(1.0, lambda: webbrowser.open(url)).start()
-        server.serve_forever()  # until Ctrl+C (Werkzeug catches it) or shutdown; it closes the port
+        server.serve_forever()  # It serves until Ctrl+C (caught by Werkzeug) or shutdown, then closes the port.
     finally:
         # Stops the video game capture with the server, so it doesn't keep its port and the window capture busy.
         capture = state.game_capture

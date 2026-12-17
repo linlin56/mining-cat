@@ -17,7 +17,7 @@ MAX_COUNT = 1000
 _MEANING_SENSES = 3
 
 _lock = threading.Lock()
-_tracked_cache: dict[str, tuple[tuple, set[str]]] = {}  # language -> (key, _tracked())
+_tracked_cache: dict[str, tuple[tuple, set[str]]] = {}  # Each language maps to (key, _tracked()).
 
 
 def _tracked(language: str) -> set[str]:
@@ -31,7 +31,7 @@ def _tracked(language: str) -> set[str]:
             if cached and cached[0] == key:
                 return cached[1]
         expressions = repository.tracked_expressions(language)
-    result = {w.lower() for w in spellings(language, *expressions)}
+    result = {word.lower() for word in spellings(language, *expressions)}
     with _lock:
         _tracked_cache[language] = (key, result)
     return result
@@ -42,12 +42,18 @@ def _entries(language: str, forms: list[str]) -> dict[str, dict]:
     senses that aren't a surname, a variant... (the first dictionary first when tied), found under the word as the
     reader would look it up (paris for Paris) or in the other script (a Simplified dictionary for 說)."""
     headwords = {
-        form: list(dict.fromkeys(v for s in spellings(language, form) for v in text_variants(s, language)))
+        form: list(
+            dict.fromkeys(
+                variant for spelling in spellings(language, form) for variant in text_variants(spelling, language)
+            )
+        )
         for form in forms
     }
     best: dict[str, tuple[int, str, list[str]]] = {}
     with database.session() as conn:
-        rows = DictionaryQueries(conn).readings(language, [h for found in headwords.values() for h in found])
+        rows = DictionaryQueries(conn).readings(
+            language, [found_headword for found in headwords.values() for found_headword in found]
+        )
         for expression, reading, glossary in rows:
             found = senses_of(glossary)
             heaviest = weight(found)
@@ -55,13 +61,13 @@ def _entries(language: str, forms: list[str]) -> dict[str, dict]:
                 best[expression] = (heaviest, reading or "", found)
     result = {}
     for form, found in headwords.items():
-        headword = next((h for h in found if h in best), None)
+        headword = next((found_headword for found_headword in found if found_headword in best), None)
         if headword is not None:
             _, reading, meanings = best[headword]
             result[form] = {
                 "headword": headword,
                 "reading": reading,
-                "meaning": "; ".join(m.strip() for m in meanings[:_MEANING_SENSES]),
+                "meaning": "; ".join(meaning.strip() for meaning in meanings[:_MEANING_SENSES]),
             }
     return result
 
@@ -90,9 +96,9 @@ def next_words(language: str, count: int = DEFAULT_COUNT) -> dict:
     result = []
     for word in chosen:
         entry = entries.get(word, {})
-        # saved as the reader saves it, under the dictionary's headword (cat for Cat), but in the script the user learns
+        # The word is saved as the reader saves it, under the dictionary's headword (cat for Cat), in the script the user learns.
         expression = entry.get("headword", word) if language not in CHINESE_LANGUAGES else word
-        # display_reading also gives the reading of a Taigi word without one (from its Hanji)
+        # The display_reading function also reads a Taigi word without a reading from its Hanji.
         result.append(
             {
                 "rank": ranker.table[word],

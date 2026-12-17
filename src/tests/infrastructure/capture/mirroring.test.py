@@ -80,7 +80,7 @@ def fake_api() -> web.Application:
 def test_a_running_service_answers(running):
     service = running(fake_api())
     local = client.LocalService("android", service.port, "The Android service")
-    assert local.ensure() == {"device": "Xiaomi Pad 7 Pro"}  # running already: nothing started
+    assert local.ensure() == {"device": "Xiaomi Pad 7 Pro"}  # It is running already, so nothing is started.
     assert local.post("session", {"serial": "a64776ce"}) == {"device": "Xiaomi Pad 7 Pro"}
     with pytest.raises(CaptureError, match=r"^The device isn't connected\.$"):
         local.post("session", {"serial": "gone"})
@@ -96,7 +96,7 @@ def test_a_running_service_answers(running):
 
 
 def test_a_missing_service_is_said_so(tmp_path):
-    local = client.LocalService("android", 9, "The Android service")  # nothing listens on port 9
+    local = client.LocalService("android", 9, "The Android service")  # Nothing listens on port 9.
     assert local.status() is None
     with pytest.raises(CaptureError, match="stopped"):
         local.post("session", {})
@@ -116,11 +116,11 @@ def test_a_service_not_installed_isnt_started():
 
 
 def test_a_service_that_cant_start_says_where_its_log_is():
-    # `python -m miningcat no-such-command` ends at once, as a service failing to start would
+    # The command `python -m miningcat no-such-command` ends at once, as a service failing to start would.
     local = client.LocalService("no-such-command", 9, "The test service")
     with pytest.raises(CaptureError, match=r"couldn't start: see .+no-such-command\.log"):
         local.ensure()
-    assert local.log_path.read_text(encoding="utf-8")  # argparse's error
+    assert local.log_path.read_text(encoding="utf-8")  # This is argparse's error.
 
 
 def test_the_api_goes_on_the_app_given_even_empty():
@@ -129,7 +129,7 @@ def test_the_api_goes_on_the_app_given_even_empty():
 
     app = web.Application()
     assert server.api(object(), AudioRing(1000), app) is app
-    assert {r.resource.canonical for r in app.router.routes()} >= {"/status", "/frame", "/audio"}
+    assert {route.resource.canonical for route in app.router.routes()} >= {"/status", "/frame", "/audio"}
 
 
 def test_a_video_whose_service_is_gone_asks_for_it_again_now_and_then(monkeypatch):
@@ -145,7 +145,7 @@ def test_a_video_whose_service_is_gone_asks_for_it_again_now_and_then(monkeypatc
     video.start()
     threading.Event().wait(0.8)
     video.close()
-    assert 2 <= len(renewed) <= 4  # every 0.3 s, not every 0.05 s
+    assert 2 <= len(renewed) <= 4  # It renews every 0.3 s, not every 0.05 s.
 
 
 def test_a_slow_answer_isnt_taken_for_a_stopped_service(running):

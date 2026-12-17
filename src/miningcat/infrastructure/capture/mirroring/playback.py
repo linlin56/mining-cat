@@ -9,12 +9,13 @@ from collections import deque
 
 import numpy as np
 
-# The sound waiting to be played (s): played at the speed it comes, a delay once taken (the output opening, a burst
-# after a Wi-Fi hiccup) would stay. Beyond MAX, the oldest sound is dropped, down to CUSHION.
+# These bound the sound waiting to be played, in seconds, because sound played at the speed it comes keeps any delay once taken.
+# Such delays come from the output opening or a burst after a Wi-Fi hiccup.
+# Beyond MAX, the oldest sound is dropped, down to CUSHION.
 MAX_WAITING_S = 0.15
 # Kept ahead when the sound starts, or runs out: the packets don't come at a regular pace.
 CUSHION_S = 0.05
-_FRAME_BYTES = 8  # a float32 for each of the two channels
+_FRAME_BYTES = 8  # It is a float32 for each of the two channels.
 
 
 class _SoundDevice:
@@ -83,13 +84,13 @@ class Player:
         self._rate = rate
         self._log = log
         self._chunks: deque[bytes] = deque()
-        self._waiting = 0  # samples in them
+        self._waiting = 0  # This counts the samples in them.
         self._changed = threading.Condition()
         self._closing = False
         self._output = None
         self._thread: threading.Thread | None = None
         self._output_class = _output_class()
-        self._failed = False  # the output failed once: said in the log once
+        self._failed = False  # This makes a failing output show in the log only once.
         self.gain = 1.0
         if self._output_class is None:
             log(
@@ -132,8 +133,10 @@ class Player:
                 if self._output is None:
                     self._output = self._output_class(self._rate)
                 if self._output.write(chunk):
-                    self._output.write(silence)  # the next sound gathers meanwhile
-            except Exception as exc:  # no output device, unplugged, ffplay gone...: opened again with the next sound
+                    self._output.write(silence)  # The next sound gathers meanwhile.
+            except (
+                Exception
+            ) as exc:  # The output is opened again with the next sound, after a missing device or a missing ffplay.
                 if not self._failed:
                     self._failed = True
                     self._log(f"The device's sound can't be played on this computer ({exc})")

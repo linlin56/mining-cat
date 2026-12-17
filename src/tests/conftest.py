@@ -14,7 +14,9 @@ def _isolated_paths(tmp_path, monkeypatch):
     from miningcat.infrastructure.persistence.database import database
 
     monkeypatch.setattr(paths, "root", tmp_path)
-    monkeypatch.setattr(paths, "legacy_root", None)  # the developer's own library/ at the root isn't used, nor moved
+    monkeypatch.setattr(
+        paths, "legacy_root", None
+    )  # The developer's own library/ at the root is neither used nor moved.
     database.reset_cache()
     yield
     database.reset_cache()

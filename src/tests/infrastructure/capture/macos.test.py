@@ -7,9 +7,9 @@ import pytest
 
 from miningcat.infrastructure.capture import CaptureError, WindowInfo, macos
 
-W, H = 4, 2
-# BGRA pixels: pure blue (B=255) once converted to RGB
-_BGRA_BLUE = bytes([255, 0, 0, 255]) * (W * H)
+WIDTH, HEIGHT = 4, 2
+# These BGRA pixels are pure blue (B=255) once converted to RGB.
+_BGRA_BLUE = bytes([255, 0, 0, 255]) * (WIDTH * HEIGHT)
 
 
 def _window_info(number, owner, name="", layer=0, pid=123, width=800, height=600, onscreen=True):
@@ -25,16 +25,18 @@ def _window_info(number, owner, name="", layer=0, pid=123, width=800, height=600
 
 
 def _fake_quartz(windows, permission=True):
-    q = MagicMock()
-    q.CGPreflightScreenCaptureAccess.return_value = permission
-    q.CGWindowListCopyWindowInfo.side_effect = lambda option, window_id: (
-        windows if window_id == q.kCGNullWindowID else [w for w in windows if w["kCGWindowNumber"] == window_id]
+    quartz = MagicMock()
+    quartz.CGPreflightScreenCaptureAccess.return_value = permission
+    quartz.CGWindowListCopyWindowInfo.side_effect = lambda option, window_id: (
+        windows
+        if window_id == quartz.kCGNullWindowID
+        else [window for window in windows if window["kCGWindowNumber"] == window_id]
     )
-    q.CGImageGetWidth.return_value = W
-    q.CGImageGetHeight.return_value = H
-    q.CGImageGetBytesPerRow.return_value = W * 4
-    q.CGDataProviderCopyData.return_value = _BGRA_BLUE
-    return q
+    quartz.CGImageGetWidth.return_value = WIDTH
+    quartz.CGImageGetHeight.return_value = HEIGHT
+    quartz.CGImageGetBytesPerRow.return_value = WIDTH * 4
+    quartz.CGDataProviderCopyData.return_value = _BGRA_BLUE
+    return quartz
 
 
 def _fake_sck(window_ids, image=object(), error=None):
@@ -69,9 +71,9 @@ WINDOWS = [
 ]
 
 
-# init
+# These tests cover init.
 def test_before_macos_14_raises_capture_error():
-    sck = SimpleNamespace()  # no SCScreenshotManager before macOS 14
+    sck = SimpleNamespace()  # There is no SCScreenshotManager before macOS 14.
     with _macos_modules(_fake_quartz(WINDOWS), sck):
         with pytest.raises(CaptureError, match="macOS 14"):
             macos.MacOSCapture()
@@ -83,7 +85,7 @@ def test_init_without_pyobjc_raises_capture_error():
             macos.MacOSCapture()
 
 
-# list_windows
+# These tests cover list_windows.
 def test_list_windows_keeps_normal_windows_of_other_apps():
     with _macos_modules(_fake_quartz(WINDOWS)):
         windows = macos.MacOSCapture().list_windows()
@@ -98,7 +100,7 @@ def test_list_windows_keeps_the_titled_windows_of_other_spaces_after_those_on_sc
         *WINDOWS,
     ]
     with _macos_modules(_fake_quartz(windows)):
-        assert [w.id for w in macos.MacOSCapture().list_windows()] == [10, 11, 20]
+        assert [window.id for window in macos.MacOSCapture().list_windows()] == [10, 11, 20]
 
 
 def test_list_windows_without_permission_asks_for_it():
@@ -109,7 +111,7 @@ def test_list_windows_without_permission_asks_for_it():
     quartz.CGRequestScreenCaptureAccess.assert_called_once()
 
 
-# select / restore / state
+# These tests cover select, restore and state.
 def test_select_window_requires_a_window():
     with _macos_modules(_fake_quartz(WINDOWS)):
         with pytest.raises(CaptureError):
@@ -128,9 +130,12 @@ def test_state_and_label_follow_selected_window():
 @pytest.mark.parametrize(
     "state, expected_id",
     [
-        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # same window id
-        ({"id": 999, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # app restarted: same app + title
-        ({"id": 999, "owner": "Launcher", "title": "Old title"}, 11),  # title changed: same app
+        ({"id": 10, "owner": "SampleApp", "title": "Sample Quest"}, 10),  # The window id is the same.
+        (
+            {"id": 999, "owner": "SampleApp", "title": "Sample Quest"},
+            10,
+        ),  # The app restarted, with the same app and title.
+        ({"id": 999, "owner": "Launcher", "title": "Old title"}, 11),  # The title changed, in the same app.
     ],
 )
 def test_restore_finds_the_saved_window(state, expected_id):
@@ -152,7 +157,7 @@ def test_restore_without_saved_window_raises():
             macos.MacOSCapture().restore({})
 
 
-# grab_frame
+# These tests cover grab_frame.
 def test_grab_frame_without_window_raises():
     with _macos_modules(_fake_quartz(WINDOWS)):
         with pytest.raises(CaptureError, match="No window selected"):

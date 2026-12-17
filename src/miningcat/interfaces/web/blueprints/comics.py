@@ -19,7 +19,7 @@ def comic_page(comic_id: str):
 @bp.get("/api/comics")
 def api_comics():
     study = studied.current()
-    shown = [c for c in comics.list_comics() if not study or language_key(c["language"]) in (study, "")]
+    shown = [comic for comic in comics.list_comics() if not study or language_key(comic["language"]) in (study, "")]
     return jsonify(comics=shown, extensions=list(comics.ARCHIVE_EXTENSIONS), images=list(comics.IMAGE_EXTENSIONS))
 
 
@@ -52,10 +52,10 @@ def api_comic_text(comic_id: str, number: int):
     return jsonify(comics.page_text(comic_id, number, language, again=request.args.get("again") == "1"))
 
 
-# Share of the comic's words the user knows, and its recommended (i+1) sentences (see application/mining/comprehension.py),
-# once every page has its text: until then, the others are read by OCR in the background, and it's None (`read` of
-# `pages` tells how far it is). `error`: why they can't be read. `failed`: pages the OCR couldn't read (tried again
-# once), counted without text.
+# This gives the share of the comic's words the user knows, and its recommended i+1 sentences (see application/mining/comprehension.py).
+# It is None until every page has its text, while the OCR reads the others in the background, and `read` of `pages` tells how far it is.
+# The `error` field says why pages can't be read.
+# The `failed` field counts pages the OCR couldn't read after one retry, which count without text.
 @bp.get("/api/comics/<comic_id>/comprehension")
 def api_comic_comprehension(comic_id: str):
     pages = len(comics.get_meta(comic_id)["pages"])
@@ -97,7 +97,7 @@ def api_append_image(comic_id: str):
 @bp.post("/api/comics/album")
 def api_make_album():
     body = json_body()
-    images = [str(i) for i in body.get("images")] if isinstance(body.get("images"), list) else []
+    images = [str(image) for image in body.get("images")] if isinstance(body.get("images"), list) else []
     meta = comics.make_album(images, body.get("title"))
     for image_id in images:
         folders.forget("comic", image_id)

@@ -17,11 +17,11 @@ def _janome():
         if _tokenizer is None:
             from janome.tokenizer import Tokenizer
 
-            _tokenizer = Tokenizer()  # loads its dictionary once (about a second)
+            _tokenizer = Tokenizer()  # Loading its dictionary takes about a second, so it is done once.
         return _tokenizer
 
 
-@lru_cache(maxsize=4096)  # the popup asks the same candidates again at each hover
+@lru_cache(maxsize=4096)  # The popup asks for the same candidates again at each hover.
 def kana_reading(word: str) -> str:
     """The reading of `word` in hiragana ("" when janome doesn't know one of its parts)."""
     parts = []

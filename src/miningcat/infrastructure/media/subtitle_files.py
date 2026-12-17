@@ -20,14 +20,16 @@ def text_subtitle_streams(source: Path) -> list[dict]:
         streams = ffmpeg.probe(str(source)).get("streams", [])
     except ffmpeg.Error:
         return []
-    subtitles = [s for s in streams if s.get("codec_type") == "subtitle"]
+    subtitles = [stream for stream in streams if stream.get("codec_type") == "subtitle"]
     return [
         {
-            "index": i,
-            "label": (s.get("tags") or {}).get("title") or (s.get("tags") or {}).get("language") or f"Track {i + 1}",
+            "index": index,
+            "label": (stream.get("tags") or {}).get("title")
+            or (stream.get("tags") or {}).get("language")
+            or f"Track {index + 1}",
         }
-        for i, s in enumerate(subtitles)
-        if s.get("codec_name") in TEXT_SUBTITLE_CODECS
+        for index, stream in enumerate(subtitles)
+        if stream.get("codec_name") in TEXT_SUBTITLE_CODECS
     ]
 
 
@@ -37,13 +39,13 @@ def extract_subtitle_streams(source: Path, streams: list[dict], folder: Path) ->
 
     def command(selected):
         cmd = ["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", "-i", str(source)]
-        for s in selected:
-            cmd += ["-map", f"0:s:{s['index']}", "-c:s", "srt", str(folder / f"{s['index']}.srt")]
+        for stream in selected:
+            cmd += ["-map", f"0:s:{stream['index']}", "-c:s", "srt", str(folder / f"{stream['index']}.srt")]
         return cmd
 
     if subprocess.run(command(streams), capture_output=True, check=False).returncode != 0:
-        for s in streams:
-            subprocess.run(command([s]), capture_output=True, check=False)
+        for stream in streams:
+            subprocess.run(command([stream]), capture_output=True, check=False)
 
 
 def convert_to_srt(text: str, ext: str) -> str:

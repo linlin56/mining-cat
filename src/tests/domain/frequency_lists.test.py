@@ -8,7 +8,7 @@ from miningcat.domain.frequency_lists import character_list as character_frequen
 from miningcat.domain.frequency_lists import word_frequency
 from miningcat.domain.languages import Language
 
-# --- character_frequency ---
+# These tests cover character_frequency.
 
 
 class TestSupportsLanguage:
@@ -86,9 +86,9 @@ class TestBuildJson:
         assert data["groups"][0]["characters"] == "一二三"
 
     def test_group_size_splits_correctly(self):
-        counter = Counter({str(i): i for i in range(5)})
+        counter = Counter({str(index): index for index in range(5)})
         data = character_frequency.build_json("x", Language.MANDARIN_TW, counter, group_size=2)
-        assert len(data["groups"]) == 3  # 2 + 2 + 1
+        assert len(data["groups"]) == 3  # The groups hold 2, 2 and 1.
 
     def test_empty_counter_produces_no_groups(self):
         data = character_frequency.build_json("x", Language.MANDARIN_TW, Counter())
@@ -113,7 +113,7 @@ class TestSaveJson:
         assert "你好" in out.read_text(encoding="utf-8")
 
 
-# --- word_frequency ---
+# These tests cover word_frequency.
 
 
 class TestWordFrequencyCompute:
@@ -183,7 +183,7 @@ class TestSaveCsv:
         out = tmp_path / "freq.csv"
         frequency_lists.save_csv(Counter({"a": 1, "b": 5, "c": 3}), out)
         rows = out.read_text(encoding="utf-8").splitlines()[1:]
-        counts = [int(r.split(",")[1]) for r in rows]
+        counts = [int(row.split(",")[1]) for row in rows]
         assert counts == sorted(counts, reverse=True)
 
     def test_min_count_filters(self, tmp_path):

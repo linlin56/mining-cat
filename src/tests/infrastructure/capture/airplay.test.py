@@ -37,7 +37,7 @@ def raw(key) -> bytes:
     return key.public_bytes(Encoding.Raw, PublicFormat.Raw)
 
 
-# ---------------------------------------------------------------- identity and pairing
+# These tests cover identity and pairing.
 
 
 def test_the_identity_is_kept_so_that_phones_find_the_same_receiver(tmp_path):
@@ -45,7 +45,7 @@ def test_the_identity_is_kept_so_that_phones_find_the_same_receiver(tmp_path):
     first = Identity.load(path)
     assert Identity.load(path) == first
     mac = bytes.fromhex(first.device_id.replace(":", ""))
-    assert len(mac) == 6 and mac[0] & 0x03 == 0x02  # locally administered, unicast: can't be a real device's
+    assert len(mac) == 6 and mac[0] & 0x03 == 0x02  # A locally administered unicast address can't be a real device's.
     assert len(first.public_key) == 32
 
 
@@ -57,7 +57,7 @@ def test_pair_verify_shares_a_secret_with_the_phone(identity):
     receiver_x, encrypted = answer[:32], answer[32:]
     secret = phone_x.exchange(X25519PublicKey.from_public_bytes(receiver_x))
     assert secret == verify.secret
-    # the phone checks the receiver's signature, encrypted with the secret's keystream...
+    # The phone checks the receiver's signature, encrypted with the secret's keystream.
     aes_key = hashlib.sha512(b"Pair-Verify-AES-Key" + secret).digest()[:16]
     aes_iv = hashlib.sha512(b"Pair-Verify-AES-IV" + secret).digest()[:16]
     keystream = Cipher(algorithms.AES(aes_key), modes.CTR(aes_iv)).encryptor()
@@ -65,7 +65,7 @@ def test_pair_verify_shares_a_secret_with_the_phone(identity):
     Ed25519PrivateKey.from_private_bytes(identity.private_key).public_key().verify(
         signature, receiver_x + raw(phone_x.public_key())
     )
-    # ...and answers with its own, on the keystream that follows
+    # The phone answers with its own signature, on the keystream that follows.
     assert not verify.verified
     theirs = keystream.update(phone_ed.sign(raw(phone_x.public_key()) + receiver_x))
     assert verify.answer(b"\x00\x00\x00\x00" + theirs) == b""
@@ -80,7 +80,7 @@ def test_pair_verify_refuses_a_wrong_signature(identity):
         verify.answer(b"\x00\x00\x00\x00" + bytes(64))
     assert not verify.verified
     with pytest.raises(PairingError):
-        PairVerify(identity).answer(b"\x00\x00\x00\x00" + bytes(64))  # the second step first
+        PairVerify(identity).answer(b"\x00\x00\x00\x00" + bytes(64))  # The second step comes first.
 
 
 def test_fairplay_setup_answers_each_mode_of_version_3():
@@ -104,7 +104,7 @@ def test_fairplay_handshake_echoes_the_key_messages_end():
         fairplay.handshake_reply(message[:-1])
 
 
-# ---------------------------------------------------------------- the screen
+# These tests cover the screen.
 
 
 def video_header(kind: int, size: int) -> bytes:
@@ -134,13 +134,13 @@ def test_screen_frames_become_annex_b_after_their_parameter_sets():
     sps, pps = b"\x67SPS", b"\x68PPS"
     assert video.access_unit(video_header(streams.CODEC, 0), avcc(sps, pps)) is None
     nals = [b"\x65first slice", b"\x41second"]
-    frame = b"".join(struct.pack(">I", len(n)) + n for n in nals)
+    frame = b"".join(struct.pack(">I", len(part)) + part for part in nals)
     unit = video.access_unit(video_header(streams.VIDEO, len(frame)), phone.update(frame))
-    assert unit == b"".join(streams.START_CODE + n for n in (sps, pps, *nals))
-    # the parameter sets only before the frame following them; one keystream over all frames
+    assert unit == b"".join(streams.START_CODE + part for part in (sps, pps, *nals))
+    # The parameter sets come only before the frame following them, with one keystream over all frames.
     next_frame = struct.pack(">I", 3) + b"\x41ab"
     assert video.access_unit(video_header(streams.VIDEO, 7), phone.update(next_frame)) == streams.START_CODE + b"\x41ab"
-    assert video.access_unit(video_header(2, 0), b"") is None  # heartbeat
+    assert video.access_unit(video_header(2, 0), b"") is None  # This is a heartbeat.
 
 
 def test_a_screen_frame_with_the_wrong_key_is_refused():
@@ -156,14 +156,14 @@ def test_h265_mirroring_isnt_supported():
 
 
 def test_the_stream_id_is_read_as_unsigned():
-    # plistlib may read the phone's unsigned 64-bit id as a negative number: the key is the unsigned one's
+    # Since plistlib may read the phone's unsigned 64-bit id as negative, the key is the unsigned one's.
     signed = streams.Video(KEY, -1)
     phone = stream_cipher(2**64 - 1)
     frame = struct.pack(">I", 2) + b"\x65x"
     assert signed.access_unit(video_header(streams.VIDEO, 6), phone.update(frame)) == streams.START_CODE + b"\x65x"
 
 
-# ---------------------------------------------------------------- the sound
+# These tests cover the sound.
 
 
 def sound_packet(sequence: int, payload: bytes) -> bytes:
@@ -174,61 +174,63 @@ def sound_packet(sequence: int, payload: bytes) -> bytes:
 
 
 def frame(sequence: int) -> bytes:
-    return f"frame {sequence:05d} ".encode() * 2 + b"tail"  # 2 whole blocks + 4 bytes in clear
+    return f"frame {sequence:05d} ".encode() * 2 + b"tail"  # This is 2 whole blocks plus 4 bytes in clear.
 
 
 def test_sound_frames_are_decrypted():
     audio = streams.Audio(KEY, IV)
     assert audio.frames(sound_packet(10, frame(10))) == [frame(10)]
-    assert audio.frames(b"\x80\x61" + bytes(20)) == []  # not sound (another payload type)
+    assert audio.frames(b"\x80\x61" + bytes(20)) == []  # Another payload type is not sound.
 
 
 def test_sound_frames_come_out_in_order_once_each():
     audio = streams.Audio(KEY, IV)
-    received = [10, 12, 11, 11, 13, 12, 9]  # out of order, copies (redundant audio), a late one
-    out = [f for sequence in received for f in audio.frames(sound_packet(sequence, frame(sequence)))]
-    assert out == [frame(s) for s in (10, 11, 12, 13)]
+    received = [10, 12, 11, 11, 13, 12, 9]  # These are out of order, with copies (redundant audio) and a late one.
+    out = [decoded for sequence in received for decoded in audio.frames(sound_packet(sequence, frame(sequence)))]
+    assert out == [frame(number) for number in (10, 11, 12, 13)]
 
 
 def test_a_lost_sound_packet_is_skipped_once_a_few_later_ones_wait():
     audio = streams.Audio(KEY, IV)
     audio.frames(sound_packet(1, frame(1)))
     later = range(3, 3 + streams.REORDER_PACKETS)
-    assert [f for s in later for f in audio.frames(sound_packet(s, frame(s)))] == []  # waiting for 2
+    assert [
+        decoded for sequence in later for decoded in audio.frames(sound_packet(sequence, frame(sequence)))
+    ] == []  # It is waiting for packet 2.
     last = 3 + streams.REORDER_PACKETS
-    assert audio.frames(sound_packet(last, frame(last))) == [frame(s) for s in range(3, last + 1)]
-    assert audio.frames(sound_packet(2, frame(2))) == []  # too late
+    assert audio.frames(sound_packet(last, frame(last))) == [frame(sequence) for sequence in range(3, last + 1)]
+    assert audio.frames(sound_packet(2, frame(2))) == []  # This packet comes too late.
 
 
 def test_sound_sequence_numbers_wrap_around():
     audio = streams.Audio(KEY, IV)
     sequences = [65534, 0, 65535, 1]
-    out = [f for s in sequences for f in audio.frames(sound_packet(s, frame(s)))]
-    assert out == [frame(s) for s in (65534, 65535, 0, 1)]
+    out = [decoded for sequence in sequences for decoded in audio.frames(sound_packet(sequence, frame(sequence)))]
+    assert out == [frame(sequence) for sequence in (65534, 65535, 0, 1)]
 
 
-# ---------------------------------------------------------------- the receiver
+# These tests cover the receiver.
 
 
 def test_volume_gain():
     assert receiver.volume_gain(-144.0) == 0.0
     assert receiver.volume_gain(0.0) == 1.0
     assert receiver.volume_gain(-20.0) == pytest.approx(0.1)
-    assert receiver.volume_gain(-50.0) == receiver.volume_gain(-30.0)  # the quietest
+    assert receiver.volume_gain(-50.0) == receiver.volume_gain(-30.0)  # This is the quietest.
 
 
 def test_another_phone_takes_over_only_once_the_one_mirroring_went_quiet():
     now = [100.0]
     mirroring = receiver.Mirroring("Ana's iPhone", "192.168.1.20", KEY, IV, 0, "AA:BB", clock=lambda: now[0])
     assert receiver.may_take_over(None, "CC:DD")
-    assert not receiver.may_take_over(mirroring, "CC:DD")  # someone else on the Wi-Fi
-    assert receiver.may_take_over(mirroring, "AA:BB")  # the same phone, reconnecting
+    assert not receiver.may_take_over(mirroring, "CC:DD")  # This is someone else on the Wi-Fi.
+    assert receiver.may_take_over(mirroring, "AA:BB")  # This is the same phone, reconnecting.
     now[0] += receiver.IDLE_S - 1
     mirroring.heard()
     now[0] += receiver.IDLE_S - 1
     assert not receiver.may_take_over(mirroring, "CC:DD")
     now[0] += 2
-    assert receiver.may_take_over(mirroring, "CC:DD")  # gone without a word (out of the Wi-Fi)
+    assert receiver.may_take_over(mirroring, "CC:DD")  # It left without a word, out of the Wi-Fi.
 
 
 def test_a_phone_without_an_id_is_known_by_its_address():
@@ -249,7 +251,9 @@ async def rtsp(port: int, *requests: bytes) -> list[tuple[str, dict, bytes]]:
             writer.write(request)
             await writer.drain()
             head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
-            headers = {k.lower(): v.strip() for k, _, v in (line.partition(":") for line in head[1:] if line)}
+            headers = {
+                key.lower(): value.strip() for key, _, value in (line.partition(":") for line in head[1:] if line)
+            }
             responses.append((head[0], headers, await reader.readexactly(int(headers["content-length"]))))
     finally:
         writer.close()
@@ -305,13 +309,13 @@ def test_bonjour_records_announce_a_mirroring_receiver(identity):
     assert int(airplay["features"].split(",")[0], 16) == advertise.FEATURES[0]
 
 
-# ---------------------------------------------------------------- the local service
+# These tests cover the local service.
 
 
 def test_the_service_gives_the_sound_by_the_shared_clock(identity):
     now = [50.0]
     ring = AudioRing(1000, seconds=10, clock=lambda: now[0])
-    ring.write(np.linspace(0, 1, 1000, dtype=np.float32))  # the second up to 50.0
+    ring.write(np.linspace(0, 1, 1000, dtype=np.float32))  # The second one goes up to 50.0.
 
     async def scenario():
         app = service.api(receiver.Receiver(identity), ring)
@@ -324,14 +328,14 @@ def test_the_service_gives_the_sound_by_the_shared_clock(identity):
 
     status, frame_status, data, headers, bad = asyncio.run(scenario())
     assert status == {"device": None, "idle": False, "frames": 0, "width": 0, "height": 0}
-    assert frame_status == 404  # nothing mirrored
+    assert frame_status == 404  # Nothing is mirrored.
     samples = np.frombuffer(data, dtype="<f4")
     assert len(samples) == 500 and samples[-1] == pytest.approx(1.0)
     assert (float(headers["X-Start"]), int(headers["X-Rate"])) == (49.5, 1000)
     assert bad == 400
 
 
-# ---------------------------------------------------------------- the live video
+# These tests cover the live video.
 
 
 class FakeScreen:
@@ -364,7 +368,7 @@ def test_only_new_images_are_given_to_the_live_video(identity, monkeypatch):
             unchanged = (await client.get(f"/frame?after={first}")).status
             screen.show(20)
             second = (await client.get(f"/frame?after={first}")).headers["X-Frame"]
-            # another mirroring starts over: its first image is a new one
+            # Another mirroring starts over, so its first image is a new one.
             mirroring_of(phone, lambda: now[0]).show(30)
             third = (await client.get(f"/frame?after={second}")).headers["X-Frame"]
             now[0] = receiver.IDLE_S + 1
@@ -388,7 +392,7 @@ def test_the_live_video_says_the_phone_went_quiet_and_comes_back_with_it(identit
             try:
                 frame = await asyncio.to_thread(video.wait_next, 0, 3)
                 assert frame.pixels.shape == (8, 16, 3)
-                assert await asyncio.to_thread(video.wait_next, frame.number, 0.3) is None  # the same image isn't new
+                assert await asyncio.to_thread(video.wait_next, frame.number, 0.3) is None  # The same image isn't new.
                 now[0] = receiver.IDLE_S + 1
                 for _ in range(40):
                     if video.error:
@@ -404,7 +408,7 @@ def test_the_live_video_says_the_phone_went_quiet_and_comes_back_with_it(identit
     asyncio.run(scenario())
 
 
-# ---------------------------------------------------------------- playback
+# These tests cover playback.
 
 
 def test_the_sound_played_never_stays_behind(monkeypatch):
@@ -423,13 +427,13 @@ def test_the_sound_played_never_stays_behind(monkeypatch):
 
     monkeypatch.setattr(playback, "_output_class", lambda: SlowToOpen)
     player = playback.Player(44100, log=lambda _message: None)
-    for i in range(200):  # more than 2 s come while the output opens
-        player.play(np.full((2, 480), i, np.float32))
+    for index in range(200):  # More than 2 s of sound come while the output opens.
+        player.play(np.full((2, 480), index, np.float32))
         assert player.waiting_s <= playback.MAX_WAITING_S
     opened.set()
     deadline = time.monotonic() + 3
     while player.waiting_s and time.monotonic() < deadline:
         time.sleep(0.01)
     player.close()
-    assert written[-1] == 199  # the latest sound is the one kept
+    assert written[-1] == 199  # The latest sound is the one kept.
     assert len(written) < 20

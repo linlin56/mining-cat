@@ -264,12 +264,12 @@ def test_run_saves_chapters(epub_dir):
 def test_run_chapter_content(epub_dir, expected):
     ebook_extraction.run()
 
-    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted(paths.chapters_text.glob("chapter_*.txt")))
+    all_text = "".join(path.read_text(encoding="utf-8") for path in sorted(paths.chapters_text.glob("chapter_*.txt")))
     for line in expected:
         assert line in all_text, f"Expected line not found in output: {line!r}"
 
 
-# TXT tests
+# These tests cover TXT files.
 
 TXT_PARAMS = [
     pytest.param(MOCK_TXT_TW, marks=skip_if_no_txt_tw, id="zh-TW"),
@@ -335,12 +335,12 @@ def test_txt_saves_single_chapter(txt_dir):
 def test_txt_chapter_content(txt_dir, expected):
     ebook_extraction.run()
 
-    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted(paths.chapters_text.glob("chapter_*.txt")))
+    all_text = "".join(path.read_text(encoding="utf-8") for path in sorted(paths.chapters_text.glob("chapter_*.txt")))
     for line in expected:
         assert line in all_text, f"Expected line not found in output: {line!r}"
 
 
-# Multi-TXT tests
+# These tests cover several TXT files.
 
 multi_txt_skip = pytest.mark.skipif(
     not (MOCK_TXT_TW.exists() and MOCK_TXT_CN.exists()),
@@ -383,7 +383,7 @@ def test_multi_txt_chapter_titles(multi_txt_dir):
 @multi_txt_skip
 def test_multi_txt_chapter_content(multi_txt_dir):
     ebook_extraction.run()
-    all_text = "".join(f.read_text(encoding="utf-8") for f in sorted((paths.chapters_text).glob("chapter_*.txt")))
+    all_text = "".join(path.read_text(encoding="utf-8") for path in sorted((paths.chapters_text).glob("chapter_*.txt")))
     for line in EXPECTED_LINES_TW + EXPECTED_LINES_CN:
         assert line in all_text, f"Expected line not found: {line!r}"
 
@@ -402,12 +402,12 @@ def test_multi_txt_chapters_str(multi_txt_dir):
     assert len(chapters) == 1
 
 
-# SRT tests
+# These tests cover SRT files.
 
 
 @skip_if_no_srt_ja
 def test_srt_ja_segment_count():
-    segments = [b for b in MOCK_SRT_JA.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_JA.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_JA)
 
 
@@ -420,7 +420,7 @@ def test_srt_ja_content():
 
 @skip_if_no_srt_ja
 def test_srt_ja_timecodes():
-    timecodes = [l for l in MOCK_SRT_JA.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_JA.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_JA)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -429,7 +429,7 @@ def test_srt_ja_timecodes():
 
 @skip_if_no_srt_fr
 def test_srt_fr_segment_count():
-    segments = [b for b in MOCK_SRT_FR.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_FR.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_FR)
 
 
@@ -442,7 +442,7 @@ def test_srt_fr_content():
 
 @skip_if_no_srt_fr
 def test_srt_fr_timecodes():
-    timecodes = [l for l in MOCK_SRT_FR.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_FR.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_FR)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -451,7 +451,7 @@ def test_srt_fr_timecodes():
 
 @skip_if_no_srt_en_us
 def test_srt_en_segment_count():
-    segments = [b for b in MOCK_SRT_EN_US.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_EN_US.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_EN_US)
 
 
@@ -464,7 +464,7 @@ def test_srt_en_content():
 
 @skip_if_no_srt_en_us
 def test_srt_en_timecodes():
-    timecodes = [l for l in MOCK_SRT_EN_US.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_EN_US.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_EN_US)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -473,7 +473,7 @@ def test_srt_en_timecodes():
 
 @skip_if_no_srt_en_gb
 def test_srt_en_gb_segment_count():
-    segments = [b for b in MOCK_SRT_EN_GB.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_EN_GB.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_EN_GB)
 
 
@@ -486,7 +486,7 @@ def test_srt_en_gb_content():
 
 @skip_if_no_srt_en_gb
 def test_srt_en_gb_timecodes():
-    timecodes = [l for l in MOCK_SRT_EN_GB.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_EN_GB.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_EN_GB)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -495,7 +495,7 @@ def test_srt_en_gb_timecodes():
 
 @skip_if_no_srt_it
 def test_srt_it_segment_count():
-    segments = [b for b in MOCK_SRT_IT.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_IT.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_IT)
 
 
@@ -508,7 +508,7 @@ def test_srt_it_content():
 
 @skip_if_no_srt_it
 def test_srt_it_timecodes():
-    timecodes = [l for l in MOCK_SRT_IT.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_IT.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_IT)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -517,7 +517,7 @@ def test_srt_it_timecodes():
 
 @skip_if_no_srt_es
 def test_srt_es_segment_count():
-    segments = [b for b in MOCK_SRT_ES.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_ES.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_ES)
 
 
@@ -530,7 +530,7 @@ def test_srt_es_content():
 
 @skip_if_no_srt_es
 def test_srt_es_timecodes():
-    timecodes = [l for l in MOCK_SRT_ES.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_ES.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_ES)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -539,7 +539,7 @@ def test_srt_es_timecodes():
 
 @skip_if_no_srt_pl
 def test_srt_pl_segment_count():
-    segments = [b for b in MOCK_SRT_PL.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_PL.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_PL)
 
 
@@ -552,7 +552,7 @@ def test_srt_pl_content():
 
 @skip_if_no_srt_pl
 def test_srt_pl_timecodes():
-    timecodes = [l for l in MOCK_SRT_PL.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_PL.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_PL)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -561,7 +561,7 @@ def test_srt_pl_timecodes():
 
 @skip_if_no_srt_ko
 def test_srt_ko_segment_count():
-    segments = [b for b in MOCK_SRT_KO.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_KO.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_KO)
 
 
@@ -574,7 +574,7 @@ def test_srt_ko_content():
 
 @skip_if_no_srt_ko
 def test_srt_ko_timecodes():
-    timecodes = [l for l in MOCK_SRT_KO.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_KO.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_KO)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -583,7 +583,7 @@ def test_srt_ko_timecodes():
 
 @skip_if_no_srt_de
 def test_srt_de_segment_count():
-    segments = [b for b in MOCK_SRT_DE.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_DE.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_DE)
 
 
@@ -596,7 +596,7 @@ def test_srt_de_content():
 
 @skip_if_no_srt_de
 def test_srt_de_timecodes():
-    timecodes = [l for l in MOCK_SRT_DE.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_DE.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_DE)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -605,7 +605,7 @@ def test_srt_de_timecodes():
 
 @skip_if_no_srt_pt
 def test_srt_pt_segment_count():
-    segments = [b for b in MOCK_SRT_PT.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_PT.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_PT)
 
 
@@ -618,7 +618,7 @@ def test_srt_pt_content():
 
 @skip_if_no_srt_pt
 def test_srt_pt_timecodes():
-    timecodes = [l for l in MOCK_SRT_PT.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_PT.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_PT)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -627,7 +627,7 @@ def test_srt_pt_timecodes():
 
 @skip_if_no_srt_vi
 def test_srt_vi_segment_count():
-    segments = [b for b in MOCK_SRT_VI.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_VI.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_VI)
 
 
@@ -640,7 +640,7 @@ def test_srt_vi_content():
 
 @skip_if_no_srt_vi
 def test_srt_vi_timecodes():
-    timecodes = [l for l in MOCK_SRT_VI.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_VI.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_VI)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -649,7 +649,7 @@ def test_srt_vi_timecodes():
 
 @skip_if_no_srt_ru
 def test_srt_ru_segment_count():
-    segments = [b for b in MOCK_SRT_RU.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_RU.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_RU)
 
 
@@ -662,7 +662,7 @@ def test_srt_ru_content():
 
 @skip_if_no_srt_ru
 def test_srt_ru_timecodes():
-    timecodes = [l for l in MOCK_SRT_RU.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_RU.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_RU)
     for tc in timecodes:
         start, end = tc.split(" --> ")
@@ -671,7 +671,7 @@ def test_srt_ru_timecodes():
 
 @skip_if_no_srt_yue_hk
 def test_srt_yue_hk_segment_count():
-    segments = [b for b in MOCK_SRT_YUE_HK.read_text(encoding="utf-8").strip().split("\n\n") if b.strip()]
+    segments = [block for block in MOCK_SRT_YUE_HK.read_text(encoding="utf-8").strip().split("\n\n") if block.strip()]
     assert len(segments) == len(EXPECTED_LINES_YUE_HK)
 
 
@@ -684,7 +684,7 @@ def test_srt_yue_hk_content():
 
 @skip_if_no_srt_yue_hk
 def test_srt_yue_hk_timecodes():
-    timecodes = [l for l in MOCK_SRT_YUE_HK.read_text(encoding="utf-8").splitlines() if "-->" in l]
+    timecodes = [line for line in MOCK_SRT_YUE_HK.read_text(encoding="utf-8").splitlines() if "-->" in line]
     assert len(timecodes) == len(EXPECTED_LINES_YUE_HK)
     for tc in timecodes:
         start, end = tc.split(" --> ")

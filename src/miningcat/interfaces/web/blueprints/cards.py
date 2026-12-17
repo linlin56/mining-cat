@@ -16,8 +16,8 @@ def api_anki_status():
     return jsonify(anki.status())
 
 
-# Today's reviews in the language's decks, the streak and the heatmap's days (the home page). The streak goes to the
-# Discord status too.
+# This gives today's reviews in the language's decks, the streak and the heatmap's days, for the home page.
+# The streak goes to the Discord status too.
 @bp.get("/api/anki/reviews")
 def api_anki_reviews():
     summary = reviews.summary(study_language(request.args.get("language")))
@@ -50,7 +50,7 @@ def api_delete_goal(goal_id: int):
     return jsonify(goals=goals.get_goals(language))
 
 
-# ?cached=1: the last plan made, at once (the home page shows it, then asks for a new one)
+# With ?cached=1 this gives the last plan at once, which the home page shows before asking for a new one.
 @bp.get("/api/goals/plan")
 def api_goal_plan():
     language = study_language(request.args.get("language"))
@@ -116,7 +116,7 @@ def api_deleted_words():
 def api_settle_deleted_words():
     body = json_body()
     language = study_language(body.get("language"))
-    ids = lambda key: [str(i) for i in body.get(key) or []]
+    ids = lambda key: [str(card_id) for card_id in body.get(key) or []]
     anki.settle_deleted_words(language, ids("shown"), ids("known"))
     return jsonify(words=anki.deleted_words(language))
 
@@ -168,10 +168,14 @@ def api_export_cards():
     ids = body.get("ids")
     if not ids and body.get("language"):
         language = study_language(body["language"])
-        ids = [c["id"] for status in ("pending", "failed") for c in anki.list_cards(status, 10_000, language=language)]
+        ids = [
+            card["id"]
+            for status in ("pending", "failed")
+            for card in anki.list_cards(status, 10_000, language=language)
+        ]
         if not ids:
             raise anki.AnkiError("There are no cards to export.")
-    path = anki.export_apkg([int(i) for i in ids] if ids else None)
+    path = anki.export_apkg([int(card_id) for card_id in ids] if ids else None)
     return send_file(path, as_attachment=True, download_name=path.name, mimetype="application/octet-stream")
 
 

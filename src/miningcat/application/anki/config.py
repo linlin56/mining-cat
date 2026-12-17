@@ -14,8 +14,11 @@ DEFAULT_URL = "http://127.0.0.1:8765"
 DEFAULT_TAG = "mining-cat"
 OLD_DEFAULT_TAG = "miningcat"
 _SETTING = "anki"
-# The choices of the sentence audio's format: {format: {bitrates (kb/s), default bitrate}}
-AUDIO_FORMATS = {f: {"bitrates": list(CODECS[f].bitrates), "default": CODECS[f].default_bitrate} for f in CARD_FORMATS}
+# Each sentence audio format has its bitrates in kb/s and its default bitrate.
+AUDIO_FORMATS = {
+    audio_format: {"bitrates": list(CODECS[audio_format].bitrates), "default": CODECS[audio_format].default_bitrate}
+    for audio_format in CARD_FORMATS
+}
 
 
 def get_config() -> dict:
@@ -23,26 +26,29 @@ def get_config() -> dict:
     config = settings.get(_SETTING, {}) or {}
     config.setdefault("url", DEFAULT_URL)
     config.setdefault("known_interval", DEFAULT_KNOWN_INTERVAL)
-    config.setdefault("notes", {})  # language -> {deck, model, fields: {note field: template}, tags}
-    config.setdefault("sync", {})  # language -> [{deck, field, reading_field}]
-    config.setdefault("tts_voices", {})  # language -> the voice reading the sentences, "" = none
-    # Sentences are read by OmniVoice (local), or by Edge's voices when this is on (faster, online), OmniVoice taking
-    # over when Edge fails.
+    config.setdefault("notes", {})  # Each language has a deck, a model, its fields as {note field: template}, and tags.
+    config.setdefault("sync", {})  # Each language has a list of {deck, field, reading_field}.
+    config.setdefault("tts_voices", {})  # Each language has the voice reading its sentences, and "" means none.
+    # OmniVoice reads the sentences locally, or Edge's faster online voices when this is on, with OmniVoice taking over when Edge fails.
     config.setdefault("tts_use_edge", True)
-    config.setdefault("tts_steps", omnivoice_tts.DEFAULT_STEPS)  # OmniVoice's diffusion steps (omnivoice_tts.STEPS)
-    config.setdefault("translation_language", "en")  # sentences are translated to it, "" = not translated
-    config.setdefault("translation_model", DEFAULT_TRANSLATION_MODEL)  # the model translating them (install.MODELS)
-    # Qwen3 also translates the cards' sentences, when it's the model (else NLLB-200 does)
+    config.setdefault(
+        "tts_steps", omnivoice_tts.DEFAULT_STEPS
+    )  # These are OmniVoice's diffusion steps (omnivoice_tts.STEPS).
+    config.setdefault(
+        "translation_language", "en"
+    )  # Sentences are translated to this language, and "" means that they are not translated.
+    config.setdefault("translation_model", DEFAULT_TRANSLATION_MODEL)  # This model translates them (install.MODELS).
+    # Qwen3 also translates the cards' sentences when it is the model, and NLLB-200 does otherwise.
     config.setdefault("translation_cards_with_context", False)
-    # The sentence audio cut from a video, an audiobook or a game: its format (audio_clip.CARD_FORMATS) and bitrate (kb/s)
-    if config.get("audio_format") not in CARD_FORMATS:  # unset, or a format that no longer exists
+    # Sentence audio cut from a video, an audiobook or a game has a format (audio_clip.CARD_FORMATS) and a bitrate in kb/s.
+    if config.get("audio_format") not in CARD_FORMATS:  # The format may be unset, or one that no longer exists.
         config["audio_format"] = "mp3"
     if config.get("audio_bitrate") not in CODECS[config["audio_format"]].bitrates:
         config["audio_bitrate"] = CODECS[config["audio_format"]].default_bitrate
-    config.setdefault("audio_voice_filter", True)  # mono, the voices first, at the loudness of speech
-    config.pop("translation_engine", None)  # Argos Translate or NLLB-200, before Argos was removed
+    config.setdefault("audio_voice_filter", True)  # The audio is mono, the voices first, at the loudness of speech.
+    config.pop("translation_engine", None)  # The model was Argos Translate or NLLB-200 before Argos was removed.
     for setup in config["notes"].values():
-        if setup.get("tags") == OLD_DEFAULT_TAG:  # the default tag was "miningcat" before
+        if setup.get("tags") == OLD_DEFAULT_TAG:  # The default tag used to be "miningcat".
             setup["tags"] = DEFAULT_TAG
     return config
 
@@ -68,7 +74,7 @@ def save_config(values: dict) -> dict:
         config["notes"][language] = {
             "deck": str(setup.get("deck") or ""),
             "model": str(setup.get("model") or ""),
-            "fields": {str(k): str(v) for k, v in (setup.get("fields") or {}).items()},
+            "fields": {str(key): str(value) for key, value in (setup.get("fields") or {}).items()},
             "tags": str(setup.get("tags") or DEFAULT_TAG),
         }
     if "translation_language" in values:
@@ -86,7 +92,7 @@ def save_config(values: dict) -> dict:
     for language, voice in (values.get("tts_voices") or {}).items():
         if language not in LANGUAGES:
             continue
-        if voice is None:  # back to the language's default voice
+        if voice is None:  # The voice goes back to the language's default voice.
             config["tts_voices"].pop(language, None)
         else:
             config["tts_voices"][language] = str(voice)
@@ -105,7 +111,7 @@ def save_config(values: dict) -> dict:
         if fmt not in CARD_FORMATS:
             raise AnkiError(f"Unknown audio format: {fmt!r}")
         codec = CODECS[fmt]
-        bitrate = values.get("audio_bitrate", codec.default_bitrate)  # a new format starts at its default
+        bitrate = values.get("audio_bitrate", codec.default_bitrate)  # A new format starts at its default bitrate.
         if type(bitrate) is not int or bitrate not in codec.bitrates:
             raise AnkiError(f"The audio bitrate must be one of {', '.join(map(str, codec.bitrates))} kb/s.")
         config["audio_format"], config["audio_bitrate"] = fmt, bitrate
@@ -118,12 +124,12 @@ def save_config(values: dict) -> dict:
             continue
         config["sync"][language] = [
             {
-                "deck": str(s.get("deck") or ""),
-                "field": str(s.get("field") or ""),
-                "reading_field": str(s.get("reading_field") or ""),
+                "deck": str(source.get("deck") or ""),
+                "field": str(source.get("field") or ""),
+                "reading_field": str(source.get("reading_field") or ""),
             }
-            for s in (sources or [])
-            if s.get("deck") and s.get("field")
+            for source in (sources or [])
+            if source.get("deck") and source.get("field")
         ]
     settings.set(_SETTING, config)
     return config

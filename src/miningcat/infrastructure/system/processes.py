@@ -73,7 +73,7 @@ def others_running() -> bool | None:
         return None
     parents = {pid: ppid for pid, ppid, _ in processes}
     mine, pid = set(), os.getpid()
-    while pid not in mine:  # up the chain of parents, until one the listing doesn't have (or a loop)
+    while pid not in mine:  # This goes up the chain of parents until one the listing doesn't have, or a loop.
         mine.add(pid)
         pid = parents.get(pid, pid)
     mine.add(os.getppid())

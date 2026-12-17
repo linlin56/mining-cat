@@ -44,10 +44,10 @@ class Mirrored(Protocol):
 
 def api(source: Mirrored, ring: AudioRing, app: web.Application | None = None) -> web.Application:
     """The routes of the API, added to `app` (a new one by default)."""
-    app = app if app is not None else web.Application()  # an empty Application is falsy (a mapping)
-    # The latest image as sent: converted once, however often it's asked for (continuous capture asks twice a second,
-    # the screen often stays the same).
-    # "number" goes on from one mirroring to the next, when "frames" starts over.
+    app = app if app is not None else web.Application()  # An empty Application is falsy because it is a mapping.
+    # The latest image is converted once, however often it's asked for, since the screen often stays the same.
+    # Continuous capture asks for it twice a second.
+    # "number" goes on from one mirroring to the next, while "frames" starts over.
     converted = {"video": None, "frames": -1, "number": 0, "body": b"", "size": (0, 0)}
     converting = asyncio.Lock()
 

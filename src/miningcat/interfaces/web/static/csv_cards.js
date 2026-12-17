@@ -1,12 +1,12 @@
-// MiningCat converter, "CSV to cards": a card for each row of a CSV file (a word and its sentence, at least), filled
-// like the card creator fills one (mining.js): definitions from the user's dictionaries, the word's recording, the
-// sentences read by a voice and translated. Runs in the browser, with the converter's progress bar and log (app.js).
+// The "CSV to cards" converter makes a card for each row of a CSV file holding at least a word and its sentence.
+// It fills each card as the card creator does (mining.js), with definitions, the word's recording, and the sentences voiced and translated.
+// It runs in the browser, with the converter's progress bar and log (app.js).
 "use strict";
 
 const CSV = {
-  file: "", // name of the CSV file
+  file: "", // This is the name of the CSV file.
   header: [],
-  rows: [], // [[cell]]
+  rows: [], // Each row is a list of cells.
   running: false,
   stop: false,
 };
@@ -27,27 +27,27 @@ function csvLanguage() {
   return study ? study.id : "";
 }
 
-// ---------------------------------------------------------------- parsing
+// This section handles parsing.
 
-// RFC 4180: quoted cells may hold the delimiter, line breaks and doubled quotes. The delimiter is the one of
-// , ; and tab found most often in the first line.
+// This follows RFC 4180, where quoted cells may hold the delimiter, line breaks and doubled quotes.
+// The delimiter is whichever of , ; and tab appears most often in the first line.
 function parseCsv(text) {
   text = text.replace(/^﻿/, "");
   const firstLine = text.slice(0, text.search(/\r?\n|$/)).replace(/"[^"]*"/g, "");
   const delimiter = [",", ";", "\t"].reduce(
-    (best, d) => (firstLine.split(d).length > firstLine.split(best).length ? d : best),
+    (best, delimiter) => (firstLine.split(delimiter).length > firstLine.split(best).length ? delimiter : best),
     ",",
   );
   const rows = [];
   let row = [],
     cell = "",
     quoted = false;
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
+  for (let index = 0; index < text.length; index++) {
+    const ch = text[index];
     if (quoted) {
-      if (ch === '"' && text[i + 1] === '"') {
+      if (ch === '"' && text[index + 1] === '"') {
         cell += '"';
-        i++;
+        index++;
       } else if (ch === '"') quoted = false;
       else cell += ch;
     } else if (ch === '"' && cell === "") {
@@ -56,7 +56,7 @@ function parseCsv(text) {
       row.push(cell);
       cell = "";
     } else if (ch === "\n" || ch === "\r") {
-      if (ch === "\r" && text[i + 1] === "\n") i++;
+      if (ch === "\r" && text[index + 1] === "\n") index++;
       row.push(cell);
       cell = "";
       rows.push(row);
@@ -69,15 +69,15 @@ function parseCsv(text) {
     row.push(cell);
     rows.push(row);
   }
-  return rows.filter((r) => r.some((c) => c.trim()));
+  return rows.filter((row) => row.some((cell) => cell.trim()));
 }
 
-// ---------------------------------------------------------------- screen
+// This section handles screen.
 
 function csvColumnSelect(id, optional) {
   const select = $(id);
-  const options = CSV.header.map((name, i) => new Option(name || `Column ${i + 1}`, String(i)));
-  select.replaceChildren(...(optional ? [new Option("—", "")] : []), ...options);
+  const options = CSV.header.map((name, index) => new Option(name || `Column ${index + 1}`, String(index)));
+  select.replaceChildren(...(optional ? [new Option("(none)", "")] : []), ...options);
   return select;
 }
 
@@ -87,7 +87,7 @@ function csvColumn(id) {
 }
 
 function guessColumn(kind, taken) {
-  return CSV.header.findIndex((name, i) => !taken.has(i) && CSV_GUESSES[kind].test(name));
+  return CSV.header.findIndex((name, index) => !taken.has(index) && CSV_GUESSES[kind].test(name));
 }
 
 function renderCsvPreview() {
@@ -101,12 +101,13 @@ function renderCsvPreview() {
     ["Tag", "csv-col-tag"],
   ]
     .map(([label, id]) => [label, csvColumn(id)])
-    .filter(([, i]) => i >= 0);
+    .filter(([, index]) => index >= 0);
   const head = document.createElement("tr");
   for (const [label] of columns) head.append(Object.assign(document.createElement("th"), { textContent: label }));
   const body = CSV.rows.slice(0, 3).map((row) => {
     const tr = document.createElement("tr");
-    for (const [, i] of columns) tr.append(Object.assign(document.createElement("td"), { textContent: row[i] || "" }));
+    for (const [, index] of columns)
+      tr.append(Object.assign(document.createElement("td"), { textContent: row[index] || "" }));
     return tr;
   });
   table.replaceChildren(head, ...body);
@@ -128,10 +129,10 @@ async function selectCsv(fileList) {
     return;
   }
   CSV.file = file.name;
-  CSV.header = rows[0].map((c) => c.trim());
+  CSV.header = rows[0].map((cell) => cell.trim());
   CSV.rows = rows.slice(1);
   $("csv-label").textContent =
-    `${file.name} — ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
+    `${file.name}: ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
   setSelected($("csv-label"), true);
   $("csv-source").value = file.name.replace(/\.(csv|tsv|txt)$/i, "");
 
@@ -149,7 +150,7 @@ async function selectCsv(fileList) {
     if (guess >= 0) {
       select.value = String(guess);
       taken.add(guess);
-    } else if (!optional) select.value = String(CSV.header.findIndex((_, i) => !taken.has(i)));
+    } else if (!optional) select.value = String(CSV.header.findIndex((_, index) => !taken.has(index)));
   }
   for (const id of ["csv-columns-panel", "csv-content-panel", "csv-tags-panel"]) $(id).hidden = false;
   renderCsvPreview();
@@ -187,14 +188,14 @@ async function setupCsv() {
 
   const kinds = MiningCatMining.cardParts.definitionKinds(language);
   $("csv-definitions").replaceChildren(
-    ...kinds.map(([key, label], i) => {
+    ...kinds.map(([key, label], index) => {
       const item = Object.assign(document.createElement("label"), { className: "form-check form-check-inline" });
       item.append(
         Object.assign(document.createElement("input"), {
           className: "form-check-input",
           type: "checkbox",
           value: key,
-          checked: i === 0,
+          checked: index === 0,
         }),
         Object.assign(document.createElement("span"), { className: "form-check-label", textContent: label }),
       );
@@ -205,7 +206,7 @@ async function setupCsv() {
 
   try {
     const { voices, default: fallback, chosen } = await api(`/api/tts/voices?language=${encodeURIComponent(language)}`);
-    $("csv-voice").replaceChildren(...voices.map((v) => new Option(v.label, v.id)));
+    $("csv-voice").replaceChildren(...voices.map((voice) => new Option(voice.label, voice.id)));
     $("csv-voice").value = chosen || fallback;
     if (!voices.length) {
       $("csv-voice-field").hidden = true;
@@ -215,7 +216,7 @@ async function setupCsv() {
       $("csv-sentence-audio").disabled = true;
     }
   } catch {
-    /* no voices: the selects keep their defaults and generation errors are logged */
+    // Without voices, the selects keep their defaults and generation errors are logged.
   }
 
   try {
@@ -226,16 +227,16 @@ async function setupCsv() {
         ? `Anki: ${setup.deck} › ${setup.model}`
         : "No Anki note type set for this language yet (Settings › Anki): the cards will wait until then.";
   } catch {
-    /* shown when Anki is set up */
+    // The note is shown once Anki is set up.
   }
 }
 
-// ---------------------------------------------------------------- making the cards
+// This section handles making the cards.
 
 function escapeCsvHtml(text) {
-  const d = document.createElement("div");
-  d.textContent = text;
-  return d.innerHTML;
+  const div = document.createElement("div");
+  div.textContent = text;
+  return div.innerHTML;
 }
 
 // The sentence with the word in bold, like the card creator's (its first occurrence).
@@ -248,12 +249,12 @@ function sentenceHtml(sentence, word) {
 // The dictionary entry of the word: written like it, of the CSV's pronunciation when there is one.
 async function csvEntry(language, word, reading) {
   const data = await api("/api/dict/lookup", { language, text: word, reading });
-  const same = data.entries.filter((e) => e.expression === word || e.form === word);
-  same.sort((a, b) => (b.reading_match || 0) - (a.reading_match || 0));
+  const same = data.entries.filter((entry) => entry.expression === word || entry.form === word);
+  same.sort((left, right) => (right.reading_match || 0) - (left.reading_match || 0));
   return same[0] || null;
 }
 
-// notes: the card's notes, told when another voice read the text (edge-tts down: OmniVoice took over).
+// The notes say when another voice read the text, for example when OmniVoice took over from a failing edge-tts.
 async function voiceAudio(language, text, voice, name, notes) {
   const audio = await api("/api/tts", { language, text, voice });
   if (audio.notice && !notes.includes(audio.notice)) notes.push(audio.notice);
@@ -336,24 +337,28 @@ async function csvPlan(settings) {
   const statuses = {};
   if (settings.skip) {
     const words = [...new Set(rows.map(word).filter(Boolean))];
-    for (let i = 0; i < words.length; i += 20000) {
+    for (let index = 0; index < words.length; index += 20000) {
       Object.assign(
         statuses,
-        (await api("/api/words/statuses", { language: settings.language, expressions: words.slice(i, i + 20000) }))
-          .statuses,
+        (
+          await api("/api/words/statuses", {
+            language: settings.language,
+            expressions: words.slice(index, index + 20000),
+          })
+        ).statuses,
       );
     }
   }
   const seen = new Set();
-  return rows.map((row, i) => {
-    const w = word(row);
-    const line = i + 2; // the header is line 1
-    if (!w) return { line, row, skip: "no word" };
+  return rows.map((row, index) => {
+    const rowWord = word(row);
+    const line = index + 2; // The header is line 1.
+    if (!rowWord) return { line, row, skip: "no word" };
     if (!settings.skip) return { line, row };
-    const key = `${w}|${(row[settings.columns.reading] || "").trim()}`;
+    const key = `${rowWord}|${(row[settings.columns.reading] || "").trim()}`;
     if (seen.has(key)) return { line, row, skip: "repeated" };
     seen.add(key);
-    if (statuses[w]) return { line, row, skip: `already ${statuses[w]}` };
+    if (statuses[rowWord]) return { line, row, skip: `already ${statuses[rowWord]}` };
     return { line, row };
   });
 }
@@ -376,7 +381,7 @@ async function runCsv(send) {
     language,
     columns,
     send,
-    definitions: [...$("csv-definitions").querySelectorAll("input:checked")].map((b) => b.value),
+    definitions: [...$("csv-definitions").querySelectorAll("input:checked")].map((box) => box.value),
     wordAudio: $("csv-word-audio").value,
     sentenceAudio: $("csv-sentence-audio").value,
     voice: $("csv-voice").value,
@@ -394,10 +399,10 @@ async function runCsv(send) {
   try {
     setStatus("Reading the CSV…", 0);
     const plan = await csvPlan(settings);
-    const todo = plan.filter((p) => !p.skip);
-    for (const p of plan.filter((p) => p.skip)) {
+    const todo = plan.filter((entry) => !entry.skip);
+    for (const skipped of plan.filter((entry) => entry.skip)) {
       counts.skipped++;
-      appendLog(`· line ${p.line} ${(p.row[columns.word] || "").trim()}: skipped (${p.skip})\n`);
+      appendLog(`· line ${skipped.line} ${(skipped.row[columns.word] || "").trim()}: skipped (${skipped.skip})\n`);
     }
     appendLog(`${todo.length} card${todo.length === 1 ? "" : "s"} to make from ${CSV.file}.\n`);
 
@@ -406,10 +411,10 @@ async function runCsv(send) {
       ankiWarned = false;
     const worker = async () => {
       while (next < todo.length && !CSV.stop) {
-        const p = todo[next++];
-        const word = (p.row[columns.word] || "").trim();
+        const entry = todo[next++];
+        const word = (entry.row[columns.word] || "").trim();
         try {
-          const { card, notes } = await makeCsvCard(p.row, settings);
+          const { card, notes } = await makeCsvCard(entry.row, settings);
           counts[card.status] = (counts[card.status] || 0) + 1;
           // Anki closed: said once. Another reason to wait (a recording that couldn't be downloaded yet): on its card.
           const unreachable = card.status === "pending" && card.error && /reachable|Settings/.test(card.error);
@@ -420,7 +425,7 @@ async function runCsv(send) {
               pending: send && card.error && !unreachable ? `waiting (${card.error})` : "saved",
             }[card.status] || card.status;
           appendLog(
-            `${card.status === "failed" ? "✗" : "✓"} line ${p.line} ${word}: ${state}${notes.length ? ` — ${notes.join("; ")}` : ""}\n`,
+            `${card.status === "failed" ? "✗" : "✓"} line ${entry.line} ${word}: ${state}${notes.length ? ` (${notes.join("; ")})` : ""}\n`,
           );
           if (send && unreachable && !ankiWarned) {
             ankiWarned = true;
@@ -428,7 +433,7 @@ async function runCsv(send) {
           }
         } catch (err) {
           counts.errors++;
-          appendLog(`✗ line ${p.line} ${word}: ${err.message}\n`);
+          appendLog(`✗ line ${entry.line} ${word}: ${err.message}\n`);
         }
         done++;
         setStatus(`${done} / ${todo.length} cards`, (done / Math.max(1, todo.length)) * 100);

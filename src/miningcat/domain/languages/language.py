@@ -21,7 +21,8 @@ class Language(Enum):
             ("HsiaoYu - Mandarin (Taiwan), female", "zh-TW-HsiaoYuNeural"),
             ("YunJhe - Mandarin (Taiwan), male", "zh-TW-YunJheNeural"),
         )
-        .youtube_captions("zh-Hant", "zh-TW", "zh")
+        # Many videos from Taiwan only have simplified captions, which the YouTube handler converts to traditional.
+        .youtube_captions("zh-Hant", "zh-TW", "zh", "zh-Hans")
         .script("tw")
         .word_segmentation(WordSegmentation.CHINESE)
         .character_list("zh-Hant", scripts.HAN)
@@ -222,18 +223,17 @@ class Language(Enum):
         .large_whisper_models_only()
         .build()
     )
-    # Whisper has no Taigi: Qwen3-ASR transcribes it (in Hanji), and books are aligned on their romanization.
+    # Whisper has no Taigi, so Qwen3-ASR transcribes it in Hanji and books are aligned on their romanization.
     TAIGI = (
         LanguageProfileBuilder("Taiwanese Hokkien - Taigi")
         .codes(key="nan", whisper="nan", iso639_2="nan", tag="nan-Hant")
         .punctuation(closing="。？！」』.?!”", opening="「『“")
         .vocab_annotations(r"\[\d+\]")
         .ocr(apple="zh-Hant", easyocr="ch_tra", script=scripts.HAN_OR_LATIN)
-        # Vietnamese: the Latin model with the most diacritics (Tâi-lô's and POJ's come back as look-alikes,
-        # see domain/text/taigi/ocr_repair.py).
+        # The Vietnamese model has the most diacritics, and ocr_repair.py fixes the look-alikes it reads for Taigi's.
         .latin_ocr(apple="vi-VT", easyocr="vi")
-        # Edge has no Taigi voice: Meta's MMS voice runs locally (infrastructure/speech/mms_tts.py), like OmniVoice's
-        # (every language's, added when it's installed: application/voices.py).
+        # Edge has no Taigi voice, so Meta's MMS voice runs locally (infrastructure/speech/mms_tts.py).
+        # OmniVoice adds a local voice for every language once installed (application/voices.py).
         .voices(("MMS - Taigi (local, Meta MMS-TTS)", "nan-TW-MmsTaigi"))
         .youtube_captions("nan", "nan-TW", "zh-min-nan", "zh-TW", "zh-Hant")
         .script("nan")
@@ -242,7 +242,7 @@ class Language(Enum):
         .character_list("zh-Hant", scripts.HAN)
         .build()
     )
-    # TODO : Add more! Priorities are languages that me (the owner) can understand enough to test
+    # TODO: Add more languages, first the ones the owner understands well enough to test.
 
     @property
     def profile(self) -> LanguageProfile:

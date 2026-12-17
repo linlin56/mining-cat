@@ -50,7 +50,7 @@ class CardRepository:
             query += " WHERE " + " AND ".join(conditions)
         query += " ORDER BY created DESC LIMIT ?"
         params.append(limit)
-        return [_card(r) for r in self._conn.execute(query, params).fetchall()]
+        return [_card(row) for row in self._conn.execute(query, params).fetchall()]
 
     def count(self, status: str, language: str) -> int:
         return self._conn.execute(

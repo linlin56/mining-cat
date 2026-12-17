@@ -34,12 +34,12 @@ def downloads(tmp_path, monkeypatch):
 
 
 def yomitan(path, title, terms=(), meta=()):
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
         if terms:
-            z.writestr("term_bank_1.json", json.dumps(list(terms), ensure_ascii=False))
+            archive.writestr("term_bank_1.json", json.dumps(list(terms), ensure_ascii=False))
         if meta:
-            z.writestr("term_meta_bank_1.json", json.dumps(list(meta), ensure_ascii=False))
+            archive.writestr("term_meta_bank_1.json", json.dumps(list(meta), ensure_ascii=False))
     return path
 
 
@@ -50,29 +50,29 @@ def test_install_a_dictionary_and_a_list(tmp_path, downloads):
     downloads["frequency-words-ko"] = words
 
     steps = []
-    d = recommended.install("cc-cedict", "zh", lambda fraction, message: steps.append((fraction, message)))
-    assert d["title"] == "CC-CEDICT" and d["language"] == "zh" and d["term_count"] == 1
+    installed = recommended.install("cc-cedict", "zh", lambda fraction, message: steps.append((fraction, message)))
+    assert installed["title"] == "CC-CEDICT" and installed["language"] == "zh" and installed["term_count"] == 1
     assert steps[0] == (0.25, "Downloading… 0.0 / 0.0 MB") and steps[-1][0] == 1.0
-    assert [s["installed"] for s in recommended.sources("zh") if s["id"] == "cc-cedict"] == [True]
+    assert [source["installed"] for source in recommended.sources("zh") if source["id"] == "cc-cedict"] == [True]
     with pytest.raises(dictionaries.DictionaryError, match="already installed"):
         recommended.install("cc-cedict", "zh", lambda *_: None)
 
-    # a list is added to the lists the recommendations combine
+    # A list is added to the lists the recommendations combine.
     frequency.choose("ko", [])
     listed = recommended.install("frequency-words-ko", "ko", lambda *_: None)
     assert listed["title"] == "Korean subtitle frequencies" and listed["meta_count"] == 2
     assert [ref["id"] for ref in frequency.references("ko")] == [listed["id"]]
     assert frequency.ranks(listed["id"], listed["imported"]) == {"내가": 1, "그": 2}
 
-    # deleted since: it can be installed again, even when another dictionary took its id (SQLite reuses it)
-    dictionaries.delete_dictionary(d["id"])
+    # Once deleted it can be installed again, even when another dictionary took its id, since SQLite reuses it.
+    dictionaries.delete_dictionary(installed["id"])
     dictionaries.delete_dictionary(listed["id"])
-    assert not next(s for s in recommended.sources("zh") if s["id"] == "cc-cedict")["installed"]
+    assert not next(source for source in recommended.sources("zh") if source["id"] == "cc-cedict")["installed"]
     other = dictionaries.import_dictionary(
         yomitan(tmp_path / "other.zip", "Other", [["好", "hǎo", "", "", 0, ["good"], 1, ""]]), "zh"
     )
-    assert other["id"] == d["id"]
-    assert not next(s for s in recommended.sources("zh") if s["id"] == "cc-cedict")["installed"]
+    assert other["id"] == installed["id"]
+    assert not next(source for source in recommended.sources("zh") if source["id"] == "cc-cedict")["installed"]
 
     with pytest.raises(dictionaries.DictionaryError, match="Unknown"):
         recommended.install("cc-cedict", "ja", lambda *_: None)
@@ -80,15 +80,17 @@ def test_install_a_dictionary_and_a_list(tmp_path, downloads):
 
 def test_sources_imported_by_hand_are_installed(tmp_path):
     path = tmp_path / "zhuyin.zip"
-    with zipfile.ZipFile(path, "w") as z:
+    with zipfile.ZipFile(path, "w") as archive:
         index = {"title": "CC-CEDICT Zhuyin [2026-10-04]", "revision": "2026-10-04", "format": 3}
-        z.writestr("index.json", json.dumps(index))
-        z.writestr("term_bank_1.json", json.dumps([["愛", "ㄞˋ", "", "", 0, ["love"], 1, ""]], ensure_ascii=False))
+        archive.writestr("index.json", json.dumps(index))
+        archive.writestr(
+            "term_bank_1.json", json.dumps([["愛", "ㄞˋ", "", "", 0, ["love"], 1, ""]], ensure_ascii=False)
+        )
     dictionaries.import_dictionary(path, "zh")
-    installed = {s["id"] for s in recommended.sources("zh") if s["installed"]}
-    assert installed == {"cc-cedict-zhuyin"}  # not the pinyin CC-CEDICT, titled "CC-CEDICT"
-    assert not any(s["installed"] for s in recommended.sources("yue"))
-    # installing it again would import a second copy
+    installed = {source["id"] for source in recommended.sources("zh") if source["installed"]}
+    assert installed == {"cc-cedict-zhuyin"}  # It is not the pinyin CC-CEDICT, titled "CC-CEDICT".
+    assert not any(source["installed"] for source in recommended.sources("yue"))
+    # Installing it again would import a second copy.
     with pytest.raises(dictionaries.DictionaryError, match="already installed"):
         recommended.install("cc-cedict-zhuyin", "zh", lambda *_: None)
 
@@ -105,7 +107,7 @@ def test_lists_chosen_but_disabled_stay_chosen(tmp_path, downloads):
     dictionaries.update_dictionary(first["id"], enabled=True)
     assert [ref["id"] for ref in frequency.references("en")] == [first["id"], second["id"], listed["id"]]
 
-    # a list deleted leaves the lists chosen
+    # Deleting a list leaves the chosen lists.
     dictionaries.delete_dictionary(second["id"])
     assert [ref["id"] for ref in frequency.references("en")] == [first["id"], listed["id"]]
 
@@ -121,9 +123,9 @@ def test_a_list_imported_by_hand_joins_the_lists_used(tmp_path):
             break
         time.sleep(0.02)
     listed = status["dictionary"]
-    # never chosen: the first list was used, and stays with the new one
+    # No list was ever chosen, so the first list was used, and it stays with the new one.
     assert [ref["id"] for ref in frequency.references("en")] == [first["id"], listed["id"]]
-    # a pitch accent dictionary has no frequencies: it isn't a list to use
+    # A pitch accent dictionary has no frequencies, so it isn't a list to use.
     pitch = dictionaries.import_dictionary(
         yomitan(tmp_path / "p.zip", "P", meta=[["the", "pitch", {"reading": "the", "pitches": [{"position": 0}]}]]),
         "en",
@@ -141,7 +143,11 @@ def test_a_source_is_installed_once_at_a_time(monkeypatch):
 
 def test_the_cc_cedict_ticked_follows_the_reading_system():
     def ticked():
-        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["id"].startswith("cc-cedict")}
+        return {
+            source["id"]: source["checked"]
+            for source in recommended.sources("zh")
+            if source["id"].startswith("cc-cedict")
+        }
 
     assert ticked() == {"cc-cedict": True, "cc-cedict-zhuyin": False, "cc-cedict-hanzi": True}
     preferences.set_reading_system("zh", "zhuyin")
@@ -151,10 +157,14 @@ def test_the_cc_cedict_ticked_follows_the_reading_system():
 
 def test_the_stroke_order_ticked_follows_the_standard_chosen():
     def ticked():
-        return {s["id"]: s["checked"] for s in recommended.sources("zh") if s["id"].startswith("strokes-")}
+        return {
+            source["id"]: source["checked"]
+            for source in recommended.sources("zh")
+            if source["id"].startswith("strokes-")
+        }
 
     assert preferences.stroke_order("zh") == "china" and ticked() == {"strokes-taiwan": False, "strokes-china": True}
-    # by default, Taiwan's for those who learn traditional characters
+    # By default, those who learn traditional characters get Taiwan's stroke order.
     preferences.set_chinese_script_preference("zh", "traditional")
     assert ticked() == {"strokes-taiwan": True, "strokes-china": False}
     preferences.set_stroke_order("zh", "china")
@@ -179,22 +189,22 @@ def test_stroke_orders_are_drawn_in_the_standard_chosen(tmp_path, downloads):
         yomitan(tmp_path / "w.zip", "Words", [["十", "shí", "", "", 0, ["ten"], 1, ""]]), "zh"
     )
     hanzi = tmp_path / "hanzi.zip"
-    with zipfile.ZipFile(hanzi, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Hanzi", "revision": "1", "format": 3}))
-        z.writestr("kanji_bank_1.json", json.dumps([["十", "shí", "", "", ["ten"], {}]], ensure_ascii=False))
+    with zipfile.ZipFile(hanzi, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "Hanzi", "revision": "1", "format": 3}))
+        archive.writestr("kanji_bank_1.json", json.dumps([["十", "shí", "", "", ["ten"], {}]], ensure_ascii=False))
     dictionaries.import_dictionary(hanzi, "zh")
 
     taiwan = recommended.install("strokes-taiwan", "zh", lambda *_: None)
     assert taiwan["stroke_count"] == 1 and taiwan["term_count"] == 0 and taiwan["author"].startswith("中華民國教育部")
     recommended.install("strokes-china", "zh", lambda *_: None)
-    installed = {s["id"] for s in recommended.sources("zh") if s["installed"]}
+    installed = {source["id"] for source in recommended.sources("zh") if source["installed"]}
     assert {"strokes-taiwan", "strokes-china"} <= installed
 
     def sheet():
         (found,) = lookup.lookup("zh", "十")["entries"][0]["characters"]
         return found
 
-    # the lookup only says which stroke order draws the character: its strokes come when its sheet opens
+    # The lookup only says which stroke order draws the character, and its strokes come when its sheet opens.
     preferences.set_stroke_order("zh", "taiwan")
     assert sheet()["strokes"]
     order = lookup.stroke_order("zh", "十")
@@ -205,18 +215,22 @@ def test_stroke_orders_are_drawn_in_the_standard_chosen(tmp_path, downloads):
         "data": {"strokes": ["M 9 9 Z", "M 8 8 Z"], "medians": [[[0, 0]]] * 2},
         "credit": "Make Me a Hanzi",
     }
-    # the other standard's never stands in: no drawing when the one chosen is disabled or deleted
-    china = next(d for d in dictionaries.list_dictionaries() if d["title"] == "Stroke order (China)")
+    # The other standard never stands in, so there is no drawing when the chosen one is disabled or deleted.
+    china = next(
+        dictionary for dictionary in dictionaries.list_dictionaries() if dictionary["title"] == "Stroke order (China)"
+    )
     dictionaries.update_dictionary(china["id"], enabled=False)
     assert "strokes" not in sheet() and lookup.stroke_order("zh", "十") is None
     dictionaries.delete_dictionary(china["id"])
     assert lookup.stroke_order("zh", "十") is None
-    # without a character dictionary, a character with strokes still gets a sheet: its drawing
+    # Without a character dictionary, a character with strokes still gets a sheet with its drawing.
     preferences.set_stroke_order("zh", "taiwan")
-    hanzi_id = next(d["id"] for d in dictionaries.list_dictionaries() if d["title"] == "Hanzi")
+    hanzi_id = next(
+        dictionary["id"] for dictionary in dictionaries.list_dictionaries() if dictionary["title"] == "Hanzi"
+    )
     dictionaries.delete_dictionary(hanzi_id)
     assert sheet() == {"character": "十", "entries": [], "stats": {}, "frequencies": [], "strokes": True}
-    # the onboarding doesn't take a stroke order for a dictionary
+    # The onboarding doesn't take a stroke order for a dictionary.
     from miningcat.application import onboarding
 
     assert onboarding.status("zh")["dictionaries"] == 1
@@ -249,7 +263,7 @@ def test_web_install_is_followed_like_an_import(tmp_path, downloads):
     client = app.test_client()
 
     listed = client.get("/api/dict/recommended?language=ja").get_json()["sources"]
-    assert {s["id"] for s in listed} >= {"jitendex", "jlpt-levels"}
+    assert {source["id"] for source in listed} >= {"jitendex", "jlpt-levels"}
     job = client.post("/api/dict/recommended/install", json={"language": "ja", "id": "jlpt-levels"}, headers=HEADERS)
     job_id = job.get_json()["job"]
     for _ in range(100):
@@ -257,7 +271,7 @@ def test_web_install_is_followed_like_an_import(tmp_path, downloads):
         if status["done"]:
             break
         time.sleep(0.05)
-    assert status["error"] is None and status["dictionary"]["title"] == "JLPT"  # imported as it is
+    assert status["error"] is None and status["dictionary"]["title"] == "JLPT"  # It is imported as it is.
 
     refused = client.post("/api/dict/recommended/install", json={"language": "ja", "id": "nope"}, headers=HEADERS)
     assert refused.status_code == 400 and "Unknown" in refused.get_json()["error"]

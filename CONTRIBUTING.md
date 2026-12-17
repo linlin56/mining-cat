@@ -27,6 +27,14 @@ cd desktop && npm install && npm start  # the app (npm test for its tests)
 - Priority goes to languages supported by Whisper and edge-tts. Languages can be added by people who don't speak them,
   but please ask a native speaker to double-check, and say so in your pull request.
 
+## Code conventions
+
+- Code, comments and names are in English.
+- No em dashes, and no emojis in code or comments.
+- Descriptive names, never a single letter.
+- Each comment line is one complete sentence that explains why, not what.
+- `make lint` checks these rules on the Python and JavaScript code with `tools/check_conventions.py` (all but English and "why").
+
 ## Components and releases
 
 - `requirements/base.txt` is the base, what the portable version and the app ship.

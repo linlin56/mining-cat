@@ -9,19 +9,19 @@ import numpy as np
 from miningcat.domain.text import taigi
 from miningcat.infrastructure.speech.local_models import SpeechError, encode_mp3, local_model, require
 
-# voice id -> (Hugging Face model, language). Ids look like Edge's (locale first), so that the voice lists can
-# tell their language.
+# This maps a voice id to (Hugging Face model, language).
+# Ids look like Edge's, locale first, so that the voice lists can tell their language.
 VOICES = {
     "nan-TW-MmsTaigi": ("facebook/mms-tts-nan", "nan"),
 }
 VOICE_LABELS = {
     "nan-TW-MmsTaigi": "MMS - Taigi (local, Meta MMS-TTS)",
 }
-PAUSE_SECONDS = 0.3  # silence between two sentences of a chapter
-SEED = 0  # VITS draws its durations at random: the same text always sounds the same
+PAUSE_SECONDS = 0.3  # This is the silence between two sentences of a chapter.
+SEED = 0  # VITS draws its durations at random, so a fixed seed makes the same text always sound the same.
 
 _models: dict[str, tuple] = {}
-_loading = threading.Lock()  # a sentence read while the voice is preloaded waits for it instead of loading it again
+_loading = threading.Lock()  # A sentence read while the voice is preloaded waits for it instead of loading it again.
 
 
 def is_local(voice: str) -> bool:
@@ -52,7 +52,7 @@ def preload(voice: str) -> None:
 def _preload(voice: str) -> None:
     try:
         _model(voice)
-    except Exception:  # reported when a sentence is read
+    except Exception:  # The failure is reported when a sentence is read.
         pass
 
 
@@ -70,7 +70,7 @@ def synthesize(text: str, voice: str) -> tuple[np.ndarray, int]:
     model, tokenizer = _model(voice)
     rate = model.config.sampling_rate
     inputs = tokenizer(_text_for(voice, text), return_tensors="pt")
-    if inputs["input_ids"].shape[-1] <= 1:  # nothing it can read (punctuation, numbers)
+    if inputs["input_ids"].shape[-1] <= 1:  # There is nothing it can read, only punctuation or numbers.
         return np.zeros(0, dtype=np.float32), rate
     torch.manual_seed(SEED)
     with torch.inference_mode():
@@ -91,7 +91,7 @@ def synthesize_chapter(sentences: list[str], voice: str, audio_path) -> list[tup
     for sentence in sentences:
         samples, rate = synthesize(sentence, voice)
         if not len(samples):
-            if timed:  # punctuation, numbers: shown with the sentence before
+            if timed:  # Punctuation and numbers are shown with the sentence before.
                 timed[-1] = (*timed[-1][:2], timed[-1][2] + sentence)
             continue
         duration = len(samples) / rate

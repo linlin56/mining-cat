@@ -19,13 +19,13 @@ def save_chapters(selected: list[tuple[str, str]], preview: bool = False) -> Non
 
     manifest = []
     print(f"Saving {len(selected)} chapter(s) to {paths.chapters_text}/\n")
-    for i, (title, text) in enumerate(selected, start=1):
-        out_path = paths.chapters_text / f"chapter_{i:03d}.txt"
+    for number, (title, text) in enumerate(selected, start=1):
+        out_path = paths.chapters_text / f"chapter_{number:03d}.txt"
         out_path.write_text(text, encoding="utf-8")
         manifest.append(
-            {"index": i, "title": title, "file": out_path.name, "chars": len(text), "words": len(text.split())}
+            {"index": number, "title": title, "file": out_path.name, "chars": len(text), "words": len(text.split())}
         )
-        print(f"  Ch.{i:03d}  {len(text):>8,} chars  {title}")
+        print(f"  Ch.{number:03d}  {len(text):>8,} chars  {title}")
         if preview:
             print(f"           {text[:120].replace(chr(10), ' ')!r}")
 
@@ -45,8 +45,8 @@ def _describe(source: EbookSource, chapters: list[tuple[str, str]]) -> None:
         print(f"Found {len(source.files)} .txt files - each treated as a chapter.\n")
     print(f"{'#':>4}  {'Chars':>8}  Title")
     print("  " + "-" * 60)
-    for i, (title, text) in enumerate(chapters, 1):
-        print(f"  {i:>3}  {len(text):>8,}  {title}")
+    for number, (title, text) in enumerate(chapters, 1):
+        print(f"  {number:>3}  {len(text):>8,}  {title}")
     print()
 
 

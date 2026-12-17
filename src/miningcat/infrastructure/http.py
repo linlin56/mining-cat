@@ -23,8 +23,8 @@ def ssl_context() -> ssl.SSLContext:
         return ssl.create_default_context()
 
 
-# Wikimedia answers 429 (too many requests) to a burst, e.g. a CSV import downloading a recording per card: its
-# requests go one at a time, a little apart, and are tried again (after the Retry-After it asks for) when refused.
+# Wikimedia answers 429 (too many requests) to a burst, such as a CSV import downloading a recording per card.
+# Its requests go one at a time, a little apart, and are retried after the Retry-After it asks for.
 _WIKIMEDIA = re.compile(r"^https?://([^/]+\.)?(wikimedia|wiktionary|wikipedia)\.org/", re.I)
 WIKIMEDIA_GAP_S = 0.3
 RETRIES = 4

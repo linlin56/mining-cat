@@ -23,8 +23,8 @@ API = "https://api.elevenlabs.io"
 KEY_PREFIX = "sk_"
 PERMISSIONS = ("Text to Speech", "Models: read", "User: read")
 VOICE_LIBRARY_URL = "https://elevenlabs.io/app/voice-library"
-PCM_RATE = 24000  # the PCM ElevenLabs gives on every plan (44.1 kHz needs a Pro one)
-PAUSE_SECONDS = 0.3  # silence between two sentences of a chapter
+PCM_RATE = 24000  # ElevenLabs gives this PCM rate on every plan, while 44.1 kHz needs a Pro one.
+PAUSE_SECONDS = 0.3  # This is the silence between two sentences of a chapter.
 RETRIES = 4
 TIMEOUT_S = 120
 
@@ -54,7 +54,7 @@ def speakable(text: str) -> str:
     """The text without what ElevenLabs would read as audio tags: anything in square brackets (readings). "" when
     nothing is left to read but punctuation."""
     text = re.sub(r"\s+", " ", re.sub(r"\[[^\]]*\]", "", text)).strip()
-    return text if any(c.isalnum() for c in text) else ""
+    return text if any(character.isalnum() for character in text) else ""
 
 
 def _message(code: int, body: bytes) -> str:
@@ -113,12 +113,12 @@ class ElevenLabs:
         """The models that read text: [{id, name, languages: [key]}], the latest first (as ElevenLabs lists them)."""
         return [
             {
-                "id": m["model_id"],
-                "name": m.get("name") or m["model_id"],
-                "languages": [lang["language_id"] for lang in m.get("languages") or []],
+                "id": model["model_id"],
+                "name": model.get("name") or model["model_id"],
+                "languages": [lang["language_id"] for lang in model.get("languages") or []],
             }
-            for m in self._json("/v1/models")
-            if m.get("can_do_text_to_speech")
+            for model in self._json("/v1/models")
+            if model.get("can_do_text_to_speech")
         ]
 
     def credits(self) -> dict:
@@ -161,7 +161,7 @@ class ElevenLabs:
         pieces, timed, position = [], [], 0.0
         for sentence in sentences:
             if not speakable(sentence):
-                if timed:  # punctuation alone: shown with the sentence before
+                if timed:  # Punctuation alone is shown with the sentence before.
                     timed[-1] = (*timed[-1][:2], timed[-1][2] + sentence)
                 continue
             samples = self.synthesize_samples(sentence, voice, model)

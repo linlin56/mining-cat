@@ -63,25 +63,25 @@ def book(library):
 
 def test_parse_srt():
     cues = book_audio.parse_srt(SRT_1.replace("\n", "\r\n") + "\n4\n00:00:08,000 --> 00:00:09,000\n<i>好</i>\n")
-    assert [(c.start, c.end, c.text) for c in cues][0] == (0.0, 2.5, "他說話很快，")
+    assert [(cue.start, cue.end, cue.text) for cue in cues][0] == (0.0, 2.5, "他說話很快，")
     assert cues[-1].text == "好"
 
 
 def test_output_tracks_pair_audio_and_subtitles(output):
     pairs = book_audio.output_tracks(*output)
-    assert [(a.name, s.name) for a, s in pairs] == [("chapter_001.mp3", "chapter_001.srt"), ("chapter_002.mp3", "chapter_002.srt")]
+    assert [(audio.name, subtitle.name) for audio, subtitle in pairs] == [("chapter_001.mp3", "chapter_001.srt"), ("chapter_002.mp3", "chapter_002.srt")]
 
 
 def test_attach_and_find_sentences(book, output):
     assert book_audio.info(book) is None
     info = book_audio.attach(book, book_audio.output_tracks(*output))
     assert info["tracks"] == 2 and info["names"] == ["chapter_001", "chapter_002"]
-    # a sentence spanning two cues, punctuation and spaces ignored
+    # A sentence spans two cues, with punctuation and spaces ignored.
     assert book_audio.find_sentence(book, "他說話很快，我們都聽不懂。", chapter=0, language="zh") == {"track": 0, "start": 0.0, "end": 4.0}
-    # the subtitles may be in the other script
+    # The subtitles may be in the other script.
     assert book_audio.find_sentence(book, "今天天气很好", language="zh") == {"track": 0, "start": 4.0, "end": 7.25}
     assert book_audio.find_sentence(book, "It was very BUSY!") == {"track": 1, "start": 3.0, "end": 5.0}
-    # a transcription that differs a little from the book
+    # The transcription differs a little from the book.
     assert book_audio.find_sentence(book, "I went to a market yesterday") == {"track": 1, "start": 1.0, "end": 3.0}
     assert book_audio.find_sentence(book, "Something else entirely, nowhere in the audio.") is None
     assert book_audio.find_sentence(book, "。。") is None
@@ -134,7 +134,7 @@ def test_clip_reports_ffmpeg_errors(book, output, monkeypatch):
         book_audio.clip(book, 0, 0, 1)
 
 
-# ---------------------------------------------------------------- HTTP
+# These tests cover HTTP.
 
 @pytest.fixture
 def client(library, tmp_path, monkeypatch, output):

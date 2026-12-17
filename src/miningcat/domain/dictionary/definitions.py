@@ -7,9 +7,9 @@ from miningcat.domain.dictionary.meanings import item_meaning_keys, new_senses
 from miningcat.domain.text.readings import reading_key
 
 
-# Whether reading `a` should be shown rather than `b` for the same pronunciation: tone marks (xíng) over numbers (xing2).
-def readable(a: str, b: str) -> bool:
-    return bool(re.search(r"\d", b)) and not re.search(r"\d", a)
+# Tone marks (xíng) are easier to read than tone numbers (xing2) for the same pronunciation.
+def readable(reading: str, other: str) -> bool:
+    return bool(re.search(r"\d", other)) and not re.search(r"\d", reading)
 
 
 def _gloss_key(item) -> str:
@@ -60,7 +60,7 @@ def move_other_readings(groups: dict[tuple, dict], language: str) -> None:
     go to the entry of that pronunciation when there is one."""
     for (expression, _key), group in list(groups.items()):
         for definition in group["definitions"]:
-            for i, item in enumerate(definition["glossary"]):
+            for index, item in enumerate(definition["glossary"]):
                 if not (isinstance(item, dict) and item.get("type") == "senses"):
                     continue
                 kept, moved, target = [], [], None
@@ -74,7 +74,7 @@ def move_other_readings(groups: dict[tuple, dict], language: str) -> None:
                     (moved[-1][1] if target else kept).append(sense)
                 if not moved:
                     continue
-                definition["glossary"][i] = {**item, "senses": kept}
+                definition["glossary"][index] = {**item, "senses": kept}
                 for other, senses in moved:
                     other["definitions"].append(
                         {**definition, "glossary": [{"type": "senses", "senses": senses, "examples": []}]}

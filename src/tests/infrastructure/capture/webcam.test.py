@@ -7,7 +7,7 @@ import pytest
 
 from miningcat.infrastructure.capture import CaptureError, WindowInfo, webcam
 
-# BGR pixels: pure blue (B=255) once converted to RGB
+# These BGR pixels are pure blue (B=255) once converted to RGB.
 _BGR_BLUE = np.zeros((2, 4, 3), dtype=np.uint8)
 _BGR_BLUE[:, :, 0] = 255
 
@@ -128,7 +128,7 @@ def test_the_sound_chosen_is_kept_and_restored():
     restored = _backend(_fake_cv2())
     restored.restore(state)
     assert restored.audio_input == _MICROPHONE
-    restored.restore({**state, "audio": None})  # "No sound" chosen
+    restored.restore({**state, "audio": None})  # The user chose "No sound".
     assert restored.audio_input is None
     restored.close()
     with pytest.raises(CaptureError, match="gone"):
@@ -148,7 +148,7 @@ def test_nothing_selected():
 def test_restore_finds_the_device_by_name_when_its_index_changed():
     backend = _backend(_fake_cv2(), devices=((0, "Webcam"), (1, "Capture box")))
     backend.restore({"index": 0, "name": "Capture box"})
-    # saved before the sound was recorded: its sound is found as when it's selected
+    # A choice saved before the sound was recorded finds its sound as when the camera is selected.
     assert backend.state == {
         "index": 1,
         "name": "Capture box",
@@ -162,7 +162,7 @@ def test_restore_turns_the_camera_on_so_it_settles_before_the_first_capture(linu
     backend = _backend(cv2, devices=((1, "Capture box"),))
     backend.restore({"index": 1, "name": "Capture box"})
     backend.grab_frame()
-    assert len(cv2.opened) == 1  # opened by restore(), reused by grab_frame()
+    assert len(cv2.opened) == 1  # It is opened by restore() and reused by grab_frame().
     backend.close()
 
 
@@ -185,12 +185,12 @@ def test_grab_frame_opens_the_device_lazily_and_returns_rgb(linux):
     cv2 = _fake_cv2()
     backend = _backend(cv2)
     backend.select_window(WindowInfo(0, "Capture box"))
-    assert cv2.opened == []  # selecting doesn't turn the camera on
+    assert cv2.opened == []  # Selecting doesn't turn the camera on.
     image = backend.grab_frame()
     assert image.size == (4, 2)
     assert image.getpixel((0, 0)) == (0, 0, 255)
     backend.grab_frame()
-    assert len(cv2.opened) == 1  # opened once
+    assert len(cv2.opened) == 1  # It is opened once.
     capture = cv2.opened[0]
     assert (capture.index, capture.api) == (0, 200)
     backend.close()
@@ -242,7 +242,7 @@ def test_selecting_another_device_closes_the_previous_one(linux):
     backend.close()
 
 
-# device names per OS
+# These tests cover the device names per OS.
 def test_linux_devices_skip_metadata_nodes(tmp_path):
     for node, name, index in [
         ("video0", "Capture box", "0"),
@@ -253,7 +253,7 @@ def test_linux_devices_skip_metadata_nodes(tmp_path):
         (tmp_path / node / "name").write_text(name + "\n")
         (tmp_path / node / "index").write_text(index + "\n")
     (tmp_path / "video2").mkdir()
-    (tmp_path / "video2" / "name").write_text("Old driver\n")  # no index file: kept
+    (tmp_path / "video2" / "name").write_text("Old driver\n")  # A device without an index file is kept.
     assert webcam._linux_devices(tmp_path) == [(0, "Capture box"), (2, "Old driver"), (10, "Webcam")]
 
 
@@ -281,13 +281,13 @@ def test_windows_without_ffmpeg_probes_indices():
     ):
         backend = webcam.WebcamCapture()
         assert backend.list_windows() == [WindowInfo(0, "Camera 1"), WindowInfo(1, "Camera 2")]
-    assert all(c.released for c in cv2.opened)
+    assert all(capture.released for capture in cv2.opened)
 
 
 def _fake_avfoundation(status, names=("Capture box", "FaceTime HD")):
     av = MagicMock()
     av.AVCaptureDevice.authorizationStatusForMediaType_.return_value = status
-    devices = [MagicMock(**{"localizedName.return_value": n}) for n in names]
+    devices = [MagicMock(**{"localizedName.return_value": name}) for name in names]
     av.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_.return_value.devices.return_value = devices
     return av
 

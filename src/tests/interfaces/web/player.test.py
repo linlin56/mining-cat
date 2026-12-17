@@ -69,7 +69,7 @@ def make_video(path, codec="h264", subtitles=None):
 
 @pytest.fixture
 def library(tmp_path, monkeypatch):
-    # preparations run right away instead of in a thread
+    # Preparations run right away instead of in a thread.
     monkeypatch.setattr(videos.store, "spawn", lambda target, *args: target(*args))
     return tmp_path / "library"
 
@@ -85,7 +85,7 @@ def upload(client, path):
     return client.post(f"/player/api/videos?name={path.name}", data=path.read_bytes(), headers=HEADERS)
 
 
-# ---------------------------------------------------------------- browser copy
+# These tests cover the browser copy.
 
 H264_AAC = {"video_codec": "h264", "audio": [{"codec": "aac"}, {"codec": "ac3"}]}
 
@@ -97,7 +97,7 @@ def test_play_plan_original_plays_as_it_is():
 
 
 def test_play_plan_copies_what_it_can():
-    # unsupported container: remuxed without re-encoding
+    # An unsupported container is remuxed without re-encoding.
     assert videos.play_plan("avi", H264_AAC) == {
         "video": "copy",
         "audio": "copy",
@@ -105,9 +105,9 @@ def test_play_plan_copies_what_it_can():
         "hevc": False,
         "scale": False,
     }
-    # AC3 audio: only the audio is encoded again
+    # With AC3 audio, only the audio is encoded again.
     assert videos.play_plan("mkv", {"video_codec": "h264", "audio": [{"codec": "ac3"}]})["audio"] == "aac"
-    # another audio track than the first one: the browser can't switch tracks
+    # The browser can't switch tracks, so another audio track than the first is prepared.
     plan = videos.play_plan("mp4", H264_AAC, audio_track=1)
     assert plan == {"video": "copy", "audio": "aac", "audio_track": 1, "hevc": False, "scale": False}
     assert videos.play_plan("avi", {"video_codec": "mpeg4", "audio": [{"codec": "mp3"}]})["video"] == "h264"
@@ -117,7 +117,7 @@ HEVC_MKV = {"video_codec": "hevc", "width": 1920, "height": 1080, "audio": [{"co
 
 
 def test_play_plan_levels():
-    # the browser couldn't play the MKV: first the same streams in an MP4 (Safari plays HEVC, not MKV)
+    # When the browser couldn't play the MKV, the same streams go in an MP4 first, since Safari plays HEVC but not MKV.
     assert videos.play_plan("mkv", HEVC_MKV) is None
     assert videos.play_plan("mkv", HEVC_MKV, level="remux") == {
         "video": "copy",
@@ -126,7 +126,7 @@ def test_play_plan_levels():
         "hevc": True,
         "scale": False,
     }
-    # then the video encoded again; the audio stays as it is when it can
+    # Then the video is encoded again, and the audio stays as it is when it can.
     plan = videos.play_plan("mkv", HEVC_MKV, level="encode")
     assert plan["video"] == "h264" and plan["audio"] == "copy" and not plan["scale"]
     assert videos.play_plan("mkv", {**HEVC_MKV, "width": 3840, "height": 2160}, level="encode")["scale"]
@@ -144,7 +144,7 @@ def test_encode_command():
     assert "-hwaccel" not in remux and remux[remux.index("-tag:v") + 1] == "hvc1"
 
 
-# ---------------------------------------------------------------- subtitles
+# These tests cover subtitles.
 
 
 def test_parse_subtitles_cleans_text():
@@ -171,7 +171,7 @@ def test_subtitle_tracks(client, tmp_path):
         content_type="multipart/form-data",
     )
     data = res.get_json()
-    assert [t["label"] for t in data["added"]] == ["neko.ja", "neko.en"]
+    assert [track["label"] for track in data["added"]] == ["neko.ja", "neko.en"]
     assert data["errors"] and "notes.txt" in data["errors"][0]
     ja, en = data["added"]
     cues = client.get(f"/player/api/videos/{video_id}/subtitles/{en['id']}").get_json()["cues"]
@@ -180,19 +180,19 @@ def test_subtitle_tracks(client, tmp_path):
         {"start": 1.6, "end": 2.8, "text": "No name yet."},
     ]
 
-    # the same subtitles again aren't added twice
+    # The same subtitles again aren't added twice.
     assert videos.add_subtitles(video_id, "again.srt", JA_SRT.encode())["id"] == ja["id"]
 
     client.post(
         f"/player/api/videos/{video_id}/prefs", json={"primary": ja["id"], "secondary": en["id"]}, headers=HEADERS
     )
     res = client.post(f"/player/api/videos/{video_id}/subtitles/{en['id']}/delete", headers=HEADERS).get_json()
-    assert [t["id"] for t in res["tracks"]] == [ja["id"]]
+    assert [track["id"] for track in res["tracks"]] == [ja["id"]]
     assert res["prefs"]["secondary"] == "" and res["prefs"]["primary"] == ja["id"]
     assert client.get(f"/player/api/videos/{video_id}/subtitles/{en['id']}").status_code == 400
 
 
-# ---------------------------------------------------------------- import & playback
+# These tests cover import and playback.
 
 
 @needs_ffmpeg
@@ -205,12 +205,12 @@ def test_upload_mp4_plays_as_it_is(client, library, tmp_path):
     assert (folder / "source.mp4").exists() and not (folder / "play.mp4").exists()
     assert (folder / "thumb.jpg").exists()
 
-    # the same file again is the same video
+    # The same file again is the same video.
     assert upload(client, source).get_json()["video"]["id"] == meta["id"]
     listed = client.get("/player/api/videos").get_json()["videos"]
-    assert [v["id"] for v in listed] == [meta["id"]]
+    assert [video["id"] for video in listed] == [meta["id"]]
 
-    # seeking needs range requests
+    # Seeking needs range requests.
     res = client.get(f"/player/api/videos/{meta['id']}/file", headers={"Range": "bytes=0-99"})
     assert res.status_code == 206 and len(res.data) == 100
     assert client.get(f"/player/api/videos/{meta['id']}/thumb").status_code == 200
@@ -229,7 +229,7 @@ def test_upload_avi_gets_a_browser_copy(client, library, tmp_path):
 @needs_ffmpeg
 def test_embedded_subtitles_and_language(client, tmp_path):
     srt = tmp_path / "subs.srt"
-    # enough kana to tell the language
+    # There is enough kana to tell the language.
     srt.write_text(
         JA_SRT
         + "\n3\n00:00:02,700 --> 00:00:02,900\nどこで生れたかとんと見当がつかぬ。ひらがなとカタカナのテストです。\n",
@@ -312,24 +312,24 @@ def test_several_embedded_tracks(client, tmp_path):
         meta = upload(client, target).get_json()["video"]
     finally:
         monkey.undo()
-    assert [(t["label"], t["cues"]) for t in meta["tracks"]] == [("Japanese", 2), ("eng", 1)]
-    extractions = [c for c in calls if "-c:s" in c]
-    assert len(extractions) == 1  # both tracks in one read of the file
+    assert [(track["label"], track["cues"]) for track in meta["tracks"]] == [("Japanese", 2), ("eng", 1)]
+    extractions = [call for call in calls if "-c:s" in call]
+    assert len(extractions) == 1  # Both tracks come in one read of the file.
 
 
 @needs_ffmpeg
 def test_clip(client, tmp_path):
     video_id = upload(client, make_video(tmp_path / "neko.mp4")).get_json()["video"]["id"]
-    # the whole line, with 200 ms before and after by default
+    # The whole line is cut, with 200 ms before and after by default.
     measured = clip_seconds(client, video_id, 0.5, 1.5, tmp_path)
-    assert measured == pytest.approx(1.4, abs=0.1), measured  # MP3 frames add a few ms
+    assert measured == pytest.approx(1.4, abs=0.1), measured  # MP3 frames add a few ms.
     client.post("/player/api/settings", json={"audio_before": 0, "audio_after": 1000}, headers=HEADERS)
     assert clip_seconds(client, video_id, 0.5, 1.5, tmp_path) == pytest.approx(2.0, abs=0.1)
-    # several lines: one span
+    # Several lines make one span.
     assert clip_seconds(client, video_id, 0.5, 1.9, tmp_path) == pytest.approx(2.4, abs=0.1)
     res = client.post(f"/player/api/videos/{video_id}/clip", json={"start": "x"}, headers=HEADERS)
     assert res.status_code == 400
-    # the span chosen on the card creator's waveform: as is, without the margins; the waveform itself as WAV
+    # The span chosen on the card creator's waveform is kept as is, without margins, and the waveform itself is WAV.
     assert clip_seconds(client, video_id, 0.3, 1.8, tmp_path, exact=True) == pytest.approx(1.5, abs=0.1)
     assert clip_seconds(client, video_id, 0.3, 1.8, tmp_path, exact=True, format="wav") == pytest.approx(1.5, abs=0.01)
     res = client.post(f"/player/api/videos/{video_id}/clip", json={"start": 0, "end": 600}, headers=HEADERS)
@@ -357,7 +357,7 @@ def test_audio_track_choice_prepares_again(client, library, tmp_path):
     meta = res.get_json()["video"]
     assert meta["status"] == "ready" and meta["level"] == "encode" and meta["play_plan"]["video"] == "h264"
     assert (library / "videos" / video_id / "play.mp4").exists()
-    # the level is kept when the video is prepared again (another audio track...)
+    # The level is kept when the video is prepared again, such as for another audio track.
     assert (
         client.post(f"/player/api/videos/{video_id}/prepare", json={}, headers=HEADERS).get_json()["video"]["level"]
         == "encode"
@@ -377,7 +377,7 @@ def test_broken_file_is_an_error(client, library):
 def test_unsupported_upload(client):
     res = client.post("/player/api/videos?name=song.mp3", data=b"abc", headers=HEADERS)
     assert res.status_code == 400 and "Unsupported" in res.get_json()["error"]
-    assert client.post("/player/api/videos?name=a.mp4", data=b"abc").status_code == 403  # no MiningCat header
+    assert client.post("/player/api/videos?name=a.mp4", data=b"abc").status_code == 403  # There is no MiningCat header.
 
 
 def test_unknown_ids(client):
@@ -397,7 +397,7 @@ def test_interrupted_preparation_restarts(library, monkeypatch):
     assert started == [("0123456789abcdef", None)]
 
 
-# ---------------------------------------------------------------- progress, prefs, settings
+# These tests cover progress, preferences and settings.
 
 
 def make_entry(library, video_id="0123456789abcdef", **meta):
@@ -443,7 +443,7 @@ def test_progress_and_prefs(client, library):
     prefs = client.post(
         f"/player/api/videos/{video_id}/prefs", json={"timings": {"1": {"offset": 0}}}, headers=HEADERS
     ).get_json()
-    assert prefs["timings"] == {}  # back to the file's timing
+    assert prefs["timings"] == {}  # It is back to the file's timing.
     assert (
         client.post(f"/player/api/videos/{video_id}/prefs", json={"primary": "7"}, headers=HEADERS).status_code == 400
     )
@@ -470,10 +470,10 @@ def test_old_offset_goes_to_both_tracks_shown(client, library):
 
 def srt(starts, text="line"):
     return "".join(
-        f"{i}\n00:{int(s // 60):02d}:{s % 60:06.3f} --> 00:{int((s + 1) // 60):02d}:{(s + 1) % 60:06.3f}\n{text} {i}\n\n".replace(
+        f"{index}\n00:{int(start // 60):02d}:{start % 60:06.3f} --> 00:{int((start + 1) // 60):02d}:{(start + 1) % 60:06.3f}\n{text} {index}\n\n".replace(
             ".", ","
         )
-        for i, s in enumerate(starts, 1)
+        for index, start in enumerate(starts, 1)
     )
 
 
@@ -490,10 +490,12 @@ def test_auto_align(client, library):
     subs = library / "videos" / video_id / "subs"
     subs.mkdir()
     (subs / "001.srt").write_text(srt(starts), encoding="utf-8")
-    (subs / "002.srt").write_text(srt([s + 0.7 for s in starts[::2]]), encoding="utf-8")  # a little late, fewer lines
+    (subs / "002.srt").write_text(
+        srt([start + 0.7 for start in starts[::2]]), encoding="utf-8"
+    )  # These are a little late, with fewer lines.
     (subs / "003.srt").write_text(
-        srt([s - 8.02 for s in starts if s > 8.02][1:]), encoding="utf-8"
-    )  # 8 s early, one line missing
+        srt([start - 8.02 for start in starts if start > 8.02][1:]), encoding="utf-8"
+    )  # These are 8 s early, with one line missing.
 
     data = client.post(f"/player/api/videos/{video_id}/subtitles/3/align", json={}, headers=HEADERS).get_json()
     assert data["reference"] == "English" and data["timing"] == {"offset": 8.02, "scale": 1.0}
@@ -504,7 +506,7 @@ def test_auto_align(client, library):
     ).get_json()
     assert data["reference"] == "French" and data["timing"]["offset"] == 8.72
 
-    (subs / "002.srt").write_text(srt([s * 3 for s in starts]), encoding="utf-8")  # nothing alike
+    (subs / "002.srt").write_text(srt([start * 3 for start in starts]), encoding="utf-8")  # Nothing is alike.
     res = client.post(f"/player/api/videos/{video_id}/subtitles/2/align", json={"reference": "1"}, headers=HEADERS)
     assert res.status_code == 400 and "don't match" in res.get_json()["error"]
     assert client.post(f"/player/api/videos/{video_id}/subtitles/7/align", json={}, headers=HEADERS).status_code == 400
@@ -528,8 +530,8 @@ def test_second_subtitles(client, library, monkeypatch):
     job = data["translation"]
     assert job["state"] == "done" and (job["done"], job["total"]) == (3, 3) and job["target"] == "English"
     assert job["track"]["label"] == "English (translated)" and job["track"]["origin"] == "translation"
-    assert [t["id"] for t in data["tracks"]] == ["1", job["track"]["id"]]
-    assert data["prefs"]["secondary"] == job["track"]["id"]  # shown under the subtitles
+    assert [track["id"] for track in data["tracks"]] == ["1", job["track"]["id"]]
+    assert data["prefs"]["secondary"] == job["track"]["id"]  # It is shown under the subtitles.
     cues = client.get(f"/player/api/videos/{video_id}/subtitles/{job['track']['id']}").get_json()["cues"]
     assert cues == [
         {"start": 0.2, "end": 1.2, "text": "[ja>en] 吾輩は猫である。"},
@@ -581,7 +583,7 @@ def test_pages(client):
     assert b"player.js" in client.get("/player/0123456789abcdef").data
 
 
-# ---------------------------------------------------------------- online videos & conversions
+# These tests cover online videos and conversions.
 
 
 @needs_ffmpeg
@@ -603,7 +605,7 @@ def test_download(client, tmp_path, monkeypatch):
     )
     job = res.get_json()["job"]
     assert calls[0][0] == "https://youtu.be/abc123" and calls[0][1].name == "JAPANESE"
-    assert client.get("/player/api/videos").get_json()["downloads"] == []  # done
+    assert client.get("/player/api/videos").get_json()["downloads"] == []  # The download is done.
 
     video = client.get("/player/api/videos").get_json()["videos"][0]
     assert video["title"] == "吾輩は猫である" and video["tracks"] == 1
@@ -647,6 +649,6 @@ def test_from_output(client, tmp_path, monkeypatch):
     res = client.post("/api/player/from-output", json={"language": "mandarin_tw"}, headers=HEADERS)
     video_id = res.get_json()["id"]
     assert videos.get_prefs(video_id)["language"] == "zh-Hant"
-    # hard-linked: the converted video isn't copied
+    # It is hard-linked, so the converted video isn't copied.
     source = tmp_path / "library" / "videos" / video_id / "source.mp4"
     assert source.stat().st_ino == (final / "movie.mp4").stat().st_ino

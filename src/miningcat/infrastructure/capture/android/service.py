@@ -29,8 +29,8 @@ from miningcat.infrastructure.capture.base import CaptureError
 from miningcat.infrastructure.capture.mirroring import server
 from miningcat.infrastructure.capture.mirroring.playback import Player
 
-# After a lost session, how long before connecting again (the Wi-Fi coming back, the device unlocked...), then longer
-# and longer while the device stays away (unplugged for the night): adb isn't asked every few seconds for nothing.
+# After a lost session, this is the delay before connecting again (the Wi-Fi coming back, the device unlocked).
+# The delay grows while the device stays away, so that adb isn't asked every few seconds for nothing.
 RETRY_S = 2.0
 MAX_RETRY_S = 30.0
 
@@ -46,11 +46,14 @@ class Mirror:
         self.adb, self.ring, self.player = adb, ring, player
         self._session_class = session_class
         self.session: Session | None = None
-        self.target: tuple[str, str] | None = None  # (serial, sound)
+        self.target: tuple[str, str] | None = None  # It is (serial, sound).
         self._lock = threading.Lock()
         self._loop: asyncio.AbstractEventLoop | None = None
         self._new_frame: asyncio.Event | None = None
-        self._retry_at, self._retry_s = 0.0, RETRY_S  # the next attempt to connect again (time.monotonic())
+        self._retry_at, self._retry_s = (
+            0.0,
+            RETRY_S,
+        )  # This is the time.monotonic() of the next attempt to connect again.
         self._last_error: str | None = None
 
     def bind(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -66,7 +69,7 @@ class Mirror:
 
     @property
     def idle(self) -> bool:
-        return False  # a still screen sends nothing: the session's end says it's gone
+        return False  # A still screen sends nothing, so only the session's end says it's gone.
 
     async def wait_frame(self, timeout: float) -> None:
         self._new_frame.clear()
@@ -100,7 +103,7 @@ class Mirror:
             current = self.session
             if current is not None and current.alive and self.target == (serial, sound):
                 return current.device_name
-            if self.target != (serial, sound):  # another device's failures don't delay this one's
+            if self.target != (serial, sound):  # Another device's failures don't delay this one.
                 self._retry_at, self._retry_s, self._last_error = 0.0, RETRY_S, None
             self.target = (serial, sound)
             self._close()
@@ -205,7 +208,9 @@ async def serve() -> None:
             except TimeoutError:
                 try:
                     await asyncio.to_thread(mirror.keep)
-                except Exception as exc:  # never the service's end: the capture goes on asking for the device
+                except (
+                    Exception
+                ) as exc:  # This never ends the service, because the capture goes on asking for the device.
                     log(f"{type(exc).__name__}: {exc}")
     finally:
         await asyncio.to_thread(mirror.close)

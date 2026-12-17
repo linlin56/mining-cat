@@ -27,7 +27,7 @@ def c_arrays(source: str, names) -> dict[str, list[int]]:
     for name in names:
         match = re.search(rf"\b{name}((?:\[\d*\])+)\s*=\s*(\{{.*?\}});", source, re.S)
         if match:
-            found[name] = [int(x, 0) for x in _NUMBER.findall(match.group(2))]
+            found[name] = [int(number, 0) for number in _NUMBER.findall(match.group(2))]
     return found
 
 
@@ -51,7 +51,7 @@ def write_garble(playfair: Path) -> None:
     statement_re = re.compile(r"^(\w+(?:\[[^=]*\])?)\s*([-+^|&*]?)=\s*(.+)$", re.S)
 
     def python(text: str) -> str:
-        return re.sub(r"\b(0x[0-9a-fA-F]+|\d+)\b", lambda m: f"lit({m.group(1)})", text)
+        return re.sub(r"\b(0x[0-9a-fA-F]+|\d+)\b", lambda match_found: f"lit({match_found.group(1)})", text)
 
     lines = []
     for statement in body.split(";"):

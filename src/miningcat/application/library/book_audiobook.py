@@ -44,8 +44,8 @@ EDGE_S = 90
 # A longer file is cut in pieces of PIECE_S (Whisper aligns a whole file at once, in memory).
 MAX_FILE_S = 2 * 3600
 PIECE_S = 3600
-# The sentences between a file's last one found and the next file's first one, when there are at most this many, are
-# read at the end of the file (the transcription of its end missed them).
+# At most this many sentences between a file's last sentence found and the next file's first are read at the end of the file.
+# The transcription of the file's end missed them.
 GAP_SENTENCES = 3
 _WAV = Encoding("wav", voice_filter=False)
 
@@ -58,7 +58,7 @@ def upload_dir(book_id: str) -> Path:
         busy = _additions.get(book_id)
         if busy and busy.state in BUSY:
             raise AudioError("An audiobook is already being added to this book: wait for it, or stop it.")
-        # each addition has its own folder: the one before may still be removing its own
+        # Each addition has its own folder, because the one before may still be removing its own.
         job = Addition(0, state="uploading", step="Receiving the files", work=_new_work_dir(book_id))
         _additions[book_id] = job
     folder = job.work / "upload"
@@ -67,7 +67,7 @@ def upload_dir(book_id: str) -> Path:
 
 
 def _new_work_dir(book_id: str) -> Path:
-    for old in book_folder(book_id).glob(f"{WORK_DIR_NAME}*"):  # left by MiningCat stopped meanwhile
+    for old in book_folder(book_id).glob(f"{WORK_DIR_NAME}*"):  # This is what a stopped MiningCat left behind.
         shutil.rmtree(old, ignore_errors=True)
     return book_folder(book_id) / f"{WORK_DIR_NAME}-{uuid.uuid4().hex[:12]}"
 
@@ -105,13 +105,13 @@ def precisions(book_id: str) -> dict:
     return {"values": values, "default": default, "missing": missing}
 
 
-# ---------------------------------------------------------------- the book's text
+# This section reads the book's text.
 
 
 @dataclass
 class _Book:
     sentences: list[str]
-    starts: list[int]  # where each sentence begins in the text
+    starts: list[int]  # This is where each sentence begins in the text.
     text: BookText
 
     def sentence_at(self, pos: int) -> int:
@@ -120,21 +120,21 @@ class _Book:
 
 def _book(book_id: str, language: str) -> _Book:
     """The sentences of the whole book, as the reader reads them aloud (book_speech.chapter_sentences)."""
-    sentences = [s for c in range(len(get_meta(book_id)["chapters"])) for s in chapter_sentences(book_id, c, language)]
+    sentences = [sentence for chapter in range(len(get_meta(book_id)["chapters"])) for sentence in chapter_sentences(book_id, chapter, language)]
     starts, parts, at = [], [], 0
-    for s in sentences:
+    for sentence in sentences:
         starts.append(at)
-        parts.append(normalize(s, language))
+        parts.append(normalize(sentence, language))
         at += len(parts[-1])
     return _Book(sentences, starts, BookText("".join(parts), language))
 
 
-# ---------------------------------------------------------------- the files
+# This section cuts the files.
 
 
 def natural_key(name: str) -> list:
     """The order of the files: CD1/01.mp3, CD1/2.mp3, CD1/10.mp3, CD2/01.mp3."""
-    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", name)]
+    return [int(part) if part.isdigit() else part.lower() for part in re.split(r"(\d+)", name)]
 
 
 def _spans(start: float, end: float) -> list[tuple[float, float]]:
@@ -143,24 +143,24 @@ def _spans(start: float, end: float) -> list[tuple[float, float]]:
         return [(start, end)]
     count = int((end - start) // PIECE_S) + 1
     step = (end - start) / count
-    return [(start + k * step, start + (k + 1) * step) for k in range(count)]
+    return [(start + index * step, start + (index + 1) * step) for index in range(count)]
 
 
 def _pieces(files: list[Path], work: Path) -> list[Path]:
     """The files in their order: an .m4b cut at its chapter markers, a long file (or chapter) cut in pieces."""
     out = []
-    for i, f in enumerate(files):
-        markers = probe_chapters(f) if f.suffix.lower() == ".m4b" else []
-        spans = [s for c in markers for s in _spans(c.start_time, c.end_time)]
+    for index, audio_file in enumerate(files):
+        markers = probe_chapters(audio_file) if audio_file.suffix.lower() == ".m4b" else []
+        spans = [span for marker in markers for span in _spans(marker.start_time, marker.end_time)]
         if not markers:
-            spans = _spans(0.0, audio_duration(f))
+            spans = _spans(0.0, audio_duration(audio_file))
             if len(spans) == 1:
-                out.append(f)
+                out.append(audio_file)
                 continue
-        folder = work / f"pieces{i:03d}"
+        folder = work / f"pieces{index:03d}"
         folder.mkdir(parents=True, exist_ok=True)
         out += [
-            extract_chapter(f, Chapter(k + 1, f"{f.stem} {k + 1}", a, b), folder) for k, (a, b) in enumerate(spans)
+            extract_chapter(audio_file, Chapter(piece_index + 1, f"{audio_file.stem} {piece_index + 1}", start, end), folder) for piece_index, (start, end) in enumerate(spans)
         ]
     return out
 
@@ -171,12 +171,12 @@ def _heard(transcriber, audio: Path, start: float, end: float, lang: Language, l
         wav = Path(folder) / "edge.wav"
         wav.write_bytes(cut_audio(audio, start, end, before=0, after=0, encoding=_WAV))
         segments = transcription.transcribe(transcriber, wav, lang)
-    return normalize(" ".join(s.text for s in segments), language)
+    return normalize(" ".join(segment.text for segment in segments), language)
 
 
 @dataclass
 class _Place:
-    first: int  # sentences of the book
+    first: int  # These are the sentences of the book.
     last: int
 
 
@@ -198,7 +198,7 @@ def _place(book: _Book, transcriber, audio: Path, lang: Language, language: str,
     return _Place(first, last) if last >= first else None
 
 
-# ---------------------------------------------------------------- in the background
+# This section runs the work in the background.
 
 
 @dataclass
@@ -207,12 +207,12 @@ class Addition:
 
     files: int
     step: str = "Getting the files ready"
-    done: int = 0  # files done in the step
+    done: int = 0  # This counts the files done in the step.
     total: int = 0
-    state: str = "running"  # uploading, running, done, cancelled, error
+    state: str = "running"  # The state is uploading, running, done, cancelled or error.
     error: str = ""
-    transcribed: int = 0  # files not found in the book, transcribed instead
-    work: Path = Path()  # the addition's own folder in the book's
+    transcribed: int = 0  # These files were not found in the book and were transcribed instead.
+    work: Path = Path()  # This is the addition's own folder in the book's folder.
     stop: threading.Event = field(default_factory=threading.Event)
 
     def snapshot(self) -> dict:
@@ -242,7 +242,7 @@ def addition(book_id: str) -> dict | None:
 def start(book_id: str, files: list[Path], precision: str | None = None, wait: bool = False) -> dict:
     """Aligns the audio files on the book, then makes them its audio, in the background (wait: here)."""
     """`files`: in their order, in the folder of upload_dir()."""
-    files = [f for f in files if is_audio(f.name)]
+    files = [file for file in files if is_audio(file.name)]
     lang = book_language(book_id)
     if not files or lang is None:
         abandon(book_id)
@@ -295,35 +295,35 @@ def _run(book_id: str, files: list[Path], lang: Language, precision: str | None,
         job.step, job.done, job.total = "Finding what each file reads", 0, len(audio)
         places: list[_Place | None] = []
         after = 0
-        for f in audio:
+        for audio_file in audio:
             if job.stop.is_set():
                 return
-            place = _place(book, transcriber, f, lang, language, after)
+            place = _place(book, transcriber, audio_file, lang, language, after)
             places.append(place)
             if place:
                 after = book.starts[place.first]
             job.done += 1
-        # the sentences a file's end was too short to find, before the next file's first one
-        for k in range(len(places) - 1):
-            here, nxt = places[k], places[k + 1]
+        # A file's end was too short to find these sentences before the next file's first one.
+        for index in range(len(places) - 1):
+            here, nxt = places[index], places[index + 1]
             if here and nxt and 0 < nxt.first - here.last - 1 <= GAP_SENTENCES:
                 here.last = nxt.first - 1
 
         job.step, job.done = "Aligning the book on the audio", 0
         pairs = []
-        for k, (f, place) in enumerate(zip(audio, places)):
+        for index, (audio_file, place) in enumerate(zip(audio, places)):
             if job.stop.is_set():
                 return
-            srt = work / "srt" / f"{k:03d}.srt"
+            srt = work / "srt" / f"{index:03d}.srt"
             if place:
                 text = "\n".join(book.sentences[place.first : place.last + 1])
-                segments, _ = transcription.align_text(aligner, f, text, lang)
+                segments, _ = transcription.align_text(aligner, audio_file, text, lang)
                 save_srt(segments, srt)
             else:
-                save_srt(transcription.transcribe(transcriber, f, lang), srt)
+                save_srt(transcription.transcribe(transcriber, audio_file, lang), srt)
                 normalize_whisper_script(srt, lang)
                 job.transcribed += 1
-            pairs.append((f, srt))
+            pairs.append((audio_file, srt))
             job.done += 1
         if job.stop.is_set():
             return
@@ -332,6 +332,6 @@ def _run(book_id: str, files: list[Path], lang: Language, precision: str | None,
     except Exception as exc:  # Whisper missing, a file ffmpeg can't read, the book removed meanwhile...
         state, error = "error", str(exc) or exc.__class__.__name__
     finally:
-        # over once its folder is removed
+        # The addition is over once its folder is removed.
         shutil.rmtree(work, ignore_errors=True)
         job.error, job.state = error, state

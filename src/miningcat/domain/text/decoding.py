@@ -11,8 +11,7 @@ def decode_text(data: bytes) -> str:
         return data.decode("utf-8")
     except UnicodeDecodeError:
         pass
-    # Legacy CJK encodings: keep the strict decodings and prefer the one that reads as the most
-    # "ordinary" text (common CJK, kana, hangul or ASCII), since several of them accept the same bytes.
+    # Several legacy encodings accept the same bytes, so the strict decoding with the most ordinary text wins.
     best, best_score = None, -1.0
     for encoding in _DECODE_CANDIDATES:
         try:
@@ -22,13 +21,13 @@ def decode_text(data: bytes) -> str:
         sample = text[:20_000]
         ordinary = sum(
             1
-            for ch in sample
-            if ch.isascii()
-            or "一" <= ch <= "鿿"
-            or "぀" <= ch <= "ヿ"
-            or "가" <= ch <= "힯"
-            or "　" <= ch <= "〿"
-            or "＀" <= ch <= "￯"
+            for character in sample
+            if character.isascii()
+            or "一" <= character <= "鿿"
+            or "぀" <= character <= "ヿ"
+            or "가" <= character <= "힯"
+            or "　" <= character <= "〿"
+            or "＀" <= character <= "￯"
         )
         score = ordinary / max(1, len(sample))
         if score > best_score:

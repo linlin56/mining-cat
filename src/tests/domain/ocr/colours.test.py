@@ -6,8 +6,8 @@ from miningcat.domain.ocr.colours import line_colours
 def test_background_and_text_colours():
     image = Image.new("RGB", (200, 60), (20, 30, 60))
     draw = ImageDraw.Draw(image)
-    for x in range(20, 180, 20):
-        draw.rectangle((x, 15, x + 8, 44), fill=(250, 240, 200))
+    for column in range(20, 180, 20):
+        draw.rectangle((column, 15, column + 8, 44), fill=(250, 240, 200))
     assert line_colours(image, (15, 10, 170, 40)) == ("#141e3c", "#faf0c8")
 
 

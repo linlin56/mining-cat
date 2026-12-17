@@ -6,7 +6,7 @@ from miningcat.application.anki.deck import deck_name
 from miningcat.application.mining import dictionaries, frequency
 from miningcat.infrastructure.persistence.settings_store import settings
 
-SETTING = "onboarding_done"  # the languages whose guided setup was finished or closed
+SETTING = "onboarding_done"  # These are the languages whose guided setup was finished or closed.
 
 
 def _done() -> list[str]:
@@ -16,8 +16,8 @@ def _done() -> list[str]:
 
 def status(language: str) -> dict:
     """What the language already has, and whether its guided setup should open."""
-    own = [d for d in dictionaries.list_dictionaries() if d["language"] == language]
-    dictionary_count = sum(1 for d in own if d.get("term_count") or d.get("kanji_count"))
+    own = [dictionary for dictionary in dictionaries.list_dictionaries() if dictionary["language"] == language]
+    dictionary_count = sum(1 for dictionary in own if dictionary.get("term_count") or dictionary.get("kanji_count"))
     frequency_count = len(frequency.lists(language))
     setup = get_config()["notes"].get(language) or {}
     deck = setup.get("deck") or ""
@@ -27,10 +27,10 @@ def status(language: str) -> dict:
         "frequency_lists": frequency_count,
         "deck": deck,
         "model": setup.get("model") or "",
-        "new_deck": deck_name(language),  # the deck MiningCat creates when asked
+        "new_deck": deck_name(language),  # MiningCat creates this deck when asked.
         "done": done,
         "show": not done and not (dictionary_count and deck),
-        # a dictionary, a frequency list and a deck: nothing left to set up (the home page hides its button)
+        # With a dictionary, a frequency list and a deck, nothing is left to set up and the home page hides its button.
         "complete": bool(dictionary_count and frequency_count and deck),
     }
 

@@ -42,7 +42,7 @@ def test_no_deck_linked():
 def test_anki_closed():
     anki.save_config(
         {"url": "http://127.0.0.1:9", "notes": {"zh": {"deck": "Mining::Chinese"}}}
-    )  # nothing listens there
+    )  # Nothing listens there.
     summary = reviews.summary("zh", NOW)
     assert summary["connected"] is False and "isn't reachable" in summary["error"]
 
@@ -61,13 +61,17 @@ def test_language_decks():
 def test_only_the_decks_of_the_language_count(fake_anki):
     fake_anki.revlog = [
         (review_id(0), "Mining::Chinese", 1),
-        (review_id(0, hour=9), "Mining::Chinese::Grammar", 1),  # today
+        (review_id(0, hour=9), "Mining::Chinese::Grammar", 1),  # This review is from today.
         (review_id(1), "Mining::Chinese", 1),
         (review_id(2), "Mining::Chinese", 0),
         (review_id(0), "Maths", 1),
-        (review_id(5), "Maths", 1),  # not linked to Mandarin
-        (review_id(3), "Mining::Chinese", 4),  # a manual reschedule, not a review
-        (review_id(400), "Mining::Chinese", 1),  # more than a year ago: in the longest streak and the heatmap of 2025
+        (review_id(5), "Maths", 1),  # This deck is not linked to Mandarin.
+        (review_id(3), "Mining::Chinese", 4),  # This is a manual reschedule, not a review.
+        (
+            review_id(400),
+            "Mining::Chinese",
+            1,
+        ),  # This review from over a year ago counts in the longest streak and the 2025 heatmap.
     ]
     fake_anki.deck_stats = {
         "Mining::Chinese": {"review_count": 10, "learn_count": 2, "new_count": 5},
@@ -86,11 +90,11 @@ def test_reviews_not_started(fake_anki):
     fake_anki.deck_stats = {"Mining::Chinese": {"review_count": 30}}
     summary = reviews.summary("zh", NOW)
     assert summary["state"] == "not_started" and summary["due"] == 30
-    assert summary["streak"] == 1  # yesterday's: kept until today ends
+    assert summary["streak"] == 1  # Yesterday's streak is kept until today ends.
 
 
 def test_reviews_before_the_rollover_count_for_the_day_before(fake_anki):
-    fake_anki.revlog = [(review_id(0, hour=2), "Mining::Chinese", 1)]  # 2 a.m.: still yesterday for Anki
+    fake_anki.revlog = [(review_id(0, hour=2), "Mining::Chinese", 1)]  # At 2 a.m. it is still yesterday for Anki.
     summary = reviews.summary("zh", NOW)
     assert summary["reviewed"] == 0 and summary["days"] == {"2026-10-11": 1}
 

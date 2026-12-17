@@ -31,11 +31,11 @@ def probe_chapters(m4b_path: Path) -> list[Chapter]:
         return []
 
     chapters = []
-    for i, ch in enumerate(raw_chapters):
-        title = ch.get("tags", {}).get("title", f"Chapter {i + 1}")
+    for chapter_index, ch in enumerate(raw_chapters):
+        title = ch.get("tags", {}).get("title", f"Chapter {chapter_index + 1}")
         start = float(ch["start_time"])
         end = float(ch["end_time"])
-        chapters.append(Chapter(index=i + 1, title=title, start_time=start, end_time=end))
+        chapters.append(Chapter(index=chapter_index + 1, title=title, start_time=start, end_time=end))
     return chapters
 
 

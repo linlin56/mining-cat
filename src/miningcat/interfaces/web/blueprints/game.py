@@ -99,15 +99,16 @@ def describe(settings: GameOcrSettings) -> dict:
         else None,
         "is_ready": settings.is_ready,
         "profile": settings.profile,
-        # The names replaced in the lines, each by its replacement
-        "replacements": [{"name": k, "replacement": v} for k, v in settings.replacements.items()],
+        # These are the names replaced in the lines, each with its replacement.
+        "replacements": [
+            {"name": name, "replacement": replacement} for name, replacement in settings.replacements.items()
+        ],
         "language": settings.language,
         "convert": settings.convert,
     }
 
 
-# The AirPlay receiver and the Android mirroring are components (components.py): offered by the panel before the
-# device is picked.
+# The AirPlay receiver and the Android mirroring are components (components.py), offered by the panel before the device is picked.
 _COMPONENTS = {capture.AIRPLAY.id: components.AIRPLAY, capture.ANDROID.id: components.ANDROID}
 
 
@@ -125,19 +126,19 @@ def api_state():
         backend_label=info.label if info else "Not supported on this OS yet",
         sources=[
             {
-                "id": s.id,
-                "label": s.label if s in capture.DEVICES else f"Window - {s.label}",
-                "webcam": s.id == capture.WEBCAM.id,
-                "airplay": s.id == capture.AIRPLAY.id,
-                "android": s.id == capture.ANDROID.id,
-                "folder": s.id == capture.FOLDER.id,
-                "records_audio": s.records_audio,
-                "installed": _installed(s),
+                "id": source.id,
+                "label": source.label if source in capture.DEVICES else f"Window - {source.label}",
+                "webcam": source.id == capture.WEBCAM.id,
+                "airplay": source.id == capture.AIRPLAY.id,
+                "android": source.id == capture.ANDROID.id,
+                "folder": source.id == capture.FOLDER.id,
+                "records_audio": source.records_audio,
+                "installed": _installed(source),
             }
-            for s in sources
+            for source in sources
         ],
         hotkeys=list(HOTKEYS),
-        # The pronouns offered to replace the names with, by language id
+        # These are the pronouns offered to replace the names, by language id.
         pronouns={key: list(values) for key, values in name_replacements.PRONOUNS.items()},
         page_url=page_url(),
         running=current_state().game_capture is not None,
@@ -146,9 +147,9 @@ def api_state():
     )
 
 
-# Windows (or cameras) of the `source` query parameter. Cameras come with the audio inputs their sound can be recorded
-# from (`audio_inputs`), and each with the one that's probably its own (`audio`: a capture card's, else none).
-# Backends with a system picker (Wayland portal) don't list windows: the OS asks the user on select.
+# This lists the windows or cameras of the `source` query parameter.
+# Cameras come with the audio inputs that can record their sound (`audio_inputs`), and the probable own one (`audio`).
+# Backends with a system picker (Wayland portal) list no windows, since the OS asks the user on select.
 @bp.get("/windows")
 def api_windows():
     info = _source(request.args.get("source"))
@@ -158,7 +159,7 @@ def api_windows():
             return jsonify(system_picker=True, windows=[])
         if info.id == capture.ANDROID.id:
             return _android_windows(backend)
-        windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
+        windows = [{"id": listed.id, "label": listed.label} for listed in backend.list_windows()]
         if info.id != capture.WEBCAM.id:
             return jsonify(system_picker=False, windows=windows)
         inputs = backend.audio_inputs()
@@ -167,26 +168,29 @@ def api_windows():
             window["audio"] = match.id if match else None
     finally:
         backend.close()
-    return jsonify(system_picker=False, windows=windows, audio_inputs=[{"id": i.id, "label": i.label} for i in inputs])
+    return jsonify(
+        system_picker=False,
+        windows=windows,
+        audio_inputs=[{"id": audio_input.id, "label": audio_input.label} for audio_input in inputs],
+    )
 
 
-# The Android devices, with where their sound plays. When adb can't list them (a device waiting for the user to allow
-# this computer...), its message comes with no device: the dialog still opens, to pair one over the Wi-Fi instead.
+# This lists the Android devices with where their sound plays.
+# When adb can't list them, its message comes with no device, and the dialog still opens to pair one over the Wi-Fi.
 def _android_windows(backend: capture.CaptureBackend):
     settings = load_settings()
     sound = (
         settings.backend_state.get("sound") if settings.backend == capture.ANDROID.id else None
     ) or android.SOUND_DEVICE
     try:
-        windows = [{"id": w.id, "label": w.label} for w in backend.list_windows()]
+        windows = [{"id": window.id, "label": window.label} for window in backend.list_windows()]
     except capture.CaptureError as exc:
         return jsonify(system_picker=False, windows=[], sound=sound, error=str(exc))
     return jsonify(system_picker=False, windows=windows, sound=sound)
 
 
-# Body: {"source": capture source id, "id": window id from /windows, "leave_profile": it's for another game than the
-# profile in use}. The id is ignored with a system picker (its dialog
-# blocks until the user answers).
+# The body is {"source": capture source id, "id": window id from /windows, "leave_profile": for another game}.
+# The id is ignored with a system picker, whose dialog blocks until the user answers.
 @bp.post("/window")
 def api_select_window():
     _check_unlocked()
@@ -198,7 +202,7 @@ def api_select_window():
             backend.select_window()
         else:
             window_id = body.get("id")
-            window = next((w for w in backend.list_windows() if w.id == window_id), None)
+            window = next((listed for listed in backend.list_windows() if listed.id == window_id), None)
             if window is None:
                 raise _error("This window is gone: refresh the list and pick it again.")
             backend.select_window(window)
@@ -258,7 +262,7 @@ def api_frame():
     previews["data"] = [_jpeg(frame) for frame in frames]
     previews["version"] += 1
     return jsonify(
-        frames=[f"/api/game/frame/{i}.jpg?v={previews['version']}" for i in range(len(frames))],
+        frames=[f"/api/game/frame/{index}.jpg?v={previews['version']}" for index in range(len(frames))],
         width=frames[0].width,
         height=frames[0].height,
         region=list(region or FULL_REGION),
@@ -299,8 +303,8 @@ def api_area():
     return jsonify(settings=describe(settings))
 
 
-# How captures are triggered: the capture key, or continuously when the text changes, and whether the window's sound is
-# recorded. Remembered for next time.
+# This sets how captures are triggered, by the capture key or when the text changes, and whether the sound is recorded.
+# The choice is remembered for next time.
 @bp.post("/trigger")
 def api_trigger():
     _check_unlocked()
@@ -341,8 +345,8 @@ def api_source_name():
     return jsonify(settings=describe(settings))
 
 
-# The phone mirroring to MiningCat, asked again until there's one: mirroring stops with MiningCat, and phones only list
-# MiningCat while its AirPlay receiver runs. Started here, not by the capture, it stays when the capture stops.
+# The phone mirroring is asked again until there's one, since phones only list MiningCat while its AirPlay receiver runs.
+# Started here rather than by the capture, it stays when the capture stops, and it stops with MiningCat.
 @bp.post("/phone")
 def api_phone():
     status = airplay.ensure_service()
@@ -350,20 +354,20 @@ def api_phone():
     return jsonify(ready=ready, device=status.get("device"), receiver=AIRPLAY_NAME)
 
 
-# Pairs an Android device over the Wi-Fi. Body: {"address": its IP address and port, "code": its 6-digit code}, as
-# Developer options › Wireless debugging › Pair device with pairing code shows them.
+# This pairs an Android device over the Wi-Fi, with a body of {"address": its IP and port, "code": its 6-digit code}.
+# Both come from Developer options › Wireless debugging › Pair device with pairing code.
 @bp.post("/android/pair")
 def api_android_pair():
     if not components.installed(components.ANDROID):
         raise _error("Install the Android component first (Settings › Components).")
     body = json_body()
-    adb = Adb()  # its errors are CaptureErrors, shown as they are (errors.py)
+    adb = Adb()  # Its errors are CaptureErrors, shown as they are (errors.py).
     adb.pair(str(body.get("address") or ""), str(body.get("code") or ""))
     adb.connect_paired()
     return jsonify(paired=True)
 
 
-# ---- profiles (one per game): each answer has the profiles and the settings
+# This section handles the profiles, one per game, and each answer has the profiles and the settings.
 
 
 def _profiles(settings: GameOcrSettings):

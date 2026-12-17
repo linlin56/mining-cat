@@ -26,7 +26,7 @@ def parse_ocr_region(value: str) -> tuple[float, float, float, float]:
     if len(parts) != 4:
         raise argparse.ArgumentTypeError("--ocr-region must be 4 comma-separated fractions: x,y,w,h")
     try:
-        numbers = [float(p) for p in parts]
+        numbers = [float(part) for part in parts]
     except ValueError:
         raise argparse.ArgumentTypeError("--ocr-region values must be numbers")
     try:
@@ -255,7 +255,7 @@ class InstallCommand(Command):
         self.engines, self.name, self.help = engines, f"install-{engines}", help
 
     def run(self, args):
-        # through components: Qwen3-ASR and Taigi's need the speech component (PyTorch, faster-whisper) first
+        # Engines install through components, since Qwen3-ASR and Taigi's need the speech component (PyTorch, faster-whisper) first.
         if components.install(self.engines) != 0:
             raise ConverterError("The install failed: see pip's output above.")
 

@@ -6,12 +6,12 @@ from miningcat.infrastructure.system import updates
 
 
 class Outcome(Enum):
-    # the clone can't update on its own (check.off says why)
+    # The clone cannot update on its own, and check.off says why.
     OFF = "off"
     UP_TO_DATE = "up to date"
     UPDATED = "updated"
-    # the code didn't move, or the look for an update failed (error says why)
-    # the code moved, without its packages: `make install`
+    # FAILED means that the code did not move or the look for an update failed, and error says why.
+    # INSTALL_FAILED means that the code moved without its packages, which need `make install`.
     FAILED = "failed"
     INSTALL_FAILED = "install failed"
 
@@ -38,8 +38,8 @@ RELEASE_INSTALL_FAILED = (
 START_AGAIN = "Then start MiningCat again (make gui)."
 
 
-def commits(n: int) -> str:
-    return f"{n} new commit{'s' * (n > 1)}"
+def commits(count: int) -> str:
+    return f"{count} new commit{'s' * (count > 1)}"
 
 
 def what(check: updates.UpdateCheck) -> str:

@@ -7,7 +7,7 @@ import re
 
 from miningcat.domain.languages.tags import language_key
 
-# Han, kana, bopomofo and full-width punctuation: what a replaced mark follows.
+# A replaced mark follows Han, kana, bopomofo or full-width punctuation.
 _SCRIPT = re.compile(r"[　-〿぀-ヿ㄀-ㄯ㐀-䶿一-鿿豈-﫿！-｠]")
 _HAN_OR_KANA = re.compile(r"[぀-ヿ㄀-ㄯ㐀-䶿一-鿿豈-﫿]")
 
@@ -29,29 +29,29 @@ def _style(tag: str) -> tuple[dict, str, tuple[str, str]] | None:
 
 def _marks(text: str, marks: dict, ellipsis: str) -> str:
     out: list[str] = []
-    i = 0
-    while i < len(text):
-        ch = text[i]
-        dots = len(text) - i - len(text[i:].lstrip("."))
-        is_mark = ch in marks or dots >= 3
+    position = 0
+    while position < len(text):
+        character = text[position]
+        dots = len(text) - position - len(text[position:].lstrip("."))
+        is_mark = character in marks or dots >= 3
         before = "".join(out).rstrip(" ")
-        # after a closing ” (simplified Chinese), what it closes
+        # After a closing ” in simplified Chinese, the character it closes decides.
         last = before.rstrip("”’")[-1:]
         if is_mark and last and _SCRIPT.match(last):
             out[:] = [before]
             if dots >= 3:
                 out.append(ellipsis)
-                i += dots
+                position += dots
             else:
-                out.append(marks[ch])
-                i += 1
-            # the spaces after it, unless a Latin word follows
-            rest = text[i:].lstrip(" ")
+                out.append(marks[character])
+                position += 1
+            # The spaces after the mark go too, unless a Latin word follows.
+            rest = text[position:].lstrip(" ")
             if not rest or _SCRIPT.match(rest[0]):
-                i = len(text) - len(rest)
+                position = len(text) - len(rest)
             continue
-        out.append(ch)
-        i += 1
+        out.append(character)
+        position += 1
     return "".join(out)
 
 
@@ -59,7 +59,9 @@ def _quotes(text: str, quotes: tuple[str, str]) -> str:
     """Straight double quotes in pairs, around Chinese or Japanese text."""
     return re.sub(
         r'"([^"]*)"',
-        lambda m: f"{quotes[0]}{m.group(1).strip()}{quotes[1]}" if _HAN_OR_KANA.search(m.group(1)) else m.group(0),
+        lambda match: (
+            f"{quotes[0]}{match.group(1).strip()}{quotes[1]}" if _HAN_OR_KANA.search(match.group(1)) else match.group(0)
+        ),
         text,
     )
 
@@ -67,7 +69,7 @@ def _quotes(text: str, quotes: tuple[str, str]) -> str:
 def _brackets(text: str) -> str:
     return re.sub(
         r"\s*\(([^()]*)\)\s*",
-        lambda m: f"（{m.group(1).strip()}）" if _HAN_OR_KANA.search(m.group(1)) else m.group(0),
+        lambda match: f"（{match.group(1).strip()}）" if _HAN_OR_KANA.search(match.group(1)) else match.group(0),
         text,
     )
 

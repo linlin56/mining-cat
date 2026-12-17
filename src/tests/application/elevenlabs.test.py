@@ -48,7 +48,7 @@ def api(monkeypatch):
 
     monkeypatch.setattr(elevenlabs_tts, "_send", send)
     monkeypatch.setattr(elevenlabs, "_latest", {})
-    monkeypatch.setattr(elevenlabs_tts.time, "sleep", lambda s: None)
+    monkeypatch.setattr(elevenlabs_tts.time, "sleep", lambda seconds: None)
     return type("Api", (), {"sent": sent, "answers": answers})
 
 
@@ -62,7 +62,7 @@ def set_up(api):
     return api
 
 
-# ---------------------------------------------------------------- the API
+# These tests cover the API.
 
 
 def test_speakable_removes_what_would_be_audio_tags():
@@ -102,7 +102,7 @@ def test_refusals_are_explained(api, refusal, message):
     api.answers["/v1/models"] = refusal
     with pytest.raises(ElevenLabsError, match=message):
         ElevenLabs("sk_x").models()
-    assert len(api.sent) == 1  # not tried again
+    assert len(api.sent) == 1  # It is not tried again.
 
 
 def test_busy_and_timeouts_are_tried_again(api):
@@ -136,7 +136,7 @@ def test_models_that_read(api):
 def test_chapter_read_sentence_by_sentence(api, monkeypatch, tmp_path):
     encoded = []
     monkeypatch.setattr(elevenlabs_tts, "encode_mp3", lambda samples, rate, path: encoded.append((len(samples), rate)))
-    second = np.zeros(elevenlabs_tts.PCM_RATE, dtype="<i2").tobytes()  # one second of PCM
+    second = np.zeros(elevenlabs_tts.PCM_RATE, dtype="<i2").tobytes()  # This is one second of PCM.
     api.answers[f"/v1/text-to-speech/{VIVIAN}"] = second
     timed = ElevenLabs("sk_x").synthesize_chapter(["你好。", "……", "再見。"], VIVIAN, "eleven_v4", tmp_path / "c.mp3")
     assert [text for *_, text in timed] == ["你好。……", "再見。"]
@@ -145,34 +145,36 @@ def test_chapter_read_sentence_by_sentence(api, monkeypatch, tmp_path):
     assert encoded == [(int(2.6 * elevenlabs_tts.PCM_RATE), elevenlabs_tts.PCM_RATE)]
 
 
-# ---------------------------------------------------------------- the voices offered
+# These tests cover the voices offered.
 
 
 def test_not_offered_until_set_up(api):
     anki.save_config({"tts_use_edge": True})
-    elevenlabs.save_settings({"voice": VIVIAN}, "zh")  # no key
-    assert "zh-ElevenLabs" not in {v["id"] for v in sentence_tts.voices("zh")["voices"]}
+    elevenlabs.save_settings({"voice": VIVIAN}, "zh")  # There is no key.
+    assert "zh-ElevenLabs" not in {voice["id"] for voice in sentence_tts.voices("zh")["voices"]}
 
 
 def test_offered_last_and_never_by_default(set_up):
     zh = sentence_tts.voices("zh")
     assert zh["voices"][-1] == {"id": "zh-ElevenLabs", "label": "ElevenLabs - Vivian (uses credits)"}
     assert zh["default"] == "zh-TW-HsiaoChenNeural"
-    assert "ja-ElevenLabs" not in {v["id"] for v in sentence_tts.voices("ja")["voices"]}  # no Japanese voice
-    anki.save_config({"tts_voices": {"zh": "zh-ElevenLabs"}})  # chosen before it stopped being the main voice
+    assert "ja-ElevenLabs" not in {
+        voice["id"] for voice in sentence_tts.voices("ja")["voices"]
+    }  # There is no Japanese voice.
+    anki.save_config({"tts_voices": {"zh": "zh-ElevenLabs"}})  # It was chosen before it stopped being the main voice.
     assert sentence_tts.default_voice("zh") == "zh-TW-HsiaoChenNeural"
-    anki.save_config({"tts_use_edge": False})  # no other voice: still not read by it unless asked
+    anki.save_config({"tts_use_edge": False})  # Without another voice, it still doesn't read unless asked.
     assert sentence_tts.voices("zh")["default"] == ""
     assert language_options(Language.MANDARIN_TW)["default_voice"] == ""
 
 
 def test_main_voice(set_up):
-    anki.save_config({"tts_voices": {"ja": ""}})  # Japanese sentences read by hand
+    anki.save_config({"tts_voices": {"ja": ""}})  # Japanese sentences are read by hand.
     elevenlabs.save_settings({"voice": "jaVoice"}, "ja")
     elevenlabs.save_settings({"main": True}, "zh")
     assert sentence_tts.voices("zh")["voices"][0]["id"] == sentence_tts.voices("zh")["default"] == "zh-ElevenLabs"
     assert sentence_tts.default_voice("zh") == "zh-ElevenLabs"
-    assert sentence_tts.default_voice("ja") == ""  # kept
+    assert sentence_tts.default_voice("ja") == ""  # The choice is kept.
     assert language_options(Language.MANDARIN_TW)["default_voice"] == "ElevenLabs - Vivian (uses credits)"
     elevenlabs.save_settings({"main": False}, "zh")
     assert sentence_tts.default_voice("zh") == "zh-TW-HsiaoChenNeural"
@@ -187,13 +189,15 @@ def test_latest_model_by_default(set_up):
             {"model_id": "eleven_v7", "can_do_text_to_speech": True, "languages": [{"language_id": "zh"}]},
         ]
     ).encode()
-    assert elevenlabs.model("zh") == "eleven_v4"  # the one chosen
+    assert elevenlabs.model("zh") == "eleven_v4"  # This is the model chosen.
     elevenlabs.save_settings({"model": ""}, "zh")
     assert elevenlabs.get_settings()["model"] == elevenlabs.LATEST
-    assert elevenlabs.model("zh") == "eleven_v8"  # the latest reading Mandarin
-    assert elevenlabs.model("ar") == "eleven_v9_en"  # none lists it: the latest
+    assert elevenlabs.model("zh") == "eleven_v8"  # This is the latest model reading Mandarin.
+    assert elevenlabs.model("ar") == "eleven_v9_en"  # No model lists it, so the latest is used.
     elevenlabs.model("zh")
-    assert [r["path"] for r in set_up.sent].count("/v1/models") == 2  # asked once per language
+    assert [request["path"] for request in set_up.sent].count(
+        "/v1/models"
+    ) == 2  # The models are asked once per language.
     sentence_tts.synthesize("zh", "你好", "zh-ElevenLabs")
     assert set_up.sent[-1]["body"]["model_id"] == "eleven_v8"
     assert (
@@ -219,10 +223,10 @@ def test_books_read_by_it(set_up, monkeypatch, tmp_path):
         "synthesize_chapter",
         lambda self, sentences, voice, model, path: read.append((sentences, voice, model)) or [(0, 1, "你好。")],
     )
-    n = speech_synthesis._synthesize_chapter(
+    count = speech_synthesis._synthesize_chapter(
         "你好。", "zh-ElevenLabs", Language.MANDARIN_TW, tmp_path / "c.mp3", tmp_path / "c.srt", anki.get_config()
     )
-    assert n == 1 and read == [(["你好。"], VIVIAN, "eleven_v4")]
+    assert count == 1 and read == [(["你好。"], VIVIAN, "eleven_v4")]
     elevenlabs.save_settings({"voice": ""}, "zh")
     with pytest.raises(ConverterError, match="Settings › Voice"):
         speech_synthesis._synthesize_chapter(
@@ -230,7 +234,7 @@ def test_books_read_by_it(set_up, monkeypatch, tmp_path):
         )
 
 
-# ---------------------------------------------------------------- the settings page
+# These tests cover the settings page.
 
 
 @pytest.fixture
@@ -248,17 +252,17 @@ def test_http_settings_never_give_the_key_back(client, api):
         "/api/tts/elevenlabs", json={"language": "zh", "api_key": " sk_secret9876 ", "voice": VIVIAN}, headers=HEADERS
     ).get_json()
     assert res["has_key"] and res["key_hint"] == "…9876" and res["voice"] == VIVIAN
-    assert res["voice_name"] == ""  # the fake API has no name for it
+    assert res["voice_name"] == ""  # The fake API has no name for it.
     page = client.get("/api/tts/elevenlabs?language=zh").get_json()
     assert "sk_secret9876" not in json.dumps(page) and "sk_secret9876" not in json.dumps(
         client.get("/api/anki/config").get_json()
     )
     assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"
     assert client.get("/api/tts/elevenlabs?language=ja").get_json()["voice"] == ""
-    key_id = "547" + "0" * 61  # what ElevenLabs' list of keys shows
+    key_id = "547" + "0" * 61  # This is what ElevenLabs' list of keys shows.
     res = client.post("/api/tts/elevenlabs", json={"language": "zh", "api_key": key_id}, headers=HEADERS)
     assert res.status_code == 400 and "start with 'sk_'" in res.get_json()["error"]
-    assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"  # kept
+    assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"  # The key is kept.
 
 
 def test_http_account(client, set_up):
@@ -273,7 +277,7 @@ def test_http_account(client, set_up):
     assert res.status_code == 400 and "models_read" in res.get_json()["error"]
 
 
-# ---------------------------------------------------------------- the key, encrypted
+# These tests cover the encrypted key.
 
 
 def _stored_key() -> str:
@@ -290,13 +294,15 @@ def test_key_encrypted_in_the_database(api):
     assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"
     assert paths.secret_key.exists()
     if os.name == "posix":
-        assert paths.secret_key.stat().st_mode & 0o077 == 0  # the user's only
+        assert paths.secret_key.stat().st_mode & 0o077 == 0  # Only the user can read it.
 
 
 def test_key_saved_in_clear_is_encrypted(api):
     from miningcat.infrastructure.persistence.settings_store import settings
 
-    settings.set("elevenlabs", {"api_key": "sk_old", "model": "eleven_v4"})  # before keys were encrypted
+    settings.set(
+        "elevenlabs", {"api_key": "sk_old", "model": "eleven_v4"}
+    )  # This was saved before keys were encrypted.
     assert elevenlabs.get_settings()["api_key"] == "sk_old"
     assert _stored_key().startswith("fernet:")
     assert elevenlabs.get_settings()["model"] == "eleven_v4"
@@ -310,10 +316,10 @@ def test_key_file_lost(api):
     paths.secret_key.unlink()
     page = elevenlabs.public_settings("zh")
     assert not page["has_key"] and "secret.key" in page["key_error"]
-    assert elevenlabs.voice("zh") == ""  # not offered
-    elevenlabs.save_settings({"main": True}, "zh")  # the encrypted key is kept...
+    assert elevenlabs.voice("zh") == ""  # It is not offered.
+    elevenlabs.save_settings({"main": True}, "zh")  # The encrypted key is kept.
     paths.secret_key.write_bytes(key_file)
-    assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"  # ...and read again with its key file
+    assert elevenlabs.get_settings()["api_key"] == "sk_secret9876"  # It is read again with its key file.
     paths.secret_key.unlink()
-    elevenlabs.save_settings({"api_key": "sk_new"}, "zh")  # or replaced
+    elevenlabs.save_settings({"api_key": "sk_new"}, "zh")  # It can also be replaced.
     assert elevenlabs.get_settings()["api_key"] == "sk_new"

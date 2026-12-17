@@ -28,7 +28,7 @@ def page(video_id: str | None = None):
 @bp.get("/api/videos")
 def api_videos():
     study = studied.current()
-    shown = [v for v in videos.list_videos() if not study or language_key(v["language"]) in (study, "")]
+    shown = [video for video in videos.list_videos() if not study or language_key(video["language"]) in (study, "")]
     return jsonify(
         videos=shown,
         downloads=videos.downloads(),
@@ -83,14 +83,14 @@ def api_video(video_id: str):
     )
 
 
-# Share of the words of the video's subtitles the user knows, and its recommended (i+1) lines
-# (see application/mining/comprehension.py). Each subtitle line is a sentence, as in the subtitle list.
+# This gives the share of the subtitle words the user knows, and its recommended i+1 lines (see application/mining/comprehension.py).
+# Each subtitle line is a sentence, as in the subtitle list.
 @bp.get("/api/videos/<video_id>/comprehension")
 def api_comprehension(video_id: str):
     meta = videos.get_meta(video_id)
     prefs = videos.get_prefs(video_id)
     language = language_key(prefs.get("language") or meta.get("language") or studied.default_tag(studied.current()))
-    tracks = {t["id"]: t for t in meta.get("tracks", [])}
+    tracks = {track["id"]: track for track in meta.get("tracks", [])}
     track_id = prefs.get("primary") if "primary" in prefs else next(iter(tracks), "")
     if not language or track_id not in tracks:
         return jsonify(comprehension=None)
@@ -119,8 +119,8 @@ def api_delete(video_id: str):
     return jsonify(deleted=True)
 
 
-# Prepares the video again: after another audio track was chosen, or with a `level` ("remux", "encode")
-# when the browser can't play what it got.
+# This prepares the video again after another audio track was chosen.
+# A `level` ("remux", "encode") is given when the browser can't play what it got.
 @bp.post("/api/videos/<video_id>/prepare")
 def api_prepare(video_id: str):
     videos.start_prepare(video_id, json_body().get("level"))
@@ -144,8 +144,8 @@ def api_add_subtitles(video_id: str):
     return jsonify(added=added, errors=errors, tracks=videos.get_meta(video_id).get("tracks", []))
 
 
-# Second subtitles: the track translated to the language of the settings, in the background (the video's language
-# chosen in the player, else the one detected).
+# This translates a track into second subtitles in the background, to the language of the settings.
+# The video's language is the one chosen in the player, else the one detected.
 @bp.post("/api/videos/<video_id>/subtitles/<track_id>/translate")
 def api_translate_subtitles(video_id: str, track_id: str):
     meta = videos.get_meta(video_id)

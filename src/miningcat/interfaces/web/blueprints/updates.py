@@ -17,8 +17,8 @@ from miningcat.interfaces.web.process import ServerEnd
 
 bp = Blueprint("updates", __name__)
 
-# How long a look for an update holds (git fetch and GitHub take a few seconds); one that failed (offline...) or found
-# updates off, less.
+# A look for an update holds this long, since git fetch and GitHub take a few seconds.
+# A look that failed (offline) or found updates off holds less.
 CHECK_TTL_S = 3600
 OFF_TTL_S = 300
 # The update goes to the commit the page offered when it was looked for this recently, else looks again.
@@ -49,13 +49,15 @@ class UpdateJob(Job):
 
         try:
             outcome = app_updates.update_now(say, check=_check(self.state, FRESH_S), install=False)
-        except Exception as exc:  # whatever it is, the page is told and can try again
+        except Exception as exc:  # Whatever the error, the page is told and can try again.
             self._end(UpdateStatus.FAILED, str(exc))
             raise
-        if outcome.outcome is app_updates.Outcome.UP_TO_DATE:  # updated meanwhile (git pull...): no banner
+        if (
+            outcome.outcome is app_updates.Outcome.UP_TO_DATE
+        ):  # The code was updated meanwhile (git pull), so no banner is shown.
             self._end(UpdateStatus.NONE)
             return
-        if outcome.outcome is not app_updates.Outcome.UPDATED:  # failed, or updates off since
+        if outcome.outcome is not app_updates.Outcome.UPDATED:  # The update failed, or updates were turned off since.
             self._end(UpdateStatus.FAILED, outcome.error or app_updates.describe(outcome.check)[0])
             raise updates.UpdateError(self.state.update_error)
         self._end(UpdateStatus.RESTARTING)
@@ -82,7 +84,7 @@ def api_update():
     state = current_state()
     with state.update_lock:
         status, error = state.update_status, state.update_error
-        if status is UpdateStatus.FAILED:  # told once
+        if status is UpdateStatus.FAILED:  # The failure is told once.
             state.update_status, state.update_error = UpdateStatus.NONE, ""
     if status is not UpdateStatus.NONE:
         return jsonify(status=status, error=error, server=state.server_id)

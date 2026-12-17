@@ -50,22 +50,27 @@ _BOX_TOLERANCE = 0.005
 
 def encode_frame(frame: VideoFrame, region: Region | None, max_dim: int = MAX_DIM) -> bytes:
     pixels = frame.pixels
-    x, y, w, h = region_to_pixels(region or FULL_REGION, pixels.shape[1], pixels.shape[0])
-    pixels = pixels[y : y + h, x : x + w]
-    scale = max_dim / max(w, h)
+    left, top, width, height = region_to_pixels(region or FULL_REGION, pixels.shape[1], pixels.shape[0])
+    pixels = pixels[top : top + height, left : left + width]
+    scale = max_dim / max(width, height)
     if scale < 1:
-        pixels = cv2.resize(pixels, (max(1, round(w * scale)), max(1, round(h * scale))), interpolation=cv2.INTER_AREA)
+        pixels = cv2.resize(
+            pixels, (max(1, round(width * scale)), max(1, round(height * scale))), interpolation=cv2.INTER_AREA
+        )
     _ok, jpeg = cv2.imencode(".jpg", pixels[:, :, :3], [cv2.IMWRITE_JPEG_QUALITY, JPEG_QUALITY])
     return HEADER.pack(frame.number, frame.at * 1000) + jpeg.tobytes()
 
 
-def same_blocks(a: list[dict], b: list[dict]) -> bool:
+def same_blocks(first: list[dict], second: list[dict]) -> bool:
     """Whether two readings are the same text in the same place."""
-    return len(a) == len(b) and all(
-        x["text"] == y["text"]
-        and len(x["lines"]) == len(y["lines"])
-        and all(abs(p - q) <= _BOX_TOLERANCE for p, q in zip(x["box"], y["box"]))
-        for x, y in zip(a, b)
+    return len(first) == len(second) and all(
+        first_block["text"] == second_block["text"]
+        and len(first_block["lines"]) == len(second_block["lines"])
+        and all(
+            abs(first_edge - second_edge) <= _BOX_TOLERANCE
+            for first_edge, second_edge in zip(first_block["box"], second_block["box"])
+        )
+        for first_block, second_block in zip(first, second)
     )
 
 
@@ -93,15 +98,15 @@ class LiveVideo:
         self.audio, self._lines = audio, LiveLines()
         # Called with each line to add to the history, and its id (None: the history isn't filled by the live text).
         self._on_line = on_line
-        self.target: str | None = None  # the history's Chinese characters: the last ones chosen in a page
+        self.target: str | None = None  # These are the history's Chinese characters, the last ones chosen in a page.
         self._told: deque[tuple[LiveLine, list[LiveLine]]] = deque()
         self._teller: asyncio.Task | None = None
-        self.frozen = False  # the image is, in the pages (the freeze key)
-        self._browser = None  # the pages' window, the last time one had the focus
-        self._game = None  # what had it when the freeze key was pressed
+        self.frozen = False  # This tells whether the pages show a frozen image (the freeze key).
+        self._browser = None  # This is the pages' window, the last time one had the focus.
+        self._game = None  # This is the window that had the focus when the freeze key was pressed.
         self._reader: asyncio.Task | None = None
         self.blocks: list[dict] = []
-        self.version = 0  # of `blocks`
+        self.version = 0  # This is the version of `blocks`.
         self._viewers = 0
         self._lock = asyncio.Lock()
         self._stream: VideoStream | None = None
@@ -123,7 +128,7 @@ class LiveVideo:
     def _tell(self, lines: list[LiveLine]) -> None:
         if self._on_line is None or not lines:
             return
-        # the lines that appeared together (read on the same screenshot) are one entry
+        # Lines that appeared together, read on the same screenshot, are one entry.
         groups: dict[int, list[LiveLine]] = {}
         for line in lines:
             groups.setdefault(id(line.screenshot), []).append(line)
@@ -152,7 +157,7 @@ class LiveVideo:
                     ),
                     longest.id,
                 )
-            except Exception as exc:  # the next ones are told anyway
+            except Exception as exc:  # The next lines are told anyway.
                 print(f"[live history] failed: {exc}", flush=True)
 
     async def page_focused(self) -> None:
@@ -169,7 +174,7 @@ class LiveVideo:
             self._game = front if front != self._browser else None
             if self._game is not None:
                 await asyncio.to_thread(foreground.activate, self._browser)
-        elif front == self._browser:  # not if the user went elsewhere meanwhile
+        elif front == self._browser:  # The focus doesn't go back if the user went elsewhere meanwhile.
             await asyncio.to_thread(foreground.activate, self._game)
         return True
 
@@ -217,8 +222,8 @@ class LiveVideo:
     async def _read_text(self, stream: VideoStream) -> None:
         loop = asyncio.get_running_loop()
         number, last_crop, boxes, read_at, told = 0, None, [], 0.0, None
-        steady = SteadyText()  # what's shown and followed as lines: not the slips of the OCR
-        looked = previous = time.monotonic()  # the last two times the images were looked at
+        steady = SteadyText()  # This is what's shown and followed as lines, without the slips of the OCR.
+        looked = previous = time.monotonic()  # These are the last two times the images were looked at.
         while True:
             try:
                 frame = await asyncio.to_thread(stream.wait_next, number, 0.25)
@@ -226,17 +231,17 @@ class LiveVideo:
                 self._tell(self._lines.settled(time.monotonic()))
                 if frame is None:
                     if steady.unsure:
-                        number -= 1  # a still image: what it shows is read again, to be sure of it
+                        number -= 1  # A still image is read again, to be sure of what it shows.
                     continue
                 number = frame.number
                 screenshot, crop = await asyncio.to_thread(self._session.crop, frame)
                 if (
                     last_crop is not None
-                    and not steady.unsure  # a text read once: the next image tells whether it's a slip
+                    and not steady.unsure  # A text read once waits for the next image to tell whether it's a slip.
                     and time.monotonic() - read_at < _READ_AGAIN_S
                     and not await asyncio.to_thread(text_changed, crop, last_crop, boxes)
                 ):
-                    # a change too small to be read now still is in a moment, even if no other image comes
+                    # A change too small to be read now is read in a moment, even if no other image comes.
                     number -= 1
                     await asyncio.sleep(_READ_PAUSE_S)
                     continue
@@ -246,10 +251,12 @@ class LiveVideo:
                 for line in self._lines.update(followed, previous, time.monotonic(), screenshot):
                     if self.audio is not None:
                         self.audio.end_line(line.id, line.end)
-                boxes = self._session.text_boxes(read, screenshot)  # where the text really is, to see it change
+                boxes = self._session.text_boxes(
+                    read, screenshot
+                )  # These boxes show where the text really is, to see it change.
                 if not same_blocks(blocks, self.blocks):
                     self.blocks, self.version = blocks, self.version + 1
-            except Exception as exc:  # the video goes on without its text
+            except Exception as exc:  # The video goes on without its text.
                 if str(exc) != told:
                     told = str(exc)
                     print(f"[live text] failed: {exc}", flush=True)
@@ -324,8 +331,8 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             await asyncio.to_thread(stream.check)
         if stream.error != told:
             told = stream.error
-            await ws.send_json({"type": "error", "message": told})  # None: it works again
-        if live.frozen != frozen and sent:  # a page freezes on an image
+            await ws.send_json({"type": "error", "message": told})  # A None message means it works again.
+        if live.frozen != frozen and sent:  # A page freezes on an image.
             frozen = live.frozen
             await ws.send_json({"type": "freeze", "on": frozen})
         if live.version != text:
@@ -346,7 +353,7 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             reading = asked_next.number, asyncio.create_task(live.read_whole(asked_next))
             asked_next = None
         if frame is None:
-            # a page that closed is only seen when reading or writing
+            # A page that closed is only noticed when reading or writing.
             await ws.send_json({"type": "idle"})
         else:
             number = frame.number
@@ -370,13 +377,19 @@ async def _send_video(ws: web.WebSocketResponse, stream: VideoStream, live: Live
             fullscreen = boolean(message.data, "fullscreen")
             if fullscreen is not None:
                 size = FULLSCREEN_DIM if fullscreen else MAX_DIM
-                number = 0  # the image shown, sent again: a still window sends no other
+                number = 0  # The image shown is sent again, since a still window sends no other.
             kept = image_number(message.data, "hold")
             if kept is not None:
-                held = next((f for f in (*sent, held) if f is not None and f.number == kept), None)
+                held = next(
+                    (candidate for candidate in (*sent, held) if candidate is not None and candidate.number == kept),
+                    None,
+                )
             asked = image_number(message.data, "read")
             if asked is not None:
-                asked_next = next((f for f in (*sent, held) if f is not None and f.number == asked), None)
+                asked_next = next(
+                    (candidate for candidate in (*sent, held) if candidate is not None and candidate.number == asked),
+                    None,
+                )
                 if asked_next is None:
                     await ws.send_json(
                         {"type": "read", "number": asked, "blocks": [], "error": "This image is gone: try again."}

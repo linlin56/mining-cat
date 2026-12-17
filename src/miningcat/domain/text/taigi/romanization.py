@@ -10,24 +10,24 @@ SYSTEMS = ("hanji", "tailo", "poj")
 
 LABELS = {"hanji": "Hanji (漢字)", "tailo": "Tâi-lô", "poj": "Pe̍h-ōe-jī (POJ)"}
 
-# combining tone marks -> tone number. POJ writes the 6th tone with a breve, Tâi-lô with a caron.
+# Each combining tone mark gives a tone number, and POJ writes the 6th tone with a breve where Tâi-lô uses a caron.
 MARK_TONES = {"\u0301": 2, "\u0300": 3, "\u0302": 5, "\u030c": 6, "\u0306": 6, "\u0304": 7, "\u030d": 8, "\u030b": 9}
 
 _TAILO_MARKS = {2: "\u0301", 3: "\u0300", 5: "\u0302", 6: "\u030c", 7: "\u0304", 8: "\u030d", 9: "\u030b"}
 
 _POJ_MARKS = {**_TAILO_MARKS, 6: "\u0306"}
 
-POJ_DOT = "\u0358"  # the dot of POJ's o͘
+POJ_DOT = "\u0358"  # This is the dot of POJ's o͘.
 
-NASAL = "\u207f"  # POJ's ⁿ
+NASAL = "\u207f"  # This is POJ's nasal mark ⁿ.
 
-# A syllable, in Tâi-lô letters without tone: an initial and a final (or a syllabic m / ng).
+# A syllable in Tâi-lô letters without tone has an initial and a final, or is a syllabic m or ng.
 _SYLLABLE = re.compile(
     r"(?:ph|p|b|m|th|t|n|l|kh|k|g|ng|h|tsh|ts|s|j)?"
     r"(?:(?:iau|uai|ai|au|ia|iu|io|ua|ue|ui|oo|ir|ee|er|a|e|i|o|u)(?:nn)?(?:ng|m|n|p|t|k)?(?:nn)?h?|ng|m)h?"
 )
 
-# A romanized word (text in NFD): syllables joined by hyphens, each with an optional tone number.
+# A romanized word in NFD has syllables joined by hyphens, each with an optional tone number.
 _LETTERS = r"[A-Za-z\u0300-\u036f\u207f]+\d?"
 
 ROMAN_WORD = re.compile(rf"(?<![\w\u0300-\u036f]){_LETTERS}(?:-{{1,4}}{_LETTERS})*(?![\w\u0300-\u036f])")
@@ -39,11 +39,11 @@ LATIN = re.compile(r"[A-Za-z]")
 
 @dataclass(frozen=True)
 class Syllable:
-    letters: str  # Tâi-lô letters, lower case: "tsiah"
-    tone: int  # 1 to 9, 0 for a neutral tone given as such ("ah0")
+    letters: str  # The letters are lower-case Tâi-lô, like "tsiah".
+    tone: int  # The tone goes from 1 to 9, and 0 is a neutral tone given as such ("ah0").
     capital: bool = False
-    neutral: bool = False  # written after "--"
-    upper: bool = False  # all in capitals (OK, TÂI-OÂN)
+    neutral: bool = False  # A neutral syllable is written after "--".
+    upper: bool = False  # An upper syllable is all in capitals, like OK or TÂI-OÂN.
 
     @property
     def key(self) -> str:
@@ -64,14 +64,14 @@ def parse_syllable(text: str, neutral: bool = False) -> Syllable | None:
         tone, text = int(digit.group()), text[:-1]
         if tone > 9:
             return None
-    marks = [MARK_TONES[c] for c in text if c in MARK_TONES]
+    marks = [MARK_TONES[character] for character in text if character in MARK_TONES]
     if len(marks) > 1:
         return None
-    letters = "".join(c for c in text if c not in MARK_TONES)
+    letters = "".join(character for character in text if character not in MARK_TONES)
     capital = letters[:1].isupper()
     upper = len(letters) > 1 and letters.isupper()
     letters = letters.lower()
-    # POJ spellings -> Tâi-lô
+    # POJ spellings become Tâi-lô ones.
     letters = letters.replace("o" + POJ_DOT, "oo").replace("u\u0324", "ir").replace(NASAL, "nn")
     letters = letters.replace("chh", "tsh").replace("ch", "ts")
     letters = re.sub(r"o([ae])", r"u\1", letters)
@@ -90,8 +90,8 @@ def parse_word(word: str) -> list[Syllable] | None:
     """The syllables of a romanized word (tsia̍h-pn̄g, pháinn-sè--lah); None when one of them isn't Taigi."""
     syllables = []
     parts = re.split(r"(-+)", word)
-    for i in range(0, len(parts), 2):
-        syllable = parse_syllable(parts[i], neutral=i > 0 and len(parts[i - 1]) >= 2)
+    for index in range(0, len(parts), 2):
+        syllable = parse_syllable(parts[index], neutral=index > 0 and len(parts[index - 1]) >= 2)
         if syllable is None:
             return None
         syllables.append(syllable)
@@ -101,18 +101,18 @@ def parse_word(word: str) -> list[Syllable] | None:
 def _mark_position(letters: str, system: str) -> int:
     """Index of the letter carrying the tone mark."""
     if system == "poj":
-        m = re.search(r"o[ae]", letters)
-        if m:
-            return m.start() if m.end() == len(letters) else m.start() + 1
+        pair_match = re.search(r"o[ae]", letters)
+        if pair_match:
+            return pair_match.start() if pair_match.end() == len(letters) else pair_match.start() + 1
         order = ("a", "o", "e", "u", "i")
     else:
         if "a" in letters:
             return letters.index("a")
         if "oo" in letters:
             return letters.index("oo")
-        for pair, i in (("iu", 1), ("ui", 1)):
+        for pair, offset in (("iu", 1), ("ui", 1)):
             if pair in letters:
-                return letters.index(pair) + i
+                return letters.index(pair) + offset
         order = ("e", "o", "i", "u")
     for vowel in order:
         if vowel in letters:
@@ -139,10 +139,10 @@ def write_syllable(syllable: Syllable, system: str = "tailo", numbers: bool = Fa
     else:
         mark = (_POJ_MARKS if system == "poj" else _TAILO_MARKS).get(syllable.tone, "")
         if mark:
-            # found without POJ's dot (o͘), which never carries the mark: the mark goes between the o and its dot
+            # POJ's dot never carries the mark, which goes between the o and its dot.
             plain = _mark_position(letters.replace(POJ_DOT, ""), system)
-            i = [j for j, c in enumerate(letters) if c != POJ_DOT][plain]
-            letters = letters[: i + 1] + mark + letters[i + 1 :]
+            mark_index = [index for index, character in enumerate(letters) if character != POJ_DOT][plain]
+            letters = letters[: mark_index + 1] + mark + letters[mark_index + 1 :]
         text = unicodedata.normalize("NFC", letters)
     if syllable.upper:
         return text.upper()
@@ -151,10 +151,10 @@ def write_syllable(syllable: Syllable, system: str = "tailo", numbers: bool = Fa
 
 def write_word(syllables: list[Syllable], system: str = "tailo", numbers: bool = False) -> str:
     parts = []
-    for i, s in enumerate(syllables):
-        if i:
-            parts.append("--" if s.neutral else "-")
-        parts.append(write_syllable(s, system, numbers))
+    for index, syllable in enumerate(syllables):
+        if index:
+            parts.append("--" if syllable.neutral else "-")
+        parts.append(write_syllable(syllable, system, numbers))
     return "".join(parts)
 
 
@@ -162,20 +162,20 @@ def reading_key(reading: str) -> str:
     """Pronunciation of a reading, the same in Tâi-lô and POJ, marks or numbers: "Tâi-oân" and "tai5-uan5" -> "tai5uan5".
     "" when it isn't romanized Taigi."""
     keys = []
-    for m in ROMAN_WORD.finditer(unicodedata.normalize("NFD", reading or "")):
-        syllables = parse_word(m.group())
+    for word_match in ROMAN_WORD.finditer(unicodedata.normalize("NFD", reading or "")):
+        syllables = parse_word(word_match.group())
         if syllables is None:
             return ""
-        keys += [s.key for s in syllables]
+        keys += [syllable.key for syllable in syllables]
     return "".join(keys)
 
 
 def respell(text: str, system: str, numbers: bool = False) -> str:
     """Romanized words of the text written in `system`; the rest (Hanji, other languages) untouched."""
 
-    def replace(m: re.Match) -> str:
-        syllables = parse_word(m.group())
-        return m.group() if syllables is None else write_word(syllables, system, numbers)
+    def replace(match: re.Match) -> str:
+        syllables = parse_word(match.group())
+        return match.group() if syllables is None else write_word(syllables, system, numbers)
 
     return unicodedata.normalize("NFC", ROMAN_WORD.sub(replace, unicodedata.normalize("NFD", text)))
 

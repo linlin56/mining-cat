@@ -8,14 +8,14 @@ import pymupdf
 
 from miningcat.infrastructure.files.archives import ArchiveError
 
-# Pieces of text on the same row (a bracket, an inline formula) are one line when they overlap this much in height,
-# and are no further apart than this many times their height (two columns side by side stay apart)…
+# Pieces of text on the same row (a bracket, an inline formula) are one line when they overlap this much in height.
+# They must also be no further apart than this many times their height, so that two columns stay apart.
 SAME_ROW = 0.5
 MAX_ROW_GAP = 2.0
 # …with a space between them when they're further apart than this share of their height.
 SPACE_GAP = 0.25
-# A scanned page (an image over most of it) with less text than this has no real text layer (a watermark, a page
-# number…): it's read by OCR.
+# A scanned page (mostly an image) with less text than this has no real text layer, only a watermark or a page number.
+# Such a page is read by OCR.
 MIN_SCAN_TEXT = 50
 
 # Zoom of a page without images (1 = 72 dpi), and the bounds of the zoom read from its scans.
@@ -38,10 +38,10 @@ def _is_scan(page: pymupdf.Page) -> bool:
 def _zoom(page: pymupdf.Page) -> float:
     """The zoom that renders the page at the resolution of its scans (no detail lost, none made up)."""
     zooms = []
-    width = page.rect.height if page.rotation % 180 else page.rect.width  # of the unrotated page
+    width = page.rect.height if page.rotation % 180 else page.rect.width  # This is the width of the unrotated page.
     for info in page.get_image_info():
-        box = pymupdf.Rect(info["bbox"])  # the image's pixels per point: the same whichever way the page is turned
-        if info.get("width") and box.width > width / 2:  # a scan, not a logo
+        box = pymupdf.Rect(info["bbox"])  # The image's pixels per point are the same whichever way the page is turned.
+        if info.get("width") and box.width > width / 2:  # A wide image is a scan, not a logo.
             zooms.append(info["width"] / box.width)
     zoom = min(max(max(zooms, default=DEFAULT_ZOOM), MIN_ZOOM), MAX_ZOOM)
     longest = max(page.rect.width, page.rect.height)
@@ -52,7 +52,7 @@ def page_lines(page: pymupdf.Page, zoom: float) -> list[list]:
     """The lines of text of a page, as the OCR gives them: [text, x, y, w, h] in pixels of the page rendered at `zoom`
     (and turned as it's shown, when the page is rotated). Horizontal pieces on the same row are joined (a PDF often
     cuts a line at its punctuation or formulas)."""
-    rows = []  # {"horizontal", "box": [x0, y0, x1, y1], "pieces": [(x0, x1, text)]}
+    rows = []  # Each row is {"horizontal", "box": [x0, y0, x1, y1], "pieces": [(x0, x1, text)]}.
     for block in page.get_text("dict")["blocks"]:
         if block["type"] != 0:
             continue
@@ -62,7 +62,14 @@ def page_lines(page: pymupdf.Page, zoom: float) -> list[list]:
                 continue
             box = list(line["bbox"])
             horizontal = abs(line["dir"][0]) >= abs(line["dir"][1])
-            row = next((r for r in rows if horizontal and r["horizontal"] and _same_row(r["box"], box)), None)
+            row = next(
+                (
+                    candidate
+                    for candidate in rows
+                    if horizontal and candidate["horizontal"] and _same_row(candidate["box"], box)
+                ),
+                None,
+            )
             if row is None:
                 rows.append({"horizontal": horizontal, "box": box, "pieces": [(box[0], box[2], text)]})
             else:
@@ -74,20 +81,20 @@ def page_lines(page: pymupdf.Page, zoom: float) -> list[list]:
                     max(row["box"][3], box[3]),
                 ]
     lines = []
-    shown = page.rotation_matrix * pymupdf.Matrix(zoom, zoom)  # the text's coordinates are those of the unrotated page
+    shown = page.rotation_matrix * pymupdf.Matrix(zoom, zoom)  # The text's coordinates are those of the unrotated page.
     for row in rows:
         x0, y0, x1, y1 = row["box"]
         text, end = "", None
-        for a, b, piece in sorted(row["pieces"]) if row["horizontal"] else row["pieces"]:
+        for piece_start, piece_end, piece in sorted(row["pieces"]) if row["horizontal"] else row["pieces"]:
             if (
                 end is not None
-                and a - end > SPACE_GAP * (y1 - y0)
+                and piece_start - end > SPACE_GAP * (y1 - y0)
                 and not text.endswith(" ")
                 and not piece.startswith(" ")
             ):
                 text += " "
             text += piece
-            end = b if end is None else max(end, b)
+            end = piece_end if end is None else max(end, piece_end)
         box = pymupdf.Rect(x0, y0, x1, y1) * shown
         lines.append([text.strip(), box.x0, box.y0, box.width, box.height])
     return lines
@@ -122,7 +129,7 @@ def render_pages(pdf: Path, target: Path, text_target: Path | None = None) -> li
                 blank = lines == [] and not page.get_image_info() and not page.get_drawings()
                 if lines and _is_scan(page) and sum(len(line[0]) for line in lines) < MIN_SCAN_TEXT:
                     lines = []
-            except Exception as exc:  # MuPDF's errors of a damaged page aren't all RuntimeErrors
+            except Exception as exc:  # MuPDF's errors on a damaged page aren't all RuntimeErrors.
                 raise ArchiveError(f"Page {number} of this PDF is damaged and couldn't be shown.") from exc
             name = f"{number:04d}.jpg"
             (target / name).write_bytes(pixmap.tobytes("jpg", jpg_quality=JPEG_QUALITY))

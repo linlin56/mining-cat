@@ -23,21 +23,29 @@ def detect_audio_mode() -> tuple[AudioSourceMode, list[Path]]:
 
 
 def print_chapters(chapters: list[Chapter], m4b_path: Path) -> None:
-    total = sum(c.duration for c in chapters)
+    total = sum(chapter.duration for chapter in chapters)
     print(f"\nFile     : {m4b_path.name}")
     print(f"Chapters : {len(chapters)}")
     print(f"Total    : {format_timestamp(total)}\n")
     print(f"  {'#':>4}  {'Start':>10}  {'End':>10}  {'Duration':>10}  Title")
     print("  " + "-" * 70)
-    for c in chapters:
-        print(f"  {c.index:>4}  {c.start_str:>10}  {c.end_str:>10}  {format_timestamp(c.duration):>10}  {c.title}")
+    for chapter in chapters:
+        print(
+            f"  {chapter.index:>4}  {chapter.start_str:>10}  {chapter.end_str:>10}  {format_timestamp(chapter.duration):>10}  {chapter.title}"
+        )
     print()
 
 
 def save_chapters_json(chapters: list[Chapter], output_dir: Path) -> Path:
     data = [
-        {"index": c.index, "title": c.title, "start_time": c.start_time, "end_time": c.end_time, "slug": c.slug}
-        for c in chapters
+        {
+            "index": chapter.index,
+            "title": chapter.title,
+            "start_time": chapter.start_time,
+            "end_time": chapter.end_time,
+            "slug": chapter.slug,
+        }
+        for chapter in chapters
     ]
     out = output_dir / "chapters.json"
     out.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -73,8 +81,8 @@ def _copy_files(mode: AudioSourceMode, audio_files: list[Path], dry_run: bool) -
         print(f"Mode: multi-audio ({len(audio_files)} files = {len(audio_files)} chapters)")
     else:
         print("Mode: single-audio (treated as one chapter)")
-    for f in audio_files:
-        print(f"  {f.name}")
+    for audio_file in audio_files:
+        print(f"  {audio_file.name}")
     print()
     if dry_run:
         print("Dry-run: no files copied.")

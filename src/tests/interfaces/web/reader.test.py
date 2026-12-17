@@ -15,45 +15,45 @@ HEADERS = {"X-MiningCat": "1"}
 
 def make_epub(chapters, lang="ja", rtl=False, cover=True, title="テスト", encrypted=False) -> bytes:
     buf = io.BytesIO()
-    z = zipfile.ZipFile(buf, "w")
-    z.writestr("mimetype", "application/epub+zip")
-    z.writestr(
+    archive = zipfile.ZipFile(buf, "w")
+    archive.writestr("mimetype", "application/epub+zip")
+    archive.writestr(
         "META-INF/container.xml",
         '<?xml version="1.0"?><container xmlns="urn:oasis:names:tc:opendocument:xmlns:container">'
         '<rootfiles><rootfile full-path="OEBPS/content.opf"/></rootfiles></container>',
     )
     if encrypted:
-        z.writestr("META-INF/encryption.xml", "<encryption><EncryptedData>x</EncryptedData></encryption>")
+        archive.writestr("META-INF/encryption.xml", "<encryption><EncryptedData>x</EncryptedData></encryption>")
     items, spine, nav = [], [], []
-    for i, (heading, body) in enumerate(chapters):
-        name = f"text/ch{i}.xhtml"
-        z.writestr(
+    for index, (heading, body) in enumerate(chapters):
+        name = f"text/ch{index}.xhtml"
+        archive.writestr(
             f"OEBPS/{name}",
             '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml" '
             'xmlns:epub="http://www.idpf.org/2007/ops"><head><title>t</title><style>p{color:red}</style>'
             f'<script>alert(1)</script></head><body><h1 id="top">{heading}</h1>{body}</body></html>',
         )
-        items.append(f'<item id="c{i}" href="{name}" media-type="application/xhtml+xml"/>')
-        spine.append(f'<itemref idref="c{i}"/>')
+        items.append(f'<item id="c{index}" href="{name}" media-type="application/xhtml+xml"/>')
+        spine.append(f'<itemref idref="c{index}"/>')
         nav.append(f'<li><a href="{name}#top">{heading}</a></li>')
-    z.writestr(
+    archive.writestr(
         "OEBPS/nav.xhtml",
         '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops">'
         f'<body><nav epub:type="toc"><ol>{"".join(nav)}</ol></nav></body></html>',
     )
     items.append('<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>')
     if cover:
-        z.writestr("OEBPS/img/cover.png", b"\x89PNG fake")
+        archive.writestr("OEBPS/img/cover.png", b"\x89PNG fake")
         items.append('<item id="cov" href="img/cover.png" media-type="image/png" properties="cover-image"/>')
     ppd = ' page-progression-direction="rtl"' if rtl else ""
-    z.writestr(
+    archive.writestr(
         "OEBPS/content.opf",
         '<?xml version="1.0"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0">'
         '<metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
         f"<dc:title>{title}</dc:title><dc:creator>作者</dc:creator><dc:language>{lang}</dc:language></metadata>"
         f"<manifest>{''.join(items)}</manifest><spine{ppd}>{''.join(spine)}</spine></package>",
     )
-    z.close()
+    archive.close()
     return buf.getvalue()
 
 
@@ -79,7 +79,7 @@ def client(library, tmp_path, monkeypatch):
     return app.test_client()
 
 
-# ---------------------------------------------------------------- import
+# These tests cover import.
 
 
 def test_epub_import(library):
@@ -87,18 +87,18 @@ def test_epub_import(library):
     assert meta["title"] == "テスト"
     assert meta["author"] == "作者"
     assert meta["language"] == "ja"
-    assert meta["writing"] == "vertical"  # right-to-left page progression in a Japanese book
-    assert [c["title"] for c in meta["chapters"]] == ["第一章", "第二章"]
+    assert meta["writing"] == "vertical"  # A Japanese book has a right-to-left page progression.
+    assert [chapter["title"] for chapter in meta["chapters"]] == ["第一章", "第二章"]
     assert meta["toc"][0] == {"title": "第一章", "chapter": 0, "anchor": "c-top", "depth": 0}
     assert meta["cover"].endswith("/res/OEBPS/img/cover.png")
-    assert meta["total_chars"] == sum(c["chars"] for c in meta["chapters"])
+    assert meta["total_chars"] == sum(chapter["chars"] for chapter in meta["chapters"])
 
     html = books.chapter_html(meta["id"], 0)
     assert "<script" not in html and "<style" not in html and "onclick" not in html and "alert" not in html
     assert "<ruby>猫<rt>ねこ</rt></ruby>" in html
     assert 'id="c-top"' in html
     assert 'data-chapter="1" data-anchor="c-note"' in html
-    assert html.count("<img") == 1  # the missing image is dropped
+    assert html.count("<img") == 1  # The missing image is dropped.
     assert "xmlns" not in html
     assert 'data-epub-type="footnote"' in books.chapter_html(meta["id"], 1)
 
@@ -147,8 +147,8 @@ def test_txt_big5_with_chapters(library):
     meta = books.import_book("小說.txt", text.encode("big5"))
     assert meta["title"] == "小說"
     assert meta["language"] == "zh-Hant"
-    assert [c["title"] for c in meta["chapters"]] == ["測試小說", "第1章　開始", "第2章　結束"]
-    assert [t["chapter"] for t in meta["toc"]] == [1, 2]
+    assert [chapter["title"] for chapter in meta["chapters"]] == ["測試小說", "第1章　開始", "第2章　結束"]
+    assert [toc_entry["chapter"] for toc_entry in meta["toc"]] == [1, 2]
     assert "<h2>第1章　開始</h2>" in books.chapter_html(meta["id"], 1)
 
 
@@ -187,7 +187,7 @@ def test_language_detection():
     assert books.detect_language("Le chat est sur la table et les enfants sont dans le jardin. " * 3) == "fr"
 
 
-# ---------------------------------------------------------------- progress, prefs, settings
+# These tests cover progress, preferences and settings.
 
 
 def test_progress_and_prefs(library):
@@ -233,7 +233,7 @@ def test_old_renders_are_refreshed(library, monkeypatch):
     assert books.get_meta(meta["id"])["render_version"] == books.library.RENDER_VERSION
 
 
-# ---------------------------------------------------------------- HTTP API
+# These tests cover the HTTP API.
 
 
 def test_reader_api_flow(client, library):
@@ -246,7 +246,7 @@ def test_reader_api_flow(client, library):
     book_id = res["added"][0]["id"]
 
     listing = client.get("/reader/api/books").get_json()
-    assert [b["id"] for b in listing["books"]] == [book_id]
+    assert [listed["id"] for listed in listing["books"]] == [book_id]
     assert "epub" in listing["extensions"]
 
     book = client.get(f"/reader/api/books/{book_id}").get_json()

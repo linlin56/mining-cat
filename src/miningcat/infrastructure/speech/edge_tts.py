@@ -1,6 +1,6 @@
 import asyncio
 
-# edge-tts offsets and durations are in 100-nanosecond ticks.
+# Offsets and durations from edge-tts are in 100-nanosecond ticks.
 TICKS_PER_SECOND = 10_000_000
 
 

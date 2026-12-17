@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-DESCRIPTION_LIMIT = 4096  # Discord's limit for the text of an embed: a longer one is refused
+DESCRIPTION_LIMIT = 4096  # Discord refuses an embed text longer than this.
 TIMEOUT_S = 15
 
 
@@ -42,7 +42,7 @@ def message(version: str, release_url: str, notes: str) -> dict:
         "embeds": [
             {"title": f"MiningCat {version}", "url": release_url, "description": description(notes, release_url)}
         ],
-        "allowed_mentions": {"parse": []},  # an @everyone in the notes stays text: it notifies no one
+        "allowed_mentions": {"parse": []},  # An @everyone in the notes stays text and notifies no one.
     }
 
 

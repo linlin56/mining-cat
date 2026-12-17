@@ -6,17 +6,17 @@ from miningcat.domain.languages import Language
 from miningcat.domain.subtitles.segment import Segment
 
 
-# Move leading closing punctuation to the end of the previous segment.
+# Whisper puts some closing punctuation at the start of the next segment, where it belongs to the previous one.
 def fix_leading_punct(segs: list[Segment], lang: Language = Language.MANDARIN_TW) -> list[Segment]:
     closing_punct = lang.profile.closing_punct
     result: list[Segment] = []
     for seg in segs:
         text = seg.text
-        i = 0
-        while i < len(text) and text[i] in closing_punct:
-            i += 1
-        leading = text[:i]
-        remainder = text[i:].lstrip()
+        leading_length = 0
+        while leading_length < len(text) and text[leading_length] in closing_punct:
+            leading_length += 1
+        leading = text[:leading_length]
+        remainder = text[leading_length:].lstrip()
 
         if leading and result:
             prev = result[-1]
@@ -29,33 +29,31 @@ def fix_leading_punct(segs: list[Segment], lang: Language = Language.MANDARIN_TW
     return result
 
 
-# Move trailing opening punctuation (e.g. ¿ ¡) to the start of the next segment.
-# Whisper may align ¿/¡ to the tail of the previous segment rather than the head of the question/exclamation, causing it to be dropped or misplaced in the SRT.
+# Whisper may align an opening ¿ or ¡ to the end of the previous segment instead of the start of its question or exclamation.
 def fix_trailing_opening_punct(segs: list[Segment], lang: Language = Language.MANDARIN_TW) -> list[Segment]:
     opening_punct = lang.profile.opening_punct
     if not opening_punct:
         return segs
     result: list[Segment] = list(segs)
-    for i in range(len(result) - 1):
-        text = result[i].text
-        j = len(text)
-        while j > 0 and text[j - 1] in opening_punct:
-            j -= 1
-        trailing = text[j:]
+    for index in range(len(result) - 1):
+        text = result[index].text
+        body_end = len(text)
+        while body_end > 0 and text[body_end - 1] in opening_punct:
+            body_end -= 1
+        trailing = text[body_end:]
         if not trailing:
             continue
-        body = text[:j].rstrip()
-        next_seg = result[i + 1]
-        result[i] = Segment(result[i].index, result[i].start, result[i].end, body) if body else result[i]
-        result[i + 1] = Segment(next_seg.index, next_seg.start, next_seg.end, trailing + next_seg.text)
+        body = text[:body_end].rstrip()
+        next_seg = result[index + 1]
+        current = result[index]
+        result[index] = Segment(current.index, current.start, current.end, body) if body else current
+        result[index + 1] = Segment(next_seg.index, next_seg.start, next_seg.end, trailing + next_seg.text)
         if not body:
-            result[i] = None  # type: ignore[assignment]
-    return [s for s in result if s is not None]
+            result[index] = None  # type: ignore[assignment]
+    return [segment for segment in result if segment is not None]
 
 
-# Restore opening punctuation (¿ ¡ « etc.) that stable-whisper silently drops from
-# aligned segments. Searches each segment's text in the reference to detect a
-# directly-preceding opening punct char and prepends it when found.
+# Stable-whisper silently drops opening punctuation like ¿, ¡ or « from aligned segments, so it is taken back from the reference text.
 def restore_opening_punct(segs: list[Segment], reference: str, lang: Language) -> list[Segment]:
     opening_punct = lang.profile.opening_punct
     if not opening_punct:
@@ -84,8 +82,8 @@ def restore_opening_punct(segs: list[Segment], reference: str, lang: Language) -
     return result
 
 
-# The text of a chapter as the alignment needs it: without vocabulary annotations nor empty lines.
+# The alignment needs the text of a chapter without vocabulary annotations or empty lines.
 def prepare_text(raw: str, lang: Language = Language.MANDARIN_TW) -> str:
     text = re.sub(lang.profile.vocab_annotation_pattern, "", raw)
-    lines = [l for l in text.splitlines() if l.strip()]
+    lines = [line for line in text.splitlines() if line.strip()]
     return "\n".join(lines).strip()

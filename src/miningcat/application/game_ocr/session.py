@@ -25,8 +25,8 @@ CHINESE = ("zh", "yue")
 NO_NEW_SHOT = "no new screenshot"
 
 
-# Opens the backend saved in `settings` (the window backend of the current OS, or the webcams) on the window / camera saved
-# there, without asking the user again. The backend state is saved back right away: Wayland portal restore tokens are single-use.
+# The backend and the window or camera saved in `settings` are opened without asking the user again.
+# The backend state is saved back right away, because Wayland portal restore tokens are single-use.
 def open_saved_window(
     settings: GameOcrSettings, save: Callable[[GameOcrSettings], None] = GameOcrSettings.save
 ) -> CaptureBackend:
@@ -46,8 +46,8 @@ def open_saved_window(
 
 
 def crop_region(image: Image.Image, region: Region | None) -> Image.Image:
-    x, y, w, h = region_to_pixels(region or FULL_REGION, image.width, image.height)
-    return image.crop((x, y, x + w, y + h))
+    left, top, crop_width, crop_height = region_to_pixels(region or FULL_REGION, image.width, image.height)
+    return image.crop((left, top, left + crop_width, top + crop_height))
 
 
 # Returns (screenshot, text crop): the screenshot area of the frame, and the text area inside it.
@@ -63,11 +63,10 @@ def join_lines(text: str, language: Language) -> str:
     return separator.join(line.strip() for line in text.splitlines() if line.strip())
 
 
-# Decides when the text area is worth an OCR pass, in automatic mode.
-# Games often draw text progressively (typewriter effect): reading mid-animation would push half sentences,
-# so the area must first stay the same between two polls, and differ from the last area that was read.
-# `changed_at`: when the area read last began to change (`clock` time), i.e. when its text appeared: its voice starts then.
-# It's the poll before the one that saw the change: the text can have appeared right after it, a whole interval earlier.
+# In automatic mode, games often draw text with a typewriter effect, and reading mid-animation would push half sentences.
+# The area must first stay the same between two polls, and differ from the last area that was read.
+# The `changed_at` time is when the area began to change, which is when its text appeared and its voice started.
+# It is the poll before the one that saw the change, since the text can have appeared right after it.
 class ChangeDetector:
     def __init__(
         self,
@@ -89,17 +88,17 @@ class ChangeDetector:
         if previous is None or not self._similar(crop, previous):
             if self._changing_since is None:
                 self._changing_since = previous_at if previous_at is not None else now
-            return False  # first poll, or still changing: wait until it settles
+            return False  # On the first poll, or while it is still changing, the area must settle first.
         changed_at, self._changing_since = self._changing_since, None
         if self._last_read is not None and self._similar(crop, self._last_read):
-            return False  # settled, but already read
+            return False  # The area settled, but it was already read.
         self._last_read = crop
         self.changed_at = changed_at if changed_at is not None else now
         return True
 
 
-# `at`: when the line was said, on the clock of the recorded sound (time.monotonic): when its text appeared (`appeared`,
-# continuous capture), or when the capture was asked for (the capture key, during or after the line).
+# The `at` time is when the line was said on the sound's clock (time.monotonic).
+# It is when its text appeared in continuous capture, or when the capture key was pressed during or after the line.
 @dataclass
 class CaptureResult:
     text: str
@@ -188,41 +187,49 @@ class GameOcrSession:
             return None
         return "simplified" if self._convert_target == "s" else "traditional"
 
-    # The blocks of text of a screenshot's text area (or of `region` of it), as read, where they were read (layout.to_json(), fractions of the
-    # screenshot). The lines of a Chinese text have their colours too ("bg", "fg").
+    # Blocks of text are read in the screenshot's text area, or in `region` of it, with their place as fractions of the screenshot.
+    # The lines of a Chinese text have their colours too ("bg", "fg").
     def read_blocks(self, screenshot: Image.Image, region: Region | None = None) -> list[dict]:
-        x, y, w, h = region_to_pixels(
+        left, top, crop_width, crop_height = region_to_pixels(
             region or self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height
         )
         lines = [
-            layout.Line(text, x + lx, y + ly, lw, lh)
-            for text, lx, ly, lw, lh in self._engine.read_lines(screenshot.crop((x, y, x + w, y + h)))
+            layout.Line(text, left + lx, top + ly, lw, lh)
+            for text, lx, ly, lw, lh in self._engine.read_lines(
+                screenshot.crop((left, top, left + crop_width, top + crop_height))
+            )
         ]
-        blocks = [b for b in layout.group_lines(lines) if is_plausible_text(layout.block_text(b, True), self._language)]
+        blocks = [
+            found_block
+            for found_block in layout.group_lines(lines)
+            if is_plausible_text(layout.block_text(found_block, True), self._language)
+        ]
         data = layout.to_json(blocks, screenshot.width, screenshot.height, is_no_space(self._language.profile.key))
         if self.is_chinese:
             for block, described in zip(blocks, data):
                 for line, described_line in zip(block.lines, described["lines"]):
                     described_line["bg"], described_line["fg"] = line_colours(
-                        screenshot, (line.x, line.y, line.w, line.h)
+                        screenshot, (line.left, line.top, line.width, line.height)
                     )
         return data
 
     # Where the blocks' texts are in the text crop (pixels), with a margin for the characters that may follow.
     def text_boxes(self, blocks: list[dict], screenshot: Image.Image) -> list[tuple[int, int, int, int]]:
-        x, y, w, h = region_to_pixels(self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height)
+        crop_left, crop_top, crop_width, crop_height = region_to_pixels(
+            self._settings.text_region or FULL_REGION, screenshot.width, screenshot.height
+        )
         boxes = []
         for block in blocks:
             for line in block["lines"]:
                 bx, by, bw, bh = line["box"]
-                left, top = bx * screenshot.width - x, by * screenshot.height - y
+                left, top = bx * screenshot.width - crop_left, by * screenshot.height - crop_top
                 width, height = bw * screenshot.width, bh * screenshot.height
                 margin = 2 * min(width, height)
                 box = (
                     max(0, round(left - margin)),
                     max(0, round(top - margin / 4)),
-                    min(w, round(left + width + margin)),
-                    min(h, round(top + height + margin / 4)),
+                    min(crop_width, round(left + width + margin)),
+                    min(crop_height, round(top + height + margin / 4)),
                 )
                 if box[2] > box[0] and box[3] > box[1]:
                     boxes.append(box)
@@ -253,7 +260,7 @@ class GameOcrSession:
                 return blocks
 
             def convert(text: str) -> str:
-                if target == self.chinese_target and self._convert_target == "t":  # not Taiwan's forms
+                if target == self.chinese_target and self._convert_target == "t":  # These are not Taiwan's forms.
                     return convert_text(text, self._convert_source, self._convert_target)
                 return convert_chinese(text, self._language.profile.key, target)
         elif self._convert_source is not None:
@@ -340,10 +347,9 @@ class GameOcrSession:
     def forget_last_text(self) -> None:
         self._last_reading = None
 
-    # An exact repeat is always skipped. In continuous mode, a near-duplicate reading is skipped too, with the hardsubs rules
-    # (edits allowed in proportion to the line length, a line dropping out, lines read run together or swapped):
-    # it's the same line read again after the area flickered (animated background, cursor...).
-    # A capture asked for with the key is never skipped for being merely close: two real lines can differ by a character.
+    # An exact repeat is always skipped.
+    # In continuous mode, a near-duplicate is skipped too with the hardsubs rules, since the area may have flickered.
+    # A capture asked for with the key is never skipped for being merely close, since two real lines can differ by a character.
     def _is_repeat(self, reading: str, near_duplicates: bool) -> bool:
         last = self._last_reading
         if last is None:

@@ -11,8 +11,7 @@ PATTERNS = ("heiban", "atamadaka", "nakadaka", "odaka", "kifuku")
 
 _SMALL_KANA = set("ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ")
 
-# Parts of speech (Yomitan's deinflection rules) that conjugate: verbs and i-adjectives. A noun taking する (vs)
-# isn't one: it keeps the accent of the noun.
+# Only verbs and i-adjectives conjugate, since a noun taking する (vs) keeps the accent of the noun.
 _CONJUGATED = re.compile(r"^(v1|v5\w*|vk|vz|vs-[is]|adj-i)$")
 
 _MARKER = re.compile(r"^(k?)(\d+)$")
@@ -21,11 +20,11 @@ _MARKER = re.compile(r"^(k?)(\d+)$")
 def morae(kana: str) -> list[str]:
     """The morae of a kana reading: a small kana belongs to the one before it (きょう: きょ, う)."""
     out: list[str] = []
-    for ch in kana:
-        if ch in _SMALL_KANA and out:
-            out[-1] += ch
+    for character in kana:
+        if character in _SMALL_KANA and out:
+            out[-1] += character
         else:
-            out.append(ch)
+            out.append(character)
     return out
 
 

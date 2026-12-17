@@ -9,10 +9,10 @@ TERMS_QUERY = "SELECT * FROM terms WHERE dict_id IN (?) AND (expression IN (?, ?
 
 
 def import_dictionary(path, title):
-    terms = [[f"詞{i}", f"ㄘˊ{i}", "", "", 0, [f"word {i}"], 0, ""] for i in range(50)]
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps(terms, ensure_ascii=False))
+    terms = [[f"詞{index}", f"ㄘˊ{index}", "", "", 0, [f"word {index}"], 0, ""] for index in range(50)]
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": title, "revision": "1", "format": 3}))
+        archive.writestr("term_bank_1.json", json.dumps(terms, ensure_ascii=False))
     return dictionaries.import_dictionary(path, "zh")
 
 
@@ -38,7 +38,7 @@ def test_deleting_a_dictionary_refreshes_the_statistics(tmp_path):
 
     with database.session() as conn:
         stat = conn.execute("SELECT stat FROM sqlite_stat1 WHERE idx = 'terms_expression'").fetchone()["stat"]
-    assert stat.split()[0] == "50"  # the rows of Dict A alone
+    assert stat.split()[0] == "50"  # These are the rows of Dict A alone.
 
 
 class RefusedAnalyze:
@@ -70,7 +70,7 @@ def test_a_failed_statistics_refresh_keeps_the_import(tmp_path, monkeypatch):
 
     imported = import_dictionary(tmp_path / "b.zip", "Dict B")
 
-    assert imported["title"] in [d["title"] for d in dictionaries.list_dictionaries()]
+    assert imported["title"] in [dictionary["title"] for dictionary in dictionaries.list_dictionaries()]
 
 
 def test_a_failed_statistics_refresh_keeps_the_deletion(tmp_path, monkeypatch):
@@ -86,10 +86,10 @@ def test_a_failed_statistics_refresh_is_done_again_at_the_next_start(tmp_path, m
     import_dictionary(tmp_path / "a.zip", "Dict A")
     refusal = RefusedAnalyze(monkeypatch)
     import_dictionary(tmp_path / "b.zip", "Dict B")
-    assert terms_counted() == 50  # Dict A alone: the refresh after Dict B failed
+    assert terms_counted() == 50  # Dict A is counted alone, since the refresh after Dict B failed.
 
     refusal.refused = False
-    database.reset_cache()  # as when MiningCat starts again
+    database.reset_cache()  # This is as when MiningCat starts again.
 
     assert terms_counted() == 100
 
@@ -98,7 +98,7 @@ def test_a_library_without_statistics_gets_them_when_opened(tmp_path):
     import_dictionary(tmp_path / "a.zip", "Dict A")
     with database.session() as conn:
         conn.execute("DROP TABLE sqlite_stat1")
-    database.reset_cache()  # as when MiningCat starts again
+    database.reset_cache()  # This is as when MiningCat starts again.
 
     plan = terms_plan()
     assert "terms_expression" in plan

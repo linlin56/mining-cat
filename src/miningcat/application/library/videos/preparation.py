@@ -44,7 +44,7 @@ class VideoPreparation:
             try:
                 store.update_meta(video_id, status="error", error=str(exc))
             except (VideoError, OSError):
-                pass  # deleted in the meantime
+                pass  # The video was deleted in the meantime.
         finally:
             self._preparing.discard(video_id)
 
@@ -87,7 +87,7 @@ class VideoPreparation:
 def _detect_language(video_id: str, meta: dict) -> str | None:
     """The language of the video's subtitles."""
     for track in meta.get("tracks", []):
-        language = detect_language(" ".join(c["text"] for c in cues(video_id, track["id"])[:400]))
+        language = detect_language(" ".join(cue["text"] for cue in cues(video_id, track["id"])[:400]))
         if language:
             return language
     return None
@@ -111,4 +111,4 @@ def get_meta(video_id: str) -> dict:
 
 
 def audio_tracks(meta: dict) -> list[dict]:
-    return [{"index": t["index"], "label": audio_track_label(t)} for t in meta.get("audio", [])]
+    return [{"index": track["index"], "label": audio_track_label(track)} for track in meta.get("audio", [])]

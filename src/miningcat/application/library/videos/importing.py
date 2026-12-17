@@ -21,11 +21,11 @@ FINGERPRINT_BYTES = 4 * 1024 * 1024
 def fingerprint(path: Path) -> str:
     size = path.stat().st_size
     digest = hashlib.sha256(str(size).encode())
-    with path.open("rb") as f:
-        digest.update(f.read(FINGERPRINT_BYTES))
+    with path.open("rb") as file:
+        digest.update(file.read(FINGERPRINT_BYTES))
         if size > FINGERPRINT_BYTES:
-            f.seek(max(FINGERPRINT_BYTES, size - FINGERPRINT_BYTES))
-            digest.update(f.read())
+            file.seek(max(FINGERPRINT_BYTES, size - FINGERPRINT_BYTES))
+            digest.update(file.read())
     return digest.hexdigest()[:16]
 
 
@@ -61,7 +61,7 @@ def import_file(path: Path, title: str | None = None, language: str | None = Non
         try:
             add_subtitles(meta["id"], sub.name, sub.read_bytes(), origin="platform", label=label)
         except (VideoError, OSError):
-            pass  # a broken caption file mustn't lose the video
+            pass  # A broken caption file must not lose the video.
     return get_meta(meta["id"])
 
 
@@ -79,7 +79,7 @@ def _add(file: Path, ext: str, filename: str, move: bool, title: str | None = No
     with store.lock:
         if (folder / "meta.json").exists():
             return get_meta(video_id)
-        shutil.rmtree(folder, ignore_errors=True)  # leftovers of an interrupted import
+        shutil.rmtree(folder, ignore_errors=True)  # These are leftovers of an interrupted import.
         folder.mkdir(parents=True)
         target = folder / f"source.{ext}"
         if move:

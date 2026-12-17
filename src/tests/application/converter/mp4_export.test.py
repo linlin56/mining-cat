@@ -27,7 +27,7 @@ def test_run_raises_if_audio_dir_empty(tmp_path, monkeypatch):
         export.run()
 
 
-# --- _load_font / _fit_font ---
+# These tests cover _load_font and _fit_font.
 
 
 def test_load_font_returns_font():
@@ -44,7 +44,7 @@ def test_fit_font_returns_font():
     assert font is not None
 
 
-# --- _draw_text_overlay ---
+# These tests cover _draw_text_overlay.
 
 
 def test_draw_text_overlay_with_titles():
@@ -66,7 +66,7 @@ def test_draw_text_overlay_book_only():
     assert result.size == (200, 100)
 
 
-# --- _load_chapter_titles ---
+# These tests cover _load_chapter_titles.
 
 
 def test_load_chapter_titles_no_file(tmp_path, monkeypatch):
@@ -104,7 +104,7 @@ def test_load_chapter_titles_skips_entries_without_index(tmp_path, monkeypatch):
     assert result == {1: "OK"}
 
 
-# --- get_chapter_audio_files ---
+# These tests cover get_chapter_audio_files.
 
 
 def test_get_chapter_audio_files_returns_files(tmp_path, monkeypatch):
@@ -115,7 +115,7 @@ def test_get_chapter_audio_files_returns_files(tmp_path, monkeypatch):
     assert len(files) == 2
 
 
-# --- get_audio_duration ---
+# These tests cover get_audio_duration.
 
 
 def test_get_audio_duration(tmp_path):
@@ -126,7 +126,7 @@ def test_get_audio_duration(tmp_path):
     assert abs(dur - 123.456) < 0.001
 
 
-# --- create_video_frame ---
+# These tests cover create_video_frame.
 
 
 def test_create_video_frame_no_cover(tmp_path, monkeypatch):
@@ -154,7 +154,7 @@ def test_create_video_frame_with_cover(tmp_path, monkeypatch):
     assert path.exists()
 
 
-# --- export_chapter_to_mp4 ---
+# These tests cover export_chapter_to_mp4.
 
 
 def test_export_chapter_to_mp4_no_srt(tmp_path, monkeypatch):
@@ -167,7 +167,7 @@ def test_export_chapter_to_mp4_no_srt(tmp_path, monkeypatch):
     assert result is False
 
 
-# --- run (chapter_num path) ---
+# These tests cover run with a chapter number.
 
 
 def test_run_single_chapter_invalid_num(tmp_path, monkeypatch):

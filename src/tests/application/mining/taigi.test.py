@@ -74,9 +74,9 @@ def test_card_fields_from_hanji_only():
 
 
 def make_dictionary(path, terms):
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Taigi test", "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps(terms, ensure_ascii=False))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "Taigi test", "revision": "1", "format": 3}))
+        archive.writestr("term_bank_1.json", json.dumps(terms, ensure_ascii=False))
     return path
 
 
@@ -102,7 +102,7 @@ def nan_dict(tmp_path):
 def test_taigi_dictionary_import_and_lookup(nan_dict):
     assert nan_dict["language"] == "nan"
     assert lookup.lookup("nan", "食飯好")["entries"][0]["expression"] == "食飯"
-    # romanized text, in either romanization, finds the Hanji words by their reading
+    # Romanized text, in either romanization, finds the Hanji words by their reading.
     for text in ("tsia̍h-pn̄g ah", "Chia̍h-pn̄g ah", "tsiah8-png7"):
         entries = lookup.lookup("nan", text)["entries"]
         assert entries and entries[0]["expression"] == "食飯", text
@@ -117,9 +117,17 @@ def test_colouring_romanized_and_hanji_text(nan_dict):
     words.set_status("nan", "食飯", "tsia̍h-pn̄g", "known")
     text = "Góa beh chia̍h-pn̄g. 我欲食飯 xyz"
     result = segmentation.colour("nan", text)
-    assert [w["headword"] for w in result["words"]] == ["我", "欲", "食飯"]
-    assert {w["headword"]: w["status"] for w in result["words"]}["食飯"] == "known"
-    assert [text[s : s + n] for s, n, _ in result["tokens"]] == ["Góa", "beh", "chia̍h-pn̄g", "我", "欲", "食飯", "xyz"]
+    assert [word["headword"] for word in result["words"]] == ["我", "欲", "食飯"]
+    assert {word["headword"]: word["status"] for word in result["words"]}["食飯"] == "known"
+    assert [text[start : start + length] for start, length, _ in result["tokens"]] == [
+        "Góa",
+        "beh",
+        "chia̍h-pn̄g",
+        "我",
+        "欲",
+        "食飯",
+        "xyz",
+    ]
 
 
 @pytest.fixture
@@ -156,14 +164,14 @@ def test_reading_setting_api(client):
 
 
 def test_a_taigi_reading_is_normalized_once():
-    # hó--ah is saved as hóah, which normalized again would read as a POJ syllable (huáh): a saved word must be found
-    # from its saved reading, or it would be added a second time.
+    # The word hó--ah is saved as hóah, which normalized again would read as the POJ syllable huáh.
+    # A saved word must be found from its saved reading, or it would be added a second time.
     assert normalize_reading("hó--ah", "nan") == "hóah"
     words.set_status("nan", "好矣", "hó--ah", "learning", source="card")
     words.set_status("nan", "好矣", "hó--ah", "learning", source="card", anki_note_id=1_700_000_000_000)
     assert words.status_of("nan", "好矣", "hó--ah")["status"] == "learning"
     words.set_status("nan", "好矣", "hóah", "known", normalized=True)
     assert words.status_of("nan", "好矣", "hó--ah")["status"] == "known"
-    assert len([w for w in words.list_words("nan") if w["expression"] == "好矣"]) == 1
+    assert len([word for word in words.list_words("nan") if word["expression"] == "好矣"]) == 1
     assert words.apply_anki_state("nan", "好矣", "hóah", 1_700_000_000_000, 30, normalized=True) == "known"
-    assert len([w for w in words.list_words("nan") if w["expression"] == "好矣"]) == 1
+    assert len([word for word in words.list_words("nan") if word["expression"] == "好矣"]) == 1

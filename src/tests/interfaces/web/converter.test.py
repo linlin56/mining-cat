@@ -62,7 +62,7 @@ def sync_jobs(monkeypatch):
 
 
 def events(state: AppState) -> list[dict]:
-    return [e for _, e in state.bus.events_after(0)]
+    return [event for _, event in state.bus.events_after(0)]
 
 
 class FakeJob(Job):
@@ -103,7 +103,7 @@ def test_options_endpoint(client):
     assert data["websites"] == ["Instagram", "YouTube", "Bilibili"]
 
 
-# local-only guard
+# These tests cover the local-only guard.
 
 
 def test_post_without_header_is_refused(client):
@@ -130,7 +130,7 @@ def test_clipboard_page(client):
     assert b'href="/clipboard/"' in client.get("/").data
 
 
-# files
+# These tests cover files.
 
 
 def test_upload_then_discard_audio(client, project):
@@ -171,8 +171,8 @@ def test_state_preloads_source_files(client, project):
     (project / "sources/ebook").mkdir(parents=True)
     (project / "sources/ebook/b.txt").write_text("x")
     data = client.get("/api/state").get_json()
-    assert [f["name"] for f in data["files"]["audio"]] == ["01.mp3"]
-    assert [f["name"] for f in data["files"]["ebook"]] == ["b.txt"]
+    assert [file["name"] for file in data["files"]["audio"]] == ["01.mp3"]
+    assert [file["name"] for file in data["files"]["ebook"]] == ["b.txt"]
     assert data["job"]["running"] is False
 
 
@@ -180,11 +180,11 @@ def test_chapters_from_several_txt_files(client):
     upload(client, "ebook", ("b.txt", "第二章 內容".encode()), ("a.txt", "第一章 內容".encode()))
     res = post(client, "/api/chapters", {"files": ["sources/.staging/ebook/b.txt", "sources/.staging/ebook/a.txt"]})
     data = res.get_json()
-    assert [c["title"] for c in data["chapters"]] == ["a", "b"]
+    assert [chapter["title"] for chapter in data["chapters"]] == ["a", "b"]
     assert data["error"] is None
 
 
-# audiobook conversions
+# These tests cover audiobook conversions.
 
 
 def test_audiobook_requires_audio(client):
@@ -236,12 +236,12 @@ def test_audiobook_runs_a_job(client, state, sync_jobs, fake_jobs):
     request = fake_jobs[0]
     assert request.mode.value == "Standard"
     assert request.language is Language.MANDARIN_TW
-    assert request.model_name == "base"  # unknown precision falls back to the default
+    assert request.model_name == "base"  # An unknown precision falls back to the default.
     assert request.convert_target == "s"
     assert request.selected_chapters == [1] and request.total_chapters == 2
-    assert [p.name for p in request.audio_files] == ["01.mp3"]
+    assert [path.name for path in request.audio_files] == ["01.mp3"]
 
-    types = [e["type"] for e in events(state)]
+    types = [event["type"] for event in events(state)]
     assert types == ["start", "status", "log", "status", "done", "finish"]
     assert state.running is False
 
@@ -285,12 +285,12 @@ def test_failed_job_is_reported(client, state, sync_jobs, monkeypatch):
         "/api/run/video",
         {"input_mode": "From web", "website": "YouTube", "url": "https://youtu.be/x", "language": "japanese"},
     )
-    logged = [e for e in events(state) if e["type"] == "log"]
+    logged = [event for event in events(state) if event["type"] == "log"]
     assert logged[-1]["text"] == "\n[ERROR] boom\n"
-    assert not any(e["type"] == "done" for e in events(state))
+    assert not any(event["type"] == "done" for event in events(state))
 
 
-# video conversions
+# These tests cover video conversions.
 
 
 def test_video_requires_url(client):
@@ -353,7 +353,7 @@ def test_invalid_ocr_region_is_refused(client):
     assert res.get_json()["title"] == "Invalid region"
 
 
-# frequency lists & output
+# These tests cover frequency lists and output.
 
 
 def test_character_list_from_selected_chapters(client, project):
@@ -404,7 +404,7 @@ def test_clear_output(client, state, project):
     assert events(state)[-1] == {"type": "log", "text": "Output folder cleared.\n"}
 
 
-# event bus and jobs
+# These tests cover the event bus and jobs.
 
 
 def test_event_bus_reset_keeps_ids_increasing():
@@ -422,14 +422,14 @@ def test_event_bus_follow_streams_new_events():
     bus.publish({"n": 1})
     stream = bus.follow(0, keepalive=0.01)
     assert next(stream) == (1, {"n": 1})
-    assert next(stream) is None  # keep-alive while idle
+    assert next(stream) is None  # This is a keep-alive while idle.
     bus.publish({"n": 2})
     assert next(stream) == (2, {"n": 2})
 
 
 def test_events_endpoint_replays_the_current_job(client, state):
     state.bus.publish({"type": "log", "text": "hi"})
-    state.bus.close()  # lets the stream end after the replay
+    state.bus.close()  # This lets the stream end after the replay.
     body = client.get("/api/events").get_data(as_text=True)
     assert 'data: {"type": "log", "text": "hi"}' in body
     assert "id: 1" in body
@@ -446,7 +446,7 @@ def test_start_job_refuses_a_second_job():
         release.set()
 
 
-# video helpers & folders
+# These tests cover video helpers and folders.
 
 
 def test_audio_tracks_are_labelled(client, monkeypatch):
@@ -469,9 +469,9 @@ def test_audio_tracks_are_labelled(client, monkeypatch):
 def test_ocr_preview_serves_frames(client, monkeypatch):
     def fake_grab(video_file, output_dir):
         output_dir.mkdir(parents=True, exist_ok=True)
-        frames = [output_dir / f"preview_{i:02d}.jpg" for i in range(2)]
-        for p in frames:
-            p.write_bytes(b"\xff\xd8jpeg")
+        frames = [output_dir / f"preview_{index:02d}.jpg" for index in range(2)]
+        for frame in frames:
+            frame.write_bytes(b"\xff\xd8jpeg")
         return frames
 
     monkeypatch.setattr(converter_files.video_frames, "grab_sample_frames", fake_grab)
@@ -504,7 +504,7 @@ def test_open_folder(client, monkeypatch, project):
 def test_install_engines(client, sync_jobs, monkeypatch):
     FakeJob.received = []
     monkeypatch.setattr(converter, "InstallJob", lambda engines, page: FakeJob((engines, page)))
-    # Settings › Voice's button: its log is shown there, not on the converter page
+    # Settings › Voice's button shows its log there, not on the converter page.
     assert post(client, "/api/install-engines", {"engines": "omnivoice", "page": "settings"}).status_code == 200
     assert post(client, "/api/install-engines", {"engines": "taigi"}).status_code == 200
     assert post(client, "/api/install-engines", {"engines": "everything"}).status_code == 400

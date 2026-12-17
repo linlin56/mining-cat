@@ -4,7 +4,7 @@ from miningcat.domain.ocr import regions, sampling
 from miningcat.infrastructure.media import video_frames as frames
 
 
-# OCR_FPS constants
+# These tests cover the OCR_FPS constants.
 def test_ocr_fps_default_within_range():
     assert sampling.OCR_FPS_MIN == 2
     assert sampling.OCR_FPS_MAX == 12
@@ -17,7 +17,7 @@ def test_extract_cropped_frames_defaults_to_ocr_fps_default():
     assert inspect.signature(frames.extract_cropped_frames).parameters["fps"].default == sampling.OCR_FPS_DEFAULT
 
 
-# region_to_pixels
+# These tests cover region_to_pixels.
 def test_region_to_pixels_bottom_third():
     assert regions.region_to_pixels(sampling.DEFAULT_REGION, 1920, 1080) == (0, 720, 1920, 360)
 
@@ -31,7 +31,7 @@ def test_region_to_pixels_full_frame():
     assert regions.region_to_pixels((0.0, 0.0, 1.0, 1.0), 640, 480) == (0, 0, 640, 480)
 
 
-# probe_dimensions / probe_duration
+# These tests cover probe_dimensions and probe_duration.
 def test_probe_dimensions_reads_first_video_stream():
     probe_result = {
         "streams": [
@@ -49,7 +49,7 @@ def test_probe_duration_reads_format_duration():
         assert frames.probe_duration("movie.mp4") == 12.5
 
 
-# grab_sample_frame
+# These tests cover grab_sample_frame.
 def test_grab_sample_frame_uses_fraction_of_duration(tmp_path):
     video_file = tmp_path / "movie.mp4"
     output_path = tmp_path / "preview.jpg"
@@ -69,7 +69,7 @@ def test_grab_sample_frame_uses_fraction_of_duration(tmp_path):
     assert result == output_path
 
 
-# grab_sample_frames
+# These tests cover grab_sample_frames.
 def test_grab_sample_frames_grabs_one_per_fraction(tmp_path):
     video_file = tmp_path / "movie.mp4"
     output_dir = tmp_path / "preview"
@@ -94,7 +94,7 @@ def test_grab_sample_frames_default_fractions_avoid_start_and_end():
     assert len(frames.DEFAULT_PREVIEW_FRACTIONS) == 10
 
 
-# extract_cropped_frames
+# These tests cover extract_cropped_frames.
 def test_extract_cropped_frames_builds_fps_and_crop_filters(tmp_path):
     video_file = tmp_path / "movie.mp4"
     output_dir = tmp_path / "frames"

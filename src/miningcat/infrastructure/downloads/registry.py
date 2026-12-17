@@ -23,15 +23,15 @@ class VideoHandlerRegistry:
         return handler
 
     def for_website(self, website: str) -> VideoHandler | None:
-        return next((h for h in self.handlers if h.website == website), None)
+        return next((handler for handler in self.handlers if handler.website == website), None)
 
     @property
     def websites(self) -> list[str]:
-        return [h.website for h in self.handlers]
+        return [handler.website for handler in self.handlers]
 
     @property
     def url_hints(self) -> dict[str, str]:
-        return {h.website: h.url_hint for h in self.handlers}
+        return {handler.website: handler.url_hint for handler in self.handlers}
 
 
 video_handlers = VideoHandlerRegistry([InstagramHandler(), YouTubeHandler(), BilibiliHandler()])

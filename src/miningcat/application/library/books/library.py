@@ -48,7 +48,7 @@ def _render(book_dir: Path, book_id: str) -> dict:
         "filename": name,
         "added": old.get("added", time.time()),
         "render_version": RENDER_VERSION,
-        "total_chars": sum(c["chars"] for c in meta["chapters"]),
+        "total_chars": sum(chapter["chars"] for chapter in meta["chapters"]),
     })
     write_json(book_dir / "meta.json", meta)
     return meta
@@ -103,7 +103,7 @@ def list_books() -> list[dict]:
             "added": meta.get("added", 0), "percent": progress.get("percent", 0),
             "opened": progress.get("updated", 0),
         })
-    books.sort(key=lambda b: (b["opened"] or 0, b["added"] or 0), reverse=True)
+    books.sort(key=lambda book: (book["opened"] or 0, book["added"] or 0), reverse=True)
     return books
 
 

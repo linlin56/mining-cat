@@ -49,10 +49,10 @@ class FolderCapture(CaptureBackend):
         self._sizes: dict[Path, tuple[Path, int, float]] = {}
         self._current: Image.Image | None = None
 
-    # CaptureBackend
+    # This section implements CaptureBackend.
 
     def list_windows(self) -> list[WindowInfo]:
-        return []  # any folder: the system's folder picker asks for it
+        return []  # Any folder works, since the system's folder picker asks for it.
 
     def select_window(self, window: WindowInfo | None = None) -> None:
         if window is None:
@@ -96,7 +96,7 @@ class FolderCapture(CaptureBackend):
         for path in images:
             try:
                 frames.append(_load(path))
-            except OSError:  # not an image after all
+            except OSError:  # The file was not an image after all.
                 continue
         if not frames:
             raise CaptureError(
@@ -104,7 +104,7 @@ class FolderCapture(CaptureBackend):
             )
         return frames
 
-    # Shots
+    # This section reads the shots.
 
     def next_shot(self) -> Image.Image | None:
         """The next screenshot of the folder not read yet (by when it was taken), or None."""
@@ -115,7 +115,7 @@ class FolderCapture(CaptureBackend):
             path = known[0]
             try:
                 image = _load(path)
-            except OSError:  # gone meanwhile, or not an image after all
+            except OSError:  # The file is gone meanwhile, or was not an image after all.
                 continue
             self._current = image
             return image.copy()
@@ -128,7 +128,7 @@ class FolderCapture(CaptureBackend):
             entries = list(self._folder.iterdir())
         except OSError as exc:
             raise CaptureError(f"Can't read the folder {self.window_label}: {exc}") from exc
-        return [p for p in entries if p.suffix.lower() in IMAGE_SUFFIXES and not p.name.startswith(".")]
+        return [path for path in entries if path.suffix.lower() in IMAGE_SUFFIXES and not path.name.startswith(".")]
 
     def _look(self) -> None:
         queued = {path for path, _, _ in self._queue}

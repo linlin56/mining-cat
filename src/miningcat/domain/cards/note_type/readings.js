@@ -1,10 +1,10 @@
-/* MiningCat note type: the readings written in brackets after their words, shown above them.
-   字[zi4]  日本[にほん]  word[wɜːd]  台語[Tâi-gí]: the word is the run of Chinese characters before the bracket, else
-   everything since the last space or punctuation mark. A space before a word in characters only separates it (Anki's
-   furigana: 今日は 日本[にほん]). Mandarin readings with tone numbers are shown in pinyin or zhuyin, and colored by
-   tone like Cantonese ones; Taiwanese Hokkien ones (Tâi-lô or POJ) by the tone their marks tell. When the readings
-   of a word in characters are as many as its characters, each character gets its own. A Japanese word's pitch accent
-   follows a ";" in its first brackets (食[た;k2]べる, ここ[ここ;0]): the word is colored by its pattern. */
+// The MiningCat note type shows the readings written in brackets after their words above them.
+// In 字[zi4], 日本[にほん], word[wɜːd] and 台語[Tâi-gí], the word is the run of Chinese characters before the bracket, else everything since the last space or punctuation mark.
+// A space before a word in characters only separates it, as in Anki's furigana (今日は 日本[にほん]).
+// Mandarin readings with tone numbers are shown in pinyin or zhuyin and coloured by tone, like Cantonese ones.
+// Taiwanese Hokkien readings (Tâi-lô or POJ) are coloured by the tone their marks tell.
+// When a word in characters has as many readings as characters, each character gets its own.
+// A Japanese word's pitch accent follows a ";" in its first brackets (食[た;k2]べる, ここ[ここ;0]), and the word is coloured by its pattern.
 (() => {
   "use strict";
   const OPTIONS = __OPTIONS__;
@@ -12,10 +12,10 @@
   const HAN = /[\p{Script=Han}々〆ヶ]/u;
   const NO_SPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}々〆ヶー]/u;
   const WORD_END = /[\s\p{P}\p{S}]/u;
-  const INSIDE_WORD = /['’\-‐·]/u; // l'école, peut-être
+  const INSIDE_WORD = /['’\-‐·]/u; // These are the inner marks of words like l'école and peut-être.
   const BRACKETS = /\[([^[\]\n]*)\]/g;
 
-  // ------------------------------------------------------------ pinyin (ported from MiningCat's zhuyin.py)
+  // This section handles pinyin (ported from MiningCat's zhuyin.py).
 
   const ZHUYIN = (() => {
     // biome-ignore format: a table, kept dense
@@ -30,7 +30,7 @@
       ing: "ㄧㄥ", iong: "ㄩㄥ", u: "ㄨ", ua: "ㄨㄚ", uo: "ㄨㄛ", uai: "ㄨㄞ", ui: "ㄨㄟ", uan: "ㄨㄢ", un: "ㄨㄣ",
       uang: "ㄨㄤ", "ü": "ㄩ", "üe": "ㄩㄝ",
     };
-    const jqxFinals = { u: "ㄩ", ue: "ㄩㄝ", uan: "ㄩㄢ", un: "ㄩㄣ" }; // j, q and x write ü as u
+    const jqxFinals = { u: "ㄩ", ue: "ㄩㄝ", uan: "ㄩㄢ", un: "ㄩㄣ" }; // Pinyin writes ü as u after j, q and x.
     const combinations = {
       b: "a o ai ei ao an en ang eng i ie iao ian in ing u",
       p: "a o ai ei ao ou an en ang eng i ie iao ian in ing u",
@@ -62,7 +62,7 @@
       wan: "ㄨㄢ", wen: "ㄨㄣ", wang: "ㄨㄤ", weng: "ㄨㄥ", yu: "ㄩ", yue: "ㄩㄝ", yuan: "ㄩㄢ", yun: "ㄩㄣ",
       m: "ㄇ", n: "ㄋ", ng: "ㄫ", hm: "ㄏㄇ", hng: "ㄏㄫ",
     }));
-    const syllabic = ["zh", "ch", "sh", "r", "z", "c", "s"]; // zhi, chi, shi, ri, zi, ci, si: the initial alone
+    const syllabic = ["zh", "ch", "sh", "r", "z", "c", "s"]; // These initials form a syllable alone, as in zhi, chi, shi, ri, zi, ci and si.
     for (const [initial, list] of Object.entries(combinations)) {
       for (const final of list.split(" ")) {
         let zhuyin = initials[initial] + finals[final];
@@ -74,7 +74,7 @@
     return table;
   })();
   const ZHUYIN_TONES = ["", "", "ˊ", "ˇ", "ˋ"];
-  const TONE_MARKS = ["", "̄", "́", "̌", "̀"]; // combining macron, acute, caron, grave
+  const TONE_MARKS = ["", "̄", "́", "̌", "̀"]; // These are the combining macron, acute, caron and grave.
 
   function withUmlaut(letters) {
     return letters.replace(/u:|v/g, "ü").replace(/U:|V/g, "Ü");
@@ -101,17 +101,16 @@
     let at = lower.search(/[ae]/);
     if (at < 0) at = lower.indexOf("ou");
     if (at < 0) {
-      for (let i = lower.length - 1; i >= 0 && at < 0; i--) if ("iouü".includes(lower[i])) at = i;
+      for (let index = lower.length - 1; index >= 0 && at < 0; index--) if ("iouü".includes(lower[index])) at = index;
     }
-    if (at < 0) at = lower.search(/[mn]/); // m, ng, hm
+    if (at < 0) at = lower.search(/[mn]/); // Syllables like m, ng and hm carry the tone on a nasal.
     if (at < 0) return syllable;
     return (syllable.slice(0, at + 1) + TONE_MARKS[tone] + syllable.slice(at + 1)).normalize("NFC");
   }
 
-  // ------------------------------------------------------------ readings
+  // This section handles readings.
 
-  // The syllables of a reading: those with a tone number (ni3hao3, ni3 hao3, tai5-gi2), else its space or hyphen
-  // separated parts (Tâi-gí).
+  // The syllables of a reading are those with a tone number (ni3hao3, ni3 hao3, tai5-gi2), else its parts split on spaces or hyphens (Tâi-gí).
   function syllablesOf(reading) {
     const numbered = reading.match(/[^\s\d\-'’]+[1-6]/g);
     if (numbered && numbered.join("") === reading.replace(/[\s\-'’]+/g, "")) return { numbered: true, list: numbered };
@@ -127,34 +126,34 @@
       const text = OPTIONS.readings.zh === "zhuyin" ? zhuyin(match[1], tone) : markedPinyin(match[1], tone);
       return { text: text || syllable, tone: `mc-tone${tone}` };
     }
-    return { text: syllable, tone: `mc-tone${tone}` }; // Cantonese: jyutping keeps its numbers
+    return { text: syllable, tone: `mc-tone${tone}` }; // Cantonese jyutping keeps its numbers.
   }
 
-  // ------------------------------------------------------------ Taiwanese Hokkien
+  // This section handles Taiwanese Hokkien.
 
   // The tones of Tâi-lô's and POJ's marks: 6 is rare (merged with 7 in Taiwan), 9 left uncolored.
   const TAIGI_MARKS = { "́": 2, "̀": 3, "̂": 5, "̌": 7, "̄": 7, "̍": 8 };
 
-  // The syllables of a Tâi-lô or POJ reading (ta̍k-ke hó, tsioh-mn̄g--tsi̍t-ē) as shown: the syllables after a "--"
-  // in a word have the neutral tone, else the tone of their mark; without one, 4 when they end in p, t, k or h (a
-  // checked syllable), else 1.
+  // This splits a Tâi-lô or POJ reading (ta̍k-ke hó, tsioh-mn̄g--tsi̍t-ē) into the syllables as shown.
+  // Syllables after a "--" in a word take the neutral tone, the others the tone of their mark.
+  // Without a mark, a syllable ending in p, t, k or h is checked and takes tone 4, else tone 1.
   function taigiSyllables(reading) {
     return Array.from(reading.matchAll(/[^\s\-‐]+/g), (match) => {
       const syllable = match[0];
       if (/[-‐]{2}[^\s]*$/.test(reading.slice(0, match.index))) return { text: syllable, tone: "mc-nan-tone0" };
       const marks = syllable.normalize("NFD");
-      const mark = Array.from(marks).find((c) => c in TAIGI_MARKS);
+      const mark = Array.from(marks).find((character) => character in TAIGI_MARKS);
       if (!mark && /̋/.test(marks)) return { text: syllable, tone: "" };
-      const letters = marks.replace(/[^a-z]/gi, ""); // the marks, POJ's o͘ dot and ⁿ off
+      const letters = marks.replace(/[^a-z]/gi, ""); // The marks are removed, along with the dot of POJ's o͘ and the ⁿ.
       const tone = mark ? TAIGI_MARKS[mark] : /[ptkh]$/i.test(letters) ? 4 : 1;
       return { text: syllable, tone: letters ? `mc-nan-tone${tone}` : "" };
     });
   }
 
-  // Japanese pitch accent
+  // This section handles the Japanese pitch accent.
 
-  // The accent after a reading's ";": its downstep position (0: no drop), after a k for a verb or an i-adjective
-  // with a drop (kifuku). null when there's none.
+  // This reads the accent after a reading's ";", its downstep position (0 means no drop), with a k for a verb or an i-adjective that drops (kifuku).
+  // It returns null when there is no accent.
   function pitchOf(mark) {
     const match = /^(k?)(\d+)$/i.exec(mark.trim());
     return match ? { position: Number(match[2]), conjugated: match[1] !== "" } : null;
@@ -170,8 +169,8 @@
     return out;
   }
 
-  // heiban (no drop), atamadaka (after the first mora), nakadaka (inside the word), odaka (after its last mora),
-  // kifuku (a verb or an i-adjective with a drop); "" when the position doesn't fit the reading.
+  // The pattern is heiban (no drop), atamadaka (drop after the first mora), nakadaka (inside the word), odaka (after the last mora) or kifuku.
+  // It is "" when the position does not fit the reading.
   function pitchPattern(reading, { position, conjugated }) {
     const count = morae(reading).length;
     if (count && position > count) return "";
@@ -192,14 +191,14 @@
   function pitchGraph(reading, { position }) {
     const graph = document.createElement("span");
     graph.className = "mc-pitch-graph";
-    morae(reading).forEach((mora, i) => {
-      const n = i + 1;
+    morae(reading).forEach((mora, index) => {
+      const ordinal = index + 1;
       const part = document.createElement("span");
-      const high = position === 0 ? n > 1 : position === 1 ? n === 1 : n > 1 && n <= position;
+      const high = position === 0 ? ordinal > 1 : position === 1 ? ordinal === 1 : ordinal > 1 && ordinal <= position;
       part.className = high ? "mc-high" : "mc-low";
       part.textContent = mora;
       graph.appendChild(part);
-      if (n === position) graph.appendChild(document.createTextNode("ꜜ"));
+      if (ordinal === position) graph.appendChild(document.createTextNode("ꜜ"));
     });
     return graph;
   }
@@ -210,7 +209,7 @@
       const pitch = pitchOf(word.dataset.mcPitch);
       const reading = readingOf(word).trim();
       const pattern = pitchPattern(reading, pitch);
-      if (!pattern) return; // a position past the reading's last mora: nothing true to show
+      if (!pattern) return; // A position past the reading's last mora has no true pattern to show.
       word.title = `${pattern} [${pitch.position}]`;
       if (OPTIONS.toneColors) word.classList.add(`mc-pitch-${pattern}`);
       if (elem.matches(".mc-back .mc-word-field")) {
@@ -226,8 +225,8 @@
     ruby.appendChild(document.createTextNode(base));
     const rt = document.createElement("rt");
     if (/\p{M}/u.test(reading)) {
-      // Chromium (Anki desktop) spreads a ruby text over its base, a combining mark apart from its letter too (m̄
-      // drawn m¯): in a block of its own, the reading isn't spread.
+      // Chromium (Anki desktop) spreads a ruby text over its base and draws combining marks apart from their letters (m̄ as m¯).
+      // In a block of its own, the reading is not spread.
       const marked = document.createElement("span");
       marked.className = "mc-marked";
       marked.textContent = reading;
@@ -240,21 +239,25 @@
     return ruby;
   }
 
-  // [character, index of its syllable] when each character has its syllable, null if not. In Mandarin, the 兒 of an
-  // erhua (一點兒[yi4 dianr3]) has none: the r is in the syllable before it.
+  // This returns [character, index of its syllable] when each character has a syllable, else null.
+  // In a Mandarin erhua (一點兒[yi4 dianr3]), the 兒 has no syllable because its r is in the syllable before it.
   function pairs(chars, syllables, language) {
     const out = [];
-    let s = 0;
-    for (const c of chars) {
-      const erhua = language === "zh" && "兒儿".includes(c) && s > 0 && /[^e]r\d$/i.test(syllables[s - 1]);
-      if (erhua && chars.length - out.length > syllables.length - s) {
-        out.push([c, null]);
+    let syllableIndex = 0;
+    for (const character of chars) {
+      const erhua =
+        language === "zh" &&
+        "兒儿".includes(character) &&
+        syllableIndex > 0 &&
+        /[^e]r\d$/i.test(syllables[syllableIndex - 1]);
+      if (erhua && chars.length - out.length > syllables.length - syllableIndex) {
+        out.push([character, null]);
       } else {
-        if (s >= syllables.length) return null;
-        out.push([c, s++]);
+        if (syllableIndex >= syllables.length) return null;
+        out.push([character, syllableIndex++]);
       }
     }
-    return s === syllables.length ? out : null;
+    return syllableIndex === syllables.length ? out : null;
   }
 
   // A word with its reading above it. `lang`: the card's language (the Language field), "" when unknown.
@@ -262,20 +265,28 @@
     const word = document.createElement("span");
     word.className = "mc-word";
     const chars = Array.from(base);
-    const inCharacters = chars.every((c) => HAN.test(c));
+    const inCharacters = chars.every((character) => HAN.test(character));
     const { numbered, list } = syllablesOf(reading);
     let language = "";
     if (numbered && (lang === "zh" || lang === "yue")) language = lang;
-    else if (numbered && !lang && inCharacters && list.every((s) => Number(s.slice(-1)) <= 5)) language = "zh"; // another note type's 字[zi4]
-    const syllables = !numbered && lang === "nan" ? taigiSyllables(reading) : list.map((s) => shown(s, language));
+    else if (numbered && !lang && inCharacters && list.every((syllable) => Number(syllable.slice(-1)) <= 5))
+      language = "zh"; // Another note type's 字[zi4] is Mandarin.
+    const syllables =
+      !numbered && lang === "nan" ? taigiSyllables(reading) : list.map((syllable) => shown(syllable, language));
     const paired = inCharacters && pairs(chars, list, language);
     if (paired) {
-      paired.forEach(([c, i]) => {
-        word.appendChild(i === null ? document.createTextNode(c) : rubyOf(c, syllables[i].text, syllables[i].tone));
+      paired.forEach(([character, index]) => {
+        word.appendChild(
+          index === null
+            ? document.createTextNode(character)
+            : rubyOf(character, syllables[index].text, syllables[index].tone),
+        );
       });
     } else {
       const joined = numbered
-        ? syllables.map((s) => s.text).join(OPTIONS.readings.zh === "zhuyin" && language === "zh" ? "" : " ")
+        ? syllables
+            .map((syllable) => syllable.text)
+            .join(OPTIONS.readings.zh === "zhuyin" && language === "zh" ? "" : " ")
         : reading;
       word.appendChild(rubyOf(base, joined, ""));
     }
@@ -286,13 +297,13 @@
   function annotateText(node, lang) {
     const text = node.nodeValue;
     const out = document.createDocumentFragment();
-    // a word with a pitch accent: its parts (食, べる; 取, り, 扱, い) go in it until a space or a punctuation mark
+    // A word with a pitch accent collects its parts (食, べる; 取, り, 扱, い) until a space or a punctuation mark.
     let pitched = null;
     const put = (plain) => {
       let rest = plain;
       if (pitched) {
         const chars = Array.from(rest);
-        const end = chars.findIndex((c) => WORD_END.test(c));
+        const end = chars.findIndex((character) => WORD_END.test(character));
         const inside = end < 0 ? rest : chars.slice(0, end).join("");
         if (inside) pitched.appendChild(document.createTextNode(inside));
         if (end < 0) return;
@@ -303,7 +314,7 @@
     };
     let pos = 0;
     for (const match of text.matchAll(BRACKETS)) {
-      // 漢字[かんじ;h]: what follows a ";" isn't the reading, a Japanese word's pitch accent when it's a number
+      // In 漢字[かんじ;h], what follows the ";" is not the reading but the pitch accent when it is a number.
       const [written, mark = ""] = match[1].split(";");
       const reading = written.trim();
       const pitch = lang === "ja" || !lang ? pitchOf(mark) : null;
@@ -314,21 +325,21 @@
       } else {
         while (start && (!WORD_END.test(before[start - 1]) || INSIDE_WORD.test(before[start - 1]))) start--;
       }
-      if (start === before.length || /^\d*$/.test(reading)) continue; // no word before it, or a note call ([1])
+      if (start === before.length || /^\d*$/.test(reading)) continue; // Skip it when no word comes before it or when it is a note call like [1].
       let lead = before.slice(0, start).join("");
       const spaced = lead.endsWith(" ");
       if (NO_SPACE.test(before[start]) && spaced) lead = lead.slice(0, -1);
       const base = before.slice(start).join("");
       let word;
       if (pitch && reading === base) {
-        word = document.createElement("span"); // ここ[ここ;0]: a word in kana, its accent only
+        word = document.createElement("span"); // A word in kana like ここ[ここ;0] shows only its accent.
         word.className = "mc-word";
         word.textContent = base;
       } else {
         word = wordWithReading(base, reading, lang);
       }
       if (pitch) {
-        // the kana before its first kanji are the word's too (お姉[ねえ;0]さん)
+        // The kana before the first kanji belong to the word too (お姉[ねえ;0]さん).
         const kana = /[\p{Script=Hiragana}\p{Script=Katakana}ー]+$/u.exec(lead);
         put(kana ? lead.slice(0, kana.index) : lead);
         pitched = document.createElement("span");
@@ -338,7 +349,7 @@
         out.appendChild(pitched);
       } else {
         put(lead);
-        if (spaced) pitched = null; // 今日[きょう;1]は 日本[にほん]: the space ends the word, though not shown
+        if (spaced) pitched = null; // In 今日[きょう;1]は 日本[にほん], the space ends the word even though it is not shown.
       }
       (pitched || out).appendChild(word);
       pos = match.index + match[0].length;
@@ -354,7 +365,7 @@
   }
 
   function annotate(elem) {
-    if (elem.dataset.mcDone) return; // Anki may run the script again on the same card
+    if (elem.dataset.mcDone) return; // Anki may run the script again on the same card.
     elem.dataset.mcDone = "1";
     const lang = languageOf(elem);
     const walker = document.createTreeWalker(elem, NodeFilter.SHOW_TEXT);
@@ -377,14 +388,14 @@
     const word = field.textContent.trim();
     if (!reading || field.querySelector("ruby") || !word) return;
     const text = reading.textContent.trim();
-    if (!text || text === word || !Array.from(word).every((c) => NO_SPACE.test(c))) return;
+    if (!text || text === word || !Array.from(word).every((character) => NO_SPACE.test(character))) return;
     field.textContent = "";
     field.appendChild(wordWithReading(word, text, languageOf(field)));
     reading.hidden = true;
   });
 
-  // On the front, a word's reading is a hint above it, out of the line (hidden readings above the characters would
-  // spread them apart): a tap shows it, hovering it too with a mouse.
+  // On the front, a reading is a hint above the word and out of the line, since hidden readings would spread the characters apart.
+  // A tap shows it, and so does hovering with a mouse.
   document.querySelectorAll(".mc-front .mc-word").forEach((word) => {
     const hint = document.createElement("span");
     hint.className = "mc-hint";
@@ -398,7 +409,7 @@
     word.addEventListener("click", () => word.classList.toggle("mc-shown"));
   });
 
-  // ------------------------------------------------------------ copy
+  // This section handles copy.
 
   const COPY_ICON =
     '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -417,8 +428,7 @@
     return copy.textContent.replace(/\s+/g, " ").trim();
   }
 
-  // A copy of the selection first, while the click lets it: Anki desktop never answers navigator.clipboard's
-  // permission request, its promise never settles.
+  // The selection is copied first, while the click still allows it, because Anki desktop never answers the clipboard permission request.
   function copyText(text) {
     if (copyWithSelection(text)) return Promise.resolve();
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text);
@@ -444,7 +454,7 @@
 
   // A button copying the text of `elem`, put by `place`. On the back only: the front is to be read.
   function addCopyButton(elem, place) {
-    if (elem.dataset.mcCopy) return; // Anki may run the script again on the same card
+    if (elem.dataset.mcCopy) return; // Anki may run the script again on the same card.
     elem.dataset.mcCopy = "1";
     const button = document.createElement("button");
     button.type = "button";
@@ -453,7 +463,7 @@
     button.innerHTML = COPY_ICON;
     button.addEventListener("click", (event) => {
       event.stopPropagation();
-      button.blur(); // else Space or Enter, to show the answer, would press it again
+      button.blur(); // Without the blur, Space or Enter would press the button again instead of showing the answer.
       copyText(plainText(elem)).then(() => {
         button.innerHTML = DONE_ICON;
         setTimeout(() => {
@@ -468,7 +478,7 @@
     addCopyButton(sentence, (button) => sentence.appendChild(button));
   });
   document.querySelectorAll(".mc-back .mc-word-field").forEach((word) => {
-    // after the word's pitch accent graph, when it has one
+    // The button goes after the word's pitch accent graph when it has one.
     addCopyButton(word, (button) => {
       let last = word;
       while (last.nextElementSibling && last.nextElementSibling.classList.contains("mc-pitch-graph")) {

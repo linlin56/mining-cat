@@ -5,22 +5,22 @@ first guess, adjusted on the card creator's waveform."""
 import numpy as np
 
 FRAME_S = 0.02
-# Quieter than this (RMS of samples in [-1, 1]) is silence, whatever the recording's own background.
+# Anything quieter than this RMS, for samples in [-1, 1], is silence whatever the recording's own background.
 SILENCE_RMS = 0.003
-# A frame is voiced when it's this many times louder than the recording's quiet parts (its 20th percentile)...
+# A frame is voiced when it is this many times louder than the 20th percentile of the recording.
 FLOOR_RATIO = 3.0
 FLOOR_PERCENTILE = 20
-# ...pauses shorter than this are inside a line (between words or clauses), longer ones separate two lines...
+# Pauses shorter than this are inside a line, between words or clauses, and longer ones separate two lines.
 MAX_PAUSE_S = 0.7
-# ...and sounds shorter than this aren't a line (a click, a step).
+# Sounds shorter than this, like a click or a step, are not a line.
 MIN_VOICE_S = 0.15
 
 # The text appears as the voice starts, give or take a game's delays.
 APPEARED_BEFORE_S = 1.0
 APPEARED_AFTER_S = 3.0
-# The capture key is pressed during the line, or once it's over: not long after.
+# The capture key is pressed during the line or not long after it is over.
 PRESSED_BEFORE_S = 10.0
-# Without any voice found: the seconds after the text appeared, or before the key was pressed.
+# When no voice is found, the span falls back to these seconds after the text appeared or before the key was pressed.
 FALLBACK_S = 4.0
 
 
@@ -49,11 +49,14 @@ def line_span(spans: list[tuple[float, float]], anchor: float, appeared: bool, d
     appeared (`appeared`), or when the capture key was pressed: the line is then the one going on, or the last one
     before."""
     if appeared:
-        line = next((s for s in spans if s[1] > anchor - APPEARED_BEFORE_S and s[0] < anchor + APPEARED_AFTER_S), None)
+        line = next(
+            (span for span in spans if span[1] > anchor - APPEARED_BEFORE_S and span[0] < anchor + APPEARED_AFTER_S),
+            None,
+        )
         fallback = (anchor, anchor + FALLBACK_S)
     else:
-        line = next((s for s in spans if s[0] <= anchor <= s[1]), None) or next(
-            (s for s in reversed(spans) if anchor - PRESSED_BEFORE_S <= s[1] <= anchor), None
+        line = next((span for span in spans if span[0] <= anchor <= span[1]), None) or next(
+            (span for span in reversed(spans) if anchor - PRESSED_BEFORE_S <= span[1] <= anchor), None
         )
         fallback = (anchor - FALLBACK_S, anchor)
     start, end = line or fallback

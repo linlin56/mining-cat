@@ -9,7 +9,7 @@ from miningcat.interfaces.cli.main import COMMANDS, build_parser, main
 
 
 def command(name: str):
-    return next(c for c in COMMANDS if c.name == name)
+    return next(candidate for candidate in COMMANDS if candidate.name == name)
 
 
 @pytest.mark.parametrize(

@@ -43,7 +43,7 @@ def key_file(tmp_path, monkeypatch):
 
 def test_the_components_of_this_system(client, key_file):
     body = client.get("/api/components").get_json()
-    ids = {c["id"] for c in body["components"]}
+    ids = {component["id"] for component in body["components"]}
     assert {"speech", "easyocr", "rapidocr", "taigi"} <= ids
     assert body["pytorch"]["builds"] and body["ocr"]["preferred"] == "auto"
     assert body["ocr"]["google_vision_key"] is False
@@ -85,4 +85,4 @@ def test_google_vision_key(client, key_file):
     client.post("/api/preferences", json={"ocr_engine": "gvision"}, headers=HEADERS)
     assert client.delete("/api/ocr/google-vision-key", headers=HEADERS).status_code == 200
     assert not key_file.exists()
-    assert client.get("/api/preferences").get_json()["ocr_engine"] == "auto"  # nothing to read with any more
+    assert client.get("/api/preferences").get_json()["ocr_engine"] == "auto"  # There is nothing to read with any more.

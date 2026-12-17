@@ -19,7 +19,7 @@ class Job(ABC):
     """A conversion run by a GUI."""
 
     kind: str
-    # The page showing the job's log: the converter's, or Settings (the installs it offers)
+    # The page showing the job's log is the converter's, or Settings for the installs it offers.
     page: str = "converter"
 
     @abstractmethod
@@ -92,7 +92,7 @@ class InstallJob(Job):
     kind = "install"
 
     def __init__(self, engines: str, page: str = "converter", pytorch: str | None = None, uninstall: bool = False):
-        self.engines = engines  # the component's id (engine_install's names are components too)
+        self.engines = engines  # This is the component's id, and engine_install's names are components too.
         self.page = page
         self.pytorch = pytorch
         self.uninstall = uninstall
@@ -114,7 +114,8 @@ def _latest_file(directory: Path, pattern: str, exclude: str | None = None) -> P
     if not directory.exists():
         return None
     files = sorted(
-        (p for p in directory.glob(pattern) if not (exclude and p.match(exclude))), key=lambda p: p.stat().st_mtime
+        (candidate for candidate in directory.glob(pattern) if not (exclude and candidate.match(exclude))),
+        key=lambda path: path.stat().st_mtime,
     )
     return files[-1] if files else None
 
@@ -123,9 +124,11 @@ def find_video_srt(directory: Path) -> Path | None:
     """The subtitles of the last video, for its frequency lists: the transcribed (Whisper or Qwen3-ASR) or OCR ones
     (always made, most complete) rather than the ones the platform gave; never the translated ones (in another
     language)."""
-    transcribed = [f for f in (_latest_file(directory, "*_whisper.srt"), _latest_file(directory, "*_qwen.srt")) if f]
+    transcribed = [
+        path for path in (_latest_file(directory, "*_whisper.srt"), _latest_file(directory, "*_qwen.srt")) if path
+    ]
     return (
-        max(transcribed, key=lambda f: f.stat().st_mtime, default=None)
+        max(transcribed, key=lambda path: path.stat().st_mtime, default=None)
         or _latest_file(directory, "*_ocr.srt")
         or _latest_file(directory, "*.srt", exclude="*_translated_*.srt")
     )
@@ -155,7 +158,7 @@ class VideoJob(Job):
         if request.use_ocr:
             command.flag("--ocr").option("--ocr-fps", request.ocr_fps)
             if request.ocr_region is not None:
-                command.option("--ocr-region", ",".join(str(v) for v in request.ocr_region))
+                command.option("--ocr-region", ",".join(str(coordinate) for coordinate in request.ocr_region))
         return command.build()
 
     def run(self, listener: ProgressListener) -> Path | None:

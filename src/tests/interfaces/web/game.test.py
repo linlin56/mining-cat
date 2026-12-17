@@ -125,7 +125,7 @@ def test_os_without_window_capture_still_offers_webcams(client, monkeypatch):
     monkeypatch.setattr(capture, "backend_info", lambda platform=None: None)
     data = client.get("/api/game/state").get_json()
     assert data["supported"] is True
-    assert [s["id"] for s in data["sources"]] == ["webcam", "airplay", "android", "folder"]
+    assert [source["id"] for source in data["sources"]] == ["webcam", "airplay", "android", "folder"]
 
 
 def test_state_lists_windows_then_webcams_then_phones_then_folders(client, backend):
@@ -141,7 +141,7 @@ def test_state_lists_windows_then_webcams_then_phones_then_folders(client, backe
             "records_audio": True,
             "installed": True,
         },
-        # components: offered by the panel when they're missing
+        # The panel offers components when they're missing.
         {
             "id": "airplay",
             "label": "iPhone / iPad (AirPlay)",
@@ -191,7 +191,7 @@ def test_select_an_android_device_and_where_its_sound_plays(client, backend, mon
     data = post(client, "/api/game/window", {"source": "android", "id": 7, "sound": "computer"}).get_json()
     assert FakeAndroid.sound == "computer"
     assert (data["settings"]["source"], data["settings"]["sound"]) == ("android", "computer")
-    # picked again: its sound as chosen last
+    # Picked again, it keeps the sound chosen last.
     assert client.get("/api/game/windows?source=android").get_json()["sound"] == "computer"
 
 
@@ -205,7 +205,7 @@ def test_another_source_gives_the_android_device_its_screen_and_sound_back(
     post(client, "/api/game/window", {"source": "android", "id": 7})
     quest = post(client, "/api/game/profiles", {"name": "Quest"}).get_json()["settings"]["profile"]
     post(client, "/api/game/profiles/select", {"id": quest})
-    assert android_released == []  # still Android: its session goes on
+    assert android_released == []  # It is still Android, so its session goes on.
     monkeypatch.setattr(capture, "create_source", lambda backend_id, platform=None: FakeBackend())
     post(client, "/api/game/window", {"source": "webcam", "id": 1})
     assert android_released == [True]
@@ -273,12 +273,15 @@ def test_select_a_webcam(client, backend, monkeypatch):
         capture, "create_source", lambda backend_id, platform=None: created.append(backend_id) or FakeWebcam()
     )
     data = client.get("/api/game/windows?source=webcam").get_json()
-    # each camera with the audio input that's probably its own: the capture card's, none for a webcam
+    # Each camera comes with its probable own audio input, the capture card's or none for a webcam.
     assert data["windows"] == [
         {"id": 0, "label": "Capture box", "audio": "Capture box Audio"},
         {"id": 1, "label": "FaceTime", "audio": None},
     ]
-    assert [i["id"] for i in data["audio_inputs"]] == ["MacBook Pro Microphone", "Capture box Audio"]
+    assert [audio_input["id"] for audio_input in data["audio_inputs"]] == [
+        "MacBook Pro Microphone",
+        "Capture box Audio",
+    ]
     data = post(client, "/api/game/window", {"source": "webcam", "id": 0, "audio": "Capture box Audio"}).get_json()
     assert FakeWebcam.audio == "Capture box Audio"
     assert data["settings"]["source"] == "webcam"
@@ -286,7 +289,7 @@ def test_select_a_webcam(client, backend, monkeypatch):
     assert created == ["webcam", "webcam"]
     saved = GameOcrSettings.load()
     assert (saved.backend, saved.backend_state) == ("webcam", {"id": 0, "owner": "Capture box"})
-    # still there after a reload: the webcam is a source of this OS
+    # It is still there after a reload, since the webcam is a source of this OS.
     assert client.get("/api/game/state").get_json()["settings"]["has_window"] is True
 
 
@@ -345,7 +348,7 @@ def test_frame_for_the_text_area_is_cropped_to_the_screenshot_area(client, backe
     assert (data["width"], data["height"]) == (100, 100)
     # The text area was reset with the screenshot area: the picker starts on the whole image.
     assert data["region"] == [0, 0, 1, 1]
-    assert len(data["frames"]) == 1  # a window: its latest image
+    assert len(data["frames"]) == 1  # A window gives its latest image.
     image = client.get(data["frames"][0])
     assert image.mimetype == "image/jpeg"
 
@@ -416,7 +419,7 @@ def test_sources_tell_whether_they_record_the_sound(client, monkeypatch):
         ],
     )
     sources = client.get("/api/game/state").get_json()["sources"]
-    assert [s["records_audio"] for s in sources] == [True, True]  # a webcam's: its capture card's sound
+    assert [source["records_audio"] for source in sources] == [True, True]  # A webcam records its capture card's sound.
 
 
 def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
@@ -429,7 +432,7 @@ def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
         "clip",
         lambda url, capture_id, start, end, encoding: calls.append((capture_id, start, end, encoding)) or b"MP3",
     )
-    assert post(client, "/api/game/audio/1-2/info").status_code == 409  # the capture isn't running
+    assert post(client, "/api/game/audio/1-2/info").status_code == 409  # The capture isn't running.
     state.game_capture = object()
     assert post(client, "/api/game/audio/1-2/info").get_json() == {"id": "1-2"}
     data = post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5}).get_json()
@@ -443,7 +446,7 @@ def test_line_audio_is_asked_to_the_running_capture(client, state, monkeypatch):
         ("1-2", 1, 2.5, ("mp3", 96, True)),
         ("1-2", 1, 2.5, ("wav", None, True)),
     ]
-    anki.save_config({"audio_voice_filter": False})  # the waveform keeps it: it draws a single channel
+    anki.save_config({"audio_voice_filter": False})  # The waveform keeps it, since it draws a single channel.
     post(client, "/api/game/audio/1-2", {"start": 1, "end": 2.5, "format": "wav"})
     assert calls[-1] == ("1-2", 1, 2.5, ("wav", None, True))
     state.game_capture = None
@@ -517,10 +520,10 @@ def test_start_runs_the_capture_until_it_exits(client, state, backend, monkeypat
     assert not state.running
     assert state.game_language is None
     assert state.game_capture is None
-    texts = [e.get("text", "") for _, e in state.bus.events_after(0)]
+    texts = [event.get("text", "") for _, event in state.bus.events_after(0)]
     assert "Page: http://127.0.0.1:6677/\n" in texts
     assert "\nCapture stopped (code 0).\n" in texts
-    assert {"type": "finish", "kind": "game"} in [e for _, e in state.bus.events_after(0)]
+    assert {"type": "finish", "kind": "game"} in [event for _, event in state.bus.events_after(0)]
 
 
 def test_start_failure_ends_the_job(client, state, backend, monkeypatch):
@@ -532,8 +535,8 @@ def test_start_failure_ends_the_job(client, state, backend, monkeypatch):
     monkeypatch.setattr(game, "GameCaptureProcess", Broken)
     monkeypatch.setattr(web_jobs.threading, "Thread", SyncThread)
     post(client, "/api/game/start", {"language": "japanese"})
-    events = [e for _, e in state.bus.events_after(0)]
-    assert "python not found" in "".join(e.get("text", "") for e in events)
+    events = [event for _, event in state.bus.events_after(0)]
+    assert "python not found" in "".join(event.get("text", "") for event in events)
     assert events[-1] == {"type": "finish", "kind": "game"}
     assert state.game_capture is None and not state.running
 
@@ -621,7 +624,7 @@ def test_start_remembers_the_language(client, backend, monkeypatch):
     "status, ready",
     [
         ({"device": None, "frames": 0, "idle": False}, False),
-        ({"device": "iPhone", "frames": 0, "idle": False}, False),  # no image yet
+        ({"device": "iPhone", "frames": 0, "idle": False}, False),  # There is no image yet.
         ({"device": "iPhone", "frames": 9, "idle": True}, False),
         ({"device": "iPhone", "frames": 9, "idle": False}, True),
     ],
@@ -684,7 +687,7 @@ def test_replaced_names_are_kept_with_the_profile(client, backend, state):
     post(client, "/api/game/profiles/select", {"id": ""})
     post(client, "/api/game/replacements", {"replacements": []})
     assert post(client, "/api/game/profiles/select", {"id": profile}).get_json()["settings"]["replacements"] == expected
-    # another game, in another folder: its names aren't that game's
+    # For another game in another folder, its names aren't that game's.
     settings = post(client, "/api/game/window", {"id": 2, "leave_profile": True}).get_json()["settings"]
     assert (settings["profile"], settings["replacements"]) == ("", [])
     state.game_capture = object()
@@ -698,8 +701,8 @@ def test_the_pronouns_of_each_language_are_offered(client, backend):
 
 
 def test_the_areas_of_a_folder_are_selected_on_its_newest_screenshots(client, backend, tmp_path, monkeypatch):
-    for i in range(game.PREVIEW_SHOTS + 2):
-        Image.new("RGB", (40, 20), (i, 0, 0)).save(tmp_path / f"{i:02}.png")
+    for index in range(game.PREVIEW_SHOTS + 2):
+        Image.new("RGB", (40, 20), (index, 0, 0)).save(tmp_path / f"{index:02}.png")
     monkeypatch.setattr(game.desktop, "pick_folder", lambda title: tmp_path)
     post(client, "/api/game/folder")
     data = post(client, "/api/game/frame", {"area": "screenshot"}).get_json()

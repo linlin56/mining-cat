@@ -27,14 +27,14 @@ def test_hanzi_writer_lines(tmp_path):
         {"character": "⿰", "strokes": [], "medians": []},
     ]
     path.write_text("\n".join(json.dumps(line, ensure_ascii=False) for line in lines) + "\n\n", encoding="utf-8")
-    found = {c: data for c, data, _ in strokes.characters(recommended.get("strokes-taiwan"), path)}
+    found = {character: data for character, data, _ in strokes.characters(recommended.get("strokes-taiwan"), path)}
     assert found == {"十": {"strokes": ["M 0 0 Z", "M 1 1 Z"], "medians": [[[0, 0]], [[1, 1]]]}}
 
 
 def test_kanjivg_strokes_in_their_order(tmp_path):
     path = tmp_path / "kanjivg.xml.gz"
     path.write_bytes(gzip.compress(KANJIVG.encode()))
-    # the variant (Kaisho) left out, the strokes by their numbers
+    # The variant (Kaisho) is left out, and the strokes are sorted by their numbers.
     ((character, data, read),) = strokes.characters(recommended.get("kanjivg"), path)
     assert (character, data, read) == ("十", {"paths": ["M1,1", "M2,2"]}, 1.0)
 

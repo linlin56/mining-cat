@@ -47,8 +47,28 @@ def test_download_requests_subtitles_for_language(tmp_path):
     opts = mock_cls.call_args[0][0]
     assert opts["writesubtitles"] is True
     assert opts["writeautomaticsub"] is True
-    assert opts["subtitleslangs"] == ["zh-Hant", "zh-TW", "zh"]
+    assert opts["subtitleslangs"] == ["zh-Hant", "zh-TW", "zh", "zh-Hans"]
     assert opts["subtitlesformat"] == "srt"
+
+
+def test_simplified_captions_become_traditional(tmp_path):
+    video = tmp_path / "clip.mp4"
+    (tmp_path / "clip.zh-Hans.srt").write_text("1\n00:00:01,000 --> 00:00:02,000\n这里说“台湾”\n", encoding="utf-8")
+
+    YouTubeHandler._traditional_captions(video, Language.MANDARIN_TW)
+
+    assert not (tmp_path / "clip.zh-Hans.srt").exists()
+    assert "這裡說「臺灣」" in (tmp_path / "clip.zh-Hant.srt").read_text(encoding="utf-8")
+
+
+def test_simplified_captions_are_dropped_next_to_traditional_ones(tmp_path):
+    video = tmp_path / "clip.mp4"
+    (tmp_path / "clip.zh-Hans.srt").write_text("simplified", encoding="utf-8")
+    (tmp_path / "clip.zh-TW.srt").write_text("traditional", encoding="utf-8")
+
+    YouTubeHandler._traditional_captions(video, Language.MANDARIN_TW)
+
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["clip.zh-TW.srt"]
 
 
 def test_download_falls_back_to_prepare_filename(tmp_path):

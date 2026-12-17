@@ -7,15 +7,15 @@ from miningcat.domain.text.hangul import assemble, disassemble
 
 TRANSFORMS_DIR = Path(__file__).parent / "transforms"
 
-# Guards against pathological rule chains.
+# This limit guards against pathological rule chains.
 MAX_RESULTS = 2000
 
 
 @dataclass(frozen=True)
 class Rule:
-    kind: str  # suffix, prefix or whole
-    source: str  # inflected part
-    target: str  # deinflected part
+    kind: str  # The kind is suffix, prefix or whole.
+    source: str  # The source is the inflected part.
+    target: str  # The target is the deinflected part.
     conditions_in: int
     conditions_out: int
 
@@ -32,11 +32,11 @@ class Transform:
 class Deinflection:
     text: str
     conditions: int
-    trace: tuple[str, ...] = field(default=())  # transform ids, from the outermost inflection inward
+    trace: tuple[str, ...] = field(default=())  # The transform ids go from the outermost inflection inward.
 
 
 class LanguageTransformer:
-    # `preprocess` / `postprocess`: what Yomitan's text processors do around the rules (Korean rules work on jamo).
+    # Preprocess and postprocess do what Yomitan's text processors do around the rules, since Korean rules work on jamo.
     def __init__(self, descriptor: dict, preprocess=None, postprocess=None):
         self._preprocess = preprocess
         self._postprocess = postprocess
@@ -50,16 +50,16 @@ class LanguageTransformer:
         for transform_id, transform in descriptor["transforms"].items():
             rules = [
                 Rule(
-                    kind=r["kind"],
-                    source=r["from"],
-                    target=r["to"],
-                    conditions_in=self._flags(r["conditionsIn"]),
-                    conditions_out=self._flags(r["conditionsOut"]),
+                    kind=raw_rule["kind"],
+                    source=raw_rule["from"],
+                    target=raw_rule["to"],
+                    conditions_in=self._flags(raw_rule["conditionsIn"]),
+                    conditions_out=self._flags(raw_rule["conditionsOut"]),
                 )
-                for r in transform["rules"]
+                for raw_rule in transform["rules"]
             ]
             self.transforms.append(Transform(transform_id, transform["name"], transform.get("description", ""), rules))
-        # Suffix rules indexed by their last character: most texts only need a handful of checks.
+        # Suffix rules are indexed by their last character, so that most texts only need a handful of checks.
         self._by_last_char: dict[str, list[tuple[Transform, Rule]]] = {}
         self._other: list[tuple[Transform, Rule]] = []
         for transform in self.transforms:
@@ -120,15 +120,18 @@ class LanguageTransformer:
         if self._preprocess is None:
             return self._transform(text)
         results = self._transform(self._preprocess(text))
-        return [Deinflection(self._postprocess(d.text), d.conditions, d.trace) for d in results]
+        return [
+            Deinflection(self._postprocess(deinflection.text), deinflection.conditions, deinflection.trace)
+            for deinflection in results
+        ]
 
     def _transform(self, text: str) -> list[Deinflection]:
         results = [Deinflection(text, 0, ())]
         seen = {(text, 0)}
-        i = 0
-        while i < len(results) and len(results) < MAX_RESULTS:
-            current = results[i]
-            i += 1
+        position = 0
+        while position < len(results) and len(results) < MAX_RESULTS:
+            current = results[position]
+            position += 1
             for transform, rule in self._candidates(current.text):
                 if not self.conditions_match(current.conditions, rule.conditions_in):
                     continue
@@ -152,9 +155,12 @@ class LanguageTransformer:
         return results
 
     def describe(self, trace: tuple[str, ...]) -> list[dict]:
-        by_id = {t.id: t for t in self.transforms}
+        by_id = {transform.id: transform for transform in self.transforms}
         return [
-            {"name": by_id[t].name, "description": by_id[t].description} if t in by_id else {"name": t} for t in trace
+            {"name": by_id[transform_id].name, "description": by_id[transform_id].description}
+            if transform_id in by_id
+            else {"name": transform_id}
+            for transform_id in trace
         ]
 
 

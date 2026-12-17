@@ -36,11 +36,11 @@ def activate(target: Any | None) -> bool:
 
 # From the windows' order: NSWorkspace only follows it in a process with a main run loop.
 def _macos_foreground() -> int | None:
-    import Quartz as Q
+    import Quartz as quartz
 
     infos = (
-        Q.CGWindowListCopyWindowInfo(
-            Q.kCGWindowListOptionOnScreenOnly | Q.kCGWindowListExcludeDesktopElements, Q.kCGNullWindowID
+        quartz.CGWindowListCopyWindowInfo(
+            quartz.kCGWindowListOptionOnScreenOnly | quartz.kCGWindowListExcludeDesktopElements, quartz.kCGNullWindowID
         )
         or []
     )

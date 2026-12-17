@@ -26,11 +26,11 @@ _SUBTITLE_GAP_S = 0.05
 def sentence_segments(events: list[dict]) -> list[Segment]:
     """Subtitles from edge-tts sentence boundaries, each one ending before the next one starts."""
     segments: list[Segment] = []
-    for i, event in enumerate(events):
+    for index, event in enumerate(events):
         start = event["offset"] / TICKS_PER_SECOND
         end = (event["offset"] + event["duration"]) / TICKS_PER_SECOND
-        if i + 1 < len(events):
-            end = min(end, events[i + 1]["offset"] / TICKS_PER_SECOND - _SUBTITLE_GAP_S)
+        if index + 1 < len(events):
+            end = min(end, events[index + 1]["offset"] / TICKS_PER_SECOND - _SUBTITLE_GAP_S)
         sentence = event.get("text", "").strip()
         if sentence:
             segments.append(Segment(0, start, end, sentence))
@@ -91,7 +91,7 @@ def _synthesize_chapter(text: str, voice: str, lang: Language, audio_path: Path,
         return _synthesize_omnivoice(text, lang, audio_path, srt_path, steps)
     try:
         return asyncio.run(_synthesize(text, voice, audio_path, srt_path, lang))
-    except Exception as exc:  # network errors, Edge refusing the request...
+    except Exception as exc:  # Network errors or Edge refusing the request end up here.
         if not (omnivoice_tts.installed() and omnivoice_tts.supports(lang.profile.key)):
             raise
         tqdm.write(f"  Edge failed ({exc}): OmniVoice reads the chapter")

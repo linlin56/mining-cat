@@ -28,16 +28,16 @@ FILE_PREFIXES = {
 AUDIO_SUFFIXES = (".ogg", ".oga", ".opus", ".mp3", ".wav", ".flac", ".webm")
 
 
-# "LL-Q150 (fra)-Pamputt-manger.wav" -> "Lingua Libre (Pamputt)", "Fr-manger-fr-FR-Paris.ogg" -> "Wiktionary"
+# For example, "LL-Q150 (fra)-Pamputt-manger.wav" gives "Lingua Libre (Pamputt)", and "Fr-manger-fr-FR-Paris.ogg" gives "Wiktionary".
 def label(name: str) -> str:
-    m = re.match(r"LL-Q\d+ \([^)]*\)-(.+?)-", name)
-    return f"Lingua Libre ({m.group(1)})" if m else "Wiktionary"
+    match = re.match(r"LL-Q\d+ \([^)]*\)-(.+?)-", name)
+    return f"Lingua Libre ({match.group(1)})" if match else "Wiktionary"
 
 
 def is_language_file(title: str, language: str) -> bool:
     name = title.split(":", 1)[-1].lower()
     if language == "zh" and re.match(r"zh-[a-z]{2,3}-", name):
-        return False  # another Chinese language: Zh-wuu-謝謝 (Shanghainese), Zh-yue-你好 (Cantonese)
+        return False  # This is another Chinese language, such as Zh-wuu-謝謝 (Shanghainese) or Zh-yue-你好 (Cantonese).
     return name.endswith(AUDIO_SUFFIXES) and name.startswith(FILE_PREFIXES.get(language, ()))
 
 
@@ -62,7 +62,7 @@ class WikimediaSource(AudioSource):
         data = self._json(
             WIKTIONARY_API, {"action": "query", "titles": "|".join(titles[:50]), "prop": "imageinfo", "iiprop": "url"}
         )
-        by_title = {p.get("title"): p for p in data.get("query", {}).get("pages", {}).values()}
+        by_title = {page.get("title"): page for page in data.get("query", {}).get("pages", {}).values()}
         out = []
         for title in titles:
             info = (by_title.get(title) or {}).get("imageinfo")
@@ -79,10 +79,10 @@ class WiktionarySource(WikimediaSource):
             WIKTIONARY_API, {"action": "query", "titles": "|".join(words), "prop": "images", "imlimit": 200}
         )
         titles = [
-            i["title"]
-            for p in data.get("query", {}).get("pages", {}).values()
-            for i in p.get("images", [])
-            if is_language_file(i["title"], language)
+            image["title"]
+            for page in data.get("query", {}).get("pages", {}).values()
+            for image in page.get("images", [])
+            if is_language_file(image["title"], language)
         ]
         return self._file_urls(titles[:MAX_SOURCES])
 
@@ -105,7 +105,7 @@ class LinguaLibreSource(WikimediaSource):
             for hit in data.get("query", {}).get("search", []):
                 title = hit["title"]
                 stem = title.split(":", 1)[-1].rsplit(".", 1)[0]
-                # the whole word, not a sentence or a longer word containing it
+                # The file must hold the whole word, not a sentence or a longer word containing it.
                 if is_language_file(title, language) and stem.endswith(f"-{word}") and title not in titles:
                     titles.append(title)
         return self._file_urls(titles[:MAX_SOURCES])

@@ -4,10 +4,10 @@ from miningcat.domain.words.forms import READING_SYSTEMS, SCRIPTS
 from miningcat.domain.words.status import WordError
 from miningcat.infrastructure.persistence.settings_store import settings
 
-_SCRIPTS_SETTING = "chinese_scripts"  # {language: traditional, simplified or both}
-_READING_SYSTEMS_SETTING = "reading_systems"  # {"zh": pinyin or zhuyin, "nan": tailo or poj}
-_TAIWAN_READINGS_SETTING = "taiwan_readings"  # True: MiningCat's Taiwan readings win over the dictionaries'
-_STROKE_ORDERS_SETTING = "stroke_orders"  # {"zh": taiwan or china}
+_SCRIPTS_SETTING = "chinese_scripts"  # Each language maps to traditional, simplified or both.
+_READING_SYSTEMS_SETTING = "reading_systems"  # Mandarin uses pinyin or zhuyin, and Taigi uses tailo or poj.
+_TAIWAN_READINGS_SETTING = "taiwan_readings"  # When this is on, MiningCat's Taiwan readings win over the dictionaries'.
+_STROKE_ORDERS_SETTING = "stroke_orders"  # Mandarin follows taiwan or china.
 # The standards of stroke order a language can follow: those of its stroke orders installed in one click.
 STROKE_ORDERS = {
     language: recommended.stroke_standards(language)

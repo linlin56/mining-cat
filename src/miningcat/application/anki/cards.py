@@ -29,7 +29,7 @@ def create_card(
         raise AnkiError("The card has no word.")
     reading = key_reading.strip() or re.sub(r"<[^>]+>", "", clean["reading"]).strip()
     media = {kind: store_media(kind, (media_input or {}).get(kind)) for kind in MEDIA_FIELDS}
-    media = {k: v for k, v in media.items() if v}
+    media = {media_key: value for media_key, value in media.items() if value}
     with database.session() as conn:
         card_id = CardRepository(conn).add(language, expression, reading, clean, media, tags.strip())
     _mark_learning(language, expression, reading)
@@ -65,7 +65,7 @@ def list_cards(status: str | None = None, limit: int = 200, language: str | None
 def delete_card(card_id: int) -> None:
     card = get_card(card_id)
     for media in card["media"].values():
-        if media:  # a link's file too, once downloaded (card_media.media_file)
+        if media:  # A link's file is sent too, once downloaded (card_media.media_file).
             (card_media_dir() / media["filename"]).unlink(missing_ok=True)
     with database.session() as conn:
         CardRepository(conn).delete(card_id)
@@ -121,7 +121,7 @@ def send_card(card_id: int) -> dict:
             "deckName": setup["deck"],
             "modelName": setup["model"],
             "fields": note_fields(setup, card["fields"], card["media"], card["language"]),
-            "tags": [t for t in re.split(r"[\s,]+", f"{setup.get('tags', '')} {card['tags']}") if t],
+            "tags": [tag for tag in re.split(r"[\s,]+", f"{setup.get('tags', '')} {card['tags']}") if tag],
             "options": {"allowDuplicate": True},
         }
         note_id = client.invoke("addNote", note=note)
@@ -147,5 +147,5 @@ def send_pending(language: str | None = None) -> dict:
         else:
             waiting += 1
             if "isn't reachable" in (result["error"] or ""):
-                break  # Anki is closed: no use trying the others
+                break  # Anki is closed, so there is no use trying the others.
     return {"sent": sent, "failed": failed, "pending": waiting}

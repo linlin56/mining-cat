@@ -147,13 +147,20 @@ def apply_anki_state(
         word = repository.find(language, expression, reading, anki_note_id=note_id)
         renamed = False
         if word is None and note_id is not None:
-            word = next((w for w in repository.note_words(language, note_id) if w["id"] not in (kept or ())), None)
+            word = next(
+                (
+                    candidate
+                    for candidate in repository.note_words(language, note_id)
+                    if candidate["id"] not in (kept or ())
+                ),
+                None,
+            )
             if word and (
                 word["expression"] != expression
                 or reading_key(word["reading"], language) != reading_key(reading, language)
             ):
                 repository.rename(word["id"], expression, reading)
-                renamed = True  # its last change too: the caches of the words known follow it
+                renamed = True  # Its last change is saved too, since the caches of the known words follow it.
         if word and word["source"] == "manual" and word["status"] in ("known", "ignored"):
             status = word["status"]
         elif word and (renamed or not _unchanged(word, status, reading, note_id, interval)):

@@ -47,7 +47,7 @@ def precision_values_for(lang: Language, aligning: bool = False) -> list[str]:
         return QWEN3_PRECISION_VALUES
     values = PRECISION_VALUES
     if lang.profile.large_whisper_models_only:
-        values = [v for v in PRECISION_VALUES if v.split()[0] in ("Large", "Turbo")]
+        values = [value for value in PRECISION_VALUES if value.split()[0] in ("Large", "Turbo")]
     if not aligning and qwen3_asr.supports(lang) and qwen3_asr.installed():
         values = values + OPTIONAL_QWEN3_VALUES
     return values
@@ -87,7 +87,9 @@ def supports_character_list(lang: Language) -> bool:
 
 
 def language_options(lang: Language) -> dict:
-    voices = language_voices(lang)  # OmniVoice's when it's installed, Edge's when the settings use edge-tts
+    voices = language_voices(
+        lang
+    )  # OmniVoice's voices come when it is installed, and Edge's when the settings use edge-tts.
     return {
         "id": lang.id,
         "label": lang.profile.label,
@@ -98,7 +100,7 @@ def language_options(lang: Language) -> dict:
         "align_precision": precision_values_for(lang, aligning=True),
         "char_list": supports_character_list(lang),
         "needs_install": engines_to_install(lang),
-        # its subtitles can be translated to the language of the settings (second subtitles)
+        # Its subtitles can be translated to the language of the settings as second subtitles.
         "translatable": translation.translatable(lang.profile.key)
         and lang.profile.key != translation.target_language(),
     }

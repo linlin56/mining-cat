@@ -33,8 +33,7 @@ def api_delete_folder(folder_id: str):
     return jsonify(deleted=True)
 
 
-# Puts books, comics and folders ({"items": [{kind, id}], "folder": id}) in a folder, or back in the library
-# (folder null).
+# This puts books, comics and folders ({"items": [{kind, id}], "folder": id}) in a folder, or back in the library when folder is null.
 @bp.post("/api/folders/move")
 def api_move():
     body = json_body()

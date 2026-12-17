@@ -3,7 +3,7 @@ from pathlib import Path
 from miningcat.domain.audiobook.chapter import Chapter, format_timestamp
 from miningcat.domain.audiobook.source_mode import AudioSourceMode
 
-# --- Chapter dataclass ---
+# These tests cover the Chapter dataclass.
 
 
 def test_chapter_duration():
@@ -31,7 +31,7 @@ def test_chapter_slug_replaces_spaces():
     assert ch.slug == "001_My_Chapter"
 
 
-# --- format_timestamp ---
+# These tests cover format_timestamp.
 
 
 def test_seconds_to_hhmmss_zero():
@@ -42,7 +42,7 @@ def test_seconds_to_hhmmss_complex():
     assert format_timestamp(3661.5) == "01:01:01.500"
 
 
-# --- AudioSourceMode ---
+# These tests cover AudioSourceMode.
 
 
 def test_one_file_is_one_chapter():

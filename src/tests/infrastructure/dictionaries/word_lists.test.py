@@ -18,12 +18,12 @@ RELS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 def make_xlsx(path, rows, shared=True):
     """A workbook of one sheet: the strings shared (as Excel writes them) or inline, numbers as numbers."""
     strings, cells_xml = [], []
-    for r, row in enumerate(rows, start=1):
+    for row_number, row in enumerate(rows, start=1):
         cells = []
-        for c, value in enumerate(row):
+        for column_number, value in enumerate(row):
             if value is None:
                 continue
-            ref = f"{chr(ord('A') + c)}{r}"
+            ref = f"{chr(ord('A') + column_number)}{row_number}"
             if isinstance(value, int):
                 cells.append(f'<c r="{ref}"><v>{value}</v></c>')
             elif shared:
@@ -31,37 +31,37 @@ def make_xlsx(path, rows, shared=True):
                 cells.append(f'<c r="{ref}" t="s"><v>{len(strings) - 1}</v></c>')
             else:
                 cells.append(f'<c r="{ref}" t="inlineStr"><is><t>{escape(value)}</t></is></c>')
-        cells_xml.append(f'<row r="{r}">{"".join(cells)}</row>')
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr(
+        cells_xml.append(f'<row r="{row_number}">{"".join(cells)}</row>')
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr(
             "xl/workbook.xml",
             f'<workbook xmlns="{MAIN}" xmlns:r="{RELS}"><sheets><sheet name="list" sheetId="1" r:id="rId1"/></sheets></workbook>',
         )
-        z.writestr(
+        archive.writestr(
             "xl/_rels/workbook.xml.rels",
             '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             '<Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
         )
-        z.writestr(
+        archive.writestr(
             "xl/worksheets/sheet1.xml",
             f'<worksheet xmlns="{MAIN}"><sheetData>{"".join(cells_xml)}</sheetData></worksheet>',
         )
         if shared:
-            items = "".join(f"<si><t>{escape(s)}</t></si>" for s in strings)
-            z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{MAIN}">{items}</sst>')
+            items = "".join(f"<si><t>{escape(string)}</t></si>" for string in strings)
+            archive.writestr("xl/sharedStrings.xml", f'<sst xmlns="{MAIN}">{items}</sst>')
     return path
 
 
 def make_yomitan(path, banks: dict):
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Test", "revision": "1", "format": 3}))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "Test", "revision": "1", "format": 3}))
         for name, rows in banks.items():
-            z.writestr(name, json.dumps(rows, ensure_ascii=False))
+            archive.writestr(name, json.dumps(rows, ensure_ascii=False))
     return path
 
 
 def words_of(words):
-    return [(w.word, w.label) for w in word_lists._ranked(words)]
+    return [(word.word, word.label) for word in word_lists._ranked(words)]
 
 
 def test_xlsx_rows(tmp_path):
@@ -71,8 +71,8 @@ def test_xlsx_rows(tmp_path):
         assert list(xlsx.rows(path)) == [["序號", "詞語"], ["1", "愛", "", "end"]]
     with pytest.raises(xlsx.XlsxError):
         list(xlsx.rows(tmp_path / "True.xlsx", sheet=1))
-    with zipfile.ZipFile(tmp_path / "True.xlsx", "a") as z:  # a shared string out of range
-        z.writestr("xl/sharedStrings.xml", f'<sst xmlns="{MAIN}"></sst>')
+    with zipfile.ZipFile(tmp_path / "True.xlsx", "a") as archive:  # This adds a shared string out of range.
+        archive.writestr("xl/sharedStrings.xml", f'<sst xmlns="{MAIN}"></sst>')
     with pytest.raises(xlsx.XlsxError):
         list(xlsx.rows(tmp_path / "True.xlsx"))
     (tmp_path / "bad.xlsx").write_text("not a zip")
@@ -95,8 +95,8 @@ def test_tbcl_levels_rank_the_easy_words_first(tmp_path):
     assert words_of(word_lists.tbcl_levels(path)) == [
         ("爸爸", "TBCL 1"),
         ("爸", "TBCL 1"),
-        ("得", "TBCL 1"),  # 得2 is the same word for the ranks: its first place counts
-        ("面", "TBCL 1"),  # the level's starred words after its others
+        ("得", "TBCL 1"),  # Since 得2 is the same word for the ranks, its first place counts.
+        ("面", "TBCL 1"),  # The level's starred words come after its others.
         ("厚顏無恥", "TBCL 7"),
     ]
 
@@ -125,9 +125,9 @@ def test_krdict_levels_in_hangul(tmp_path):
                 term("궁전", "", "★"),
                 term("紹介하다", "소개하다", "★★"),
                 term("가게", "", "★★★"),
-                term("ㅁ직하", "", "★"),  # an ending
-                term("맨-", "", "★★★"),  # a prefix
-                term("없음", "", ""),  # no level
+                term("ㅁ직하", "", "★"),  # This is an ending.
+                term("맨-", "", "★★★"),  # This is a prefix.
+                term("없음", "", ""),  # This has no level.
                 ["short"],
             ]
         },
@@ -141,16 +141,16 @@ def test_convert_writes_a_yomitan_frequency_list(tmp_path):
         tmp_path / "download", [["序號", "詞語", "等級"], [1, "愛", "基礎 第1級"], [2, "八", "基礎 第2級"]]
     )
     target = word_lists.convert(source, downloaded, "zh", tmp_path / "list.zip")
-    with zipfile.ZipFile(target) as z:
-        index = json.loads(z.read("index.json"))
-        bank = json.loads(z.read("term_meta_bank_1.json"))
+    with zipfile.ZipFile(target) as archive:
+        index = json.loads(archive.read("index.json"))
+        bank = json.loads(archive.read("term_meta_bank_1.json"))
     assert index["title"] == source.title and index["sourceLanguage"] == "zh" and "NAER" in index["attribution"]
     assert bank == [
         ["愛", "freq", {"value": 1, "displayValue": "TBCL 1"}],
         ["八", "freq", {"value": 2, "displayValue": "TBCL 2"}],
     ]
 
-    # a Yomitan zip is imported as it is
+    # A Yomitan zip is imported as it is.
     assert word_lists.convert(recommended.get("jitendex"), downloaded, "ja", tmp_path / "x.zip") == downloaded
 
     with pytest.raises(DictionaryError, match="no words"):

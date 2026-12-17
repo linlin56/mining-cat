@@ -111,7 +111,7 @@ def test_settings_open_and_close_the_door(app, client):
     port = free_port()
     config = client.post("/api/ereader/config", json={"enabled": True, "port": port}, headers=HEADERS).get_json()
     assert (config["enabled"], config["port"], config["listening"], config["error"]) == (True, port, True, None)
-    assert all(a.startswith("http://") and a.endswith(f":{port}") for a in config["addresses"])
+    assert all(address.startswith("http://") and address.endswith(f":{port}") for address in config["addresses"])
     token = config["token"]
 
     def send(path, data=None):
@@ -158,9 +158,9 @@ def test_the_e_reader_looks_words_up_in_miningcat_s_dictionaries(client, tmp_pat
     from miningcat.application.mining import dictionaries, words
 
     path = tmp_path / "ja.zip"
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Test JMdict", "revision": "1", "format": 3}))
-        z.writestr(
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "Test JMdict", "revision": "1", "format": 3}))
+        archive.writestr(
             "term_bank_1.json",
             json.dumps([["食べる", "たべる", "v1", "v1", 100, ["to eat"], 1, ""]], ensure_ascii=False),
         )

@@ -1,12 +1,11 @@
-// The guided setup of a language, on the home page (templates/home.html, blueprints/profile.py): a dictionary, a
-// frequency list, Anki and AnkiConnect, the deck of the cards, then the components. It opens on its own while the
-// language has no dictionary or no Anki deck, until the user finishes or closes it.
+// The guided setup of a language on the home page (templates/home.html, blueprints/profile.py) covers the dictionary, frequency list, Anki, deck and components.
+// It opens on its own while the language has no dictionary or no Anki deck, until the user finishes or closes it.
 "use strict";
 
 window.MiningCatOnboarding = (() => {
   const $ = (id) => document.getElementById(id);
   const box = () => $("onboarding");
-  const NOTE_TYPE = "MiningCat"; // MiningCat's note type (domain/cards/note_type)
+  const NOTE_TYPE = "MiningCat"; // This is MiningCat's own note type (domain/cards/note_type).
   const STEPS = [
     ["dictionary", "Dictionary"],
     ["frequency", "Frequency list"],
@@ -15,13 +14,13 @@ window.MiningCatOnboarding = (() => {
     ["components", "Components"],
   ];
 
-  let study = null; // the language set up ({id, name...})
-  let state = null; // what it already has (/api/onboarding)
+  let study = null; // This is the language being set up ({id, name...}).
+  let state = null; // This is what the language already has (/api/onboarding).
   // The dictionaries and frequency lists MiningCat installs in one click (recommended.js), by kind.
   let pickers = {};
   let anki = { connected: false, decks: [], models: [] };
   let step = 0;
-  let done = new Set(); // the steps done (ticked in the list)
+  let done = new Set(); // These are the steps done, ticked in the list.
   let onClose = null;
 
   async function api(path, body) {
@@ -48,7 +47,7 @@ window.MiningCatOnboarding = (() => {
     $("onboarding-error").hidden = !err;
   }
 
-  const plural = (n, one, many) => `${n.toLocaleString(UI_LOCALE)} ${n === 1 ? one : many}`;
+  const plural = (count, one, many) => `${count.toLocaleString(UI_LOCALE)} ${count === 1 ? one : many}`;
 
   function setBusy(button, busy) {
     button.disabled = busy;
@@ -58,16 +57,16 @@ window.MiningCatOnboarding = (() => {
 
   function renderSteps() {
     $("onboarding-steps").replaceChildren(
-      ...STEPS.map(([name, label], i) => {
+      ...STEPS.map(([name, label], index) => {
         const item = document.createElement("li");
-        item.classList.toggle("done", done.has(name) && i !== step);
-        if (i === step) item.setAttribute("aria-current", "step");
+        item.classList.toggle("done", done.has(name) && index !== step);
+        if (index === step) item.setAttribute("aria-current", "step");
         const dot = Object.assign(document.createElement("span"), { className: "mc-step-dot" });
-        if (done.has(name) && i !== step) {
+        if (done.has(name) && index !== step) {
           const check = Object.assign(document.createElement("i"), { className: "bi bi-check-lg" });
           check.setAttribute("aria-label", "done");
           dot.append(check);
-        } else dot.textContent = i + 1;
+        } else dot.textContent = index + 1;
         item.append(dot, label);
         return item;
       }),
@@ -106,7 +105,7 @@ window.MiningCatOnboarding = (() => {
     renderSteps();
   }
 
-  // ------------------------------------------------------------ dictionary and frequency list
+  // This section handles dictionary and frequency list.
 
   function renderDictionary() {
     pickers.dictionary.render(box().querySelector('[data-recommended="dictionary"]'));
@@ -121,7 +120,11 @@ window.MiningCatOnboarding = (() => {
   function renderImported(kind, count, [one, many]) {
     const label = box().querySelector(`[data-state="${kind}"]`);
     label.className = count ? "small text-success-emphasis" : "small text-body-secondary";
-    label.textContent = count ? `✓ You have ${plural(count, one, many)} for ${study.name}.` : "";
+    label.replaceChildren(
+      ...(count
+        ? [MiningCatUI.icon("check-lg", "me-1"), `You have ${plural(count, one, many)} for ${study.name}.`]
+        : []),
+    );
   }
 
   // `kind`: "dict" or "freq". A frequency list imported joins the lists used for the recommendations (the server adds it).
@@ -144,15 +147,15 @@ window.MiningCatOnboarding = (() => {
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
       text.textContent = `Importing “${data.title}”…`;
-      const d = await MiningCatUI.followImport(data.job, (message, fraction) => {
+      const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {
         text.textContent = `Importing “${data.title}”: ${message}`;
         bar.style.width = `${Math.round(fraction * 100)}%`;
       });
-      text.textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(d)}.`;
+      text.textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(imported)}.`;
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
       refreshDone();
       show(step);
-      progress.hidden = false; // the result stays under the button
+      progress.hidden = false; // The result stays under the button.
     } catch (err) {
       progress.hidden = true;
       showError(err);
@@ -161,7 +164,7 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ Anki
+  // This section handles Anki.
 
   async function testAnki() {
     const button = $("onboarding-anki-test"),
@@ -181,7 +184,10 @@ window.MiningCatOnboarding = (() => {
     }
     if (anki.connected) {
       message.className = "small text-success-emphasis m-0";
-      message.textContent = `✓ Connected to Anki (AnkiConnect ${anki.version}): ${plural(anki.decks.length, "deck", "decks")}.`;
+      message.replaceChildren(
+        MiningCatUI.icon("check-lg", "me-1"),
+        `Connected to Anki (AnkiConnect ${anki.version}): ${plural(anki.decks.length, "deck", "decks")}.`,
+      );
       markDone("anki");
     } else {
       done.delete("anki");
@@ -199,7 +205,7 @@ window.MiningCatOnboarding = (() => {
       try {
         $("onboarding-anki-url").value = (await api("/api/anki/config")).config.url;
       } catch {
-        /* the default */
+        // The default URL stays.
       }
     }
     if (!ankiTested) {
@@ -208,10 +214,12 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ deck
+  // This section handles deck.
 
   function fillSelect(select, values, value) {
-    select.replaceChildren(...values.map(([v, label]) => new Option(label, v, false, v === value)));
+    select.replaceChildren(
+      ...values.map(([optionValue, label]) => new Option(label, optionValue, false, optionValue === value)),
+    );
   }
 
   async function renderDeck() {
@@ -219,17 +227,17 @@ window.MiningCatOnboarding = (() => {
       try {
         anki = await api("/api/anki/status");
       } catch {
-        /* offline */
+        // AnkiConnect is offline.
       }
     }
     $("onboarding-deck-offline").hidden = anki.connected;
     $("onboarding-deck-form").hidden = !anki.connected;
     if (!anki.connected) return;
     $("onboarding-new-deck").textContent = state.new_deck;
-    const own = anki.decks.filter((d) => d !== "Default" || anki.decks.length === 1);
+    const own = anki.decks.filter((deck) => deck !== "Default" || anki.decks.length === 1);
     fillSelect(
       $("onboarding-deck-select"),
-      own.map((d) => [d, d]),
+      own.map((deck) => [deck, deck]),
       state.deck || own[0],
     );
     $("onboarding-deck-select").disabled = !own.length;
@@ -237,7 +245,7 @@ window.MiningCatOnboarding = (() => {
     box().querySelector(`input[name="onboarding-deck"][value="${existing ? "existing" : "new"}"]`).checked = true;
     const models = [
       [NOTE_TYPE, `${NOTE_TYPE} (recommended)`],
-      ...anki.models.filter((m) => m !== NOTE_TYPE).map((m) => [m, m]),
+      ...anki.models.filter((model) => model !== NOTE_TYPE).map((model) => [model, model]),
     ];
     fillSelect($("onboarding-model"), models, state.model || NOTE_TYPE);
     deckSaved(state.deck);
@@ -246,11 +254,13 @@ window.MiningCatOnboarding = (() => {
   function deckSaved(deck) {
     const label = $("onboarding-deck-state");
     label.className = "small text-success-emphasis";
-    label.textContent = deck ? `✓ Your ${study.name} cards go to “${deck}”.` : "";
+    label.replaceChildren(
+      ...(deck ? [MiningCatUI.icon("check-lg", "me-1"), `Your ${study.name} cards go to “${deck}”.`] : []),
+    );
   }
 
-  // The deck (created when new) and the note type: MiningCat's is created or updated in Anki, its fields filled;
-  // another one's fields are guessed. The tags and the fields already chosen for that note type are kept.
+  // MiningCat's note type is created or updated in Anki with its fields filled, while another note type's fields are guessed.
+  // The deck is created when new, and the tags and fields already chosen for that note type are kept.
   async function saveDeck() {
     const button = $("onboarding-deck-save");
     setBusy(button, true);
@@ -289,7 +299,7 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ components
+  // This section handles components.
 
   async function renderComponents() {
     const list = $("onboarding-components");
@@ -301,25 +311,25 @@ window.MiningCatOnboarding = (() => {
       return;
     }
     list.replaceChildren(
-      ...components.map((c) => {
+      ...components.map((component) => {
         const row = Object.assign(document.createElement("div"), {
           className: "d-flex align-items-center gap-2 border-bottom pb-2",
         });
         const text = Object.assign(document.createElement("div"), { className: "me-auto" });
         text.append(
-          Object.assign(document.createElement("div"), { className: "fw-medium", textContent: c.label }),
+          Object.assign(document.createElement("div"), { className: "fw-medium", textContent: component.label }),
           Object.assign(document.createElement("div"), {
             className: "small text-body-secondary",
-            textContent: c.description,
+            textContent: component.description,
           }),
         );
         const badge = Object.assign(document.createElement("span"), {
-          className: c.installed ? "badge text-bg-success" : "small text-body-secondary text-nowrap",
-          textContent: c.installed
+          className: component.installed ? "badge text-bg-success" : "small text-body-secondary text-nowrap",
+          textContent: component.installed
             ? "Installed"
-            : c.size_mb >= 1000
-              ? `${(c.size_mb / 1000).toFixed(1)} GB`
-              : `${c.size_mb} MB`,
+            : component.size_mb >= 1000
+              ? `${(component.size_mb / 1000).toFixed(1)} GB`
+              : `${component.size_mb} MB`,
         });
         row.append(text, badge);
         return row;
@@ -327,7 +337,7 @@ window.MiningCatOnboarding = (() => {
     );
   }
 
-  // ------------------------------------------------------------ opening and closing
+  // This section handles opening and closing.
 
   function refreshDone() {
     if (state.dictionaries) done.add("dictionary");
@@ -346,7 +356,7 @@ window.MiningCatOnboarding = (() => {
     try {
       await api("/api/onboarding/done", { language: study.id });
     } catch {
-      /* opens again next time */
+      // The setup opens again next time.
     }
   }
 
@@ -372,16 +382,16 @@ window.MiningCatOnboarding = (() => {
     }
     showButton();
     if (!force && !state.show) return false;
-    // an installation done: the steps it completes are ticked
+    // When an installation is done, the steps it completes are ticked.
     const installed = async () => {
       try {
         state = await api(`/api/onboarding?language=${encodeURIComponent(language.id)}`);
       } catch {
         return;
       }
-      if (study.id !== language.id) return; // another language's setup is open now
+      if (study.id !== language.id) return; // Another language's setup is open now.
       refreshDone();
-      // the step shown is drawn again only when it's one of the lists (not the deck being chosen meanwhile)
+      // Only list steps are redrawn, so a deck being chosen meanwhile is not reset.
       if (["dictionary", "frequency"].includes(STEPS[step][0])) show(step);
       else renderSteps();
     };
@@ -391,7 +401,7 @@ window.MiningCatOnboarding = (() => {
       try {
         await pickers[kind].load();
       } catch {
-        /* nothing offered */
+        // Nothing is offered when the list cannot load.
       }
     }
     onClose = closed;
@@ -422,15 +432,15 @@ window.MiningCatOnboarding = (() => {
       });
     }
     $("onboarding-anki-test").addEventListener("click", testAnki);
-    $("onboarding-anki-url").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") testAnki();
+    $("onboarding-anki-url").addEventListener("keydown", (event) => {
+      if (event.key === "Enter") testAnki();
     });
     $("onboarding-code-copy").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText("2055492159");
         MiningCatUI.toast("Code copied", "success");
       } catch {
-        /* selectable */
+        // The code stays selectable for a manual copy.
       }
     });
     $("onboarding-deck-select").addEventListener("change", () => {
@@ -442,9 +452,9 @@ window.MiningCatOnboarding = (() => {
     $("onboarding-skip").addEventListener("click", () => show(step + 1));
     $("onboarding-close").addEventListener("click", close);
     $("onboarding-finish").addEventListener("click", close);
-    $("onboarding-components-open").addEventListener("click", async (e) => {
-      e.preventDefault();
-      const { href } = e.currentTarget; // gone once the event is over
+    $("onboarding-components-open").addEventListener("click", async (event) => {
+      event.preventDefault();
+      const { href } = event.currentTarget; // The href is read now, since the event's target is gone once the event is over.
       await finish();
       location.href = href;
     });

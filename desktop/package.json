@@ -18,6 +18,7 @@
   "build": {
     "appId": "io.github.linlin56.miningcat",
     "productName": "MiningCat",
+    "publish": null,
     "files": [
       "main.js",
       "runtime.js",

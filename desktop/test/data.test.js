@@ -11,6 +11,10 @@ const { test, beforeEach, afterEach } = require("node:test");
 const portable = require("../portable");
 const runtime = require("../runtime");
 
+const WINDOWS = process.platform === "win32";
+// As runtime.js: on Windows, System32's tar (Git's, often first in the PATH, takes "D:" for a host).
+const TAR = WINDOWS ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "tar";
+
 let dir;
 
 function write(file, text) {
@@ -20,13 +24,20 @@ function write(file, text) {
 
 const read = (file) => fs.readFileSync(file, "utf8");
 
+// The Python `version` ("3.14") of a portable folder, laid out as on this system: python/lib/python3.14/ on macOS and
+// Linux, python/python314.dll on Windows.
+function addPython(root, version) {
+  if (WINDOWS) write(path.join(root, "python", `python${version.replace(".", "")}.dll`), "");
+  else fs.mkdirSync(path.join(root, "python", "lib", `python${version}`, "site-packages"), { recursive: true });
+}
+
 // A portable archive (MiningCat/ inside) of a release on Python `python`.
 function archive(python) {
   const build = path.join(dir, "build");
   write(path.join(build, "MiningCat", "src", "miningcat", "code.py"), "new");
-  fs.mkdirSync(path.join(build, "MiningCat", "python", "lib", `python${python}`), { recursive: true });
+  addPython(path.join(build, "MiningCat"), python);
   const file = path.join(dir, "runtime.tar.gz");
-  execFileSync("tar", ["-czf", file, "-C", build, "MiningCat"]);
+  execFileSync(TAR, ["-czf", file, "-C", build, "MiningCat"]);
   return file;
 }
 
@@ -34,7 +45,7 @@ function archive(python) {
 function installedRuntime() {
   const root = path.join(dir, "runtime");
   write(path.join(root, "src", "miningcat", "code.py"), "old");
-  fs.mkdirSync(path.join(root, "python", "lib", "python3.14", "site-packages", "whisper"), { recursive: true });
+  addPython(root, "3.14");
   write(path.join(root, "my-data", "library", "miningcat.db"), "user db");
   fs.mkdirSync(path.join(root, "sources"));
   return root;
@@ -56,9 +67,7 @@ test("Python versions compare by major then minor", () => {
   assert.ok(!runtime.newerPython(null, "3.14"));
 });
 
-test("a new runtime replaces the old one, and the user's data moves into it", {
-  skip: process.platform === "win32",
-}, async () => {
+test("a new runtime replaces the old one, and the user's data moves into it", async () => {
   const root = installedRuntime();
   assert.strictEqual(runtime.pythonVersionOf(root), "3.14");
   await runtime.install(archive("3.15"), root);
@@ -100,7 +109,8 @@ test("the import copies the portable's data, and keeps the app's aside", async (
   assert.notStrictEqual(again, kept);
 });
 
-test("an import that fails halfway puts the app's data back", { skip: process.platform === "win32" }, async () => {
+// Windows has no unreadable file for chmod to make.
+test("an import that fails halfway puts the app's data back", { skip: WINDOWS }, async () => {
   const root = installedRuntime();
   const source = path.join(dir, "portable");
   const unreadable = path.join(source, "my-data", "user", "settings.json");

@@ -1,0 +1,4 @@
+Hallo.
+Ik ben een testbestand.
+Ik word gebruikt om de goede werking van de software te testen.
+“Dit is een heel interessante zin die leestekens bevat.”

@@ -1,13 +1,15 @@
+import functools
 import importlib
 import importlib.util
 import sys
+import threading
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 from PIL import Image
 
-from miningcat.domain.languages import Language
+from miningcat.domain.languages import Language, language_key
 from miningcat.domain.text import taigi
 
 # The preference letting MiningCat choose the engine (see _chain).
@@ -194,13 +196,44 @@ def engines_status() -> list[dict]:
     ]
 
 
-def _chain(preferred: str, vertical: bool, latin: bool, japanese: bool) -> list[str]:
+@functools.cache
+def _apple_languages() -> frozenset[str] | None:
+    """The base languages Apple Vision reads on this Mac ("fr", "zh"...), None when it can't tell."""
+    try:
+        import Vision
+
+        request = Vision.VNRecognizeTextRequest.alloc().init()
+        request.setRecognitionLevel_(Vision.VNRequestTextRecognitionLevelAccurate)
+        languages, error = request.supportedRecognitionLanguagesAndReturnError_(None)
+        if error is not None or languages is None:
+            raise RuntimeError(error)
+    except Exception as exc:
+        print(f"  Apple Vision's languages unknown ({exc})")
+        return None
+    return frozenset(language_key(str(language)) for language in languages)
+
+
+def _apple_reads(apple_language: str) -> bool:
+    """Whether Apple's engines know the language, compared without the region (Apple has en-US for en-GB)."""
+    if _system() != "darwin":
+        return True
+    languages = _apple_languages()
+    return languages is None or language_key(apple_language) in languages
+
+
+# `apple_reads`: Apple Vision without the language reads its text without its letters' marks (ř as r, ł as t).
+# It is then tried last, since text without marks is better than no text when no other engine can start.
+def _chain(preferred: str, vertical: bool, latin: bool, japanese: bool, apple_reads: bool = True) -> list[str]:
     """The engines to try, in order: the preferred one, then the automatic choice (never an online engine)."""
     auto = [
         name
         for name in AUTO_ORDER.get(_system(), AUTO_ORDER["linux"])
-        if (name != "alivetext" or (vertical and not latin)) and (name != "meikiocr" or (japanese and not latin))
+        if (name != "alivetext" or (vertical and not latin and apple_reads))
+        and (name != "meikiocr" or (japanese and not latin))
     ]
+    if not apple_reads and "avision" in auto:
+        auto.remove("avision")
+        auto.append("avision")
     if preferred in ENGINES:
         return [preferred] + [name for name in auto if name != preferred]
     return auto
@@ -236,9 +269,13 @@ def _winrt_language(apple_language: str, available: list[str]) -> str | None:
     return None
 
 
+# The owocr library gives RapidOCR's East Slavic model to "ru" only, and its Latin model to any other code it doesn't know.
+_RAPIDOCR_LANGUAGES = {"ch_tra": "zh", "ch_sim": "zh", "uk": "ru"}
+
+
 def _rapidocr_language(easyocr_language: str) -> str:
-    """RapidOCR's (owocr's codes): one model for Chinese and Japanese, Korean's, else the Latin alphabet's."""
-    return "zh" if easyocr_language in ("ch_tra", "ch_sim") else easyocr_language
+    """RapidOCR's (owocr's codes): one model for Chinese and Japanese, Korean's, East Slavic, else the Latin alphabet's."""
+    return _RAPIDOCR_LANGUAGES.get(easyocr_language, easyocr_language)
 
 
 def _create(name: str, apple_language: str, easyocr_language: str, latin: bool):
@@ -262,8 +299,9 @@ def _create(name: str, apple_language: str, easyocr_language: str, latin: bool):
             return owocr_ocr.EasyOCR(config={}, language=easyocr_language)
         if name == "oneocr":
             return owocr_ocr.OneOCR(config={})
+        if name == "screenai":
+            return _chrome_screen_ai(owocr_ocr.ChromeScreenAI)
         classes = {
-            "screenai": "ChromeScreenAI",
             "meikiocr": "MeikiOCR",
             "glens": "GoogleLens",
             "bing": "Bing",
@@ -275,12 +313,32 @@ def _create(name: str, apple_language: str, easyocr_language: str, latin: bool):
         return None
 
 
+# Chrome Screen AI's library aborts the whole process when it starts a second time, and it reads every language.
+# Its first working engine is therefore kept for the process.
+# The lock keeps two OCR sessions starting together (a game, a video) from starting it twice.
+_screen_ai: object | None = None
+_screen_ai_lock = threading.Lock()
+
+
+def _chrome_screen_ai(engine_class: type) -> object:
+    global _screen_ai
+    with _screen_ai_lock:
+        if _screen_ai is None:
+            impl = engine_class()
+            if not getattr(impl, "available", False):
+                return impl
+            _screen_ai = impl
+        return _screen_ai
+
+
 # `latin`: a model for the Latin lines of a CJK language, which mustn't "correct" them into words of its language.
 # `preferred`: an engine of ENGINES, or AUTO. A preferred engine that can't run gives way to the automatic choice.
 def _build_impl(
     apple_language: str, easyocr_language: str, vertical: bool = False, latin: bool = False, preferred: str = AUTO
 ):
-    chain = _chain(preferred, vertical, latin, japanese=easyocr_language == "ja")
+    chain = _chain(
+        preferred, vertical, latin, japanese=easyocr_language == "ja", apple_reads=_apple_reads(apple_language)
+    )
     for name in chain:
         if not engine_installed(name):
             continue

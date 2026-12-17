@@ -1,0 +1,4 @@
+Dobrý den.
+Jsem testovací soubor.
+Sloužím k testování správného fungování programu.
+„Toto je velmi zajímavá věta, která obsahuje interpunkční znaménka.“

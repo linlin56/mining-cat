@@ -163,6 +163,39 @@ EPUB, plain-text, and SRT mocks for Russian.
 Меня используют, чтобы проверить правильную работу программы.
 «Это очень интересное предложение, в котором есть знаки препинания.»
 
+## book_nl.epub / book_nl.txt / srt_nl.srt
+
+EPUB, plain-text, and SRT mocks for Dutch.
+
+### Content
+
+Hallo.
+Ik ben een testbestand.
+Ik word gebruikt om de goede werking van de software te testen.
+“Dit is een heel interessante zin die leestekens bevat.”
+
+## book_cs.epub / book_cs.txt / srt_cs.srt
+
+EPUB, plain-text, and SRT mocks for Czech.
+
+### Content
+
+Dobrý den.
+Jsem testovací soubor.
+Sloužím k testování správného fungování programu.
+„Toto je velmi zajímavá věta, která obsahuje interpunkční znaménka.“
+
+## book_uk.epub / book_uk.txt / srt_uk.srt
+
+EPUB, plain-text, and SRT mocks for Ukrainian.
+
+### Content
+
+Добрий день.
+Я тестовий файл.
+Мене використовують, щоб перевірити правильну роботу програми.
+«Це дуже цікаве речення, у якому є розділові знаки.»
+
 ## book_yue-HK.epub / book_yue-HK.txt / srt_yue-HK.srt
 
 EPUB, plain-text, and SRT mocks for Cantonese (Hong Kong, Traditional).

@@ -62,6 +62,12 @@ def test_fix_leading_punct_no_leading():
     assert result[1].text == "世界"
 
 
+def test_fix_leading_punct_keeps_the_dutch_apostrophe():
+    segs = [Segment(1, 0.0, 1.0, "Het was laat."), Segment(2, 1.0, 2.0, "’s Avonds ging hij naar huis.")]
+    result = fix_leading_punct(segs, Language.DUTCH)
+    assert result[1].text == "’s Avonds ging hij naar huis."
+
+
 def test_fix_leading_punct_moves_to_prev():
     segs = [Segment(1, 0.0, 1.0, "你好"), Segment(2, 1.0, 2.0, "。世界")]
     result = fix_leading_punct(segs, Language.MANDARIN_TW)

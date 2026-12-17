@@ -1675,6 +1675,9 @@ def test_tts_voices_by_language():
     ]
     assert sentence_tts.voices("yue")["voices"][0]["id"].startswith("zh-HK-")
     assert sentence_tts.voices("ru")["default"] == "ru-RU-SvetlanaNeural"
+    assert sentence_tts.voices("uk")["default"] == "uk-UA-PolinaNeural"
+    assert sentence_tts.voices("cs")["default"] == "cs-CZ-VlastaNeural"
+    assert sentence_tts.voices("nl")["default"] == "nl-NL-FennaNeural"
     assert sentence_tts.voices("ar") == {"voices": [], "default": ""}
 
 

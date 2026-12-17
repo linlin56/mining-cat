@@ -5,10 +5,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Ukrainian, Czech and Dutch.** You can now study Ukrainian, Czech and Dutch: subtitles, audio, OCR, voices and cards, like the other languages. The guided setup offers Wiktionary and a frequency list made from subtitles.
+- **Taigi dictionaries.** The guided setup now offers two Taigi dictionaries: Taigi English and Taigi 華語, with definitions in Mandarin. They come from the Maryknoll and Embree dictionaries. You can also install them from Settings › Dictionaries.
 
 ### Changed
 
 ### Fixed
+- **OCR on Mac keeps the accents of Polish, Czech and Dutch.** Apple's OCR doesn't know these languages and dropped their accents (ł read as t). MiningCat now uses Chrome Screen AI for them, unless you chose an engine in Settings › Components. On an older Mac, other languages Apple doesn't know get the same fix.
+- **No more crash with Chrome Screen AI.** A second OCR session (a game or a video) could close MiningCat when it read with Chrome Screen AI. This happened on Windows without OneOCR, or on Mac when you chose Screen AI yourself.
 
 ## 0.10.0 (2026-12-17)
 

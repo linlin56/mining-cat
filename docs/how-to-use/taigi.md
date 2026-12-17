@@ -63,6 +63,7 @@ Between the two romanizations, the conversion is exact, syllable by syllable (to
 
 ## Dictionaries and cards
 
+- The guided setup installs a Taigi dictionary in one click: Taigi English, or Taigi 華語 for definitions in Mandarin. You can look up a word in Tâi-lô, in POJ, without tone marks or in Hanji.
 - Taigi dictionaries in Yomitan format are recognized at import from their readings (Tâi-lô or POJ).
 - The popup works on Hanji and on romanized text: *chia̍h-pn̄g* or *tsia̍h-pn̄g* finds 食飯 in a Hanji dictionary from its reading, and romanized words are coloured by status like Hanji.
 - An entry without a reading gets taibun's.

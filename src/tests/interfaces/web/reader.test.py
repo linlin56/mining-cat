@@ -185,6 +185,12 @@ def test_language_detection():
     assert books.detect_language("這是一個測試。我們說話。" * 5) == "zh-Hant"
     assert books.detect_language("这是一个测试。我们说话。" * 5) == "zh-Hans"
     assert books.detect_language("Le chat est sur la table et les enfants sont dans le jardin. " * 3) == "fr"
+    assert books.detect_language("Kočka je na stole a děti jsou ve sněhu, protože je zima. " * 3) == "cs"
+    assert books.detect_language("Na to jsem se těšil. Ale to není pravda, i když to tak vypadá. " * 3) == "cs"
+    assert books.detect_language("Na to czekałem. Ale to nie jest prawda, że to ma znaczenie. " * 3) == "pl"
+    assert books.detect_language("Kot jest na stole, a dzieci się bawią, bo nie ma szkoły. " * 3) == "pl"
+    assert books.detect_language("De kat ligt op de tafel en het is een mooie dag, maar niet warm. " * 3) == "nl"
+    assert books.detect_language("Die Katze liegt auf dem Tisch, es ist ein schöner Tag, aber nicht warm. " * 3) == "de"
 
 
 # These tests cover progress, preferences and settings.

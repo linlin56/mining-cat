@@ -152,7 +152,11 @@ def test_the_cc_cedict_ticked_follows_the_reading_system():
     assert ticked() == {"cc-cedict": True, "cc-cedict-zhuyin": False, "cc-cedict-hanzi": True}
     preferences.set_reading_system("zh", "zhuyin")
     assert ticked() == {"cc-cedict": False, "cc-cedict-zhuyin": True, "cc-cedict-hanzi": True}
-    assert recommended.sources("nan") == []
+    # Definitions are in English by default: Taigi's Mandarin dictionary is offered, not ticked.
+    assert {source["id"]: source["checked"] for source in recommended.sources("nan")} == {
+        "taigi-en": True,
+        "taigi-zh": False,
+    }
 
 
 def test_the_stroke_order_ticked_follows_the_standard_chosen():

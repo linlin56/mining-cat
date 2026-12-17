@@ -51,11 +51,27 @@ What each step of the builder is for:
 
 Verify the punctuation sets against real text samples: quotes differ a lot between languages (`« »`, `„ "`, `「 」`...).
 
-Nothing else is needed: the CLI `--language` choices, the dropdowns, the voices, the YouTube captions and the OCR all read the profile.
+The CLI `--language` choices, the dropdowns, the voices, the YouTube captions and the OCR all read the profile. Some engines also have their own table (step 3).
 
 ## 2. A new study language
 
 If the variant belongs to a language MiningCat doesn't know yet (dictionaries, saved words, cards), add it to `STUDY_LANGUAGES` in `src/miningcat/domain/languages/study_language.py`, with its English and native names. A language written without spaces between words (`without_spaces=True`) is looked up character by character.
+
+## 3. Engine tables
+
+Some engines keep their own table of languages, keyed by the study language. Add the language to each one it supports:
+
+| Table | File | What it gives |
+| --- | --- | --- |
+| `CODES` | `infrastructure/translation/nllb.py` | NLLB's code ([FLORES-200](https://github.com/facebookresearch/flores/blob/main/flores200/README.md)) |
+| `NAMES` | `infrastructure/translation/qwen3.py` | The language's name in the Qwen3 translation prompt |
+| `QWEN_LANGUAGES` | `infrastructure/speech/qwen3_asr.py` | Qwen3-ASR's language name, if it supports it |
+| `FILE_PREFIXES` | `infrastructure/word_audio/wikimedia.py` | Wiktionary's and Lingua Libre's file prefixes (Lingua Libre uses the Wikidata id) |
+| `REFERENCE_TEXTS` | `infrastructure/speech/omnivoice_tts.py` | A short sentence OmniVoice reads to make up the voice |
+| `_LATIN_HINTS` | `domain/text/language_detection.py` | Frequent words, for books in Latin letters without a language tag |
+| `SOURCES` | `domain/dictionary/recommended.py` | The one-click dictionaries and frequency lists |
+
+`src/tests/infrastructure/language_tables.test.py` fails when a study language is missing from a table: add it there, or list it as left out on purpose with the reason.
 
 ## 4. Tests
 
@@ -103,6 +119,7 @@ Add the language to the list on the [home page](../index.md), to the [language i
 
 - [ ] New `Language` member in `src/miningcat/domain/languages/language.py`
 - [ ] New study language in `src/miningcat/domain/languages/study_language.py` (if needed)
+- [ ] Engine tables filled in, or the language listed as left out in `language_tables.test.py`
 - [ ] Punctuation checked against real text samples
 - [ ] Vocabulary annotations tested (or confirmed unused)
 - [ ] OCR codes set, and the script for non-Latin languages

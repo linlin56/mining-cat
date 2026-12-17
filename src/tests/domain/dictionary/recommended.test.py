@@ -2,13 +2,11 @@ from miningcat.domain.dictionary import recommended
 from miningcat.domain.languages import LANGUAGES
 
 
-def test_every_language_but_taigi_has_a_dictionary_and_a_list():
+def test_every_language_has_a_dictionary_and_a_list_but_taigi_and_cantonese():
     for language in LANGUAGES:
         kinds = {source.kind for source in recommended.for_language(language)}
-        if language == "nan":
-            assert not kinds  # There is no open Taigi dictionary in Yomitan's format.
-        elif language == "yue":
-            assert kinds == {recommended.DICTIONARY}  # There is no open Cantonese frequency list.
+        if language in ("nan", "yue"):
+            assert kinds == {recommended.DICTIONARY}, language  # There is no open Taigi or Cantonese frequency list.
         else:
             assert kinds == {recommended.DICTIONARY, recommended.FREQUENCY}, language
 

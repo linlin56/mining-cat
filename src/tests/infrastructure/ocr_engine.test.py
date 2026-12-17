@@ -8,6 +8,13 @@ from miningcat.domain.languages import Language
 from miningcat.infrastructure.ocr import engine
 
 
+# Each test starts without a Screen AI engine kept from another test, and without asking the real Mac for its languages.
+@pytest.fixture(autouse=True)
+def _fresh_engines():
+    with patch.object(engine, "_screen_ai", None), patch.object(engine, "_apple_languages", lambda: None):
+        yield
+
+
 def _fake_line(text, width=0.8, center_y=0.5, center_x=0.5, height=0.05):
     return SimpleNamespace(
         text=text, bounding_box=SimpleNamespace(width=width, center_y=center_y, center_x=center_x, height=height)
@@ -113,6 +120,69 @@ def test_build_impl_falls_back_to_the_next_engine_when_apple_vision_unavailable(
     assert impl is mock_easyocr_cls.return_value
 
 
+def test_build_impl_skips_apple_engines_for_a_language_apple_cant_read():
+    fake_module = MagicMock()
+    fake_module.ChromeScreenAI.return_value = MagicMock(available=True)
+    with (
+        patch.object(engine.sys, "platform", "darwin"),
+        patch.object(engine, "engine_installed", _installed("avision", "screenai", "easyocr")),
+        patch.object(engine, "_apple_languages", lambda: frozenset({"en", "fr", "zh"})),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
+        impl = engine._build_impl("cs-CZ", "cs")
+
+    fake_module.AppleVision.assert_not_called()
+    assert impl is fake_module.ChromeScreenAI.return_value
+
+
+def test_chrome_screen_ai_starts_once_per_process():
+    fake_module = MagicMock()
+    fake_module.ChromeScreenAI.return_value = MagicMock(available=True)
+    with (
+        patch.object(engine.sys, "platform", "darwin"),
+        patch.object(engine, "engine_installed", _installed("screenai")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
+        first = engine._build_impl("cs-CZ", "cs")
+        second = engine._build_impl("pl-PL", "pl")
+
+    assert first is second
+    fake_module.ChromeScreenAI.assert_called_once_with()
+
+
+def test_apple_engines_compare_languages_without_the_region():
+    with patch.object(engine.sys, "platform", "darwin"):
+        with patch.object(engine, "_apple_languages", lambda: frozenset({"en", "pt", "vi", "zh", "yue"})):
+            assert engine._apple_reads("en-GB") and engine._apple_reads("pt-PT") and engine._apple_reads("zh-Hant")
+            assert engine._apple_reads("yue-Hant")
+            assert not engine._apple_reads("pl-PL")
+        assert engine._apple_reads("pl-PL")  # This is when the Mac can't tell its languages.
+
+
+def test_apple_vision_chosen_by_hand_is_kept_for_any_language():
+    with patch.object(engine.sys, "platform", "darwin"):
+        auto = engine._chain(engine.AUTO, vertical=True, latin=False, japanese=False, apple_reads=False)
+        chosen = engine._chain("avision", vertical=False, latin=False, japanese=False, apple_reads=False)
+    assert "alivetext" not in auto and auto[-1] == "avision"
+    assert chosen[0] == "avision"
+
+
+def test_apple_vision_reads_last_when_no_other_engine_starts():
+    fake_module = MagicMock()
+    fake_module.ChromeScreenAI.return_value = MagicMock(available=False)
+    fake_module.AppleVision.return_value = MagicMock(available=True)
+    with (
+        patch.object(engine.sys, "platform", "darwin"),
+        patch.object(engine, "engine_installed", _installed("avision", "screenai")),
+        patch.object(engine, "_ensure_owocr_objc_global"),
+        patch.object(engine, "_apple_languages", lambda: frozenset({"en"})),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
+        impl = engine._build_impl("pl-PL", "pl")
+
+    assert impl is fake_module.AppleVision.return_value
+
+
 def test_build_impl_prefers_what_windows_has():
     fake_module = MagicMock()
     with (
@@ -191,6 +261,18 @@ def test_build_impl_reads_chinese_with_rapidocrs_chinese_model():
         engine._build_impl("zh-Hans", "ch_sim")
 
     fake_module.RapidOCR.assert_called_once_with(config={}, language="zh")
+
+
+def test_build_impl_reads_ukrainian_with_rapidocrs_east_slavic_model():
+    fake_module = MagicMock()
+    with (
+        patch.object(engine.sys, "platform", "linux"),
+        patch.object(engine, "engine_installed", _installed("rapidocr")),
+        patch.dict("sys.modules", {"owocr.ocr": fake_module}),
+    ):
+        engine._build_impl("uk-UA", "uk")
+
+    fake_module.RapidOCR.assert_called_once_with(config={}, language="ru")
 
 
 def test_meikiocr_is_only_tried_for_japanese():

@@ -101,11 +101,14 @@ def test_iso639_2_values():
     assert Language.ITALIAN.profile.iso639_2 == "ita"
     assert Language.SPANISH.profile.iso639_2 == "spa"
     assert Language.POLISH.profile.iso639_2 == "pol"
+    assert Language.CZECH.profile.iso639_2 == "ces"
     assert Language.KOREAN.profile.iso639_2 == "kor"
     assert Language.GERMAN.profile.iso639_2 == "deu"
+    assert Language.DUTCH.profile.iso639_2 == "nld"
     assert Language.PORTUGUESE.profile.iso639_2 == "por"
     assert Language.VIETNAMESE.profile.iso639_2 == "vie"
     assert Language.RUSSIAN.profile.iso639_2 == "rus"
+    assert Language.UKRAINIAN.profile.iso639_2 == "ukr"
     assert Language.CANTONESE_HK.profile.iso639_2 == "yue"
 
 
@@ -131,16 +134,22 @@ def test_from_id_case_insensitive():
     assert Language.from_id("SPANISH") is Language.SPANISH
     assert Language.from_id("polish") is Language.POLISH
     assert Language.from_id("POLISH") is Language.POLISH
+    assert Language.from_id("czech") is Language.CZECH
+    assert Language.from_id("CZECH") is Language.CZECH
     assert Language.from_id("korean") is Language.KOREAN
     assert Language.from_id("KOREAN") is Language.KOREAN
     assert Language.from_id("german") is Language.GERMAN
     assert Language.from_id("GERMAN") is Language.GERMAN
+    assert Language.from_id("dutch") is Language.DUTCH
+    assert Language.from_id("DUTCH") is Language.DUTCH
     assert Language.from_id("portuguese") is Language.PORTUGUESE
     assert Language.from_id("PORTUGUESE") is Language.PORTUGUESE
     assert Language.from_id("vietnamese") is Language.VIETNAMESE
     assert Language.from_id("VIETNAMESE") is Language.VIETNAMESE
     assert Language.from_id("russian") is Language.RUSSIAN
     assert Language.from_id("RUSSIAN") is Language.RUSSIAN
+    assert Language.from_id("ukrainian") is Language.UKRAINIAN
+    assert Language.from_id("UKRAINIAN") is Language.UKRAINIAN
     assert Language.from_id("cantonese_hk") is Language.CANTONESE_HK
     assert Language.from_id("CANTONESE_HK") is Language.CANTONESE_HK
 
@@ -226,6 +235,9 @@ def test_variants_of_a_study_language():
         ("en-GB", Language.ENGLISH_UK),
         ("en", Language.ENGLISH_US),
         ("ru", Language.RUSSIAN),
+        ("uk", Language.UKRAINIAN),
+        ("cs", Language.CZECH),
+        ("nl", Language.DUTCH),
         ("ar", None),
         ("", None),
     ],

@@ -46,5 +46,5 @@ def test_layer_only_imports_the_layers_below(layer):
 def test_no_module_outside_the_package():
     """src/ only holds the package and its tests."""
     assert sorted(
-        p.name for p in PACKAGE.parent.iterdir() if not p.name.startswith(".") and p.name != "__pycache__"
+        path.name for path in PACKAGE.parent.iterdir() if not path.name.startswith(".") and path.name != "__pycache__"
     ) == ["miningcat", "tests"]

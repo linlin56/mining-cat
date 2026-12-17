@@ -71,7 +71,7 @@ def test_images_are_sent_one_per_answer_cropped_and_scaled_and_the_video_stops_w
             numbers.append(number)
             assert at > 0
             image = Image.open(io.BytesIO(data[live.HEADER.size :]))
-            assert image.size == (1920, 800)  # 2400 x 1000
+            assert image.size == (1920, 800)  # The image was 2400 x 1000.
             assert image.convert("RGB").getpixel((5, 5))[0] > 180
             await ws.send_str("ok")
         assert numbers == sorted(set(numbers))
@@ -266,7 +266,7 @@ def test_the_freeze_key_goes_to_the_page_and_back_to_the_game():
         return True
 
     async def check(client, _session):
-        assert await (await client.post("/freeze")).json() == {"ok": False}  # no page
+        assert await (await client.post("/freeze")).json() == {"ok": False}  # There is no page.
         ws = await client.ws_connect("/live")
         await ws.send_str('{"focused": true}')
         for _ in range(3):
@@ -278,7 +278,7 @@ def test_the_freeze_key_goes_to_the_page_and_back_to_the_game():
         await client.post("/freeze")
         assert (await _answer(ws, lambda data: data.get("type") == "freeze"))["on"] is False
         assert raised == ["browser", "game"]
-        # in the page already: nothing to raise, now nor after
+        # The page is in front already, so there is nothing to raise, now or after.
         front[0] = "browser"
         await client.post("/freeze")
         await client.post("/freeze")
@@ -303,8 +303,8 @@ def test_a_line_that_cannot_be_told_does_not_lose_the_next_ones(capsys):
         session = GameOcrSession(FakeBackend(), GameOcrSettings(), Language.MANDARIN_TW, engine=FakeEngine("你好"))
         video = live.LiveVideo(session, on_line=on_line)
         lines = [
-            LiveLine(str(i), "你好", [0, 0, 1, 1], 0.0, 0.0, block={"text": "你好"}, screenshot=object())
-            for i in range(2)
+            LiveLine(str(index), "你好", [0, 0, 1, 1], 0.0, 0.0, block={"text": "你好"}, screenshot=object())
+            for index in range(2)
         ]
         video._tell(lines)
         await video._teller

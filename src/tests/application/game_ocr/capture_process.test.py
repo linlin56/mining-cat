@@ -17,7 +17,7 @@ def _start(**overrides):
     on_line, on_exit = MagicMock(), MagicMock()
     with patch.object(processes, "start", return_value=fake_proc) as start:
         process.start(on_line, on_exit)
-        # the output pump runs in a thread: wait for it to report the exit
+        # The output pump runs in a thread, so this waits for it to report the exit.
         for _ in range(100):
             if on_exit.called:
                 break

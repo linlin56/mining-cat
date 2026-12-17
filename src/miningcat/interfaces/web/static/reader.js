@@ -41,7 +41,7 @@ const R = {
   dragging: null, // what is dragged in the library: {key, image}
 };
 
-// ---------------------------------------------------------------- API
+// This section handles API.
 
 async function api(path, body) {
   const init =
@@ -65,7 +65,7 @@ function showDialog(title, message, buttons) {
 }
 const showError = (err) => showDialog(err.title || "Error", err.message || String(err));
 
-// ---------------------------------------------------------------- settings & theme
+// This section handles settings & theme.
 
 // The reader's own theme while a book is read; the library follows the site's day / night (theme.js).
 function applyTheme() {
@@ -78,7 +78,7 @@ function saveSettings() {
   settingsTimer = setTimeout(() => api("/reader/api/settings", R.settings).catch(() => {}), 400);
 }
 
-// ---------------------------------------------------------------- library
+// This section handles library.
 
 function placeholderColor(text) {
   let h = 0;
@@ -175,7 +175,7 @@ function syncSort() {
   $("lib-order").setAttribute("aria-label", label);
 }
 
-// ---------------------------------------------------------------- folders
+// This section handles folders.
 
 // "book:<id>", "comic:<id>" or "folder:<id>"
 const itemKey = (item) => `${item.kind}:${item.id}`;
@@ -698,7 +698,7 @@ async function addBooks(fileList, folder = R.folder) {
   else showLibrary();
 }
 
-// ---------------------------------------------------------------- importing folders
+// This section handles importing folders.
 
 // A folder of the computer: {name, files, dirs}, its hidden files (.DS_Store…) left out.
 const hidden = (name) => name.startsWith(".") || name === "__MACOSX";
@@ -856,7 +856,7 @@ function pastedFile(file, index) {
   return new File([file], `Pasted image ${stamp}${index ? ` (${index + 1})` : ""}.${ext}`, { type: file.type });
 }
 
-// ---------------------------------------------------------------- opening a book
+// This section handles opening a book.
 
 async function openBook(bookId) {
   $("library").hidden = true;
@@ -917,7 +917,7 @@ function effectiveLanguage() {
   return own && own !== "und" ? own : STUDY.tag;
 }
 
-// ---------------------------------------------------------------- chapter rendering
+// This section handles chapter rendering.
 
 async function chapterHtml(i) {
   if (!R.chapterCache.has(i)) {
@@ -936,7 +936,7 @@ function decorate(content) {
   if (!/^(ja|zh|yue|ko)/.test(lang)) return;
   for (const p of content.querySelectorAll("p")) {
     const first = (p.textContent || "").replace(/^[\n\r\t ]+/, "")[0] || "";
-    if (first && !/[\s「『（(【〈《“‘—―…]/.test(first)) p.classList.add("indent");
+    if (first && !/[\s「『（(【〈《“‘\u2014―…]/.test(first)) p.classList.add("indent");
   }
   if (content.querySelector(".tcy")) return;
   const NUMBER = /(^|[^0-9A-Za-z.,])([0-9]{1,2})(?![0-9A-Za-z.,])/g;
@@ -997,7 +997,7 @@ function colourWords() {
   else MiningCatMining.colourWords($("content"), effectiveLanguage(), "main", { paint: R.settings.colors !== "off" });
 }
 
-// ---------------------------------------------------------------- comprehension & recommended sentences
+// This section handles comprehension & recommended sentences.
 
 const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
 
@@ -1095,7 +1095,7 @@ function showPage(page, anchor) {
   scheduleSave();
 }
 
-// ---------------------------------------------------------------- reading position
+// This section handles reading position.
 
 // Text nodes of the chapter in reading order, with their cumulative character offsets.
 function textIndex() {
@@ -1214,7 +1214,7 @@ function saveNow() {
   }).catch(() => {});
 }
 
-// ---------------------------------------------------------------- navigation
+// This section handles navigation.
 
 // target: {page} | {offset} | {anchor} | {end: true}
 async function goTo(chapter, target = {}) {
@@ -1274,7 +1274,7 @@ function relayout() {
   showPage(pageOfOffset(offset), offset);
 }
 
-// ---------------------------------------------------------------- contents & settings panels
+// This section handles contents & settings panels.
 
 function buildToc() {
   const list = $("toc");
@@ -1443,13 +1443,20 @@ function wireSettings() {
   });
 }
 
-// ---------------------------------------------------------------- audio
+// This section handles audio.
 
 function renderAudio() {
   const has = Boolean(R.audio);
-  $("audio-status").textContent = has
-    ? `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: read the book along with it (🎧, P), or click a word, then ▶ Sentence to hear it.`
-    : "No audio: a voice reads the book aloud (🎧, P). Add its audiobook to read along with it.";
+  const readAloud = [" (", MiningCatUI.icon("headphones"), ", P)"];
+  $("audio-status").replaceChildren(
+    ...(has
+      ? [
+          `${R.audio.tracks} audio file${R.audio.tracks > 1 ? "s" : ""} linked: read the book along with it`,
+          ...readAloud,
+          ", or click a word, then ▶ Sentence to hear it.",
+        ]
+      : ["No audio: a voice reads the book aloud", ...readAloud, ". Add its audiobook to read along with it."]),
+  );
   READ.syncs.clear();
   READ.spans = null;
   READ.loaded = -1;
@@ -1462,7 +1469,7 @@ function renderAudio() {
   $("audio-remove").hidden = !has;
 }
 
-// ---------------------------------------------------------------- an audiobook added
+// This section handles an audiobook added.
 //
 // Its files are sent, then aligned on the book by the server in the background (application/library/book_audiobook.py):
 // the page asks how it goes until it's done, then the audiobook is the book's audio.
@@ -1524,9 +1531,12 @@ function showAudiobook(addition, quiet = false) {
   else if (addition.state === "cancelled") status.textContent = "Stopped: the audiobook wasn't added.";
   else {
     const t = addition.transcribed;
-    status.textContent =
-      "The audiobook is added: 🎧 reads the book along with it." +
-      (t ? ` ${t} of its files weren't found in the book: they were transcribed instead.` : "");
+    status.replaceChildren(
+      "The audiobook is added: ",
+      MiningCatUI.icon("headphones"),
+      " reads the book along with it.",
+      t ? ` ${t} of its files weren't found in the book: they were transcribed instead.` : "",
+    );
     if (!quiet) {
       api(`/reader/api/books/${R.book.id}/audio`)
         .then((d) => {
@@ -1623,7 +1633,7 @@ async function sentenceAudio(sentence, kind) {
   return data.found ? data : null;
 }
 
-// ---------------------------------------------------------------- reading aloud
+// This section handles reading aloud.
 //
 // The chapter shown is read aloud sentence by sentence: by the book's own audio (the audio of a conversion linked,
 // each sentence found in its subtitles by /audio/sync), or by a voice (each sentence read once by the server, then
@@ -2418,7 +2428,7 @@ function wireReadAloud() {
   }
 }
 
-// ---------------------------------------------------------------- input
+// This section handles input.
 
 function isEditing(target) {
   return target && (target.closest("input, select, textarea") || target.isContentEditable);
@@ -2649,7 +2659,7 @@ function wireLibrary() {
   });
 }
 
-// ---------------------------------------------------------------- routing
+// This section handles routing.
 
 async function route() {
   const match = location.pathname.match(/^\/reader\/([0-9a-f]{16})\/?$/);

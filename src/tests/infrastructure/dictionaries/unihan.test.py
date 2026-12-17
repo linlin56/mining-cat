@@ -37,8 +37,13 @@ def unihan_zip(tmp_path):
 def characters(path):
     with zipfile.ZipFile(path) as archive:
         index = json.loads(archive.read("index.json"))
-        rows = [r for n in archive.namelist() if n.startswith("kanji_bank") for r in json.loads(archive.read(n))]
-    return index, {r[0]: r for r in rows}
+        rows = [
+            row
+            for name in archive.namelist()
+            if name.startswith("kanji_bank")
+            for row in json.loads(archive.read(name))
+        ]
+    return index, {row[0]: row for row in rows}
 
 
 def test_mandarin_characters(unihan_zip, tmp_path):
@@ -55,22 +60,25 @@ def test_mandarin_characters(unihan_zip, tmp_path):
         {"strokes": "16", "simplified": "学"},
     ]
     assert rows["学"][5] == {"traditional": "學"}
-    # CN's and TW's readings
+    # These are CN's and TW's readings.
     assert rows["行"][1] == "xíng háng"
 
 
 def test_korean_characters_and_their_hanja_lists(unihan_zip, tmp_path):
     word_lists.convert(recommended.get("unihan-ko"), unihan_zip, "ko", tmp_path / "out.zip")
     _, rows = characters(tmp_path / "out.zip")
-    assert set(rows) == {"學", "行"}  # those with a hangul reading
-    assert rows["學"][1] == "학" and rows["學"][5] == {"strokes": "16", "hanja": "basic"}  # no simplified form
+    assert set(rows) == {"學", "行"}  # These are the ones with a hangul reading.
+    assert rows["學"][1] == "학" and rows["學"][5] == {
+        "strokes": "16",
+        "hanja": "basic",
+    }  # There is no simplified form.
     assert rows["行"][1] == "항 행" and rows["行"][5]["hanja"] == "basic"
 
 
 def test_japanese_and_cantonese_characters(unihan_zip, tmp_path):
     word_lists.convert(recommended.get("unihan-ja"), unihan_zip, "ja", tmp_path / "ja.zip")
     _, rows = characters(tmp_path / "ja.zip")
-    assert set(rows) == {"學"} and rows["學"][1] == ""  # KANJIDIC has the readings in kana
+    assert set(rows) == {"學"} and rows["學"][1] == ""  # KANJIDIC has the readings in kana.
     word_lists.convert(recommended.get("unihan-yue"), unihan_zip, "yue", tmp_path / "yue.zip")
     _, rows = characters(tmp_path / "yue.zip")
     assert rows["學"][1] == "hok6"

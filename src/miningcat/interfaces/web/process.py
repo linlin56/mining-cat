@@ -17,9 +17,9 @@ UP_TO_DATE_ENV = "MININGCAT_UP_TO_DATE"
 class ServerEnd(Enum):
     """Why the server stopped: the exit code of its process."""
 
-    STOPPED = 0  # Ctrl+C
-    PORT_TAKEN = 1  # it never started
-    RESTART = 3  # updated from the home page: to install the packages that changed, then start again
+    STOPPED = 0  # The user pressed Ctrl+C.
+    PORT_TAKEN = 1  # The server never started.
+    RESTART = 3  # An update from the home page restarts to install the packages that changed.
 
 
 def port_taken(port: int) -> str:

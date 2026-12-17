@@ -23,8 +23,8 @@ from miningcat.infrastructure.files import xlsx
 @dataclass(frozen=True)
 class ListedWord:
     word: str
-    level: int = 0  # 1 the easiest (0: a frequency list, its order alone counts)
-    label: str = ""  # shown in the popup instead of the rank
+    level: int = 0  # Level 1 is the easiest, and 0 is a frequency list whose order alone counts.
+    label: str = ""  # It is shown in the popup instead of the rank.
     reading: str = ""
 
 
@@ -61,7 +61,7 @@ def ngsl(path: Path) -> list[ListedWord]:
 
 
 _TBCL_LEVEL = re.compile(r"第\s*(\d)\s*(\*?)\s*級")
-_TBCL_INDEX = re.compile(r"\d+$")  # 得1, 得2: the homographs' numbers
+_TBCL_INDEX = re.compile(r"\d+$")  # Homographs are numbered, as in 得1 and 得2.
 
 
 def tbcl_levels(path: Path) -> list[ListedWord]:
@@ -71,7 +71,7 @@ def tbcl_levels(path: Path) -> list[ListedWord]:
         if len(row) < 3 or not (level := _TBCL_LEVEL.search(row[2])):
             continue
         number = int(level.group(1))
-        # the level's starred words (第1*級) come after its others
+        # A level's starred words (第1*級) come after its other words.
         rank = number * 2 + (1 if level.group(2) else 0)
         for form in re.split(r"[／/]", row[1]):
             form = _TBCL_INDEX.sub("", form.strip())
@@ -109,7 +109,7 @@ def krdict_levels(path: Path) -> list[ListedWord]:
                 word = str(row[0])
                 if HAN.search(word):
                     word = str(row[1] or "")
-                # not the endings and affixes (ㅁ직하, -스럽다), that are no words to learn
+                # Endings and affixes (ㅁ직하, -스럽다) are skipped because they are not words to learn.
                 if word and not HAN.search(word) and not _KOREAN_AFFIX.search(word):
                     level, label = min(found)
                     words.append(ListedWord(word, level, label))
@@ -162,7 +162,7 @@ def convert(source: recommended.RecommendedSource, downloaded: Path, language: s
         words = CONVERTERS[source.format](downloaded)
     except DictionaryError:
         raise
-    except (ValueError, zipfile.BadZipFile) as exc:  # XlsxError and UnicodeDecodeError among them
+    except (ValueError, zipfile.BadZipFile) as exc:  # XlsxError and UnicodeDecodeError are among them.
         raise DictionaryError(f"“{source.title}” couldn't be read: {exc}")
     write_frequency_list(source, words, language, target)
     return target

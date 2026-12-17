@@ -38,7 +38,7 @@ def generate_segments(
         frame_paths = video_frames.extract_cropped_frames(video_file, frames_dir, region_px, fps=fps)
         engine = OcrEngine(language, preferred=user_preferences.ocr_engine())
         print(f"OCR engine: {engine.engine_name}")
-        for i, frame_path in enumerate(frame_paths):
+        for frame_index, frame_path in enumerate(frame_paths):
             image = Image.open(frame_path)
             # If the current frame is visually similar to the previous one, reuse the previous OCR result to avoid redundant processing.
             if prev_image is not None and frames_are_similar(image, prev_image):
@@ -48,10 +48,10 @@ def generate_segments(
                 text = engine.read_text(frame_path)
                 if not is_plausible_text(text, language):
                     text = ""
-            frame_records.append((i / fps, text))
+            frame_records.append((frame_index / fps, text))
             prev_image, prev_text = image, text
-            if (i + 1) % 30 == 0 or i == len(frame_paths) - 1:
-                print(f"  OCR progress: {i + 1}/{len(frame_paths)} frames")
+            if (frame_index + 1) % 30 == 0 or frame_index == len(frame_paths) - 1:
+                print(f"  OCR progress: {frame_index + 1}/{len(frame_paths)} frames")
     finally:
         # Clean up the temporary frames directory after processing to free up disk space.
         shutil.rmtree(frames_dir, ignore_errors=True)

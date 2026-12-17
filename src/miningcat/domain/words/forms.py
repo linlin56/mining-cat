@@ -4,10 +4,9 @@ from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.text import taigi
 from miningcat.domain.text.chinese_script import chinese_script, to_simplified, to_traditional
 
-# The Chinese script a user learns.
+# These are the Chinese scripts a user can learn.
 SCRIPTS = ("traditional", "simplified", "both")
-# How readings are shown in the popup and written on cards: Mandarin in pinyin or zhuyin, Taigi in Tâi-lô or
-# Pe̍h-ōe-jī. Words stay identified by their pinyin / Tâi-lô reading. The first system is the default.
+# Words stay identified by their pinyin or Tâi-lô reading whatever system shows them, and the first system is the default.
 READING_SYSTEMS = {"zh": ("pinyin", "zhuyin"), "nan": ("tailo", "poj")}
 
 
@@ -34,6 +33,6 @@ def display_reading(language: str, expression: str, reading: str, system: str) -
     if language == "nan":
         if reading and reading != expression:
             return taigi.respell(reading, system)
-        # a Hanji dictionary without readings: taibun's
+        # A Hanji dictionary without readings, like taibun's, gets them from the converter.
         return taigi.reading(expression, system) or reading
     return reading

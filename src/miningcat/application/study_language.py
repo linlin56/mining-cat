@@ -57,7 +57,7 @@ def describe(language: str | None) -> dict | None:
         "chinese": language in CHINESE_LANGUAGES,
         "two_scripts": language in TWO_SCRIPT_LANGUAGES,
         "tag": default_tag(language),
-        "tags": [{"tag": t, "label": label} for t, label in tags(language)],
+        "tags": [{"tag": tag, "label": label} for tag, label in tags(language)],
         "converter": bool(converter_languages(language)),
     }
 
@@ -67,12 +67,12 @@ def overview() -> list[dict]:
     counts = words.counts()
     dict_counts: dict[str, int] = {}
     frequency_counts: dict[str, int] = {}
-    for d in dictionaries.list_dictionaries():
-        # as the guided setup counts them: a file with entries is a dictionary, one with frequencies a frequency list
-        if d.get("term_count") or d.get("kanji_count"):
-            dict_counts[d["language"]] = dict_counts.get(d["language"], 0) + 1
-        if d.get("meta_count"):
-            frequency_counts[d["language"]] = frequency_counts.get(d["language"], 0) + 1
+    for dictionary in dictionaries.list_dictionaries():
+        # The guided setup counts a file with entries as a dictionary, and one with frequencies as a frequency list.
+        if dictionary.get("term_count") or dictionary.get("kanji_count"):
+            dict_counts[dictionary["language"]] = dict_counts.get(dictionary["language"], 0) + 1
+        if dictionary.get("meta_count"):
+            frequency_counts[dictionary["language"]] = frequency_counts.get(dictionary["language"], 0) + 1
     return [
         {
             **describe(key),

@@ -39,7 +39,7 @@
   let lookupToken = 0;
   let hoverTimer = null;
 
-  // ------------------------------------------------------------ helpers
+  // This section handles helpers.
 
   async function api(path, body) {
     const init =
@@ -80,7 +80,7 @@
   // kind: "info", "success" or "error" (ui.js)
   const toast = (message, kind = "info") => MiningCatUI.toast(message, kind);
 
-  // ------------------------------------------------------------ text under the cursor
+  // This section handles text under the cursor.
 
   function caretAt(x, y) {
     if (document.caretPositionFromPoint) {
@@ -207,7 +207,7 @@
     };
   }
 
-  // ------------------------------------------------------------ highlight
+  // This section handles highlight.
 
   function highlight(scan, length) {
     if (!window.CSS || !CSS.highlights || !window.Highlight) return;
@@ -227,7 +227,7 @@
     if (window.CSS && CSS.highlights) CSS.highlights.delete("mc-lookup");
   }
 
-  // ------------------------------------------------------------ word colours
+  // This section handles word colours.
 
   // Words are coloured with CSS highlights: the DOM isn't touched, so the reader's character offsets,
   // its pagination and other tools reading the page (Yomitan) see the same text.
@@ -381,7 +381,7 @@
     notifyAnalysis(key);
   }
 
-  // ------------------------------------------------------------ comprehension (same rule as application/mining/comprehension.py)
+  // This section handles comprehension (same rule as application/mining/comprehension.py).
 
   // Comprehension of a coloured area, from the statuses of its words (the user's cards): {known, learning, new, total,
   // percent, units: [{start, end, range, element, target, recommended}]}. Units are the sentences of the text, or with
@@ -473,7 +473,7 @@
     for (const key of changed) notifyAnalysis(key);
   }
 
-  // ------------------------------------------------------------ dictionary content
+  // This section handles dictionary content.
 
   // biome-ignore format: a table, kept dense
   const SC_TAGS = new Set(["br", "ruby", "rt", "rp", "table", "thead", "tbody", "tfoot", "tr", "td", "th", "span",
@@ -805,7 +805,7 @@
     return list;
   }
 
-  // ------------------------------------------------------------ sentence audio
+  // This section handles sentence audio.
 
   let player = null;
   let playerEnd = 0;
@@ -920,7 +920,7 @@
     }
   }
 
-  // ------------------------------------------------------------ popup
+  // This section handles popup.
 
   function ensurePopup() {
     if (popup) return popup;
@@ -1724,7 +1724,7 @@
     placePopup(anchorRect);
   }
 
-  // ------------------------------------------------------------ card creator
+  // This section handles card creator.
 
   let creator = null;
 
@@ -2833,7 +2833,7 @@
     });
   }
 
-  // ------------------------------------------------------------ keyboard
+  // This section handles keyboard.
 
   // While the popup is open: ↑ ↓ (or K J) pick a result, Enter or C makes a card, A plays the word,
   // P plays the sentence, 1-4 set the status, Esc closes.
@@ -2873,7 +2873,7 @@
     4: clickIn(".mc-status-ignored"),
   };
 
-  // ------------------------------------------------------------ wiring
+  // This section handles wiring.
 
   function attach(container, opts) {
     options = opts;

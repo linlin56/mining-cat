@@ -8,10 +8,10 @@ class StudyLanguage:
     key: str
     name: str
     native_name: str
-    # Written without spaces between words: a lookup tries every substring from the cursor.
+    # A lookup tries every substring from the cursor in a language written without spaces between words.
     without_spaces: bool = False
     chinese: bool = False
-    # Written in traditional or simplified characters, one converted to the other (OpenCC): not Taigi's Hanji.
+    # OpenCC converts between traditional and simplified characters, which does not apply to Taigi's Hanji.
     two_scripts: bool = False
 
 
@@ -32,7 +32,7 @@ STUDY_LANGUAGES: tuple[StudyLanguage, ...] = (
     StudyLanguage("nan", "Taiwanese Hokkien (Taigi)", "台語", without_spaces=True, chinese=True),
 )
 
-# English name of each study language, by key.
+# The English name of each study language is found by its key.
 LANGUAGES: dict[str, str] = {language.key: language.name for language in STUDY_LANGUAGES}
 NATIVE_NAMES: dict[str, str] = {language.key: language.native_name for language in STUDY_LANGUAGES}
 NO_SPACE_LANGUAGES: frozenset[str] = frozenset(language.key for language in STUDY_LANGUAGES if language.without_spaces)

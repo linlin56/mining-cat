@@ -39,7 +39,7 @@ class AdbError(CaptureError):
 class Transport:
     """A way adb reaches a device: its USB serial, or an address over the Wi-Fi."""
 
-    name: str  # what `adb -s` takes
+    name: str  # This is what `adb -s` takes.
     state: str  # "device" when usable; "unauthorized", "offline"...
     model: str = ""
     usb: bool = False
@@ -79,7 +79,7 @@ def parse_devices(output: str) -> list[Transport]:
         if len(parts) < 2 or line.startswith(("List of devices", "*")):
             continue
         fields = dict(part.split(":", 1) for part in parts[2:] if ":" in part)
-        # Windows' adb doesn't give the "usb:" field: a USB device is named by its serial, not an address
+        # Windows' adb has no "usb:" field, so a USB device is recognized by a serial that isn't an address.
         usb = "usb" in fields or (":" not in parts[0] and mdns_serial(parts[0]) is None)
         transports.append(Transport(parts[0], parts[1], fields.get("model", "").replace("_", " "), usb))
     return transports
@@ -125,7 +125,7 @@ class Adb:
             )
         except subprocess.TimeoutExpired as exc:
             raise AdbError(f"adb {args[0]} didn't answer in time.") from exc
-        except OSError as exc:  # not executable, built for another system...
+        except OSError as exc:  # The program may not be executable, or be built for another system.
             raise AdbError(
                 f"adb can't run here ({exc}): install the Android component again from Settings › Components."
             ) from exc
@@ -154,7 +154,7 @@ class Adb:
                 f"adb can't run here ({exc}): install the Android component again from Settings › Components."
             ) from exc
 
-    # ---- devices
+    # This section lists the devices.
 
     def transports(self) -> list[Transport]:
         return parse_devices(self.run("devices", "-l"))
@@ -182,13 +182,13 @@ class Adb:
     def connect_paired(self) -> None:
         """Connects to the paired devices adb sees on the Wi-Fi but isn't connected to (adb does it by itself, not
         always: an address it announced may be an old one). One at a time is too slow: each may wait for nothing."""
-        connected = {t.name for t in self.transports()}
+        connected = {transport.name for transport in self.transports()}
         threads = [
-            threading.Thread(target=self.connect, args=(s.address,), daemon=True)
-            for s in self.services()
-            if s.kind == WIFI_SERVICE
-            and s.address not in connected
-            and not any(name.startswith(s.name) for name in connected)
+            threading.Thread(target=self.connect, args=(service.address,), daemon=True)
+            for service in self.services()
+            if service.kind == WIFI_SERVICE
+            and service.address not in connected
+            and not any(name.startswith(service.name) for name in connected)
         ]
         for thread in threads:
             thread.start()
@@ -209,28 +209,37 @@ class Adb:
             self.connect_paired()
         transports = self.transports()
         devices: dict[str, Device] = {}
-        for transport in sorted((t for t in transports if t.ready), key=lambda t: not t.usb):
+        for transport in sorted(
+            (listed_transport for listed_transport in transports if listed_transport.ready),
+            key=lambda candidate: not candidate.usb,
+        ):
             try:
                 serial = self.serial_of(transport)
             except AdbError:
                 continue
             if serial not in devices:
                 devices[serial] = Device(serial, self.name_of(transport) or transport.model or serial, transport)
-        if not devices and any(t.state == "unauthorized" for t in transports):
+        if not devices and any(listed_transport.state == "unauthorized" for listed_transport in transports):
             raise AdbError(NOT_AUTHORIZED)
-        if not devices and any(t.state == "no" for t in transports):  # "no permissions (… plugdev …)"
+        if not devices and any(
+            listed_transport.state == "no" for listed_transport in transports
+        ):  # The state reads "no permissions (… plugdev …)".
             raise AdbError(NO_PERMISSIONS)
         return list(devices.values())
 
     def find(self, serial: str) -> Device | None:
         """The device of this serial number, connecting to it over the Wi-Fi if needed."""
         try:
-            # another device waiting for the user to allow this computer raises when none is ready yet: this one may
-            # only need connecting to
-            device = next((d for d in self.devices(connect=False) if d.serial == serial), None)
+            # Another device waiting for the user to allow this computer raises when none is ready yet.
+            # This one may only need connecting to.
+            device = next(
+                (listed_device for listed_device in self.devices(connect=False) if listed_device.serial == serial), None
+            )
         except AdbError:
             device = None
-        return device or next((d for d in self.devices(connect=True) if d.serial == serial), None)
+        return device or next(
+            (listed_device for listed_device in self.devices(connect=True) if listed_device.serial == serial), None
+        )
 
     def pair(self, address: str, code: str) -> None:
         """Pairs with a device showing Wireless debugging › Pair device with pairing code (its address and code)."""
@@ -241,14 +250,14 @@ class Adb:
             )
         try:
             output = self.run("pair", address, code, timeout=30)
-        except AdbError as exc:  # its reason is on stderr then
+        except AdbError as exc:  # Its reason is on stderr then.
             output = str(exc)
         if "Successfully paired" not in output:
             raise AdbError(
                 f"The pairing failed ({output or 'no answer'}): the code is only valid while the device shows it."
             )
 
-    # ---- on a device
+    # This section runs commands on a device.
 
     def getprop(self, serial: str, name: str) -> str:
         return self.run("shell", "getprop", name, serial=serial)

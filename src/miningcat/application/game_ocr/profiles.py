@@ -39,14 +39,17 @@ def _valid_name(profiles: dict[str, dict], name, own_id: str | None = None) -> s
         raise ProfileError("Give the profile a name.")
     if len(name) > NAME_MAX:
         raise ProfileError(f"A profile's name has at most {NAME_MAX} characters.")
-    if any(p["name"].casefold() == name.casefold() for key, p in profiles.items() if key != own_id):
+    if any(profile["name"].casefold() == name.casefold() for key, profile in profiles.items() if key != own_id):
         raise ProfileError(f"There's already a profile named “{name}”.")
     return name
 
 
 def listing() -> list[dict]:
     """[{id, name}], by name."""
-    return sorted(({"id": key, "name": p["name"]} for key, p in _load().items()), key=lambda p: p["name"].casefold())
+    return sorted(
+        ({"id": key, "name": stored["name"]} for key, stored in _load().items()),
+        key=lambda profile: profile["name"].casefold(),
+    )
 
 
 def create(name, settings: GameOcrSettings) -> GameOcrSettings:
@@ -56,7 +59,7 @@ def create(name, settings: GameOcrSettings) -> GameOcrSettings:
     profile_id = uuid.uuid4().hex[:12]
     profiles[profile_id] = {"name": name, "settings": {}}
     write_json(paths.game_profiles, profiles)
-    if settings.profile:  # a copy of another game's: its Source name and its names replaced are that game's
+    if settings.profile:  # A copy of another game's profile keeps that game's Source name and names replaced.
         settings.source_name = ""
         settings.replacements = {}
     settings.profile = profile_id
@@ -85,6 +88,6 @@ def delete(profile_id: str) -> None:
     del profiles[profile_id]
     write_json(paths.game_profiles, profiles)
     settings = GameOcrSettings.load()
-    if settings.profile == profile_id:  # what it captures stays selected, without a profile
+    if settings.profile == profile_id:  # What it captures stays selected, without a profile.
         settings.profile = ""
         settings.save()

@@ -58,9 +58,9 @@ class TitleCardRenderer:
         x0, y0 = margin, margin
         draw.rounded_rectangle([x0, y0, x0 + box_w, y0 + box_h], radius=8, fill=(0, 0, 0, 160))
 
-        y = y0 + padding
+        top = y0 + padding
         for text, font, color, _, lh in rendered:
-            draw.text((x0 + padding, y), text, font=font, fill=color)
-            y += lh + line_gap
+            draw.text((x0 + padding, top), text, font=font, fill=color)
+            top += lh + line_gap
 
         return Image.alpha_composite(frame.convert("RGBA"), overlay).convert("RGB")

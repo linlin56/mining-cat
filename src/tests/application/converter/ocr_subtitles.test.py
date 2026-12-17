@@ -10,7 +10,7 @@ def test_generate_segments_orchestrates_extraction_ocr_and_dedup(tmp_path, monke
     redirect_path(monkeypatch, "ocr_frames", tmp_path / "ocr_frames")
 
     video_file = tmp_path / "movie.mp4"
-    frame_paths = [tmp_path / f"frame_{i:06d}.jpg" for i in range(3)]
+    frame_paths = [tmp_path / f"frame_{index:06d}.jpg" for index in range(3)]
     for path in frame_paths:
         path.write_bytes(b"fake-jpeg")
 
@@ -18,8 +18,7 @@ def test_generate_segments_orchestrates_extraction_ocr_and_dedup(tmp_path, monke
     mock_region_to_pixels = MagicMock(return_value=(0, 720, 1920, 360))
     mock_extract_cropped_frames = MagicMock(return_value=frame_paths)
 
-    # Frame 1 is flagged as similar to frame 0 -> OCR should be skipped for it,
-    # reusing frame 0's recognized text instead.
+    # Frame 1 is similar to frame 0, so its OCR is skipped and frame 0's text is reused.
     mock_frames_are_similar = MagicMock(side_effect=[True, False])
 
     mock_engine = MagicMock()
@@ -53,7 +52,7 @@ def test_generate_segments_filters_implausible_text_for_language(tmp_path, monke
     redirect_path(monkeypatch, "ocr_frames", tmp_path / "ocr_frames")
 
     video_file = tmp_path / "movie.mp4"
-    frame_paths = [tmp_path / f"frame_{i:06d}.jpg" for i in range(2)]
+    frame_paths = [tmp_path / f"frame_{index:06d}.jpg" for index in range(2)]
     for path in frame_paths:
         path.write_bytes(b"fake-jpeg")
 

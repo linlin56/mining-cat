@@ -41,7 +41,7 @@ const P = {
   translationTimer: null, // changes when the video is prepared again, so that the browser doesn't reuse the old file
 };
 
-// ---------------------------------------------------------------- helpers
+// This section handles helpers.
 
 async function api(path, body) {
   const init =
@@ -92,7 +92,7 @@ function fileUrl() {
   return `/player/api/videos/${P.video.id}/file?v=${P.fileVersion}`;
 }
 
-// ---------------------------------------------------------------- library
+// This section handles library.
 
 function node(tag, className, text) {
   const element = document.createElement(tag);
@@ -409,7 +409,7 @@ function wireLibrary() {
   fillUrlLanguages();
 }
 
-// ---------------------------------------------------------------- opening a video
+// This section handles opening a video.
 
 function effectiveLanguage() {
   return P.prefs.language || (P.video && P.video.language) || STUDY.tag;
@@ -598,7 +598,7 @@ function saveProgress(now = false) {
   }).catch(() => {});
 }
 
-// ---------------------------------------------------------------- subtitles
+// This section handles subtitles.
 
 // `punctuation`: the subtitles studied, in the punctuation of their language when the settings say so (, → ，).
 async function fetchCues(trackId, punctuation = false) {
@@ -676,7 +676,7 @@ function colourList() {
   else MiningCatMining.colourWords($("cues"), effectiveLanguage(), "list", { paint: P.settings.colors !== "off" });
 }
 
-// ---------------------------------------------------------------- comprehension & recommended lines
+// This section handles comprehension & recommended lines.
 
 const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
 
@@ -844,7 +844,7 @@ function playCue(i) {
     .catch(() => {});
 }
 
-// ---------------------------------------------------------------- mining
+// This section handles mining.
 
 function cueIndexOf(node) {
   const el = node && (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement);
@@ -886,7 +886,7 @@ function getImage(node) {
   return frameAt(time);
 }
 
-// ---------------------------------------------------------------- lines selected for a card
+// This section handles lines selected for a card.
 
 // A sentence split across subtitle lines: select its lines in the list (one click per line, the lines in between
 // come with them), then look up a word in one of them. The card gets them all, with one piece of audio.
@@ -1019,7 +1019,7 @@ function pauseForLookup() {
   P.pauseAt = null;
 }
 
-// ---------------------------------------------------------------- settings
+// This section handles settings.
 
 function syncSettingsForm() {
   const s = P.settings;
@@ -1077,7 +1077,7 @@ function syncVideoSettings() {
   $("set-audio").value = String(P.prefs.audio_track || 0);
 }
 
-// ---------------------------------------------------------------- second subtitles
+// This section handles second subtitles.
 
 // "Generate second subtitles": a track translated, in the background, to the language of the settings.
 function syncSecondGenerate(job = null) {
@@ -1194,7 +1194,7 @@ function osd(text) {
   P.osdTimer = setTimeout(() => box.classList.remove("show"), 1400);
 }
 
-// ---------------------------------------------------------------- timing of each track
+// This section handles timing of each track.
 
 const TRACK_NAMES = { primary: "Subtitles", secondary: "Second subtitles" };
 const trackOf = (which) => (which === "primary" ? P.primaryId : P.secondaryId);
@@ -1419,7 +1419,7 @@ async function addSubtitles(files) {
   }
 }
 
-// ---------------------------------------------------------------- keyboard & wiring
+// This section handles keyboard & wiring.
 
 function isEditing(target) {
   return target && target.closest && (target.closest("input, select, textarea, .modal") || target.isContentEditable);
@@ -1530,7 +1530,7 @@ function wireWatch() {
   window.addEventListener("pagehide", () => saveProgress(true));
 }
 
-// ---------------------------------------------------------------- routing
+// This section handles routing.
 
 async function route() {
   const match = location.pathname.match(/^\/player\/([0-9a-f]{16})\/?$/);

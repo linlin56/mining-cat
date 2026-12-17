@@ -7,28 +7,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 class FakeAnki:
     def __init__(self):
-        self.lock = threading.RLock()  # multi handles its actions within
+        self.lock = threading.RLock()  # The multi action handles its actions within the lock.
         self.decks = {"Default": 1, "Mining::Chinese": 2, "Mining::Japanese": 3}
         self.models = {
             "Basic": ["Front", "Back"],
             "Chinese (MiningCat test)": ["Hanzi", "Zhuyin", "Meaning", "Sentence", "Picture", "Sentence Audio"],
         }
-        self.templates: dict[str, dict] = {}  # model -> {"css", "templates": {name: {"Front", "Back"}}}
+        self.templates: dict[str, dict] = {}  # It maps a model to {"css", "templates": {name: {"Front", "Back"}}}.
         self.notes: dict[int, dict] = {}
         self.cards: dict[int, dict] = {}
         self.media: dict[str, dict] = {}
         self.next_id = 1_700_000_000_000
-        # The review log: [(review id = time in ms, deck, review type[, card id, interval])], and the decks' due counts
-        # ({deck: {"new_count", "learn_count", "review_count"}}, the decks not listed having none).
+        # The review log holds (review id = time in ms, deck, review type[, card id, interval]) tuples.
+        # The decks' due counts are {deck: {"new_count", "learn_count", "review_count"}}, and unlisted decks have none.
         self.revlog: list[tuple] = []
         self.deck_stats: dict[str, dict] = {}
-        self.new_per_day: dict[str, int] = {}  # the decks' limit of new cards a day (20 when not listed)
-        self.profile: str | None = "User 1"  # None: an AnkiConnect too old to tell it
-        self.review_reads: list[tuple[str, int]] = []  # the cardReviews calls: (deck, startID)
-        self.calls: list[tuple[str, dict]] = []  # every request: (action, params)
-        # the last interval logged of the cards deleted (Anki keeps their review log)
+        self.new_per_day: dict[str, int] = {}  # These are the decks' limits of new cards a day, 20 when not listed.
+        self.profile: str | None = "User 1"  # None stands for an AnkiConnect too old to tell it.
+        self.review_reads: list[tuple[str, int]] = []  # These are the cardReviews calls as (deck, startID).
+        self.calls: list[tuple[str, dict]] = []  # These are every request as (action, params).
+        # This is the last interval logged of the deleted cards, since Anki keeps their review log.
         self.deleted_logged: dict[int, int] = {}
-        self.has_mod_times = True  # False: an AnkiConnect too old for notesModTime
+        self.has_mod_times = True  # False stands for an AnkiConnect too old for notesModTime.
 
     def _id(self) -> int:
         self.next_id += 1
@@ -80,7 +80,10 @@ class FakeAnki:
                 self.models[params["modelName"]] = list(params["inOrderFields"])
                 self.templates[params["modelName"]] = {
                     "css": params.get("css", ""),
-                    "templates": {t["Name"]: {"Front": t["Front"], "Back": t["Back"]} for t in params["cardTemplates"]},
+                    "templates": {
+                        card_template["Name"]: {"Front": card_template["Front"], "Back": card_template["Back"]}
+                        for card_template in params["cardTemplates"]
+                    },
                 }
                 return {"name": params["modelName"]}
             if action == "modelFieldAdd":
@@ -102,7 +105,7 @@ class FakeAnki:
                 ]["css"]
                 return None
             if action == "storeMediaFile":
-                self.media[params["filename"]] = {k: v for k, v in params.items() if k != "filename"}
+                self.media[params["filename"]] = {key: value for key, value in params.items() if key != "filename"}
                 return params["filename"]
             if action == "addNote":
                 note = params["note"]
@@ -134,14 +137,16 @@ class FakeAnki:
                 self.cards[card_id] = {"note": note_id, "interval": 0, "queue": 0, "deck": note["deckName"]}
                 return note_id
             if action == "findNotes" and params["query"].startswith("nid:"):
-                return [int(n) for n in params["query"][4:].split(",") if int(n) in self.notes]
+                return [
+                    int(note_fields) for note_fields in params["query"][4:].split(",") if int(note_fields) in self.notes
+                ]
             if action == "findNotes":
                 match = re.search(r'deck:((?:\\.|[^"])+)', params["query"])
                 deck = _unescape(match.group(1)) if match else None
                 return [
                     nid
-                    for nid, n in self.notes.items()
-                    if deck is None or n["deck"] == deck or n["deck"].startswith(deck + "::")
+                    for nid, note_fields in self.notes.items()
+                    if deck is None or note_fields["deck"] == deck or note_fields["deck"].startswith(deck + "::")
                 ]
             if action == "notesInfo":
                 return [
@@ -150,7 +155,8 @@ class FakeAnki:
                         "modelName": self.notes[nid]["model"],
                         "tags": self.notes[nid]["tags"],
                         "fields": {
-                            k: {"value": v, "order": i} for i, (k, v) in enumerate(self.notes[nid]["fields"].items())
+                            key: {"value": value, "order": index}
+                            for index, (key, value) in enumerate(self.notes[nid]["fields"].items())
                         },
                         "cards": self.notes[nid]["cards"],
                         "mod": self._mod(nid),
@@ -163,8 +169,8 @@ class FakeAnki:
                     raise ValueError("unsupported action")
                 return [{"noteId": nid, "mod": self._mod(nid)} for nid in params["notes"] if nid in self.notes]
             if action == "getIntervals":
-                # as AnkiConnect: 0 for a new card, else the last interval logged (a card's "logged" one when it isn't
-                # its interval: a relearning step < 0; None: no review logged, refused)
+                # As in AnkiConnect, a new card gives 0, and others give the last interval logged.
+                # A card's "logged" interval differs from its own in a relearning step (below 0), and None means no review logged, which is refused.
                 intervals = []
                 for cid in params["cards"]:
                     card = self.cards.get(cid)
@@ -181,26 +187,34 @@ class FakeAnki:
                 return intervals
             if action == "findCards" and "is:new" in params["query"]:
                 query = params["query"]
-                decks = [_unescape(d) for d in re.findall(r'(?<!-)"deck:((?:\\.|[^"])+)"', query)]
-                own = '-"deck:' in query  # without its subdecks
-                # suspended: a new card suspended (queue -1, never reviewed)
+                decks = [_unescape(wanted_deck) for wanted_deck in re.findall(r'(?<!-)"deck:((?:\\.|[^"])+)"', query)]
+                own = '-"deck:' in query  # This searches the deck without its subdecks.
+                # A suspended new card has queue -1 and was never reviewed.
                 suspended = " is:suspended" in query and "-is:suspended" not in query
                 return [
                     cid
-                    for cid, c in self.cards.items()
-                    if (c.get("new_suspended", False) if suspended else c["queue"] == 0)
-                    and any(c["deck"] == d or (not own and c["deck"].startswith(d + "::")) for d in decks)
+                    for cid, card_info in self.cards.items()
+                    if (card_info.get("new_suspended", False) if suspended else card_info["queue"] == 0)
+                    and any(
+                        card_info["deck"] == wanted_deck
+                        or (not own and card_info["deck"].startswith(wanted_deck + "::"))
+                        for wanted_deck in decks
+                    )
                 ]
             if action == "findCards" and params["query"] == "is:suspended":
-                return [cid for cid, c in self.cards.items() if c["queue"] == -1]
+                return [cid for cid, card_info in self.cards.items() if card_info["queue"] == -1]
             if action == "findCards" and params["query"] == "prop:ivl>0":
-                return [cid for cid, c in self.cards.items() if c["interval"] > 0]
+                return [cid for cid, card_info in self.cards.items() if card_info["interval"] > 0]
             if action == "findCards" and params["query"].startswith('"deck:'):
                 deck = _unescape(params["query"][len('"deck:') : -1])
-                return [cid for cid, c in self.cards.items() if c["deck"] == deck or c["deck"].startswith(deck + "::")]
+                return [
+                    cid
+                    for cid, card_info in self.cards.items()
+                    if card_info["deck"] == deck or card_info["deck"].startswith(deck + "::")
+                ]
             if action == "findCards":
-                ids = {int(x) for x in re.findall(r"\d+", params["query"])}
-                return [cid for cid, c in self.cards.items() if c["note"] in ids]
+                ids = {int(number) for number in re.findall(r"\d+", params["query"])}
+                return [cid for cid, card_info in self.cards.items() if card_info["note"] in ids]
             if action == "cardsInfo":
                 return [
                     {
@@ -213,7 +227,7 @@ class FakeAnki:
                     for cid in params["cards"]
                     if cid in self.cards
                 ]
-            if action == "cardReviews":  # the reviews of the deck itself, not of its subdecks
+            if action == "cardReviews":  # These are the reviews of the deck itself, not of its subdecks.
                 self.review_reads.append((params["deck"], params["startID"]))
                 rows = [(*row, 1, 10)[:5] for row in self.revlog]
                 return [

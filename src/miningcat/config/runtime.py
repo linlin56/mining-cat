@@ -4,7 +4,7 @@ from pathlib import Path
 
 from miningcat.config.paths import PROJECT_ROOT
 
-# config/ -> miningcat/ -> src/: the folder to run `python -m miningcat...` from.
+# The parents go from config/ to miningcat/ and src/, the folder to run `python -m miningcat` from.
 SRC_DIR = Path(__file__).resolve().parents[2]
 
 _VENV_PYTHON = (

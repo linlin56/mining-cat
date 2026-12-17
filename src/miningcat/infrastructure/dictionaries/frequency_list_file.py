@@ -18,7 +18,7 @@ def read_frequency_list(path: Path) -> list[tuple[str, str]]:
     except UnicodeDecodeError:
         raise DictionaryError("A frequency list must be a UTF-8 text or JSON file.")
     entries = _json_entries(text) if path.suffix.lower() == ".json" else _text_entries(text)
-    entries = [(w, r) for w, r in entries if w]
+    entries = [(word, rank) for word, rank in entries if word]
     if not entries:
         raise DictionaryError("This frequency list has no words.")
     return entries
@@ -29,8 +29,8 @@ def _json_entries(text: str) -> list[tuple[str, str]]:
         data = json.loads(text)
     except ValueError:
         raise DictionaryError("This file isn't valid JSON.")
-    if isinstance(data, dict):  # {"words": [...]} or a similar wrapper
-        data = next((v for v in data.values() if isinstance(v, list)), [])
+    if isinstance(data, dict):  # The words are wrapped, as in {"words": [...]}.
+        data = next((value for value in data.values() if isinstance(value, list)), [])
     if not isinstance(data, list):
         raise DictionaryError("A JSON frequency list is an array of words, most frequent first.")
     entries = []

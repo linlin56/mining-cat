@@ -6,7 +6,7 @@ from pathlib import Path
 
 DATA = Path(__file__).with_name("tables.bin")
 
-# (name, bytes per item, item count)
+# Each entry is (name, bytes per item, item count).
 # fmt: off
 LAYOUT = (
     ("message_key", 1, 4 * 144), ("message_iv", 1, 4 * 16),

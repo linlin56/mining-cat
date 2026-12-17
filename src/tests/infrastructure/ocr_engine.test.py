@@ -15,13 +15,12 @@ def _fake_line(text, width=0.8, center_y=0.5, center_x=0.5, height=0.05):
 
 
 def _fake_ocr_result(*lines):
-    # Accepts either plain strings (wrapped with default bounding-box values) or
-    # pre-built fake lines (via _fake_line, for tests that need custom width/position).
+    # Plain strings get default bounding boxes, while fake lines from _fake_line set a custom width or position.
     wrapped = [line if hasattr(line, "bounding_box") else _fake_line(line) for line in lines]
     return SimpleNamespace(paragraphs=[SimpleNamespace(lines=wrapped)])
 
 
-# _flatten_text
+# These tests cover _flatten_text.
 def test_flatten_text_joins_lines_across_paragraphs():
     result = SimpleNamespace(
         paragraphs=[
@@ -75,7 +74,7 @@ def test_flatten_text_skips_none_lines():
     assert engine._flatten_text(result) == "hello"
 
 
-# _build_impl - the engines tried, in order
+# These tests cover the engines _build_impl tries, in order.
 def _installed(*names):
     """engine_installed for a computer having only `names`."""
     return lambda name: name in names
@@ -247,7 +246,7 @@ def test_google_vision_key_must_be_a_service_account(tmp_path):
         assert (tmp_path / "google_vision.json").exists()
 
 
-# OcrEngine.read_text
+# These tests cover OcrEngine.read_text.
 def test_read_text_returns_flattened_text_on_success():
     result = _fake_ocr_result("recognized text")
     fake_impl = MagicMock(return_value=(True, result))
@@ -257,8 +256,8 @@ def test_read_text_returns_flattened_text_on_success():
         text = ocr_engine.read_text("frame_000000.jpg")
 
     assert text == "recognized text"
-    # owocr's engines do `isinstance(img, Path)` internally - a plain str is rejected,
-    # so read_text must convert it before calling the underlying engine.
+    # The engines of owocr check `isinstance(img, Path)` internally and reject a plain str.
+    # That is why read_text must convert the path before calling the underlying engine.
     fake_impl.assert_called_once_with(Path("frame_000000.jpg"))
 
 
@@ -299,7 +298,7 @@ def test_read_text_can_keep_narrow_lines():
     assert text == "a long first line of dialogue\nshort."
 
 
-# OcrEngine - Latin lines of Taigi
+# These tests cover OcrEngine on the Latin lines of Taigi.
 def _boxed_line(text, left, top, width, height):
     box = SimpleNamespace(
         left=left, top=top, width=width, height=height, center_y=top + height / 2, center_x=left + width / 2
@@ -333,7 +332,7 @@ def test_taigi_latin_lines_are_read_again_by_a_latin_model_and_repaired():
     assert text == "我欲食飯\nGuá beh tsia̍h-pn̄g"
     assert build.call_args_list[1].args == ("vi-VT", "vi")
     assert build.call_args_list[1].kwargs == {"latin": True, "preferred": engine.AUTO}
-    assert latin.call_count == 1  # only the Latin line, cropped
+    assert latin.call_count == 1  # Only the Latin line is read again, cropped.
     assert latin.call_args.args[0].size[1] < 100
 
 

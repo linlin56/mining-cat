@@ -38,7 +38,7 @@ def local_model(repo: str) -> str:
         from huggingface_hub import snapshot_download
 
         return snapshot_download(repo, local_files_only=True)
-    except ImportError, OSError:  # not downloaded yet: LocalEntryNotFoundError is an OSError
+    except ImportError, OSError:  # The model isn't downloaded yet, since LocalEntryNotFoundError is an OSError.
         return repo
 
 

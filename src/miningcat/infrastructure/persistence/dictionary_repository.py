@@ -92,7 +92,9 @@ class DictionaryRepository:
         )
 
     def all(self) -> list[dict]:
-        return [as_dict(r) for r in self._conn.execute("SELECT * FROM dictionaries ORDER BY language, priority, id")]
+        return [
+            as_dict(row) for row in self._conn.execute("SELECT * FROM dictionaries ORDER BY language, priority, id")
+        ]
 
     def get(self, dict_id: int) -> dict | None:
         row = self._conn.execute("SELECT * FROM dictionaries WHERE id = ?", (dict_id,)).fetchone()

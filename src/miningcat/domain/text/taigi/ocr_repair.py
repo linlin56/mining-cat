@@ -5,11 +5,13 @@ import unicodedata
 
 from miningcat.domain.text.taigi.romanization import MARK_TONES, NASAL, POJ_DOT, detect, respell
 
-# A romanization read by a Latin OCR model (the Vietnamese one, the richest in marks) comes back with that language's
-# look-alike marks. Measured on Tâi-lô and POJ hard subs: the macron (7th tone) is read as a tilde, else a breve or a
-# hook above; the circumflex (5th tone) gets a second, Vietnamese, mark (ồ); POJ's o͘ is read as ơ; the vertical line
-# (8th tone) as a grave, a hook or an acute. About a third of the macrons and vertical lines aren't seen at all.
-_OCR_MACRONS = "\u0303\u0306\u0309"  # ã ă ả (POJ's breve, the 6th tone, is out of use)
+# The Vietnamese OCR model, the richest in marks, reads romanized Taigi with look-alike marks, as measured on hard subs.
+# It reads the macron of the 7th tone as a tilde, a breve or a hook above.
+# It adds a second Vietnamese mark to the circumflex of the 5th tone, as in ồ.
+# It reads POJ's o͘ as ơ, and the vertical line of the 8th tone as a grave, a hook or an acute.
+# About a third of the macrons and vertical lines are not seen at all.
+# POJ's breve for the 6th tone is out of use, so a breve is a misread macron.
+_OCR_MACRONS = "\u0303\u0306\u0309"
 
 _CIRCUMFLEX = "\u0302"
 
@@ -25,17 +27,17 @@ def repair_ocr(text: str) -> str:
     on a checked syllable (-p, -t, -k, -h) -> a̍ (only the 8th tone is marked there), and digits read for letters
     (b6 -> bo, 1ang -> lang). The words are then written as usual in their system. A mark the OCR missed stays missing."""
     nfd = unicodedata.normalize("NFD", text)
-    if _tone_numbers(nfd):  # no mark to repair, and its digits aren't misread letters
+    if _tone_numbers(nfd):  # Tone numbers mean there is no mark to repair and the digits are not misread letters.
         return text
     not_after_letter = r"(?<![\w\u0300-\u036f])"
     nfd = re.sub(rf"\|(?=[a-z])|{not_after_letter}1(?=[a-z])", "l", nfd)
     nfd = re.sub(
         rf"(?<=[A-Za-z])[06](?![\w\u0300-\u036f])|(?<=[A-Za-z])[06](?=[a-z])|{not_after_letter}[06](?=[a-z])", "o", nfd
     )
-    # POJ's ⁿ read as a quote or a space, before the hyphen of a word (chiâ"-chò, Siu -beh)
+    # The OCR reads POJ's nasal mark before a hyphen as a quote or a space, as in chiâ"-chò or Siu -beh.
     marks = "".join(MARK_TONES)
     nfd = re.sub(rf'(?<=[a-z{marks}])["\u201d ](?=-[a-z])', NASAL, nfd)
-    nfc = unicodedata.normalize("NFC", _OCR_SYLLABLE.sub(lambda m: _repair_syllable(m.group()), nfd))
+    nfc = unicodedata.normalize("NFC", _OCR_SYLLABLE.sub(lambda match: _repair_syllable(match.group()), nfd))
     system = detect(nfc)
     return respell(nfc, system) if system in ("tailo", "poj") else nfc
 
@@ -43,34 +45,42 @@ def repair_ocr(text: str) -> str:
 def _tone_numbers(nfd: str) -> bool:
     """Whether the text is written with tone numbers (tsiah8): then its digits aren't misread letters."""
     syllables = re.findall(r"[A-Za-z\u0300-\u036f\u207f]+\d?", nfd)
-    return bool(syllables) and sum(s[-1].isdigit() for s in syllables) * 2 >= len(syllables)
+    return bool(syllables) and sum(syllable[-1].isdigit() for syllable in syllables) * 2 >= len(syllables)
 
 
 def _repair_syllable(syllable: str) -> str:
     syllable = syllable.replace("o" + _HORN, "o" + POJ_DOT).replace(_HORN, "")
-    # (letter, its marks)
+    # Each letter is kept with the list of its combining marks.
     letters: list[list] = []
-    for c in syllable:
-        if unicodedata.combining(c) and letters:
-            letters[-1][1].append(c)
+    for character in syllable:
+        if unicodedata.combining(character) and letters:
+            letters[-1][1].append(character)
         else:
-            letters.append([c, []])
-    tone_marks = [(i, m) for i, (_, marks) in enumerate(letters) for m in marks if m in MARK_TONES or m in _OCR_MACRONS]
+            letters.append([character, []])
+    tone_marks = [
+        (index, letter_mark)
+        for index, (_, marks) in enumerate(letters)
+        for letter_mark in marks
+        if letter_mark in MARK_TONES or letter_mark in _OCR_MACRONS
+    ]
     if not tone_marks:
         return syllable
-    # the one tone mark kept: a circumflex, else the first other than a breve (a Vietnamese ắ is an acute)
-    carrier, mark = next(((i, m) for i, m in tone_marks if m == _CIRCUMFLEX), None) or next(
-        ((i, m) for i, m in tone_marks if m != "\u0306"), tone_marks[0]
-    )
-    plain = "".join(c for c, _ in letters).lower().replace(NASAL, "")
+    # A circumflex is kept, or else the first mark that is not a breve, because a Vietnamese acute comes with a breve.
+    carrier, mark = next(
+        ((index, tone_mark) for index, tone_mark in tone_marks if tone_mark == _CIRCUMFLEX), None
+    ) or next(((index, tone_mark) for index, tone_mark in tone_marks if tone_mark != "\u0306"), tone_marks[0])
+    plain = "".join(letter for letter, _ in letters).lower().replace(NASAL, "")
     if plain[-1:] in ("p", "t", "k", "h"):
         mark = _VERTICAL_LINE
     elif mark in _OCR_MACRONS:
         mark = "\u0304"
     out = []
-    for i, (c, marks) in enumerate(letters):
-        kept = [m for m in marks if m not in MARK_TONES and m not in _OCR_MACRONS]  # POJ's dot, ṳ's diaeresis
-        if i == carrier:
+    for index, (letter, marks) in enumerate(letters):
+        # Marks that are not tones, like POJ's dot or the diaeresis of u, stay.
+        kept = [
+            letter_mark for letter_mark in marks if letter_mark not in MARK_TONES and letter_mark not in _OCR_MACRONS
+        ]
+        if index == carrier:
             kept.append(mark)
-        out.append(c + "".join(kept))
+        out.append(letter + "".join(kept))
     return "".join(out)

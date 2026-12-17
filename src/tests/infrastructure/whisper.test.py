@@ -1,6 +1,6 @@
 from miningcat.infrastructure.speech.whisper import device, segments_of
 
-# --- get_device ---
+# These tests cover get_device.
 
 
 def test_get_device_returns_valid_string():
@@ -8,7 +8,7 @@ def test_get_device_returns_valid_string():
     assert result in ("cpu", "cuda")
 
 
-# --- segments_of ---
+# These tests cover segments_of.
 
 
 def test_extract_segments_attr_style():

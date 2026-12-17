@@ -18,11 +18,11 @@ def parse_srt(text: str) -> list[Cue]:
     cues = []
     for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").strip()):
         lines = block.strip().splitlines()
-        for i, line in enumerate(lines):
-            m = _TIMESTAMP.search(line)
-            if m:
-                h1, m1, s1, ms1, h2, m2, s2, ms2 = (int(v) for v in m.groups())
-                cue_text = " ".join(l.strip() for l in lines[i + 1 :] if l.strip())
+        for index, line in enumerate(lines):
+            match = _TIMESTAMP.search(line)
+            if match:
+                h1, m1, s1, ms1, h2, m2, s2, ms2 = (int(value) for value in match.groups())
+                cue_text = " ".join(text_line.strip() for text_line in lines[index + 1 :] if text_line.strip())
                 cue_text = re.sub(r"<[^>]+>", "", cue_text)
                 cues.append(Cue(h1 * 3600 + m1 * 60 + s1 + ms1 / 1000, h2 * 3600 + m2 * 60 + s2 + ms2 / 1000, cue_text))
                 break
@@ -43,8 +43,7 @@ def srt_text(srt: str) -> str:
     return "\n".join(lines)
 
 
-# Formatting around a subtitle line, kept as it is when the line is translated: SRT tags (<i>, <font ...>), ASS tags
-# ({\an8}), the dash of a dialogue line.
+# A translated line keeps the formatting around it: SRT tags (<i>, <font ...>), ASS tags ({\an8}) and a dialogue dash.
 _LINE_AFFIXES = re.compile(r"^((?:\s|-|<[^>]+>|\{[^}]*\})*)(.*?)((?:\s|<[^>]+>|\{[^}]*\})*)$", re.S)
 _INNER_TAGS = re.compile(r"<[^>]+>|\{[^}]*\}")
 
@@ -64,16 +63,16 @@ def _split_line(line: str) -> tuple[str, str, str]:
 
 
 def _timestamp_index(lines: list[str]) -> int | None:
-    return next((i for i, line in enumerate(lines) if _TIMESTAMP.search(line)), None)
+    return next((index for index, line in enumerate(lines) if _TIMESTAMP.search(line)), None)
 
 
 def srt_lines(text: str) -> list[str]:
     """The text of every subtitle line of an SRT file, without its formatting, each once, in order."""
     found = []
     for lines in _text_lines(text):
-        i = _timestamp_index(lines)
-        if i is not None:
-            found += [inner for _, inner, _ in map(_split_line, lines[i + 1 :]) if inner]
+        timestamp_index = _timestamp_index(lines)
+        if timestamp_index is not None:
+            found += [inner for _, inner, _ in map(_split_line, lines[timestamp_index + 1 :]) if inner]
     return list(dict.fromkeys(found))
 
 
@@ -82,11 +81,11 @@ def replace_srt_lines(text: str, replacements: dict[str, str]) -> str:
     breaks and formatting stay the same."""
     blocks = []
     for lines in _text_lines(text):
-        i = _timestamp_index(lines)
-        if i is not None:
-            for j in range(i + 1, len(lines)):
-                before, inner, after = _split_line(lines[j])
+        timestamp_index = _timestamp_index(lines)
+        if timestamp_index is not None:
+            for line_index in range(timestamp_index + 1, len(lines)):
+                before, inner, after = _split_line(lines[line_index])
                 if inner in replacements:
-                    lines[j] = f"{before}{replacements[inner]}{after}"
+                    lines[line_index] = f"{before}{replacements[inner]}{after}"
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + "\n"

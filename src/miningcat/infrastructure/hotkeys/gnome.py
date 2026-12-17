@@ -18,10 +18,10 @@ _GNOME_HINT = (
 
 def _parse_gsettings_list(value: str) -> list[str]:
     value = value.strip()
-    if value.startswith("@as "):  # typed empty array: "@as []"
+    if value.startswith("@as "):  # A typed empty array reads "@as []".
         value = value[len("@as ") :]
     parsed = ast.literal_eval(value)
-    return [str(v) for v in parsed]
+    return [str(item) for item in parsed]
 
 
 class GnomeHotkey(Hotkey):
@@ -29,7 +29,7 @@ class GnomeHotkey(Hotkey):
         self, key: str, run: Callable[..., subprocess.CompletedProcess] = subprocess.run, action: str = "capture"
     ):
         super().__init__(key)
-        # each action has its own shortcut
+        # Each action has its own shortcut.
         self._action = action
         self._path = _GNOME_BINDING_PATH if action == "capture" else f"{_GNOME_BINDING_PATH[:-1]}-{action}/"
         self._schema = f"{_GNOME_SCHEMA}.custom-keybinding:{self._path}"
@@ -69,7 +69,7 @@ class GnomeHotkey(Hotkey):
             return
         self._registered = False
         try:
-            self._set_bindings([p for p in self._bindings() if p != self._path])
+            self._set_bindings([path for path in self._bindings() if path != self._path])
             for key in ("name", "command", "binding"):
                 self._gsettings("reset", self._schema, key)
         except subprocess.CalledProcessError, ValueError, SyntaxError:

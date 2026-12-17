@@ -4,15 +4,14 @@ from collections.abc import Callable
 
 from miningcat.infrastructure.hotkeys.base import Hotkey, HotkeyError
 
-# This is displayed if the user hasn't granted Input Monitoring permission yet
-# (or if the hotkey can't be registered for some reason.)
+# This is shown when the user hasn't granted the Input Monitoring permission yet, or the hotkey can't be registered.
 MACOS_PERMISSION_HINT = (
     "The capture key needs the Input Monitoring permission.\n"
     "Open System Settings > Privacy & Security > Input Monitoring, "
     "enable the app you launched MiningCat from (Terminal, iTerm2, VS Code...), then restart that app."
 )
 
-# Virtual key codes (Carbon's kVK_F1...kVK_F12)
+# These are virtual key codes (Carbon's kVK_F1 to kVK_F12).
 # fmt: off
 _MACOS_KEYCODES = {
     "F1": 122, "F2": 120, "F3": 99, "F4": 118, "F5": 96, "F6": 97,
@@ -32,29 +31,29 @@ class MacOSHotkey(Hotkey):
         self._run_loop = None
 
     def start(self, on_press: Callable[[], None], capture_url: str) -> None:
-        Q = self._Quartz
-        if not Q.CGPreflightListenEventAccess():
+        quartz = self._Quartz
+        if not quartz.CGPreflightListenEventAccess():
             # Shows the system prompt the first time only.
-            Q.CGRequestListenEventAccess()
+            quartz.CGRequestListenEventAccess()
             raise HotkeyError(MACOS_PERMISSION_HINT)
 
         def callback(_proxy, event_type, event, _refcon):
-            if event_type in (Q.kCGEventTapDisabledByTimeout, Q.kCGEventTapDisabledByUserInput):
-                Q.CGEventTapEnable(self._tap, True)  # macOS disables slow taps: turn it back on
+            if event_type in (quartz.kCGEventTapDisabledByTimeout, quartz.kCGEventTapDisabledByUserInput):
+                quartz.CGEventTapEnable(self._tap, True)  # The system disables slow taps, so this turns it back on.
             elif (
-                event_type == Q.kCGEventKeyDown
-                and Q.CGEventGetIntegerValueField(event, Q.kCGKeyboardEventKeycode) == self._keycode
-                and not Q.CGEventGetIntegerValueField(event, Q.kCGKeyboardEventAutorepeat)
+                event_type == quartz.kCGEventKeyDown
+                and quartz.CGEventGetIntegerValueField(event, quartz.kCGKeyboardEventKeycode) == self._keycode
+                and not quartz.CGEventGetIntegerValueField(event, quartz.kCGKeyboardEventAutorepeat)
             ):
                 on_press()
             return event
 
         # Listen-only: the key still reaches the game.
-        self._tap = Q.CGEventTapCreate(
-            Q.kCGSessionEventTap,
-            Q.kCGHeadInsertEventTap,
-            Q.kCGEventTapOptionListenOnly,
-            Q.CGEventMaskBit(Q.kCGEventKeyDown),
+        self._tap = quartz.CGEventTapCreate(
+            quartz.kCGSessionEventTap,
+            quartz.kCGHeadInsertEventTap,
+            quartz.kCGEventTapOptionListenOnly,
+            quartz.CGEventMaskBit(quartz.kCGEventKeyDown),
             callback,
             None,
         )
@@ -64,15 +63,15 @@ class MacOSHotkey(Hotkey):
         ready = threading.Event()
 
         def run():
-            # Leaves SIGTERM/SIGINT to the main thread: delivered to this run loop, they never reach the server's loop,
-            # and the Stop button had to kill the process.
+            # SIGTERM and SIGINT are left to the main thread, since this run loop would keep them from the server's loop.
+            # Otherwise the Stop button had to kill the process.
             signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGINT, signal.SIGTERM})
-            self._run_loop = Q.CFRunLoopGetCurrent()
-            source = Q.CFMachPortCreateRunLoopSource(None, self._tap, 0)
-            Q.CFRunLoopAddSource(self._run_loop, source, Q.kCFRunLoopCommonModes)
-            Q.CGEventTapEnable(self._tap, True)
+            self._run_loop = quartz.CFRunLoopGetCurrent()
+            source = quartz.CFMachPortCreateRunLoopSource(None, self._tap, 0)
+            quartz.CFRunLoopAddSource(self._run_loop, source, quartz.kCFRunLoopCommonModes)
+            quartz.CGEventTapEnable(self._tap, True)
             ready.set()
-            Q.CFRunLoopRun()
+            quartz.CFRunLoopRun()
 
         threading.Thread(target=run, daemon=True, name="game-ocr-hotkey").start()
         ready.wait(timeout=5)

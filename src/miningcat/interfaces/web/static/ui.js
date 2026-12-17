@@ -1,4 +1,4 @@
-// What the pages share on top of Bootstrap: a message dialog (a modal) and toasts.
+// What the pages share on top of Bootstrap: a message dialog (a modal), toasts and icons.
 "use strict";
 
 // The language of the interface: its dates and numbers are written in it, whatever the browser's language.
@@ -122,5 +122,13 @@ window.MiningCatUI = (() => {
     return `${count.toLocaleString(UI_LOCALE)} ${unit}`;
   }
 
-  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount };
+  // Icons are decorative: the text next to them says the same thing to screen readers.
+  function icon(name, classes = "") {
+    const element = document.createElement("i");
+    element.className = `bi bi-${name}${classes ? ` ${classes}` : ""}`;
+    element.setAttribute("aria-hidden", "true");
+    return element;
+  }
+
+  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon };
 })();

@@ -35,7 +35,7 @@ const C = {
   token: 0,
 };
 
-// ---------------------------------------------------------------- helpers
+// This section handles helpers.
 
 async function api(path, body) {
   const init =
@@ -78,7 +78,7 @@ function rightToLeft() {
   return NO_SPACE.test(effectiveLanguage());
 }
 
-// ---------------------------------------------------------------- spreads
+// This section handles spreads.
 
 function twoPages() {
   const spread = C.settings.spread;
@@ -114,7 +114,7 @@ function relayout() {
   render();
 }
 
-// ---------------------------------------------------------------- pages
+// This section handles pages.
 
 function render() {
   const token = ++C.token;
@@ -215,7 +215,7 @@ function saveProgress() {
   }).catch(() => {});
 }
 
-// ---------------------------------------------------------------- zoom
+// This section handles zoom.
 
 const zoomed = () => C.zoom > 1;
 
@@ -335,7 +335,7 @@ function wireZoom() {
   });
 }
 
-// ---------------------------------------------------------------- text read on the pages
+// This section handles text read on the pages.
 
 function fetchText(n, again = false) {
   if (!again && C.texts.has(n)) return C.texts.get(n);
@@ -473,7 +473,7 @@ function colourText() {
   MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic", { paint: C.settings.colors !== "off" });
 }
 
-// ---------------------------------------------------------------- comprehension & recommended sentences
+// This section handles comprehension & recommended sentences.
 
 const percentText = (p) => (p === null || p === undefined ? "" : `${p >= 99.95 ? 100 : p.toFixed(1)}% known`);
 
@@ -552,7 +552,7 @@ async function readAgain() {
   colourText();
 }
 
-// ---------------------------------------------------------------- mining
+// This section handles mining.
 
 // As mining.js cuts the card's sentence: after 。！？!?… (and a "." before a space), with the closing quotes that follow.
 // The sentence of each character of a block's text (its lines, with a space between them in languages written with
@@ -632,7 +632,7 @@ function getSource(node) {
   return `${C.comic.title} (p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : n})`;
 }
 
-// ---------------------------------------------------------------- bubbles selected for a card
+// This section handles bubbles selected for a card.
 
 // A sentence split across speech bubbles (or paragraphs): select them (the button at the corner of each, on the pages
 // shown or on the next ones), then look up a word in one of them. Their text is read as one: the card's sentence goes
@@ -728,7 +728,7 @@ function expandSentence(node, sentence) {
   return { text: `${before}${sentence.word}${after}`, before, word: sentence.word, after };
 }
 
-// ---------------------------------------------------------------- settings
+// This section handles settings.
 
 function syncSettingsForm() {
   const s = C.settings;
@@ -852,7 +852,7 @@ function wireSettings() {
   $("bubble-selection-clear").addEventListener("click", clearSelection);
 }
 
-// ---------------------------------------------------------------- keyboard & wiring
+// This section handles keyboard & wiring.
 
 function isEditing(target) {
   return target && target.closest && (target.closest("input, select, textarea, .modal") || target.isContentEditable);

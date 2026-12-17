@@ -13,8 +13,8 @@ DEFAULT_SETTINGS = {
     "i1": True,
     # The library: books and comics by the last one read ("recent") or by "title"; reversed: oldest first, or Z to A.
     "library_sort": "recent", "library_reversed": False,
-    # Reading aloud: the speed (0.5× to 2×, the audio isn't made again), the book's own audio ("audio") or a voice
-    # ("voice"), the voice of each language, and whether looking a word up pauses the reading.
+    # Reading aloud has a speed from 0.5× to 2× without making the audio again, and a source: the book's own "audio" or a "voice".
+    # Each language has its voice, and looking a word up may pause the reading.
     "read_rate": 1.0, "read_source": "audio", "read_voices": {}, "read_pause": True,
 }
 
@@ -51,6 +51,6 @@ def save_settings(values: dict) -> dict:
         elif key == "read_source" and value in ("audio", "voice"):
             settings[key] = value
         elif key == "read_voices" and isinstance(value, dict):
-            settings[key] = {str(k)[:20]: str(v)[:120] for k, v in value.items() if isinstance(v, str)}
+            settings[key] = {str(item_key)[:20]: str(item_value)[:120] for item_key, item_value in value.items() if isinstance(item_value, str)}
     write_json(paths.reader_settings, settings)
     return settings

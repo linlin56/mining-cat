@@ -18,10 +18,10 @@ def inputs(*names):
 @pytest.mark.parametrize(
     "camera, expected",
     [
-        ("Game Capture HD60 S+", "Game Capture HD60 S+ Audio"),  # Elgato: the same name, and "Audio"
-        ("USB3.0 Capture", "USB3.0 Capture"),  # MiraBox: the same name
-        ("FaceTime HD Camera", None),  # a webcam: its microphone isn't recorded unless chosen
-        ("USB Video", None),  # only generic words: no guess
+        ("Game Capture HD60 S+", "Game Capture HD60 S+ Audio"),  # Elgato uses the same name plus "Audio".
+        ("USB3.0 Capture", "USB3.0 Capture"),  # MiraBox uses the same name.
+        ("FaceTime HD Camera", None),  # A webcam's microphone isn't recorded unless chosen.
+        ("USB Video", None),  # Only generic words give no guess.
     ],
 )
 def test_the_input_named_like_the_camera(camera, expected):
@@ -51,7 +51,7 @@ def _sysfs(tmp_path):
         (sound / f"card{card}").mkdir(parents=True)
         (sound / f"card{card}" / "id").write_text(f"{card_id}\n")
         (sound / f"card{card}" / "device").symlink_to(device)
-    for pcm in ("pcmC0D0p", "pcmC0D0c", "pcmC1D0c"):  # playback devices aren't inputs
+    for pcm in ("pcmC0D0p", "pcmC0D0c", "pcmC1D0c"):  # Playback devices aren't inputs.
         (sound / pcm).mkdir()
     return sound, v4l
 
@@ -67,7 +67,7 @@ def test_linux_lists_the_alsa_capture_devices(tmp_path):
 def test_linux_finds_the_capture_cards_sound_on_the_same_usb_device(tmp_path):
     sound, v4l = _sysfs(tmp_path)
     available = wa.linux_inputs(sound)
-    # named differently from the camera ("USB Video"), found by its USB device
+    # An input named differently from the camera ("USB Video") is found by its USB device.
     match = wa.suggested(0, "USB Video", available, platform="linux", sys_sound=sound, sys_v4l=v4l)
     assert match.id == "plughw:CARD=MS2109,DEV=0"
     assert wa.suggested(5, "USB Video", available, platform="linux", sys_sound=sound, sys_v4l=v4l) is None
@@ -79,7 +79,7 @@ def test_windows_lists_the_directshow_audio_devices():
 [dshow @ 0x1] "Digital Audio Interface (USB Digital Audio)" (audio)
 [dshow @ 0x1] "Microphone (Realtek(R) Audio)" (audio)
 """
-    assert [i.id for i in wa.parse_directshow_audio(output)] == [
+    assert [audio_input.id for audio_input in wa.parse_directshow_audio(output)] == [
         "Digital Audio Interface (USB Digital Audio)",
         "Microphone (Realtek(R) Audio)",
     ]
@@ -97,14 +97,22 @@ def test_ffmpeg_opens_the_input_of_each_system(platform, expected):
     assert wa.ffmpeg_input("USB3.0 Capture", platform) == expected
     command = wa.ffmpeg_command(expected)
     assert command[5 : 5 + len(expected)] == expected
-    assert command[-7:] == ["-ac", "1", "-ar", "48000", "-f", "f32le", "pipe:1"]  # mono float32, as the ring keeps it
+    assert command[-7:] == [
+        "-ac",
+        "1",
+        "-ar",
+        "48000",
+        "-f",
+        "f32le",
+        "pipe:1",
+    ]  # It is mono float32, as the ring keeps it.
     with pytest.raises(CaptureError):
         wa.ffmpeg_input("x", "freebsd")
 
 
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="needs ffmpeg")
 def test_records_an_input_into_the_ring_as_it_plays():
-    # a 440 Hz tone played in real time (-re), as a capture card's sound arrives
+    # A 440 Hz tone is played in real time (-re), as a capture card's sound arrives.
     tone = AudioInput("tone", "Tone")
     recorder = wa.FfmpegAudioRecorder(tone, ["-re", "-f", "lavfi", "-i", "sine=frequency=440:duration=10"])
     recorder.start()
@@ -116,7 +124,7 @@ def test_records_an_input_into_the_ring_as_it_plays():
         recorder.close()
     assert recorder.ring.rate == 48000
     assert len(samples) == pytest.approx(0.3 * 48000, rel=0.05)
-    assert np.abs(samples).max() > 0.05  # the tone, not silence
+    assert np.abs(samples).max() > 0.05  # This is the tone, not silence.
     assert start == pytest.approx(now - 0.4, abs=0.01)
 
 

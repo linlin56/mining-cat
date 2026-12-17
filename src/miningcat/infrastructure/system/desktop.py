@@ -27,7 +27,7 @@ def _quoted(text: str, quote: str) -> str:
 def _folder_picker(title: str, system: str) -> list[str]:
     """The command that shows the system's folder picker, and prints the folder chosen (nothing when cancelled)."""
     if system == "Darwin":
-        # `activate`: in front of the browser, not behind it
+        # The `activate` command brings the dialog in front of the browser.
         script = f'activate\nPOSIX path of (choose folder with prompt "{_quoted(title, chr(34))}")'
         return ["osascript", "-e", script]
     if system == "Windows":

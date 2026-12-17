@@ -27,7 +27,7 @@ def _write(ring, clock, values):
 def test_reads_by_clock_time():
     clock = Clock()
     ring = _ring(clock=clock)
-    _write(ring, clock, range(10))  # 100.0 -> 101.0
+    _write(ring, clock, range(10))  # The clock goes from 100.0 to 101.0.
     start, samples = ring.read(100.2, 100.5)
     assert start == pytest.approx(100.2)
     assert samples.tolist() == [2, 3, 4]
@@ -54,7 +54,7 @@ def test_only_the_last_seconds_are_kept():
     clock = Clock()
     ring = _ring(seconds=1, clock=clock)
     _write(ring, clock, range(7))
-    _write(ring, clock, range(7, 14))  # wraps around
+    _write(ring, clock, range(7, 14))  # The ring wraps around.
     start, samples = ring.read(0, 200)
     assert samples.tolist() == list(range(4, 14))
     assert start == pytest.approx(clock.now - 1.0)
@@ -63,9 +63,9 @@ def test_only_the_last_seconds_are_kept():
 def test_a_gap_without_sound_is_filled_with_silence():
     clock = Clock()
     ring = _ring(clock=clock)
-    _write(ring, clock, [1, 1])  # 100.0 -> 100.2
-    clock.now += 1.0  # nothing sent while nothing played
-    _write(ring, clock, [2, 2])  # 101.2 -> 101.4
+    _write(ring, clock, [1, 1])  # The clock goes from 100.0 to 100.2.
+    clock.now += 1.0  # Nothing is sent while nothing plays.
+    _write(ring, clock, [2, 2])  # The clock goes from 101.2 to 101.4.
     assert ring.read(100.0, 101.4)[1].tolist() == [1, 1] + [0] * 10 + [2, 2]
 
 
@@ -73,7 +73,7 @@ def test_a_late_chunk_is_not_a_gap():
     clock = Clock()
     ring = _ring(clock=clock)
     _write(ring, clock, [1, 1])
-    clock.now += 0.2  # Python got it late (the GIL was busy): the sound itself had no gap
+    clock.now += 0.2  # Python got it late because the GIL was busy, but the sound itself had no gap.
     _write(ring, clock, [2, 2])
     _write(ring, clock, [3, 3])
     assert ring.read(0, clock.now)[1].tolist() == [1, 1, 2, 2, 3, 3]
@@ -82,9 +82,9 @@ def test_a_late_chunk_is_not_a_gap():
 def test_after_the_last_chunk_is_silence_up_to_now():
     clock = Clock()
     ring = _ring(clock=clock)
-    _write(ring, clock, [1, 1])  # 100.0 -> 100.2
-    clock.now += 0.5  # nothing playing since
-    assert ring.read(100.0, 101.0)[1].tolist() == [1, 1, 0, 0, 0, 0, 0]  # up to now (100.7), not later
+    _write(ring, clock, [1, 1])  # The clock goes from 100.0 to 100.2.
+    clock.now += 0.5  # Nothing has played since.
+    assert ring.read(100.0, 101.0)[1].tolist() == [1, 1, 0, 0, 0, 0, 0]  # It reads up to now (100.7), not later.
     start, samples = ring.read(100.4, 100.6)
     assert start == pytest.approx(100.4)
     assert samples.tolist() == [0, 0]

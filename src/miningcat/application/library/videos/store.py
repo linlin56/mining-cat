@@ -8,7 +8,7 @@ from miningcat.config.paths import paths
 from miningcat.domain.library.errors import VideoError
 from miningcat.infrastructure.files.json_files import read_json, write_json
 
-# meta.json reads and writes
+# This lock covers meta.json reads and writes.
 lock = threading.RLock()
 # The ffmpeg process preparing each video, killed when the video is deleted.
 processes: dict[str, subprocess.Popen] = {}

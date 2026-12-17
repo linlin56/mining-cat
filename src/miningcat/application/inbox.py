@@ -32,7 +32,7 @@ def _text(values: dict, key: str) -> str:
     text = str(values.get(key) or "")
     if key == "sentence":
         text = text.strip()
-    elif key not in ("before", "after"):  # their spaces and line breaks tell where the sentence ends
+    elif key not in ("before", "after"):  # Their spaces and line breaks tell where the sentence ends.
         text = " ".join(text.split())
     if len(text) > MAX_LENGTHS[key]:
         raise InboxError(f"The {key} is too long ({len(text)} characters, {MAX_LENGTHS[key]} at most).")
@@ -43,7 +43,9 @@ def _language(tag) -> str:
     """The book's language (ja, zh-TW, zh_CN...) when the user has a dictionary of it, else the language studied. Many
     books tell a wrong language (en, a converter's default): a language without a dictionary isn't the one studied."""
     book = language_key(str(tag or "").replace("_", "-"))
-    if book in LANGUAGES and any(d["language"] == book and d["enabled"] for d in dictionaries.list_dictionaries()):
+    if book in LANGUAGES and any(
+        dictionary["language"] == book and dictionary["enabled"] for dictionary in dictionaries.list_dictionaries()
+    ):
         return book
     language = study_language.current() or (book if book in LANGUAGES else None)
     if language is None:
@@ -122,7 +124,8 @@ def lookup(values: dict) -> dict:
                 "frequency_rank": ranker.rank(entry["expression"], entry.get("form") or ""),
                 "in_inbox": bool({entry["expression"], entry.get("form"), entry.get("source")} & waiting),
                 "definitions": [
-                    {"dictionary": d["dictionary"], "html": glossary_html(d["glossary"])} for d in entry["definitions"]
+                    {"dictionary": definition["dictionary"], "html": glossary_html(definition["glossary"])}
+                    for definition in entry["definitions"]
                 ],
             }
         )

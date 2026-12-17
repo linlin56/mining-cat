@@ -38,7 +38,7 @@ _parent_pipe: int | None = None
 def port_free(port: int) -> bool:
     """Whether the server can listen on the port (another MiningCat may run there: no update under it)."""
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        if os.name != "nt":  # as the server: a port just left (TIME_WAIT) can be taken again
+        if os.name != "nt":  # As for the server, a port just left (TIME_WAIT) can be taken again.
             sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             sock.bind(("127.0.0.1", port))
@@ -88,9 +88,9 @@ def _wait(child: subprocess.Popen) -> int:
         while True:
             try:
                 code = child.wait()
-            except KeyboardInterrupt:  # Ctrl+C reaches the child as well: it stops
+            except KeyboardInterrupt:  # Ctrl+C reaches the child as well, which stops.
                 continue
-            return 128 - code if code < 0 else code  # killed by a signal: the shell's convention
+            return 128 - code if code < 0 else code  # A process killed by a signal follows the shell's convention.
     finally:
         _child = None
 
@@ -98,7 +98,7 @@ def _wait(child: subprocess.Popen) -> int:
 def _on_sigterm(signum, frame) -> None:
     """Stopped by another process (tools/screenshots.py): the server too; during an install, at once."""
     if _child is not None and _child.poll() is None:
-        _child.terminate()  # its end ends this process
+        _child.terminate()  # The child's end ends this process.
     else:
         raise SystemExit(128 + signum)
 
@@ -176,8 +176,8 @@ def main(argv: list[str] | None = None) -> None:
     code = run_server(server_args, up_to_date or args.up_to_date)
     if code != ServerEnd.RESTART.value:
         sys.exit(code)
-    # Updated from the home page: the code moved, its packages next, then the new launcher (the page is open: no
-    # browser again; it looks for an update again).
+    # An update from the home page moved the code, then installs its packages, then starts the new launcher.
+    # The page is already open, so no browser opens again, and the page looks for an update again.
     if not old or system_updates.install_packages(old) != 0:
         print(updates.RELEASE_INSTALL_FAILED if system_updates.is_release() else updates.INSTALL_FAILED, flush=True)
         sys.exit(updates.START_AGAIN)
@@ -188,5 +188,5 @@ def main(argv: list[str] | None = None) -> None:
 if __name__ == "__main__":
     try:
         main()
-    except KeyboardInterrupt:  # during an update
+    except KeyboardInterrupt:  # The user interrupted an update.
         sys.exit(130)

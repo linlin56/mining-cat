@@ -16,7 +16,7 @@ _SIGNATURES = {
     "Start": "(osa{sv})",
 }
 
-_SOURCE_TYPE_WINDOW = 2  # a single window (not the whole screen)
+_SOURCE_TYPE_WINDOW = 2  # This picks a single window rather than the whole screen.
 _CURSOR_HIDDEN = 1
 _PERSIST_UNTIL_REVOKED = 2
 
@@ -44,9 +44,9 @@ def _token() -> str:
     return "u" + secrets.token_hex(8)
 
 
-# One portal ScreenCast session plus the GStreamer pipeline reading it.
-# Keep the instance alive while capturing: the portal session and PipeWire pipeline are opened once,
-# then grab_frame() can be called repeatedly without going through D-Bus or triggering a popup again.
+# This holds one portal ScreenCast session plus the GStreamer pipeline reading it.
+# Keep the instance alive while capturing, since the portal session and the PipeWire pipeline are opened once.
+# Then grab_frame() can be called repeatedly without going through D-Bus or triggering a popup again.
 class WaylandPortalCapture(CaptureBackend):
     has_system_picker = True
 
@@ -175,8 +175,8 @@ class WaylandPortalCapture(CaptureBackend):
             raise CaptureError(f"{method}: refused or cancelled in the portal dialog (code {result['code']})")
         return result["results"]
 
-    # Opens a ScreenCast session. With a valid restore_token no dialog is shown,
-    # otherwise GNOME asks the user to pick a window, and a new persistent token is stored in self._restore_token.
+    # This opens a ScreenCast session, without a dialog when restore_token is valid.
+    # Otherwise GNOME asks the user to pick a window, and a new persistent token is stored in self._restore_token.
     def _open(self, restore_token: str | None) -> None:
         Gio, GLib = self._Gio, self._GLib
         res = self._request("CreateSession", ({"session_handle_token": GLib.Variant("s", _token())},))

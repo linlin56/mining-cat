@@ -24,8 +24,8 @@ from miningcat.infrastructure.capture.android.adb import Adb, AdbError, Device, 
 from miningcat.infrastructure.capture.audio import AudioRing
 from miningcat.infrastructure.capture.base import CaptureError, WindowInfo
 
-# What `adb devices -l` and `adb mdns services` said with a tablet over USB (also reached over the Wi-Fi, by adb itself
-# and by MiningCat) and a phone over the Wi-Fi.
+# This is what `adb devices -l` and `adb mdns services` said with a tablet over USB and a phone over the Wi-Fi.
+# The tablet was also reached over the Wi-Fi, by adb itself and by MiningCat.
 DEVICES = """List of devices attached
 a64776ce               device usb:1048576X product:muyu_eea model:24091RPADG device:muyu transport_id:4
 192.168.1.175:35547    device product:muyu_eea model:24091RPADG device:muyu transport_id:6
@@ -78,7 +78,7 @@ def real_devices(serial, args):
     raise AssertionError(f"unexpected adb {args}")
 
 
-# ---------------------------------------------------------------- adb
+# These tests cover adb.
 
 
 def test_adbs_answers_are_read():
@@ -94,12 +94,12 @@ def test_each_device_is_listed_once_over_usb_first_with_its_name(adb_executable,
     fake = FakeAdbProcess(real_devices)
     monkeypatch.setattr(adb_module.subprocess, "run", fake)
     devices = Adb(adb_executable).devices()
-    assert [(d.serial, d.model, d.transport.usb) for d in devices] == [
+    assert [(device.serial, device.model, device.transport.usb) for device in devices] == [
         ("a64776ce", "Xiaomi Pad 7 Pro", True),
         ("29231JEGR07271", "Pixel 6a", False),
     ]
-    assert [d.label for d in devices] == ["Xiaomi Pad 7 Pro (USB)", "Pixel 6a (Wi-Fi)"]
-    # the phone announced an old address, which adb didn't reach: MiningCat tries it, the tablet is connected already
+    assert [device.label for device in devices] == ["Xiaomi Pad 7 Pro (USB)", "Pixel 6a (Wi-Fi)"]
+    # The phone announced an old address that adb didn't reach, so MiningCat tries it, while the tablet is already connected.
     assert (None, ["connect", "192.168.1.36:39639"]) in fake.calls
     assert not any(args[:1] == ["connect"] and "175" in args[1] for _, args in fake.calls)
 
@@ -127,7 +127,7 @@ def test_pairing_checks_what_was_entered_and_says_when_it_fails(adb_executable, 
     assert fake.calls[-1] == (None, ["pair", "192.168.1.175:35201", "568947"])
     with pytest.raises(AdbError, match="Wrong password"):
         adb.pair("192.168.1.175:35201", "000000")
-    # a port where nothing pairs: adb says why on stderr
+    # On a port where nothing pairs, adb says why on stderr.
     monkeypatch.setattr(
         adb_module.subprocess,
         "run",
@@ -171,7 +171,7 @@ def test_a_forward_gives_its_port(adb_executable, monkeypatch):
     assert fake.calls[-1] == ("a64776ce", ["forward", "--remove", "tcp:27183"])
 
 
-# ---------------------------------------------------------------- scrcpy's protocol
+# These tests cover scrcpy's protocol.
 
 
 def header(pts: int, size: int, config=False, key=False) -> bytes:
@@ -184,11 +184,11 @@ def video_packets(count=3, size=(64, 48)) -> list[bytes]:
     encoder.time_base = Fraction(1, 30)
     encoder.options = {"tune": "zerolatency"}
     data = []
-    for i in range(count):
-        frame = av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), 40 * i, np.uint8), format="rgb24")
-        frame.pts = i
-        data += [bytes(p) for p in encoder.encode(frame.reformat(format="yuv420p"))]
-    data += [bytes(p) for p in encoder.encode(None)]
+    for index in range(count):
+        frame = av.VideoFrame.from_ndarray(np.full((size[1], size[0], 3), 40 * index, np.uint8), format="rgb24")
+        frame.pts = index
+        data += [bytes(packet) for packet in encoder.encode(frame.reformat(format="yuv420p"))]
+    data += [bytes(packet) for packet in encoder.encode(None)]
     return data
 
 
@@ -197,15 +197,15 @@ def audio_packets(seconds=0.2) -> tuple[bytes, list[bytes]]:
     encoder = av.CodecContext.create("libopus", "w")
     encoder.sample_rate, encoder.layout, encoder.format = scrcpy.AUDIO_RATE, "stereo", "s16"
     encoder.open()
-    t = np.arange(round(seconds * scrcpy.AUDIO_RATE)) / scrcpy.AUDIO_RATE
-    tone = (np.sin(2 * np.pi * 440 * t) * 16000).astype(np.int16)
+    times = np.arange(round(seconds * scrcpy.AUDIO_RATE)) / scrcpy.AUDIO_RATE
+    tone = (np.sin(2 * np.pi * 440 * times) * 16000).astype(np.int16)
     packets = []
     for at in range(0, len(tone) - 959, 960):
         chunk = np.repeat(tone[at : at + 960][None, :], 2, axis=0).T.reshape(1, -1)
         frame = av.AudioFrame.from_ndarray(chunk, format="s16", layout="stereo")
         frame.sample_rate, frame.pts = scrcpy.AUDIO_RATE, at
-        packets += [bytes(p) for p in encoder.encode(frame)]
-    packets += [bytes(p) for p in encoder.encode(None)]
+        packets += [bytes(packet) for packet in encoder.encode(frame)]
+    packets += [bytes(packet) for packet in encoder.encode(None)]
     return bytes(encoder.extradata), packets
 
 
@@ -238,7 +238,7 @@ def test_the_sound_follows_the_android_version_and_the_choice():
         ["audio=true", "audio_codec=opus", "audio_source=playback", "audio_dup=false"],
         True,
     )
-    # Android 11 and 12 record the whole output, which only plays on the computer then
+    # Android 11 and 12 record the whole output, which then only plays on the computer.
     assert scrcpy.audio_options(31, SOUND_DEVICE) == (["audio=true", "audio_codec=opus", "audio_source=output"], True)
     assert scrcpy.audio_options(29, SOUND_DEVICE) == (["audio=false"], False)
 
@@ -247,8 +247,8 @@ def test_the_screen_and_the_sound_are_decoded():
     screen = scrcpy.Screen()
     first, *others = video_packets()
     assert not screen.feed(scrcpy.Packet("config", payload=first[:0]))
-    # every packet, not only until the first frame
-    fed = [screen.feed(scrcpy.Packet("media", payload=p)) for p in [first, *others]]
+    # Every packet is fed, not only until the first frame.
+    fed = [screen.feed(scrcpy.Packet("media", payload=packet)) for packet in [first, *others]]
     assert any(fed)
     assert (screen.frame.width, screen.frame.height) == (64, 48) and screen.frames >= 1
 
@@ -256,10 +256,11 @@ def test_the_screen_and_the_sound_are_decoded():
     sound = scrcpy.Sound()
     assert sound.feed(scrcpy.Packet("config", payload=head)) is None
     samples = np.concatenate(
-        [s for p in packets if (s := sound.feed(scrcpy.Packet("media", payload=p))) is not None], axis=1
+        [decoded for packet in packets if (decoded := sound.feed(scrcpy.Packet("media", payload=packet))) is not None],
+        axis=1,
     )
     assert samples.shape[0] == 2 and samples.shape[1] > 0.1 * scrcpy.AUDIO_RATE
-    assert 0.3 < np.abs(samples).max() < 0.7  # the tone's 16000 / 32768
+    assert 0.3 < np.abs(samples).max() < 0.7  # The tone's amplitude is 16000 / 32768.
 
 
 class FakeServerProcess:
@@ -290,7 +291,7 @@ class FakeDevice:
         self.listener = socket.create_server(("127.0.0.1", 0))
         self.port = self.listener.getsockname()[1]
         self.sdk, self.video_codec, self.audio_codec = sdk, video_codec, audio_codec
-        self.refuse_audio = refuse_audio  # stops listening once the screen's connection came
+        self.refuse_audio = refuse_audio  # It stops listening once the screen's connection came.
         self.connections: list[socket.socket] = []
         self.started_with: list[str] = []
         self.done = threading.Event()
@@ -299,7 +300,7 @@ class FakeDevice:
     def _serve(self):
         try:
             self._stream()
-        except OSError:  # unplugged
+        except OSError:  # The device was unplugged.
             pass
 
     def _stream(self):
@@ -317,15 +318,15 @@ class FakeDevice:
             + struct.pack(">I", self.video_codec)
             + struct.pack(">III", 0x80000000, 64, 48)
         )
-        for i, packet in enumerate(video_packets()):
-            video.sendall(header(i, len(packet), key=i == 0) + packet)
+        for index, packet in enumerate(video_packets()):
+            video.sendall(header(index, len(packet), key=index == 0) + packet)
         if audio is not None:
             audio.sendall(struct.pack(">I", self.audio_codec))
             if self.audio_codec == scrcpy._OPUS:
                 head, packets = audio_packets()
                 audio.sendall(header(0, len(head), config=True) + head)
-                for i, packet in enumerate(packets):
-                    audio.sendall(header(i, len(packet)) + packet)
+                for index, packet in enumerate(packets):
+                    audio.sendall(header(index, len(packet)) + packet)
         self.done.set()
 
     def unplug(self):
@@ -359,7 +360,7 @@ class FakeAdb(Adb):
         return FakeServerProcess()
 
     def find(self, serial):
-        return next((d for d in self._devices if d.serial == serial), None)
+        return next((device for device in self._devices if device.serial == serial), None)
 
     def devices(self, connect=True):
         return self._devices
@@ -399,7 +400,7 @@ def test_a_device_not_sending_its_sound_still_mirrors_its_screen():
     session.start()
     try:
         assert wait_until(lambda: session.screen.frames >= 1 and device.done.is_set())
-        assert session.alive and any("doesn't send its sound" in m for m in log)
+        assert session.alive and any("doesn't send its sound" in message for message in log)
     finally:
         session.close()
         device.unplug()
@@ -419,21 +420,21 @@ def test_an_old_android_mirrors_without_sound():
 
 def test_a_server_that_doesnt_start_is_reported(monkeypatch):
     device = FakeDevice()
-    device.listener.close()  # nothing listens: the forward's connection closes without the dummy byte
+    device.listener.close()  # Nothing listens, so the forward's connection closes without the dummy byte.
     adb = FakeAdb(device)
     process = FakeServerProcess(lines=("[server] ERROR: Could not open audio\n",))
     process.returncode = 1
     monkeypatch.setattr(adb, "start", lambda *args, serial=None: process)
     session = scrcpy.Session(adb, "a64776ce", log=lambda _m: None)
-    with pytest.raises(CaptureError, match=r"^Could not open audio$"):  # the server's own message
+    with pytest.raises(CaptureError, match=r"^Could not open audio$"):  # This is the server's own message.
         session.start()
-    assert adb.removed == [device.port]  # cleaned up
+    assert adb.removed == [device.port]  # The forward is cleaned up.
     process.stdout = iter(())
     with pytest.raises(CaptureError, match="stopped on the device"):
         scrcpy.Session(adb, "a64776ce", log=lambda _m: None).start()
 
 
-# ---------------------------------------------------------------- the service
+# These tests cover the service.
 
 
 class FakeSession:
@@ -484,25 +485,25 @@ def test_the_service_mirrors_the_device_asked_for_and_connects_again():
     first, again, unknown, bad, status = asyncio.run(scenario())
     assert first == {"device": "Xiaomi Pad 7 Pro"} and again == 200
     assert unknown[0] == 400 and "isn't connected" in unknown[1] and bad == 400
-    # the unknown device's request closed the tablet's session, as asking for another device does
+    # The unknown device's request closed the tablet's session, as asking for another device does.
     assert status == {"device": None, "frames": 0, "idle": False, "width": 0, "height": 0}
-    assert [s.serial for s in FakeSession.started] == ["a64776ce"]
+    assert [started.serial for started in FakeSession.started] == ["a64776ce"]
 
     mirror.start("a64776ce", SOUND_COMPUTER)
     session = mirror.session
     session.on_audio(np.ones((2, 480), np.float32))
     assert len(player.played) == 1 and ring.read(ring.now() - 1, ring.now())[1].max() == pytest.approx(1.0)
-    session.alive = False  # unplugged
+    session.alive = False  # The device was unplugged.
     assert mirror.device is None and mirror.video is None
     mirror.keep()
     assert mirror.session is not session and mirror.session.alive
     mirror.close()
     assert mirror.session is None
-    mirror.keep()  # nothing asked for any more
+    mirror.keep()  # Nothing is asked for any more.
     assert mirror.session is None
 
 
-# ---------------------------------------------------------------- the capture source
+# These tests cover the capture source.
 
 
 class FakeService:
@@ -533,17 +534,17 @@ def test_devices_are_windows_and_the_selected_one_is_mirrored(monkeypatch):
     monkeypatch.setattr(backend, "SERVICE", fake_service)
     capture = backend.AndroidCapture(FakeAdb(FakeDevice(), [tablet(), tablet("29231JEGR07271", usb=False)]))
     windows = capture.list_windows()
-    assert [w.label for w in windows] == ["Xiaomi Pad 7 Pro - USB", "Xiaomi Pad 7 Pro - Wi-Fi"]
+    assert [window.label for window in windows] == ["Xiaomi Pad 7 Pro - USB", "Xiaomi Pad 7 Pro - Wi-Fi"]
     assert windows[0].id == backend.window_id("a64776ce") == capture.list_windows()[0].id
     capture.select_window(windows[1])
     capture.select_sound(SOUND_COMPUTER)
     assert capture.state == {"serial": "29231JEGR07271", "model": "Xiaomi Pad 7 Pro", "sound": "computer"}
     assert capture.window_label == "Xiaomi Pad 7 Pro"
-    assert capture.grab_frame() == "image"  # once the session's first image came
+    assert capture.grab_frame() == "image"  # This works once the session's first image came.
     assert fake_service.posted == [("session", {"serial": "29231JEGR07271", "sound": "computer"})]
     capture.video_stream(60)
     capture.audio_recorder()
-    assert len(fake_service.posted) == 1  # the same session
+    assert len(fake_service.posted) == 1  # It is the same session.
     with pytest.raises(CaptureError, match="refresh the list"):
         capture.select_window(WindowInfo(1, "gone"))
     with pytest.raises(CaptureError, match="Unknown sound"):
@@ -573,7 +574,7 @@ def test_without_the_component_the_source_says_to_install_it(monkeypatch):
         backend.AndroidCapture().list_windows()
 
 
-# ---------------------------------------------------------------- the downloaded tools
+# These tests cover the downloaded tools.
 
 
 def platform_tools_zip() -> bytes:
@@ -599,7 +600,7 @@ def test_the_tools_are_downloaded_checked_and_removed(monkeypatch):
     tools.install(log=lambda _m: None)
     assert tools.installed()
     folder = tools.folder() / "platform-tools"
-    assert sorted(p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()) == [
+    assert sorted(path.relative_to(folder).as_posix() for path in folder.rglob("*") if path.is_file()) == [
         "MININGCAT_VERSION",
         "adb",
         "lib64/libc++.so",
@@ -616,7 +617,7 @@ def test_the_tools_are_downloaded_checked_and_removed(monkeypatch):
         tools.remove() or tools.install(log=lambda _m: None, platform="sunos")
 
 
-# ---------------------------------------------------------------- what goes wrong
+# These tests cover what goes wrong.
 
 
 class BrokenSession(FakeSession):
@@ -645,11 +646,11 @@ def test_the_service_survives_any_failure_and_retries_less_and_less(monkeypatch)
 
     status, error, target = asyncio.run(scenario())
     assert status == 400 and "ConnectionError: The device closed the stream." in error
-    assert target == {"serial": "a64776ce", "sound": "device"}  # it goes on trying
-    for now in (100.0, 100.5, 102.0, 103.0, 106.0):  # tries at 100, 102 (+2 s), 106 (+4 s)
+    assert target == {"serial": "a64776ce", "sound": "device"}  # It goes on trying.
+    for now in (100.0, 100.5, 102.0, 103.0, 106.0):  # It tries at 100, 102 (+2 s) and 106 (+4 s).
         mirror.keep(now)
     assert BrokenSession.failures == 1 + 3
-    assert sum("Not connected again yet" in m for m in logged) == 1  # the same reason, logged once
+    assert sum("Not connected again yet" in message for message in logged) == 1  # The same reason is logged once.
     mirror.close()
 
 
@@ -661,7 +662,7 @@ def test_the_video_socket_is_closed_when_the_sound_cant_connect():
     video = device.connections[0]
     video.settimeout(2)
     try:
-        while video.recv(65536):  # what the server sent, then the end: the session closed its side
+        while video.recv(65536):  # This reads what the server sent until the end, when the session closed its side.
             pass
     except ConnectionResetError:
         pass
@@ -700,7 +701,7 @@ def test_the_session_is_asked_for_again_when_the_service_lost_it(monkeypatch):
     following = TargetService({"serial": "a64776ce", "sound": "device"})
     monkeypatch.setattr(backend, "SERVICE", following)
     capture.renew()
-    assert following.posted == []  # it connects again by itself
+    assert following.posted == []  # It connects again by itself.
 
 
 def test_a_download_cut_off_is_a_tools_error(monkeypatch):
@@ -722,11 +723,11 @@ def test_tools_of_an_older_version_are_outdated(monkeypatch):
     version = tools.folder() / "platform-tools" / "MININGCAT_VERSION"
     version.write_text(tools.PLATFORM_TOOLS_VERSION)
     (tools.folder() / "scrcpy-server-v4.0").write_text("")
-    assert tools.outdated() and not tools.installed()  # an older server
+    assert tools.outdated() and not tools.installed()  # The server is older.
     tools.server_path().write_text("")
     assert not tools.outdated() and tools.installed()
     version.write_text("36.0.0")
-    assert tools.outdated() and not tools.installed()  # an older adb
+    assert tools.outdated() and not tools.installed()  # The adb is older.
 
 
 def test_googles_adb_isnt_installed_where_it_cant_run(monkeypatch):
@@ -741,7 +742,7 @@ def test_windows_usb_devices_are_told_by_their_name():
         "a64776ce               device product:muyu_eea model:24091RPADG transport_id:2\n"
         "192.168.1.193:39639    device product:bluejay model:Pixel_6a transport_id:3\n"
     )
-    assert [t.usb for t in windows] == [True, False]
+    assert [window.usb for window in windows] == [True, False]
 
 
 def test_linux_without_the_udev_rules_says_what_to_do(adb_executable, monkeypatch):
@@ -758,7 +759,7 @@ def test_linux_without_the_udev_rules_says_what_to_do(adb_executable, monkeypatc
         Adb(adb_executable).devices()
 
 
-# ---------------------------------------------------------------- what a review found
+# These tests cover what a review found.
 
 
 def test_a_device_on_the_wifi_is_found_while_another_waits_for_the_user(adb_executable, monkeypatch):
@@ -780,7 +781,7 @@ def test_a_device_on_the_wifi_is_found_while_another_waits_for_the_user(adb_exec
 
     monkeypatch.setattr(adb_module.subprocess, "run", FakeAdbProcess(answers))
     assert Adb(adb_executable).find("a64776ce").transport.name == "192.168.1.175:35547"
-    # nothing else to connect to: what the phone waits for is still said
+    # With nothing else to connect to, what the phone waits for is still said.
     connected.clear()
     monkeypatch.setattr(Adb, "services", lambda _self: [])
     with pytest.raises(AdbError, match="Allow USB debugging"):
@@ -794,14 +795,14 @@ def test_another_device_doesnt_wait_for_the_previous_ones_retries(monkeypatch):
     mirror = service.Mirror(adb, ring, Recorded(), session_class=BrokenSession)
     with pytest.raises(CaptureError):
         mirror.start("a64776ce", SOUND_DEVICE)
-    for now in range(100, 200, 2):  # unplugged for long: tried every MAX_RETRY_S at last
+    for now in range(100, 200, 2):  # Unplugged for long, it is finally tried every MAX_RETRY_S.
         mirror.keep(float(now))
     assert mirror._retry_s == service.MAX_RETRY_S
     with pytest.raises(CaptureError):
         mirror.start("29231JEGR07271", SOUND_DEVICE)
     BrokenSession.failures = 0
     mirror.keep(200.0)
-    assert BrokenSession.failures == 1  # at once, then after RETRY_S
+    assert BrokenSession.failures == 1  # It is tried at once, then after RETRY_S.
     mirror.keep(200.0 + service.RETRY_S)
     assert BrokenSession.failures == 2
     mirror.close()
@@ -823,7 +824,7 @@ def test_the_session_ends_when_asked_and_a_bad_request_is_refused():
 
     assert asyncio.run(scenario()) == (400, {}, {})
     assert not FakeSession.started[0].alive
-    mirror.keep()  # not connected to again
+    mirror.keep()  # It is not connected to again.
     assert mirror.session is None
 
 

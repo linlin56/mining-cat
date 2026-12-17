@@ -51,7 +51,7 @@ def updated(monkeypatch):
     made = {"checks": [], "result": updates.UpdateResult(2)}
 
     def update(check, install=True):
-        assert not install  # after the server stops (__main__.py)
+        assert not install  # It installs after the server stops (__main__.py).
         made["checks"].append(check)
         if isinstance(made["result"], Exception):
             raise made["result"]
@@ -166,7 +166,7 @@ def test_port_taken(server, capsys):
     server.port_taken = True
     assert web_app.main(port=5050, open_browser=False) is ServerEnd.PORT_TAKEN
     assert capsys.readouterr().out == f"{process.port_taken(5050)} (Address already in use)\n"
-    assert server.presences == []  # nothing started
+    assert server.presences == []  # Nothing is started.
 
 
 def test_the_server_stops_to_start_again(server):
@@ -180,11 +180,11 @@ def test_update_then_start_again(client, state, checks, updated):
     answer = {"status": "updating", "server": state.server_id}
     assert client.post("/api/update", json={}, headers=HEADERS).get_json() == answer
     wait_for_the_job(state)
-    # To the commit the page offered: looked for a moment ago
+    # It updates to the commit the page offered, looked for a moment ago.
     assert len(checks[0]) == 1 and updated["checks"] == [AVAILABLE]
     assert state.stops == [ServerEnd.RESTART]
     assert client.get("/api/update").get_json() == {"status": "restarting", "error": "", "server": state.server_id}
-    # Not twice
+    # It doesn't update twice.
     assert client.post("/api/update", json={}, headers=HEADERS).get_json()["status"] == "restarting"
     assert len(updated["checks"]) == 1
 
@@ -204,7 +204,7 @@ def test_no_update_anymore(client, state, checks, updated):
     state.update_checked_at -= updates_bp.FRESH_S + 1
     client.post("/api/update", json={}, headers=HEADERS)
     wait_for_the_job(state)
-    # Not an error: no banner anymore
+    # It is not an error, so there is no banner anymore.
     assert client.get("/api/update").get_json()["status"] == ""
     assert updated["checks"] == [] and state.stops == []
 
@@ -229,7 +229,7 @@ def test_update_failed(client, state, checks, updated, error):
         "server": state.server_id,
         "error": "The code changed since the check: check again.",
     }
-    # Told once, then looked for again; it can be tried again
+    # It is told once, then looked for again, and it can be tried again.
     assert client.get("/api/update").get_json()["status"] == ""
     assert state.stops == []
     assert client.post("/api/update", json={}, headers=HEADERS).get_json()["status"] == "updating"

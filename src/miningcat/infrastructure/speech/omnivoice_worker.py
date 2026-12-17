@@ -80,7 +80,9 @@ def main() -> None:
         try:
             request = json.loads(line)
             prompt = voices.get(request)
-            torch.manual_seed(int(request.get("seed") or 0))  # the same sentence always sounds the same
+            torch.manual_seed(
+                int(request.get("seed") or 0)
+            )  # The fixed seed makes the same sentence always sound the same.
             audio = model.generate(
                 text=request["text"],
                 language=request["language"],

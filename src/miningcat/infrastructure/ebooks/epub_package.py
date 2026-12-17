@@ -27,7 +27,7 @@ def _first_text(root, xpath: str) -> str | None:
 
 
 def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: list[str], spine_tag) -> list[dict]:
-    spine_index = {p: i for i, p in enumerate(spine_paths)}
+    spine_index = {spine_path: index for index, spine_path in enumerate(spine_paths)}
     entries: list[dict] = []
 
     def add(label: str, href: str, base_dir: str, depth: int) -> None:
@@ -51,7 +51,7 @@ def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: lis
             for nav_el in root.iter():
                 if not isinstance(nav_el.tag, str) or local_name(nav_el.tag) != "nav":
                     continue
-                types = " ".join(v for k, v in nav_el.attrib.items() if local_name(k) == "type")
+                types = " ".join(value for key, value in nav_el.attrib.items() if local_name(key) == "type")
                 if types and "toc" not in types:
                     continue
 
@@ -76,7 +76,12 @@ def read_toc(zf: zipfile.ZipFile, opf_dir: str, manifest: dict, spine_paths: lis
 
     ncx_id = spine_tag.get("toc") if spine_tag is not None else None
     ncx = manifest.get(ncx_id) or next(
-        (m for m in manifest.values() if m["media_type"] == "application/x-dtbncx+xml"), None
+        (
+            manifest_item
+            for manifest_item in manifest.values()
+            if manifest_item["media_type"] == "application/x-dtbncx+xml"
+        ),
+        None,
     )
     if ncx is not None:
         try:
@@ -205,7 +210,14 @@ class EpubPackage:
 
     def cover(self) -> str | None:
         """The path of the cover image: the item with the cover-image property, or the one of <meta name="cover">."""
-        cover = next((m["path"] for m in self.manifest.values() if "cover-image" in m["properties"]), None)
+        cover = next(
+            (
+                manifest_item["path"]
+                for manifest_item in self.manifest.values()
+                if "cover-image" in manifest_item["properties"]
+            ),
+            None,
+        )
         if cover is None:
             cover_id = next(
                 (

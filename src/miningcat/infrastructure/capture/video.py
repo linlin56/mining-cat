@@ -18,8 +18,8 @@ _ERROR_BACKOFF_S = 0.5
 @dataclass(frozen=True)
 class VideoFrame:
     number: int
-    pixels: np.ndarray  # BGR or BGRA, as captured: never written to
-    at: float  # time.time() of its capture
+    pixels: np.ndarray  # It is BGR or BGRA as captured, and never written to.
+    at: float  # This is the time.time() of its capture.
 
     def image(self) -> Image.Image:
         code = cv2.COLOR_BGRA2RGB if self.pixels.shape[2] == 4 else cv2.COLOR_BGR2RGB
@@ -99,5 +99,5 @@ class PollingVideoStream(VideoStream):
             except Exception as exc:
                 self._fail(f"{type(exc).__name__}: {exc}")
                 delay = _ERROR_BACKOFF_S
-            # always a pause, however short: the captures asked for wait for the same lock
+            # There is always a pause, however short, because the requested captures wait for the same lock.
             self._stopping.wait(max(0.001, delay))

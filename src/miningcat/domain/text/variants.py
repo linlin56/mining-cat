@@ -17,7 +17,7 @@ def text_variants(text: str, language: str) -> list[str]:
         base = half_width_to_full_width_kana(text)
         variants += [base, katakana_to_hiragana(base), hiragana_to_katakana(base)]
     elif language == "nan" and _LATIN.search(text):
-        # romanized Taigi: the same words in the other romanization, and with tone numbers (dictionaries use either)
+        # Dictionaries write romanized Taigi in either romanization, with tone marks or tone numbers.
         lower = text.lower()
         variants += [
             lower,
@@ -30,4 +30,4 @@ def text_variants(text: str, language: str) -> list[str]:
         variants += [normalized, normalized.lower()]
         if normalized[:1].isupper():
             variants.append(normalized[:1].lower() + normalized[1:])
-    return list(dict.fromkeys(v for v in variants if v))
+    return list(dict.fromkeys(variant for variant in variants if variant))

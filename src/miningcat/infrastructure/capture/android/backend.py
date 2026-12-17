@@ -17,8 +17,8 @@ NOT_MIRRORING = (
 STOPPED = "The Android service stopped: select the source again."
 # The first image of a new session (scrcpy's server starting on the device, its encoder's first frame).
 FIRST_FRAME_S = 8
-# Starting a session: the service may be connecting again already (its lock), then finds the device on the Wi-Fi, sends
-# the server and waits for it, each step with its own time limit (adb.py, scrcpy.py).
+# Starting a session may wait for the service's own reconnection, then finds the device on the Wi-Fi and starts the server.
+# Each of these steps has its own time limit (adb.py, scrcpy.py).
 SESSION_TIMEOUT_S = 180
 
 
@@ -44,7 +44,7 @@ def release() -> None:
     try:
         SERVICE.post("session", {}, method="DELETE")
     except CaptureError:
-        pass  # it stopped meanwhile
+        pass  # It stopped meanwhile.
 
 
 def _refusal(_status: int) -> str:
@@ -67,7 +67,7 @@ class AndroidCapture(CaptureBackend):
         self._serial: str | None = None
         self._model = ""
         self._sound = SOUND_DEVICE
-        self._session = False  # the service was asked for this device's session
+        self._session = False  # The service was asked for this device's session.
 
     @property
     def adb(self) -> Adb:
@@ -77,8 +77,11 @@ class AndroidCapture(CaptureBackend):
         return self._adb
 
     def list_windows(self) -> list[WindowInfo]:
-        self._listed = {window_id(d.serial): d for d in self.adb.devices()}
-        return [WindowInfo(i, d.model, "USB" if d.transport.usb else "Wi-Fi") for i, d in self._listed.items()]
+        self._listed = {window_id(device.serial): device for device in self.adb.devices()}
+        return [
+            WindowInfo(device_id, device.model, "USB" if device.transport.usb else "Wi-Fi")
+            for device_id, device in self._listed.items()
+        ]
 
     def select_window(self, window: WindowInfo | None = None) -> None:
         device = self._listed.get(window.id) if window else None
@@ -104,7 +107,7 @@ class AndroidCapture(CaptureBackend):
         process that started it ended), or another process asked for another device. Started if it isn't running."""
         target = SERVICE.status("session")
         if target == {"serial": self._serial, "sound": self._sound}:
-            return  # it's connecting to it again by itself
+            return  # The service is already connecting to it again by itself.
         self._session = False
         self._start_session()
 

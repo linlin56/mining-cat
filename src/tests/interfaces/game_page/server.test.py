@@ -15,7 +15,7 @@ from miningcat.interfaces.game_page import server
 # Stands in for GameOcrSession: returns queued capture outcomes.
 class FakeSession:
     takes_shots = False
-    # what it gives once its outcomes are all given
+    # This is what it gives once its outcomes are all given.
     idle = (None, "text area unchanged")
 
     def __init__(self, *outcomes):
@@ -65,7 +65,7 @@ class FakeAudio:
         self.cuts = []
 
     def add(self, capture_id, at, appeared):
-        previous = [self.cut(c) for c, _, _ in self.added]
+        previous = [self.cut(added_id) for added_id, _, _ in self.added]
         self.added.append((capture_id, at, appeared))
         return previous[-1:]
 
@@ -73,7 +73,7 @@ class FakeAudio:
         return []
 
     def cut(self, capture_id):
-        if capture_id not in [c for c, _, _ in self.added]:
+        if capture_id not in [added_id for added_id, _, _ in self.added]:
             return None
         self.cuts.append(capture_id)
         return {"id": capture_id, "duration": 20.0, "start": 15.0, "end": 17.0}
@@ -95,7 +95,7 @@ def test_capture_ids_and_their_line_audio():
         await client.post("/capture")
         second = await ws.receive_json()
         assert second["id"] != first["id"]
-        # the second capture ends the first one's line: its clip is told, and kept for the tabs opened later
+        # The second capture ends the first one's line, whose clip is told and kept for tabs opened later.
         assert await ws.receive_json() == {
             "type": "audio",
             "id": first["id"],
@@ -129,7 +129,7 @@ def test_a_silent_line_is_told_to_the_open_tabs(capsys):
         first = await ws.receive_json()
         await client.post("/capture")
         await ws.receive_json()
-        # said like a skipped capture, not kept in the clip's info
+        # It is told like a skipped capture, and not kept in the clip's info.
         assert await ws.receive_json() == {"type": "silent", "id": first["id"], "reason": server.SILENT_REASON}
         assert await ws.receive_json() == {
             "type": "audio",
@@ -211,7 +211,7 @@ def test_manual_capture_broadcasts_to_websocket_and_keeps_history():
         assert await response.json() == {"ok": True, "ms": 12}
         message = await ws.receive_json()
         assert message["text"] == "你好"
-        assert "auto" not in message  # asked for: always shown
+        assert "auto" not in message  # A capture asked for is always shown.
         assert app[server.HUB_KEY].history == [message]
         await ws.close()
 
@@ -224,9 +224,9 @@ def test_manual_capture_reports_skipped_reason():
         ws = await client.ws_connect("/ws")
         response = await client.post("/capture")
         assert await response.json() == {"skipped": "no text detected"}
-        # the page's button can't read the answer: the open tabs are told, and the log
+        # The page's button can't read the answer, so the open tabs and the log are told.
         assert await ws.receive_json() == {"type": "skipped", "reason": "no text detected"}
-        assert app[server.HUB_KEY].history == []  # not replayed to the tabs opened later
+        assert app[server.HUB_KEY].history == []  # It is not replayed to the tabs opened later.
         await ws.close()
 
     _run(FakeSession((None, "no text detected")), check)
@@ -253,10 +253,10 @@ def test_a_failed_capture_is_told_to_the_open_tabs():
 
 def test_websocket_replays_recent_history():
     async def check(client, app):
-        app[server.HUB_KEY].history = [{"type": "capture", "text": str(i)} for i in range(30)]
+        app[server.HUB_KEY].history = [{"type": "capture", "text": str(index)} for index in range(30)]
         ws = await client.ws_connect("/ws")
         replayed = [await ws.receive_json() for _ in range(20)]
-        assert [m["text"] for m in replayed] == [str(i) for i in range(10, 30)]
+        assert [message["text"] for message in replayed] == [str(index) for index in range(10, 30)]
         await ws.close()
 
     _run(FakeSession(), check)
@@ -268,7 +268,7 @@ def test_clear_empties_history_notifies_tabs_and_forgets_last_text():
     async def check(client, app):
         app[server.HUB_KEY].history = [{"type": "capture", "text": "x"}]
         ws = await client.ws_connect("/ws")
-        await ws.receive_json()  # replayed history
+        await ws.receive_json()  # This is the replayed history.
         assert await (await client.post("/clear")).json() == {"ok": True}
         assert await ws.receive_json() == {"type": "clear"}
         assert app[server.HUB_KEY].history == []
@@ -282,8 +282,8 @@ def test_hub_history_is_bounded():
     hub = server.Hub()
 
     async def main():
-        for i in range(server._HISTORY_MAX + 5):
-            await hub.broadcast({"i": i})
+        for index in range(server._HISTORY_MAX + 5):
+            await hub.broadcast({"i": index})
 
     asyncio.run(main())
     assert len(hub.history) == server._HISTORY_MAX
@@ -306,7 +306,7 @@ def test_auto_capture_loop_pushes_changes_and_survives_errors(capsys):
         ws = await client.ws_connect("/ws")
         message = await asyncio.wait_for(ws.receive_json(), 5)
         assert message["text"] == "自動"
-        assert message["auto"]  # made by itself: the page shows it only with a new word
+        assert message["auto"]  # A capture made by itself is shown in the page only with a new word.
         await ws.close()
 
     with patch.object(server, "_ERROR_BACKOFF_S", 0.01):
@@ -340,7 +340,7 @@ def test_run_without_browser():
     assert app.on_startup == []
 
 
-# capture key
+# These tests cover the capture key.
 class FakeHotkey:
     key = "F9"
 
@@ -374,7 +374,7 @@ def test_capture_key_press_captures_and_broadcasts(capsys):
     async def check(client, _app):
         assert hotkey.url == "http://127.0.0.1:7010/capture"
         ws = await client.ws_connect("/ws")
-        # the key listener calls on_press from its own thread
+        # The key listener calls on_press from its own thread.
         await asyncio.to_thread(hotkey.on_press)
         message = await asyncio.wait_for(ws.receive_json(), 5)
         assert message["text"] == "按鍵"
@@ -418,7 +418,7 @@ def test_a_live_line_told_again_replaces_its_beginning():
         await hub.broadcast({"type": "capture", "id": "live-1", "live": True, "text": "我想"})
         await hub.broadcast({"type": "capture", "id": "x-1", "text": "好"})
         await hub.broadcast({"type": "capture", "id": "live-1", "live": True, "text": "我想去"})
-        assert [p["text"] for p in hub.history] == ["我想去", "好"]
+        assert [payload["text"] for payload in hub.history] == ["我想去", "好"]
 
     asyncio.run(main())
 
@@ -429,7 +429,7 @@ def test_a_screenshot_of_a_folder_that_gives_nothing_is_told():
 
     async def check(client, app):
         ws = await client.ws_connect("/ws")
-        # waiting for a screenshot is silent; one without text is told, like a capture asked for
+        # Waiting for a screenshot is silent, while one without text is told like a capture asked for.
         assert await asyncio.wait_for(ws.receive_json(), 5) == {"type": "skipped", "reason": "no text detected"}
         assert (await asyncio.wait_for(ws.receive_json(), 5))["text"] == "你好"
         await ws.close()
@@ -438,7 +438,7 @@ def test_a_screenshot_of_a_folder_that_gives_nothing_is_told():
 
 
 def test_a_page_opened_later_gets_every_screenshot_of_a_folder():
-    session = FakeSession(*[_result(f"第{i}句") for i in range(server._HISTORY_REPLAY + 5)])
+    session = FakeSession(*[_result(f"第{index}句") for index in range(server._HISTORY_REPLAY + 5)])
     session.takes_shots = True
 
     async def check(client, app):
@@ -447,7 +447,7 @@ def test_a_page_opened_later_gets_every_screenshot_of_a_folder():
         ws = await client.ws_connect("/ws")
         messages = [await asyncio.wait_for(ws.receive_json(), 5) for _ in range(server._HISTORY_REPLAY + 5)]
         assert messages[0]["text"] == "第0句"
-        assert not any("auto" in message for message in messages)  # chosen screenshots: all of them shown
+        assert not any("auto" in message for message in messages)  # Chosen screenshots are all shown.
         await ws.close()
 
     _run(session, check, auto=True)
@@ -459,13 +459,13 @@ def test_a_folder_that_fails_is_told_to_the_page_once():
     session.takes_shots = True
     session.idle = (None, NO_NEW_SHOT)
     waiting = session.outcomes
-    session.outcomes = []  # nothing until the page is connected: a notice isn't replayed
+    session.outcomes = []  # Nothing comes until the page is connected, and a notice isn't replayed.
 
     async def check(client, app):
         ws = await client.ws_connect("/ws")
         session.outcomes.extend(waiting)
         assert await asyncio.wait_for(ws.receive_json(), 10) == {"type": "failed", "reason": str(error)}
-        assert (await asyncio.wait_for(ws.receive_json(), 10))["text"] == "你好"  # not told again
+        assert (await asyncio.wait_for(ws.receive_json(), 10))["text"] == "你好"  # It is not told again.
         await ws.close()
 
     _run(session, check, auto=True)

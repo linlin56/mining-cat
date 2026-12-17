@@ -13,18 +13,18 @@ from miningcat.domain.languages import LANGUAGES
 DICTIONARY = "dictionary"
 FREQUENCY = "frequency"
 
-# How a downloaded file becomes something MiningCat imports (infrastructure/dictionaries/word_lists.py):
-YOMITAN = "yomitan"  # a Yomitan zip, imported as it is
-WORD_COUNTS = "word_counts"  # "word count" lines, most frequent first (FrequencyWords)
+# The format says how a downloaded file becomes something MiningCat imports (infrastructure/dictionaries/word_lists.py).
+YOMITAN = "yomitan"  # A Yomitan zip is imported as it is.
+WORD_COUNTS = "word_counts"  # Each line is a word and its count, most frequent first, as in FrequencyWords.
 NGSL = "ngsl"  # NGSL's CSV: lemma, rank...
-TBCL_LEVELS = "tbcl_levels"  # TBCL's word list (.xlsx): words by level
-TBCL_FREQUENCY = "tbcl_frequency"  # NAER's general word frequency list (.xlsx)
-KRDICT_LEVELS = "krdict_levels"  # KRDICT's own levels (beginner, intermediate, advanced), from its Yomitan zip
-UNIHAN = "unihan"  # Unicode's Unihan database (Unihan.zip): a character dictionary for each language
-UNIHAN_TAG = "unihan"  # the tag of its entries, which the popup only shows for the characters no other dictionary has
-# Stroke orders (infrastructure/dictionaries/strokes.py), shown on the character sheets:
-HANZI_WRITER = "hanzi_writer"  # a line of JSON a character, Hanzi Writer's {"character", "strokes", "medians"}
-KANJIVG = "kanjivg"  # KanjiVG's kanjivg-*.xml.gz: the strokes of each kanji, in order
+TBCL_LEVELS = "tbcl_levels"  # TBCL's word list (.xlsx) gives words by level.
+TBCL_FREQUENCY = "tbcl_frequency"  # This is NAER's general word frequency list (.xlsx).
+KRDICT_LEVELS = "krdict_levels"  # KRDICT's Yomitan zip gives its own beginner, intermediate and advanced levels.
+UNIHAN = "unihan"  # Unicode's Unihan database (Unihan.zip) makes a character dictionary for each language.
+UNIHAN_TAG = "unihan"  # The popup only shows this tag for the characters no other dictionary has.
+# Stroke orders are shown on the character sheets (infrastructure/dictionaries/strokes.py).
+HANZI_WRITER = "hanzi_writer"  # Each line is one character's JSON in Hanzi Writer's format.
+KANJIVG = "kanjivg"  # KanjiVG's kanjivg-*.xml.gz gives the strokes of each kanji in order.
 
 CC_BY_SA_4 = ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 CC_BY_SA_3 = ("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/")
@@ -50,24 +50,23 @@ class Download:
 class RecommendedSource:
     id: str
     languages: tuple[str, ...]
-    kind: str  # DICTIONARY or FREQUENCY
-    title: str  # the name shown, and the title of the lists MiningCat builds
+    kind: str  # The kind is DICTIONARY or FREQUENCY.
+    title: str  # The title is shown, and it names the lists MiningCat builds.
     description: str
-    size_mb: float  # the download, roughly
-    source_url: str  # the page of the data and of its makers
+    size_mb: float  # This is the rough size of the download.
+    source_url: str  # This is the page of the data and of its makers.
     download: Download
-    license: tuple[str, str] = CC_BY_SA_4  # (name, address of its text)
+    license: tuple[str, str] = CC_BY_SA_4  # The license is a name and the address of its text.
     format: str = YOMITAN
-    checked: bool = True  # ticked in the guided setup
-    # Made for one reading system (CC-CEDICT in pinyin or zhuyin): ticked only for the users who read in it.
+    checked: bool = True  # A checked source is ticked in the guided setup.
+    # A source made for one reading system, like CC-CEDICT in zhuyin, is only ticked for the users who read in it.
     reading_system: str = ""
-    note: str = ""  # a warning shown under it (a non-commercial license...)
-    attribution: str = ""  # written in the lists MiningCat builds (index.json), as their license asks
-    # The title in a Yomitan zip's index.json, without its revision ("CC-CEDICT [2026-12-15]"): how the source is
-    # recognized when it was imported by hand. The lists MiningCat builds are titled `title`.
+    note: str = ""  # The note is a warning shown under the source, like a non-commercial license.
+    attribution: str = ""  # The license asks for this text in the lists MiningCat builds (index.json).
+    # A source imported by hand is recognized by the title in its index.json, without its revision ("CC-CEDICT [2026-12-15]").
     index_title: str = ""
-    # A stroke order: the standard it follows (stroke_standards()), ticked only for the users who chose it, and
-    # its makers' name, shown under its drawings as its license asks.
+    # A stroke order is only ticked for the users who chose its standard (stroke_standards()).
+    # Its makers' name is shown under its drawings, as its license asks.
     stroke_standard: str = ""
     credit: str = ""
 
@@ -142,7 +141,7 @@ def _subtitle_frequencies(language: str, size_mb: float, note: str = "") -> Reco
 
 
 SOURCES: tuple[RecommendedSource, ...] = (
-    # Mandarin
+    # These sources are for Mandarin.
     RecommendedSource(
         id="cc-cedict",
         languages=("zh",),
@@ -249,7 +248,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         format=TBCL_FREQUENCY,
         attribution="國家教育研究院 (NAER), 通用詞頻表, CC BY 4.0: https://coct.naer.edu.tw/",
     ),
-    # Cantonese
+    # These sources are for Cantonese.
     RecommendedSource(
         id="cc-canto",
         languages=("yue",),
@@ -288,7 +287,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         note="Free for non-commercial use only. © Words.hk and its contributors: https://words.hk/",
     ),
     _unihan("yue"),
-    # Japanese
+    # These sources are for Japanese.
     RecommendedSource(
         id="jitendex",
         languages=("ja",),
@@ -343,7 +342,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         source_url="https://github.com/stephenmk/yomitan-jlpt-vocab",
         download=Download(url="https://github.com/stephenmk/yomitan-jlpt-vocab/releases/latest/download/jlpt.zip"),
     ),
-    # Korean
+    # These sources are for Korean.
     RecommendedSource(
         id="krdict",
         languages=("ko",),
@@ -374,7 +373,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         attribution="국립국어원, 한국어기초사전, CC BY-SA 2.0 KR: https://krdict.korean.go.kr/",
     ),
     _subtitle_frequencies("ko", 0.7),
-    # Russian
+    # These sources are for Russian.
     RecommendedSource(
         id="openrussian",
         languages=("ru",),
@@ -389,7 +388,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
     ),
     _wiktionary("ru", 25.1),
     _subtitle_frequencies("ru", 1.0),
-    # English
+    # These sources are for English.
     _wiktionary("en", 106.4, note="English definitions of English words."),
     RecommendedSource(
         id="ngsl",
@@ -405,7 +404,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
         "https://www.newgeneralservicelist.com/",
     ),
     _subtitle_frequencies("en", 0.6),
-    # The other languages: Wiktionary and the subtitles' frequencies
+    # The other languages get Wiktionary and the subtitles' frequencies.
     _wiktionary("fr", 10.7),
     _subtitle_frequencies("fr", 0.6),
     _wiktionary("de", 16.6),
@@ -437,7 +436,7 @@ def get(source_id: str) -> RecommendedSource | None:
 
 def stroke_standards(language: str) -> tuple[str, ...]:
     """The standards of the language's stroke orders (zh: taiwan, china)."""
-    return tuple(dict.fromkeys(s.stroke_standard for s in for_language(language) if s.stroke_standard))
+    return tuple(dict.fromkeys(source.stroke_standard for source in for_language(language) if source.stroke_standard))
 
 
 _REVISION = re.compile(r"\s*\[[^\]]*\]$")

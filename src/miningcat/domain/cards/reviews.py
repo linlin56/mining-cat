@@ -2,15 +2,15 @@
 
 from datetime import date, datetime, timedelta
 
-NOT_STARTED = "not_started"  # cards due, none reviewed yet today
-IN_PROGRESS = "in_progress"  # some reviewed, some still due
-DONE = "done"  # reviewed today, nothing due any more
-NOTHING_DUE = "nothing_due"  # nothing reviewed, nothing due
+NOT_STARTED = "not_started"  # Cards are due and none was reviewed yet today.
+IN_PROGRESS = "in_progress"  # Some cards were reviewed and some are still due.
+DONE = "done"  # Cards were reviewed today and nothing is due any more.
+NOTHING_DUE = "nothing_due"  # Nothing was reviewed and nothing is due.
 
 ONE_DAY = timedelta(days=1)
-# Anki's day starts at 4 a.m. by default ("Next day starts at"), a setting AnkiConnect doesn't give.
+# Anki's day starts at 4 a.m. by default, and AnkiConnect does not give the "Next day starts at" setting.
 ROLLOVER = timedelta(hours=4)
-# Anki's review log types that are reviews (learning, review, relearning, filtered deck), not a manual reschedule.
+# These review log types are real reviews (learning, review, relearning, filtered deck) and not manual reschedules.
 REVIEW_TYPES = {0, 1, 2, 3}
 
 
@@ -26,7 +26,7 @@ def in_deck(name: str, deck: str) -> bool:
 
 def top_decks(decks: list[str]) -> list[str]:
     """The decks that aren't in another one of the list: their counts already include their subdecks'."""
-    return [d for d in dict.fromkeys(decks) if not any(other != d and in_deck(d, other) for other in decks)]
+    return [deck for deck in dict.fromkeys(decks) if not any(other != deck and in_deck(deck, other) for other in decks)]
 
 
 def today_state(reviewed: int, due: int) -> str:

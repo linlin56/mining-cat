@@ -17,7 +17,7 @@ from miningcat.domain.ocr.regions import FULL_REGION, Region, valid_region
 SCREENSHOT_AREA_TITLE = "Select the window's full size (screenshot sent to the page)"
 TEXT_AREA_TITLE = "Select the text area (read by OCR)"
 
-# Bootstrap and MiningCat's colours, from the web GUI, served next to the page
+# Bootstrap and MiningCat's colours come from the web GUI and are served next to the page.
 _WEB_STATIC = Path(__file__).parent.parent / "web" / "static"
 _STYLES = {
     "bootstrap.min.css": _WEB_STATIC / "vendor" / "bootstrap" / "bootstrap.min.css",

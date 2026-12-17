@@ -106,7 +106,7 @@ window.MiningCatOnboarding = (() => {
     renderSteps();
   }
 
-  // ------------------------------------------------------------ dictionary and frequency list
+  // This section handles dictionary and frequency list.
 
   function renderDictionary() {
     pickers.dictionary.render(box().querySelector('[data-recommended="dictionary"]'));
@@ -121,7 +121,11 @@ window.MiningCatOnboarding = (() => {
   function renderImported(kind, count, [one, many]) {
     const label = box().querySelector(`[data-state="${kind}"]`);
     label.className = count ? "small text-success-emphasis" : "small text-body-secondary";
-    label.textContent = count ? `✓ You have ${plural(count, one, many)} for ${study.name}.` : "";
+    label.replaceChildren(
+      ...(count
+        ? [MiningCatUI.icon("check-lg", "me-1"), `You have ${plural(count, one, many)} for ${study.name}.`]
+        : []),
+    );
   }
 
   // `kind`: "dict" or "freq". A frequency list imported joins the lists used for the recommendations (the server adds it).
@@ -161,7 +165,7 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ Anki
+  // This section handles Anki.
 
   async function testAnki() {
     const button = $("onboarding-anki-test"),
@@ -181,7 +185,10 @@ window.MiningCatOnboarding = (() => {
     }
     if (anki.connected) {
       message.className = "small text-success-emphasis m-0";
-      message.textContent = `✓ Connected to Anki (AnkiConnect ${anki.version}): ${plural(anki.decks.length, "deck", "decks")}.`;
+      message.replaceChildren(
+        MiningCatUI.icon("check-lg", "me-1"),
+        `Connected to Anki (AnkiConnect ${anki.version}): ${plural(anki.decks.length, "deck", "decks")}.`,
+      );
       markDone("anki");
     } else {
       done.delete("anki");
@@ -208,7 +215,7 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ deck
+  // This section handles deck.
 
   function fillSelect(select, values, value) {
     select.replaceChildren(...values.map(([v, label]) => new Option(label, v, false, v === value)));
@@ -246,7 +253,9 @@ window.MiningCatOnboarding = (() => {
   function deckSaved(deck) {
     const label = $("onboarding-deck-state");
     label.className = "small text-success-emphasis";
-    label.textContent = deck ? `✓ Your ${study.name} cards go to “${deck}”.` : "";
+    label.replaceChildren(
+      ...(deck ? [MiningCatUI.icon("check-lg", "me-1"), `Your ${study.name} cards go to “${deck}”.`] : []),
+    );
   }
 
   // The deck (created when new) and the note type: MiningCat's is created or updated in Anki, its fields filled;
@@ -289,7 +298,7 @@ window.MiningCatOnboarding = (() => {
     }
   }
 
-  // ------------------------------------------------------------ components
+  // This section handles components.
 
   async function renderComponents() {
     const list = $("onboarding-components");
@@ -327,7 +336,7 @@ window.MiningCatOnboarding = (() => {
     );
   }
 
-  // ------------------------------------------------------------ opening and closing
+  // This section handles opening and closing.
 
   function refreshDone() {
     if (state.dictionaries) done.add("dictionary");

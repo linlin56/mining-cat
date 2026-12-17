@@ -12,7 +12,7 @@ from miningcat.domain.dictionary.glossary import plain_text, structure
 def entry(name: str, expression: str, reading: str | None = None) -> list:
     """The structured glossary of a fixture's entry."""
     rows = json.loads((MOCK_DIR / "dictionaries" / f"{name}.json").read_text())["rows"]
-    row = next(r for r in rows if r[0] == expression and reading in (None, r[1]))
+    row = next(candidate for candidate in rows if candidate[0] == expression and reading in (None, candidate[1]))
     return structure(row[5], row[0])
 
 
@@ -46,11 +46,11 @@ def test_fixtures_are_small_and_say_their_license(name):
 
 
 def test_cc_cedict_without_its_headword():
-    # its 【學習・学习】 line goes: the popup shows the word
+    # Its 【學習・学习】 line goes, since the popup shows the word.
     assert parts(entry("cc_cedict", "學習"))["definitions"] == [("", "to learn; to study")]
     assert parts(entry("cc_cedict", "你好"))["definitions"] == [("", "hello; hi")]
     assert parts(entry("cc_cedict", "行", "xíng"))["definitions"][0][1].startswith("(bound form) to walk")
-    # the Chinese words of its English sentences stay in them: not a Chinese part
+    # The Chinese words of its English sentences stay in them rather than forming a Chinese part.
     assert parts(entry("cc_cedict", "L照"))["definitions"] == [("", "nude picture (from 裸照)")]
     assert parts(entry("cc_cedict", "堡寨"))["definitions"] == [("", "fortfortressCL:座")]
 
@@ -63,9 +63,9 @@ def test_jitendex_examples_and_source():
     assert cd["source"] == ["JMdict | Tatoeba"]
     [(lang, text)] = cd["definitions"]
     assert lang == "" and text == "nounCD player"
-    # the table of spellings and readings
+    # This is the table of spellings and readings.
     assert cd["notes"] == ["formsＣＤプレーヤーＣＤプレイヤーシーディープレーヤーシーディープレイヤー"]
-    # "See also" (en) and its 猫 link (ja) are marked, the definitions aren't: no split by language
+    # Only "See also" (en) and its 猫 link (ja) are marked, so nothing is split by language.
     cat = parts(entry("jitendex", "猫", "ねこま"))
     assert [lang for lang, _ in cat["definitions"]] == [""] and cat["source"] == ["JMdict"]
 
@@ -78,7 +78,7 @@ def test_kaikki_examples_and_wiktionary_link():
     ]
     assert women["source"] == ["Wiktionary"]
     assert women["definitions"] == [("", "woman")]
-    # its grammar and morphemes, one block of notes
+    # Its grammar and morphemes make one block of notes.
     assert women["notes"] == [
         "Grammar여자 • (yeoja) (hanja 女子)MorphemesSino-Korean word from 女子, from 女 (“female”) + 子 (“offspring”)"
     ]
@@ -94,7 +94,7 @@ def test_kaikki_examples_and_wiktionary_link():
 
 
 def test_jmdict_examples_without_their_own_marks():
-    # a box of examples, a line each: the Japanese sentence, then its English one
+    # A box of examples has a line each, the Japanese sentence then its English one.
     eat = parts(entry("jmdict", "食べる"))
     assert eat["definitions"] == [("", "to eat")]
     assert eat["examples"] == [{"text": "もっと果物を食べるべきです。", "translation": "You should eat more fruit."}]
@@ -102,13 +102,18 @@ def test_jmdict_examples_without_their_own_marks():
 
 def test_krdict_examples_related_words_and_headword():
     edge, suffix = (parts(entry("krdict", "가", None)), parts(json_row("krdict", 1)))
-    assert edge["examples"][:2] == [{"text": "가를 꾸미다."}, {"text": "가를 장식하다."}]  # its phrases, on one line
-    assert {"text": "가 차는 어디에 주차했어요? 나 저기 운동장 가에 세워 뒀어요."} in edge["examples"]  # a dialogue
+    assert edge["examples"][:2] == [
+        {"text": "가를 꾸미다."},
+        {"text": "가를 장식하다."},
+    ]  # Its phrases are on one line.
+    assert {"text": "가 차는 어디에 주차했어요? 나 저기 운동장 가에 세워 뒀어요."} in edge[
+        "examples"
+    ]  # This is a dialogue.
     assert edge["definitions"][0] == (
         "en",
         "edge; vergeThe perimeter or outer limits of a place or a thing.by; fringeThe surrounding area of a place.",
     )
-    assert all("가1" not in text for _, text in edge["definitions"])  # its headword goes
+    assert all("가1" not in text for _, text in edge["definitions"])  # Its headword goes.
     assert suffix["examples"] == [{"text": "김가"}, {"text": "박가"}, {"text": "이가"}]
 
 
@@ -121,10 +126,10 @@ def test_stdict_examples_and_related_words():
 
 def test_caocaochan_without_headword_and_with_examples():
     study = parts(entry("caocaochan", "學習"))
-    # its sense numbers (❶ ❷) go too: its senses are lines of their own
+    # Its sense numbers (❶ ❷) go too, since its senses are lines of their own.
     assert study["definitions"] == [("", "通过读书、练习等方法得到新的知识或本领。照着别人的样子去做。")]
     assert study["examples"] == [{"text": "她每天晚上学习一个小时的中文。"}, {"text": "我们要学习他认真的态度。"}]
-    # Genshin: its English name is a few words of the Chinese entry, not a part of its own
+    # In this Genshin dictionary, the English name is a few words of the Chinese entry, not a part of its own.
     apple = parts(entry("caocaochan", "苹果"))
     assert [lang for lang, _ in apple["definitions"]] == [""] and "一种常见的水果" in apple["definitions"][0][1]
     assert apple["notes"] == ["道具"]

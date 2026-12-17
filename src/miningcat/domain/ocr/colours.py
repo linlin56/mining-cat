@@ -9,10 +9,11 @@ _TEXT_SHARE = 0.05
 
 def line_colours(image: Image.Image, box: tuple[float, float, float, float]) -> tuple[str, str]:
     """(background, text) colours, as #rrggbb, of the line read in `box` (x, y, width, height in pixels)."""
-    x, y, w, h = box
-    margin = max(1, round(h * 0.1))
-    left, top = max(0, round(x) - margin), max(0, round(y) - margin)
-    right, bottom = min(image.width, round(x + w) + margin), min(image.height, round(y + h) + margin)
+    box_left, box_top, box_width, box_height = box
+    margin = max(1, round(box_height * 0.1))
+    left, top = max(0, round(box_left) - margin), max(0, round(box_top) - margin)
+    right = min(image.width, round(box_left + box_width) + margin)
+    bottom = min(image.height, round(box_top + box_height) + margin)
     if right - left < 2 or bottom - top < 2:
         return "#000000", "#ffffff"
     pixels = np.asarray(image.crop((left, top, right, bottom)).convert("RGB"), dtype=np.int16)
@@ -22,11 +23,11 @@ def line_colours(image: Image.Image, box: tuple[float, float, float, float]) -> 
     distance = np.abs(flat - background).sum(axis=1)
     count = max(1, int(len(flat) * _TEXT_SHARE))
     text = np.median(flat[np.argpartition(distance, -count)[-count:]], axis=0)
-    # a background as bright as its text (or a box cut too close): readable anyway
+    # A text as bright as its background, or a box cut too close, still gets a colour that can be read.
     if np.abs(text - background).sum() < 150:
         text = np.zeros(3) if background.mean() > 127 else np.full(3, 255)
     return _hex(background), _hex(text)
 
 
 def _hex(colour) -> str:
-    return "#" + "".join(f"{round(float(c)):02x}" for c in colour)
+    return "#" + "".join(f"{round(float(channel)):02x}" for channel in colour)

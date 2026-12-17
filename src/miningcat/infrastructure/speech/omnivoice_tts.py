@@ -32,10 +32,10 @@ INSTALL_COMMAND = "make install-omnivoice"
 # Diffusion steps: 8 is fast and good enough, 16 and 32 a little clearer (and two and four times slower).
 STEPS = (8, 16, 32)
 DEFAULT_STEPS = 8
-PAUSE_SECONDS = 0.3  # silence between two sentences of a chapter
+PAUSE_SECONDS = 0.3  # This is the silence between two sentences of a chapter.
 
-# The sentence OmniVoice reads when it makes up the voice of a language. Mandarin in simplified characters: read in
-# traditional ones, OmniVoice mixes in Cantonese readings (see _text_for).
+# OmniVoice reads this sentence when it makes up the voice of a language.
+# Mandarin is in simplified characters, since OmniVoice mixes Cantonese readings into traditional ones (see _text_for).
 REFERENCE_TEXTS = {
     "de": "Ich lerne jeden Tag ein bisschen Deutsch.",
     "en": "I've been learning a new language every evening.",
@@ -93,7 +93,7 @@ def _text_for(language: str, text: str) -> str:
     if language == "zh":
         try:
             return convert_text(text, "tw", "s")
-        except ConversionError:  # no OpenCC: read as it is
+        except ConversionError:  # Without OpenCC, the text is read as it is.
             return text
     if language == "nan":
         return taigi.tts_text(text)
@@ -170,7 +170,7 @@ class OmniVoiceWorker:
             bufsize=1,
         )
         try:
-            answer = self._answer(self._proc)  # {"ready": true}, once the model is loaded
+            answer = self._answer(self._proc)  # The worker answers {"ready": true} once the model is loaded.
         except SpeechError:
             self.stop()
             raise SpeechError("OmniVoice couldn't start.")
@@ -209,7 +209,7 @@ def preload() -> None:
 def _preload() -> None:
     try:
         _worker.start()
-    except SpeechError:  # reported when a sentence is read
+    except SpeechError:  # The failure is reported when a sentence is read.
         pass
 
 
@@ -246,7 +246,7 @@ def synthesize_chapter(
     for sentence in sentences:
         samples, rate = synthesize(sentence, language, steps)
         if not len(samples):
-            if timed:  # punctuation, numbers: shown with the sentence before
+            if timed:  # Punctuation and numbers are shown with the sentence before.
                 timed[-1] = (*timed[-1][:2], timed[-1][2] + sentence)
             continue
         duration = len(samples) / rate
@@ -268,4 +268,4 @@ def new_voice(language: str) -> None:
     _seeds_file().parent.mkdir(parents=True, exist_ok=True)
     _seeds_file().write_text(json.dumps(seeds, indent=2), encoding="utf-8")
     _voice_file(language).unlink(missing_ok=True)
-    _worker.stop()  # the running worker keeps the old voice in memory
+    _worker.stop()  # The running worker keeps the old voice in memory.

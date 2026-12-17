@@ -27,7 +27,7 @@ def test_run_only_ch_sets_from_ch(tmp_path, monkeypatch):
         Alignment(only_ch=2).run()
 
 
-# --- align_chapter / transcribe ---
+# These tests cover align_chapter and transcribe.
 
 
 def test_align_chapter(tmp_path):
@@ -57,7 +57,7 @@ def test_transcribe_chapter(tmp_path):
     assert segs[0].text == "Test"
 
 
-# --- run_transcribe ---
+# These tests cover run_transcribe.
 
 
 def test_run_transcribe_exits_if_no_audio_dir(tmp_path, monkeypatch):
@@ -102,7 +102,7 @@ def test_run_transcribe_skips_existing(tmp_path, monkeypatch):
     mock_model.transcribe.assert_not_called()
 
 
-# --- run (full alignment) ---
+# These tests cover run with the full alignment.
 
 
 def test_run_processes_chapter(tmp_path, monkeypatch):

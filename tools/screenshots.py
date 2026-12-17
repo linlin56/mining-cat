@@ -34,10 +34,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "assets" / "screenshots"
-# "goal" last: its Anki deck adds words that the other screenshots don't show
+# The "goal" group comes last because its Anki deck adds words that the other screenshots don't show.
 GROUPS = ["home", "reader", "card", "player", "settings", "converter", "taigi", "goal"]
 
-# ------------------------------------------------------------------ demo data
+# This section holds the demo data.
 
 TITLE = "書店的貓"
 CHAPTERS = [
@@ -71,12 +71,12 @@ CUES = [
     "林老闆常常說：「這隻貓比我還懂書。」",
     "今天下了一整天的雨。",
 ]
-# The word looked up and made a card of, its sentence and the sentence's translation
+# This is the word looked up and made a card of, with its sentence and the sentence's translation.
 WORD = "太陽"
 SENTENCE_TRANSLATION = "Niangao loves to sleep on the bookshelf by the window, in the warm sun."
 
 # fmt: off
-TERMS = [  # word, pinyin, definition
+TERMS = [  # Each term is (word, pinyin, definition).
     ("台北", "táiběi", "Taipei"), ("巷子", "xiàngzi", "lane, alley"), ("小", "xiǎo", "small, little"),
     ("很", "hěn", "very"), ("老", "lǎo", "old"), ("書店", "shūdiàn", "bookshop"), ("書", "shū", "book"),
     ("老闆", "lǎobǎn", "boss, shop owner"), ("姓", "xìng", "to be surnamed"), ("每天", "měitiān", "every day"),
@@ -100,7 +100,7 @@ KNOWN = ["書", "看", "朋友", "學", "小", "很", "老", "說", "今天", "�
 # fmt: on
 LEARNING = ["安靜", "書架", "巷子", "老闆", "年糕"]
 
-# Taigi: Hanji with their Tâi-lô reading (the Ministry of Education's dictionary)
+# This Taigi text has Hanji with their Tâi-lô reading, from the Ministry of Education's dictionary.
 TAIGI_TEXT = "今仔日天氣真好。\n我欲去臺北食飯，你食飽未？\n阮阿媽愛啉茶。\nGóa beh khì Tâi-pak chia̍h-pn̄g."
 # fmt: off
 TAIGI_TERMS = [
@@ -118,16 +118,21 @@ TAIGI_LEARNING = ["今仔日", "天氣", "欲"]
 
 def write_epub(path: Path) -> None:
     def chapter(title, paragraphs):
-        body = "".join(f"<p>{p}</p>" for p in paragraphs)
+        body = "".join(f"<p>{paragraph}</p>" for paragraph in paragraphs)
         return (
             f'<?xml version="1.0" encoding="utf-8"?><html xmlns="http://www.w3.org/1999/xhtml" xml:lang="zh-TW">'
             f"<head><title>{title}</title></head><body><h1>{title}</h1>{body}</body></html>"
         )
 
     numbers = range(1, len(CHAPTERS) + 1)
-    manifest = "".join(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>' for i in numbers)
-    spine = "".join(f'<itemref idref="c{i}"/>' for i in numbers)
-    toc = "".join(f'<li><a href="c{i}.xhtml">{t}</a></li>' for i, (t, _) in enumerate(CHAPTERS, 1))
+    manifest = "".join(
+        f'<item id="c{number}" href="c{number}.xhtml" media-type="application/xhtml+xml"/>' for number in numbers
+    )
+    spine = "".join(f'<itemref idref="c{number}"/>' for number in numbers)
+    toc = "".join(
+        f'<li><a href="c{number}.xhtml">{chapter_title}</a></li>'
+        for number, (chapter_title, _) in enumerate(CHAPTERS, 1)
+    )
     opf = (
         f'<?xml version="1.0" encoding="utf-8"?><package xmlns="http://www.idpf.org/2007/opf" version="3.0" '
         f'unique-identifier="id"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">'
@@ -146,21 +151,24 @@ def write_epub(path: Path) -> None:
         '<rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/>'
         "</rootfiles></container>"
     )
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
-        z.writestr("META-INF/container.xml", container)
-        z.writestr("OEBPS/content.opf", opf)
-        z.writestr("OEBPS/nav.xhtml", nav)
-        for i, (title, paragraphs) in enumerate(CHAPTERS, 1):
-            z.writestr(f"OEBPS/c{i}.xhtml", chapter(title, paragraphs))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        archive.writestr("META-INF/container.xml", container)
+        archive.writestr("OEBPS/content.opf", opf)
+        archive.writestr("OEBPS/nav.xhtml", nav)
+        for number, (title, paragraphs) in enumerate(CHAPTERS, 1):
+            archive.writestr(f"OEBPS/c{number}.xhtml", chapter(title, paragraphs))
 
 
 def write_dictionary(path: Path, title: str, language: str, terms: list[tuple[str, str, str]]) -> None:
     index = {"title": title, "revision": "1", "format": 3, "sourceLanguage": language, "targetLanguage": "en"}
-    bank = [[word, reading, "", "", 0, [definition], i, ""] for i, (word, reading, definition) in enumerate(terms, 1)]
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps(index, ensure_ascii=False))
-        z.writestr("term_bank_1.json", json.dumps(bank, ensure_ascii=False))
+    bank = [
+        [word, reading, "", "", 0, [definition], number, ""]
+        for number, (word, reading, definition) in enumerate(terms, 1)
+    ]
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps(index, ensure_ascii=False))
+        archive.writestr("term_bank_1.json", json.dumps(bank, ensure_ascii=False))
 
 
 def write_video(path: Path, srt: Path) -> None:
@@ -195,7 +203,8 @@ def write_video(path: Path, srt: Path) -> None:
     )
     srt.write_text(
         "\n".join(
-            f"{i}\n00:00:{4 * (i - 1):02d},000 --> 00:00:{4 * i:02d},000\n{cue}\n" for i, cue in enumerate(CUES, 1)
+            f"{number}\n00:00:{4 * (number - 1):02d},000 --> 00:00:{4 * number:02d},000\n{cue}\n"
+            for number, cue in enumerate(CUES, 1)
         ),
         encoding="utf-8",
     )
@@ -235,13 +244,13 @@ def frequency_list(name: str, folder: Path) -> Path:
             value = value.get("value", 0) if isinstance(value, dict) else value
         return float(value)
 
-    words = list(dict.fromkeys(word for word, _ in sorted(ranks, key=lambda r: rank(r[1]))))
+    words = list(dict.fromkeys(word for word, _ in sorted(ranks, key=lambda ranked: rank(ranked[1]))))
     path = folder / f"{name}.json"
     path.write_text(json.dumps(words, ensure_ascii=False), encoding="utf-8")
     return path
 
 
-# ------------------------------------------------------------------ servers
+# This section runs the fake servers.
 
 
 def demo_reviews() -> list[list]:
@@ -250,11 +259,11 @@ def demo_reviews() -> list[list]:
     rng = random.Random(7)
     noon = datetime.datetime.combine(datetime.date.today(), datetime.time(12))
     rows = []
-    for d in range(300):
+    for day in range(300):
         count = rng.randint(5, 140)
-        if d < 23 or (d > 23 and rng.random() < 0.75):
-            start = int((noon - datetime.timedelta(days=d)).timestamp() * 1000)
-            rows += [[start + i, 1, -1, 3, 10, 5, 2500, 6000, 1] for i in range(34 if d == 0 else count)]
+        if day < 23 or (day > 23 and rng.random() < 0.75):
+            start = int((noon - datetime.timedelta(days=day)).timestamp() * 1000)
+            rows += [[start + offset, 1, -1, 3, 10, 5, 2500, 6000, 1] for offset in range(34 if day == 0 else count)]
     return rows
 
 
@@ -275,20 +284,20 @@ def demo_deck() -> dict:
 
     for back in range(180, -1, -1):
         day = today - datetime.timedelta(days=back)
-        for i in range(8 + (180 - back) // 15):
-            card = add(noon(day) + i * 1000, 0)
+        for index in range(8 + (180 - back) // 15):
+            card = add(noon(day) + index * 1000, 0)
             luck = rng.random()
             delay = 0 if luck < 0.22 else None if luck > 0.92 else max(3, min(120, round(rng.lognormvariate(2.9, 0.6))))
             reviews.append(
-                [noon(day) + i * 1000, card, -1, 4 if delay == 0 else 3, 25 if delay == 0 else 1, 0, 2500, 6000, 0]
+                [noon(day) + index * 1000, card, -1, 4 if delay == 0 else 3, 25 if delay == 0 else 1, 0, 2500, 6000, 0]
             )
             if delay and back - delay >= 0:
-                later = noon(today - datetime.timedelta(days=back - delay)) + i * 1000
+                later = noon(today - datetime.timedelta(days=back - delay)) + index * 1000
                 reviews.append([later, card, -1, 3, 25, 10, 2500, 6000, 1])
             known = delay is not None and back - delay >= 0
             cards[card] = (cards[card][0], 30 if known else rng.randint(1, 15), False)
-    for i in range(300):  # waiting: made today, never seen
-        add(noon(today) + 100_000 + i * 1000, 0, new=True)
+    for index in range(300):  # These cards wait, made today and never seen.
+        add(noon(today) + 100_000 + index * 1000, 0, new=True)
     return {"notes": notes, "cards": cards, "reviews": sorted(reviews)}
 
 
@@ -325,39 +334,39 @@ class FakeAnki(BaseHTTPRequestHandler):
         if action == "findNotes":
             query = params.get("query", "")
             if query.startswith("nid:"):
-                return [int(n) for n in query[4:].split(",") if int(n) in deck["notes"]]
+                return [int(note) for note in query[4:].split(",") if int(note) in deck["notes"]]
             return list(deck["notes"]) if "Mining::Chinese" in query else []
         if action == "findCards":
             query = params.get("query", "")
             if "is:new" in query and "-is:suspended" not in query and "is:suspended" in query:
-                return []  # no new card suspended
+                return []  # No new card is suspended.
             if "is:new" in query:
                 return (
                     [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []
                 )
             if query.startswith("nid:"):
-                return [deck["notes"][int(n)][1] for n in query[4:].split(",") if int(n) in deck["notes"]]
+                return [deck["notes"][int(note)][1] for note in query[4:].split(",") if int(note) in deck["notes"]]
             return []
         if action == "notesInfo":
             return [
                 {
-                    "noteId": n,
-                    "fields": {"Hanzi": {"value": deck["notes"][n][0], "order": 0}},
-                    "cards": [deck["notes"][n][1]],
+                    "noteId": note,
+                    "fields": {"Hanzi": {"value": deck["notes"][note][0], "order": 0}},
+                    "cards": [deck["notes"][note][1]],
                 }
-                for n in params.get("notes", [])
-                if n in deck["notes"]
+                for note in params.get("notes", [])
+                if note in deck["notes"]
             ]
         if action == "cardsInfo":
             return [
                 {
-                    "cardId": c,
-                    "note": deck["cards"][c][0],
-                    "interval": deck["cards"][c][1],
-                    "queue": 0 if deck["cards"][c][2] else 2,
+                    "cardId": listed_card,
+                    "note": deck["cards"][listed_card][0],
+                    "interval": deck["cards"][listed_card][1],
+                    "queue": 0 if deck["cards"][listed_card][2] else 2,
                 }
-                for c in params.get("cards", [])
-                if c in deck["cards"]
+                for listed_card in params.get("cards", [])
+                if listed_card in deck["cards"]
             ]
         if action == "getDeckConfig":
             return {"new": {"perDay": 20}}
@@ -373,16 +382,16 @@ class FakeAnki(BaseHTTPRequestHandler):
             result = answer
         elif action == "modelFieldNames":
             result = self.MODELS.get(params.get("modelName"), [])
-        elif action == "getDeckStats":  # the home page: some reviews left today
+        elif action == "getDeckStats":  # The home page shows some reviews left today.
             result = {
-                str(i): {
-                    "deck_id": i,
+                str(index): {
+                    "deck_id": index,
                     "name": name,
                     "new_count": 0,
                     "learn_count": 0,
                     "review_count": 21 if name == "Mining::Chinese" else 0,
                 }
-                for i, name in enumerate(params.get("decks") or [])
+                for index, name in enumerate(params.get("decks") or [])
             }
         elif action == "cardReviews":
             result = (
@@ -404,9 +413,9 @@ class FakeAnki(BaseHTTPRequestHandler):
 
 
 def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
 
 
 class Demo:
@@ -424,7 +433,7 @@ class Demo:
             for model in models.iterdir():
                 try:
                     (copy / model.name).symlink_to(model, model.is_dir())
-                except OSError:  # no symbolic links (Windows without the right): no translation
+                except OSError:  # Without symbolic links (Windows without the right), there is no translation.
                     pass
         self.anki = HTTPServer(("127.0.0.1", free_port()), FakeAnki)
         threading.Thread(target=self.anki.serve_forever, daemon=True).start()
@@ -513,7 +522,10 @@ class Demo:
         if frequency:
             title = self.import_dictionary(frequency)["dictionary"]["title"]
             lists = self.call("/api/frequency/lists?language=zh")["lists"]
-            self.call("/api/frequency/list", {"language": "zh", "ids": [l["id"] for l in lists if l["title"] == title]})
+            self.call(
+                "/api/frequency/list",
+                {"language": "zh", "ids": [listed["id"] for listed in lists if listed["title"] == title]},
+            )
         self.statuses("zh", KNOWN, LEARNING)
         self.book = self.upload("/reader/api/books", "files", self.data / f"{TITLE}.epub")["added"][0]["id"]
         name = urllib.parse.quote(f"{TITLE}.mp4")
@@ -577,7 +589,7 @@ class Demo:
             )
 
 
-# ------------------------------------------------------------------ screenshots
+# This section takes the screenshots.
 
 # Clicks a character of a text: the popup looks the word up where it's clicked.
 TEXT_POSITION = """([root, text, nth]) => {
@@ -622,7 +634,7 @@ class Shooter:
 
     def home(self):
         self.go("/")
-        self.shot("home-hub", down_to="#reviews")  # the goal has its own screenshot
+        self.shot("home-hub", down_to="#reviews")  # The goal has its own screenshot.
 
     def goal(self):
         """The vocabulary goal, on the home page, its counts unfolded."""
@@ -631,7 +643,7 @@ class Shooter:
         self.page.wait_for_selector("#goal-stats .col", timeout=60_000)
         self.page.wait_for_selector(
             "#goal-updating", state="hidden", timeout=60_000
-        )  # the new plan, not the cached one
+        )  # This asks for the new plan, not the cached one.
         self.page.click("#goal-details")
         self.page.wait_for_timeout(600)
         self.page.locator("#goal").screenshot(path=str(OUT / "home-goal.png"))
@@ -655,10 +667,10 @@ class Shooter:
         self.go(f"/reader/{self.demo.book}", 1500)
         self.click_text("#content", WORD)
         self.page.get_by_role("button", name="Card").first.click()
-        self.page.wait_for_timeout(6000)  # readings, translation
+        self.page.wait_for_timeout(6000)  # This waits for the readings and the translation.
         translation = self.page.get_by_label("Sentence translation")
         translation = translation if translation.count() else self.page.locator("textarea").first
-        translation.fill(SENTENCE_TRANSLATION)  # the same in every screenshot, whichever model translates
+        translation.fill(SENTENCE_TRANSLATION)  # It is the same in every screenshot.
         translation.evaluate("t => t.spellcheck = false")
         audio = self.page.locator('input[type=file][accept*="audio"]')
         audio.nth(0).set_input_files(str(self.demo.data / "word.mp3"))
@@ -724,7 +736,7 @@ class Shooter:
         self.click_text("#text", "chia̍h")
         self.shot("taigi-lookup-romanized")
         self.page.evaluate("() => MiningCatMining.hide()")
-        self.page.click("#toggle")  # Edit
+        self.page.click("#toggle")  # This clicks Edit.
         self.page.select_option("#taigi-convert", "poj")
         self.page.wait_for_function("() => document.querySelector('#editor').value.startsWith('Kin')")
         self.page.evaluate("() => document.activeElement && document.activeElement.blur()")
@@ -759,7 +771,7 @@ def main():
                 ).new_page()
                 shooter = Shooter(demo, page)
                 OUT.mkdir(parents=True, exist_ok=True)
-                if args.only in (None, "home"):  # before a language is chosen
+                if args.only in (None, "home"):  # The home page is taken before a language is chosen.
                     shooter.go("/")
                     shooter.shot("home-language-picker")
                 print("Demo data...")

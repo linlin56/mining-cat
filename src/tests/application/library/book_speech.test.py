@@ -21,7 +21,7 @@ class FakeVoice:
     def __init__(self, monkeypatch):
         self.read: list[tuple[str, str]] = []
         self.notice = ""
-        self.fail = 0  # the next calls failing
+        self.fail = 0  # This many next calls fail.
         monkeypatch.setattr(
             sentence_tts,
             "voices",
@@ -45,7 +45,7 @@ class FakeVoice:
 
 @pytest.fixture(autouse=True)
 def _no_generation_left(monkeypatch):
-    # a book imported again by another test has the same id
+    # A book imported again by another test has the same id.
     monkeypatch.setattr(book_speech, "_generations", {})
 
 
@@ -62,7 +62,7 @@ def book(tmp_path):
 def test_the_default_voice_never_uses_credits(voice):
     found = book_speech.voices("zh")
     assert found["default"] == EDGE
-    assert [v["paid"] for v in found["voices"]] == [False, True]
+    assert [listed_voice["paid"] for listed_voice in found["voices"]] == [False, True]
 
 
 def test_chapter_sentences_are_those_the_reader_reads(book):
@@ -97,8 +97,8 @@ def test_a_long_sentence_is_read_in_pieces(book, voice):
 def test_the_whole_book_read_ahead_of_time(book, voice):
     done = book_speech.generate(book, "zh", EDGE, wait=True)
     assert done["state"] == "done" and done["total"] == done["done"] == 5
-    assert all(book_speech.is_stored(book, EDGE, s) for c in (0, 1) for s in book_speech.chapter_sentences(book, c))
-    # a chapter read again: nothing new to read
+    assert all(book_speech.is_stored(book, EDGE, sentence) for chapter in (0, 1) for sentence in book_speech.chapter_sentences(book, chapter))
+    # A chapter read again has nothing new to read.
     count = len(voice.read)
     assert book_speech.generate(book, "zh", EDGE, [1], wait=True)["done"] == 2
     assert len(voice.read) == count
@@ -125,7 +125,7 @@ def test_reading_ahead_of_time_needs_a_voice_and_chapters(book, voice):
 
 
 def test_reading_ahead_of_time_can_be_stopped(book, voice, monkeypatch):
-    def stop_after_first(language, text, v):
+    def stop_after_first(language, text, voice):
         book_speech.cancel(book)
         return sentence_tts.Speech(b"MP3")
 
@@ -141,7 +141,7 @@ def test_reader_settings_of_reading_aloud(tmp_path):
     assert books.get_settings()["read_source"] == "voice" and books.get_settings()["read_pause"] is True
 
 
-# ---------------------------------------------------------------- HTTP
+# These tests cover HTTP.
 
 
 @pytest.fixture
@@ -170,7 +170,7 @@ def test_http_a_voice_reading_the_book(client, book, voice, monkeypatch):
 
     started = client.post(f"{base}/generate", json={"voice": EDGE, "chapters": [1]}, headers=HEADERS).get_json()
     assert started["generation"]["chapters"] == 1
-    for _ in range(250):  # the background thread is quick
+    for _ in range(250):  # The background thread is quick.
         state = client.get(f"{base}/generate").get_json()
         if state["generation"]["state"] != "running":
             break
@@ -199,7 +199,7 @@ def test_http_a_chapter_read_along_with_the_book_audio(client, book, tmp_path):
         {"track": 0, "start": 1.0, "end": 4.0},
         {"track": 0, "start": 4.0, "end": 6.0},
     ]
-    # the next chapter isn't in the audio
+    # The next chapter isn't in the audio.
     other = client.post(
         f"/reader/api/books/{book}/audio/sync", json={"chapter": 1, "sentences": ["夜市很熱鬧。"]}, headers=HEADERS
     )

@@ -55,12 +55,12 @@ def list_folders(language: str = "") -> dict:
     """The folders of the language studied (and those of none), {id: {name, parent, language, created}} (parent None:
     in the library), and where each item is, {"book:<id>": folder id}."""
     data = _read()
-    folders = {fid: dict(f) for fid, f in data["folders"].items()
-               if not language or f.get("language", "") in (language, "")}
+    folders = {fid: dict(folder_data) for fid, folder_data in data["folders"].items()
+               if not language or folder_data.get("language", "") in (language, "")}
     for folder in folders.values():
-        if folder.get("parent") not in folders:  # a folder whose parent isn't shown is shown in the library
+        if folder.get("parent") not in folders:  # A folder whose parent is not shown is shown in the library.
             folder["parent"] = None
-    return {"folders": folders, "items": {k: fid for k, fid in data["items"].items() if fid in folders}}
+    return {"folders": folders, "items": {key: fid for key, fid in data["items"].items() if fid in folders}}
 
 
 def create_folder(name, language: str = "", parent: str | None = None) -> dict:

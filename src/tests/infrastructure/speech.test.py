@@ -39,8 +39,8 @@ def test_local_model(monkeypatch, tmp_path):
 
     monkeypatch.setattr(hub, "snapshot_download", snapshot_download)
     assert local_models.local_model("org/cached") == str(tmp_path)
-    assert local_models.local_model("org/missing") == "org/missing"  # downloaded when it's loaded
-    assert asked == [True, True]  # never asks huggingface.co
+    assert local_models.local_model("org/missing") == "org/missing"  # It is downloaded when it's loaded.
+    assert asked == [True, True]  # It never asks huggingface.co.
 
 
 def test_mp3_round_trip(tmp_path):
@@ -76,13 +76,18 @@ def test_model_names():
 
 def test_times_are_shared_between_sentences():
     timed = qwen3_asr._split_times("我欲食飯。你好！", 1.0, 3.0)
-    assert [t[2] for t in timed] == ["我欲食飯。", "你好！"]
+    assert [latin_line[2] for latin_line in timed] == ["我欲食飯。", "你好！"]
     assert timed[0][0] == 1.0 and timed[-1][1] == pytest.approx(3.0)
     assert timed[0][1] == pytest.approx(1.0 + 2.0 * 5 / 8)
     long = qwen3_asr._split_times("一二三四五六七八九十，一二三四五六七八九十。", 0, 1, max_chars=12)
-    assert [t[2] for t in long] == ["一二三四五六七八九十，", "一二三四五六七八九十。"]
+    assert [latin_line[2] for latin_line in long] == ["一二三四五六七八九十，", "一二三四五六七八九十。"]
     latin = qwen3_asr._split_times("Il fait 3.5 degrés. Tu viens ? Oui, j'arrive, attends-moi.", 0, 1, max_chars=20)
-    assert [t[2] for t in latin] == ["Il fait 3.5 degrés.", "Tu viens ?", "Oui, j'arrive,", "attends-moi."]
+    assert [latin_line[2] for latin_line in latin] == [
+        "Il fait 3.5 degrés.",
+        "Tu viens ?",
+        "Oui, j'arrive,",
+        "attends-moi.",
+    ]
 
 
 def test_languages_of_qwen3_asr(monkeypatch):
@@ -117,16 +122,18 @@ class FakeQwen:
 
     def transcribe(self, audio, language=None, context=""):
         self.calls.append((len(audio), language, context))
-        return ["我欲食飯。" if i % 2 == 0 else "" for i in range(len(audio))]
+        return ["我欲食飯。" if index % 2 == 0 else "" for index in range(len(audio))]
 
 
 def test_transcribe(monkeypatch):
     monkeypatch.setattr(qwen3_asr, "load_audio", lambda path: np.zeros(16000 * 30, dtype=np.float32))
-    monkeypatch.setattr(qwen3_asr, "utterances", lambda samples: [(i * 16000, i * 16000 + 8000) for i in range(10)])
+    monkeypatch.setattr(
+        qwen3_asr, "utterances", lambda samples: [(index * 16000, index * 16000 + 8000) for index in range(10)]
+    )
     model = FakeQwen()
     segments = qwen3_asr.transcribe(model, "audio.mp3", "nan", progress=False)
-    assert [c[0] for c in model.calls] == [8, 2]
-    assert model.calls[0][1:] == ("Chinese", "")  # a context is written out as is
+    assert [call[0] for call in model.calls] == [8, 2]
+    assert model.calls[0][1:] == ("Chinese", "")  # A context would be written out as is.
     assert (
         len(segments) == 5 and segments[1].start == 2.0 and segments[1].end == 2.5 and segments[1].text == "我欲食飯。"
     )
@@ -174,7 +181,7 @@ def test_load_model(monkeypatch):
     monkeypatch.setattr(qwen3_asr, "local_model", lambda repo: repo)
     model = qwen3_asr.load_model("large")
     assert isinstance(model.model, Model) and model.processor == ("processor", "Qwen/Qwen3-ASR-1.7B-hf")
-    # loaded on the CPU, then moved to the GPU
+    # It is loaded on the CPU, then moved to the GPU.
     assert loaded == {"repo": "Qwen/Qwen3-ASR-1.7B-hf", "dtype": torch.float32, "device": "mps"}
 
 
@@ -190,16 +197,16 @@ def test_missing_qwen_asr(monkeypatch):
 def emission_for(frames: list[int], vocabulary: int = 6) -> np.ndarray:
     """Log-probabilities where each frame clearly says one token (0 = blank)."""
     probs = np.full((len(frames), vocabulary), 0.01)
-    for t, token in enumerate(frames):
-        probs[t, token] = 1.0
+    for frame_index, token in enumerate(frames):
+        probs[frame_index, token] = 1.0
     return np.log(probs / probs.sum(axis=1, keepdims=True)).astype(np.float32)
 
 
 def test_token_spans():
     emission = emission_for([0, 1, 1, 0, 2, 0, 0, 2, 3, 0])
     assert mms_aligner._token_spans(emission, [1, 2, 2, 3]) == [(1, 2), (4, 4), (7, 7), (8, 8)]
-    assert mms_aligner._token_spans(emission[:2], [1, 2, 3]) is None  # more tokens than frames
-    assert mms_aligner._token_spans(emission[:3], [2, 2, 2]) is None  # a repeat needs a blank between
+    assert mms_aligner._token_spans(emission[:2], [1, 2, 3]) is None  # There are more tokens than frames.
+    assert mms_aligner._token_spans(emission[:3], [2, 2, 2]) is None  # A repeat needs a blank between.
     assert mms_aligner._token_spans(emission, []) is None
 
 
@@ -209,8 +216,8 @@ def test_align_emission_a_few_sentences_at_a_time(monkeypatch):
     frames = [0, 1, 1, 0, 0, 2, 2, 0, 0, 0, 3, 3, 0, 0, 4, 0, 0, 5, 5, 0]
     units = [("一", [1]), ("二", [2]), ("三", [3]), ("四", [4]), ("五", [5])]
     timed = mms_aligner.align_emission(emission_for(frames), units)
-    assert [t[2] for t in timed] == ["一", "二", "三", "四", "五"]
-    starts = [round(t[0] / mms_aligner.FRAME_SECONDS) for t in timed]
+    assert [timed_text[2] for timed_text in timed] == ["一", "二", "三", "四", "五"]
+    starts = [round(timed_text[0] / mms_aligner.FRAME_SECONDS) for timed_text in timed]
     assert starts == [1, 5, 10, 14, 17]
     assert round(timed[0][1] / mms_aligner.FRAME_SECONDS) == 3
 
@@ -250,12 +257,12 @@ def test_aligner(monkeypatch):
     aligner = mms_aligner.MmsAligner()
     samples = np.zeros(16000 * 70, dtype=np.float32)
     emission = aligner.emissions(samples)
-    assert emission.shape == (3500, 7)  # 70 s, the windows' frames counted exactly
+    assert emission.shape == (3500, 7)  # That is 70 s, with the windows' frames counted exactly.
     assert aligner.tokens("gua beh") == [2, 3, 1, 4, 5, 6]
 
     monkeypatch.setattr(mms_aligner, "load_audio", lambda path: np.zeros(16000 * 4, dtype=np.float32))
     timed = aligner.align_sentences("audio.mp3", ["「", "Guá", "123", "beh."], "nan", progress=False)
-    assert [t[2] for t in timed] == ["「Guá123", "beh."]
+    assert [timed_text[2] for timed_text in timed] == ["「Guá123", "beh."]
     assert timed[0][0] < timed[1][0]
     assert aligner.align_sentences("audio.mp3", ["123"], "nan") == []
 
@@ -272,7 +279,7 @@ class FakeVits:
 
 class FakeTokenizer:
     def __call__(self, text, return_tensors="pt"):
-        letters = [c for c in text if c.isalpha()]
+        letters = [character for character in text if character.isalpha()]
         return {"input_ids": torch.zeros(1, 2 * len(letters) + 1, dtype=torch.long)}
 
 
@@ -302,7 +309,7 @@ def fake_voice(monkeypatch):
 def test_synthesize(fake_voice):
     samples, rate = mms_tts.synthesize("Guá beh tsia̍h-pn̄g.", "nan-TW-MmsTaigi")
     assert rate == 16000 and len(samples) > 0
-    assert fake_voice == ["Góa beh chia̍h-pn̄g."]  # the voice reads POJ
+    assert fake_voice == ["Góa beh chia̍h-pn̄g."]  # The voice reads POJ.
     assert len(mms_tts.synthesize("123", "nan-TW-MmsTaigi")[0]) == 0
     with pytest.raises(local_models.SpeechError, match="Unknown local voice"):
         mms_tts.synthesize("a", "fr-FR-DeniseNeural")
@@ -318,19 +325,19 @@ def test_preload(fake_voice, monkeypatch):
         "Thread",
         lambda target, args, daemon: types.SimpleNamespace(start=lambda: started.append(args) or target(*args)),
     )
-    mms_tts.preload("fr-FR-DeniseNeural")  # an Edge voice: nothing to load
+    mms_tts.preload("fr-FR-DeniseNeural")  # An Edge voice has nothing to load.
     mms_tts.preload("")
     assert started == [] and not mms_tts._models
     mms_tts.preload("nan-TW-MmsTaigi")
     assert "nan-TW-MmsTaigi" in mms_tts._models
-    mms_tts.preload("nan-TW-MmsTaigi")  # already loaded
+    mms_tts.preload("nan-TW-MmsTaigi")  # It is already loaded.
     assert started == [("nan-TW-MmsTaigi",)]
 
 
 def test_preload_errors_are_left_to_the_reading(monkeypatch):
     monkeypatch.setitem(sys.modules, "transformers", None)
     mms_tts._models.clear()
-    mms_tts._preload("nan-TW-MmsTaigi")  # doesn't raise in the thread
+    mms_tts._preload("nan-TW-MmsTaigi")  # It doesn't raise in the thread.
     with pytest.raises(local_models.SpeechError, match="make install-taigi"):
         mms_tts.synthesize("guá", "nan-TW-MmsTaigi")
 
@@ -338,7 +345,7 @@ def test_preload_errors_are_left_to_the_reading(monkeypatch):
 def test_synthesize_chapter(fake_voice, tmp_path):
     path = tmp_path / "chapter.mp3"
     timed = mms_tts.synthesize_chapter(["guá.", "123", "beh."], "nan-TW-MmsTaigi", path)
-    assert [t[2] for t in timed] == ["guá.123", "beh."]
+    assert [timed_text[2] for timed_text in timed] == ["guá.123", "beh."]
     assert timed[1][0] == pytest.approx(timed[0][1] + mms_tts.PAUSE_SECONDS)
     assert path.stat().st_size > 0
     with pytest.raises(local_models.SpeechError):
@@ -351,10 +358,12 @@ def test_aligner_gives_the_subtitles_of_the_text(monkeypatch):
     )
     aligner = mms_aligner.MmsAligner()
     monkeypatch.setattr(
-        aligner, "align_sentences", lambda audio, sentences, language: [(i, i + 1, s) for i, s in enumerate(sentences)]
+        aligner,
+        "align_sentences",
+        lambda audio, sentences, language: [(index, index + 1, sentence) for index, sentence in enumerate(sentences)],
     )
     segs = aligner.align("audio.mp3", "我欲食飯。你好！", Language.TAIGI)
-    assert [(s.start, s.text) for s in segs] == [(0, "我欲食飯。"), (1, "你好！")]
+    assert [(segment.start, segment.text) for segment in segs] == [(0, "我欲食飯。"), (1, "你好！")]
 
 
 def test_qwen3_asr_transcribes_in_the_language(monkeypatch):
@@ -385,14 +394,16 @@ def test_engine_install_commands(monkeypatch):
     qwen = [["-r", str(engine_install.PROJECT_ROOT / "requirements/qwen.txt")]]
     assert ran == qwen
     ran.clear()
-    assert engine_install.install(engine_install.TAIGI) == 0  # Qwen3-ASR transcribes Taigi, then MMS
+    assert engine_install.install(engine_install.TAIGI) == 0  # Qwen3-ASR transcribes Taigi, then MMS reads it.
     assert ran == qwen + [["-r", str(engine_install.PROJECT_ROOT / "requirements/taigi.txt")]]
 
 
 def test_engine_install_removes_qwen_asr(monkeypatch):
     from miningcat.infrastructure.speech import engine_install
 
-    monkeypatch.setattr(engine_install, "legacy_qwen_asr", lambda: True)  # with transformers 4.57.6
+    monkeypatch.setattr(
+        engine_install, "legacy_qwen_asr", lambda: True
+    )  # This is the install with transformers 4.57.6.
     # Uninstalled after the new transformers: an install failing on the way still finds it, and updates retry.
     assert engine_install.commands(engine_install.QWEN) == [
         [
@@ -434,10 +445,10 @@ def test_omnivoice_install_commands(monkeypatch):
     from miningcat.infrastructure.speech import engine_install
 
     monkeypatch.setattr(engine_install.pip.platform, "system", lambda: "Linux")
-    monkeypatch.setattr(engine_install.pip.shutil, "which", lambda name: None)  # no NVIDIA GPU
+    monkeypatch.setattr(engine_install.pip.shutil, "which", lambda name: None)  # There is no NVIDIA GPU.
     venv, pip = str(omnivoice_tts.VENV), [str(omnivoice_tts.PYTHON), "-m", "pip", "install"]
     assert engine_install.commands(engine_install.OMNIVOICE) == [
-        [engine_install.PYTHON, "-m", "venv", venv],  # its own environment
+        [engine_install.PYTHON, "-m", "venv", venv],  # It has its own environment.
         [*pip, "torch", "torchaudio", "--index-url", engine_install.pip.PYTORCH_CPU_INDEX],
         [*pip, "-r", str(engine_install.PROJECT_ROOT / "requirements/omnivoice.txt")],
         [*pip, "--no-deps", engine_install.OMNIVOICE_REQUIREMENT],
@@ -449,7 +460,7 @@ def test_omnivoice_install_commands(monkeypatch):
     ]
     monkeypatch.setattr(engine_install.pip.shutil, "which", lambda name: "/usr/bin/nvidia-smi")
     assert engine_install.commands(engine_install.OMNIVOICE)[1] == [*pip, "torch", "torchaudio"]
-    assert not engine_install.installed(engine_install.OMNIVOICE)  # conftest: never the real one
+    assert not engine_install.installed(engine_install.OMNIVOICE)  # The conftest never lets the real one count.
     monkeypatch.setattr(omnivoice_tts, "installed", lambda: True)
     assert engine_install.installed(engine_install.OMNIVOICE)
 
@@ -509,10 +520,10 @@ def omnivoice_process(monkeypatch):
     real_popen = subprocess.Popen
 
     def popen(command, **kwargs):
-        if command[0] == "ffmpeg":  # the mp3 encoding of the chapters is real
+        if command[0] == "ffmpeg":  # The mp3 encoding of the chapters is real.
             return real_popen(command, **kwargs)
         assert command[1:] == ["-m", "miningcat.infrastructure.speech.omnivoice_worker"]
-        assert command[0] == str(omnivoice_tts.PYTHON)  # its own environment's Python
+        assert command[0] == str(omnivoice_tts.PYTHON)  # It runs its own environment's Python.
         started.append(FakeOmniVoiceProcess())
         return started[-1]
 
@@ -527,7 +538,7 @@ def test_omnivoice_reads_with_the_voice_of_the_language(omnivoice_process):
     samples, rate = omnivoice_tts.synthesize("時間", "zh", 16)
     assert rate == 24000 and len(samples) == 24000 and samples.dtype == np.float32
     omnivoice_tts.synthesize("Bonjour", "fr")
-    assert len(omnivoice_process) == 1  # started once, kept for the next sentences
+    assert len(omnivoice_process) == 1  # It is started once and kept for the next sentences.
     zh, fr = omnivoice_process[0].requests
     assert (zh["text"], zh["language"], zh["num_step"], zh["seed"]) == ("时间", "zh", 16, 0)
     assert zh["voice"] == str(paths.user / "voices" / "omnivoice-zh.pt")
@@ -570,8 +581,8 @@ def test_new_omnivoice_voice(omnivoice_process):
     voice.parent.mkdir(parents=True, exist_ok=True)
     voice.write_bytes(b"prompt")
     omnivoice_tts.new_voice("fr")
-    assert not voice.exists() and omnivoice_process[0].killed  # the worker forgets the old voice
+    assert not voice.exists() and omnivoice_process[0].killed  # The worker forgets the old voice.
     omnivoice_tts.synthesize("Bonjour", "fr")
-    assert omnivoice_process[1].requests[0]["seed"] == 1  # another seed, another voice
+    assert omnivoice_process[1].requests[0]["seed"] == 1  # Another seed gives another voice.
     with pytest.raises(local_models.SpeechError, match="no voice"):
         omnivoice_tts.new_voice("ar")

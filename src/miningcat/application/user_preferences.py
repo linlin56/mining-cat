@@ -6,8 +6,8 @@ from miningcat.infrastructure.ocr.engine import AUTO, ENGINES
 
 # Each preference and its choices, the first one by default.
 CHOICES = {
-    "theme": ("system", "light", "dark"),  # the colour mode; "system": the OS's
-    "highlights": ("default", "deutan", "tritan"),  # the highlight colours of the text, for colour blindness
+    "theme": ("system", "light", "dark"),  # This is the colour mode, and "system" follows the OS.
+    "highlights": ("default", "deutan", "tritan"),  # These are the highlight colours of the text, for colour blindness.
     "heatmap": (
         "orange",
         "green",
@@ -15,10 +15,13 @@ CHOICES = {
         "purple",
         "pink",
         "rainbow",
-    ),  # the colour of the home page's heatmap of reviews
-    "discord": ("on", "off"),  # the Discord status: what the user does in MiningCat
-    "updates": ("ask", "launch"),  # the updates: offered by the home page, or done at launch
-    "ocr_engine": (AUTO, *ENGINES),  # Settings › Components: the OCR engine; "auto": the best one here
+    ),  # This is the colour of the home page's heatmap of reviews.
+    "discord": ("on", "off"),  # The Discord status shows what the user does in MiningCat.
+    "updates": ("ask", "launch"),  # Updates are offered by the home page, or done at launch.
+    "ocr_engine": (
+        AUTO,
+        *ENGINES,
+    ),  # This is the OCR engine of Settings › Components, and "auto" picks the best one here.
 }
 
 

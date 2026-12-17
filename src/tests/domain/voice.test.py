@@ -11,8 +11,8 @@ def _recording(*parts):
     rng = np.random.default_rng(0)
     chunks = []
     for seconds, loudness in parts:
-        t = np.arange(round(seconds * RATE)) / RATE
-        chunks.append(loudness * np.sin(2 * np.pi * 220 * t) + rng.normal(0, 0.0005, len(t)))
+        times = np.arange(round(seconds * RATE)) / RATE
+        chunks.append(loudness * np.sin(2 * np.pi * 220 * times) + rng.normal(0, 0.0005, len(times)))
     return np.concatenate(chunks).astype(np.float32)
 
 
@@ -50,7 +50,7 @@ SPANS = [(1.0, 3.0), (5.0, 8.0), (12.0, 13.0)]
 
 def test_line_starting_as_its_text_appears():
     assert line_span(SPANS, 4.6, appeared=True, duration=20) == (5.0, 8.0)
-    # the voice started a little before the text was drawn
+    # The voice started a little before the text was drawn.
     assert line_span(SPANS, 5.5, appeared=True, duration=20) == (5.0, 8.0)
 
 

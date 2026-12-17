@@ -16,16 +16,16 @@ def plain_sentence(sentence_html: str) -> tuple[str, tuple[int, int] | None]:
     parts: list[str] = []
     length, pos = 0, 0
     bold_start = bold_end = None
-    for m in _TAG.finditer(sentence_html):
-        chunk = html.unescape(sentence_html[pos : m.start()])
+    for match in _TAG.finditer(sentence_html):
+        chunk = html.unescape(sentence_html[pos : match.start()])
         parts.append(chunk)
         length += len(chunk)
-        pos = m.end()
-        name = m.group(2).lower()
+        pos = match.end()
+        name = match.group(2).lower()
         if name in ("b", "strong"):
-            if not m.group(1) and bold_start is None:
+            if not match.group(1) and bold_start is None:
                 bold_start = length
-            elif m.group(1) and bold_start is not None and bold_end is None:
+            elif match.group(1) and bold_start is not None and bold_end is None:
                 bold_end = length
         elif name == "br":
             parts.append("\n")
@@ -57,8 +57,9 @@ def han_readings(text: str, pinyin: str) -> list[tuple[str, str]]:
     count = sum(map(len, han))
     if not han or not syllables:
         return [(text, "")]
-    if len(syllables) == len(text) and count != len(text):  # a syllable for each letter too: those of the characters
-        syllables = [syl for ch, syl in zip(text, syllables) if _HAN_CHAR.match(ch)]
+    # When letters have syllables too, only those of the characters are kept.
+    if len(syllables) == len(text) and count != len(text):
+        syllables = [syl for character, syl in zip(text, syllables) if _HAN_CHAR.match(character)]
     if len(runs) == 1:
         return [(text, pinyin)]
     if len(syllables) != count:

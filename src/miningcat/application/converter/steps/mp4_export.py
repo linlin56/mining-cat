@@ -38,7 +38,7 @@ def chapter_titles() -> dict[int, str]:
         return {}
     try:
         entries = json.loads(manifest_path.read_text(encoding="utf-8"))
-        return {e["index"]: e["title"] for e in entries if "index" in e and "title" in e}
+        return {entry["index"]: entry["title"] for entry in entries if "index" in entry and "title" in entry}
     except Exception:
         return {}
 
@@ -77,9 +77,13 @@ def run(
 
     if all_chapters:
         print(f"Exporting {len(chapter_files)} chapters...\n")
-        for i, audio_file in enumerate(tqdm(chapter_files, unit="ch"), start=1):
+        for chapter_number, audio_file in enumerate(tqdm(chapter_files, unit="ch"), start=1):
             export_chapter(
-                audio_file, frame_for(audio_file, i), paths.final / f"chapter_{i:03d}.mp4", preset, subtitle_lang
+                audio_file,
+                frame_for(audio_file, chapter_number),
+                paths.final / f"chapter_{chapter_number:03d}.mp4",
+                preset,
+                subtitle_lang,
             )
         print(f"\nDone: {paths.final}/")
         return

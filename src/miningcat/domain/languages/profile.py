@@ -6,10 +6,10 @@ from enum import Enum
 class WordSegmentation(Enum):
     """How a text is split into words for a word frequency list."""
 
-    SPACES = "spaces"  # words are separated by spaces and punctuation
-    CHINESE = "chinese"  # jieba
-    JAPANESE = "japanese"  # janome
-    TAIGI = "taigi"  # taibun's Hanji words, and romanized words
+    SPACES = "spaces"  # Words are separated by spaces and punctuation.
+    CHINESE = "chinese"  # Jieba splits the words.
+    JAPANESE = "japanese"  # Janome splits the words.
+    TAIGI = "taigi"  # Taibun splits Hanji words, and romanized words are separated by spaces.
 
 
 class SpeechEngine(Enum):
@@ -17,8 +17,8 @@ class SpeechEngine(Enum):
     languages it doesn't know."""
 
     WHISPER = "whisper"
-    QWEN3_ASR = "qwen3"  # Qwen3-ASR transcribes Taigi (in Hanji)
-    MMS = "mms"  # Meta's MMS aligner: CTC forced alignment of the romanized text
+    QWEN3_ASR = "qwen3"  # Qwen3-ASR transcribes Taigi in Hanji.
+    MMS = "mms"  # Meta's MMS aligner does a CTC forced alignment of the romanized text.
 
 
 @dataclass(frozen=True)
@@ -53,33 +53,33 @@ class LanguageProfile:
     Build one with `LanguageProfileBuilder`: most fields have sensible defaults.
     """
 
-    # Displayed in the dropdowns. Languages with several standards name the region.
+    # The dropdowns show the label, which names the region for languages with several standards.
     label: str
-    # Study language it belongs to ("zh", "yue", "ja"...), see study_language.py.
+    # This is the study language the variant belongs to ("zh", "yue", "ja"...), see study_language.py.
     key: str
-    # BCP-47 tag of texts in this variant (dictionary popup, fonts...).
+    # The dictionary popup and the fonts use this BCP-47 tag for texts in this variant.
     tag: str
     whisper_code: str
-    # Three-letter code of the MP4 subtitle track metadata.
+    # The MP4 subtitle track metadata uses this three-letter code.
     iso639_2: str
     # Whisper sometimes puts sentence-final punctuation at the start of the next segment, and loses opening marks.
     closing_punct: frozenset[str]
     opening_punct: frozenset[str]
-    # Vocabulary or ruby annotations embedded in ebooks, stripped before alignment ("" when unused).
+    # Vocabulary or ruby annotations embedded in ebooks are stripped before alignment, and "" means there are none.
     vocab_annotation_pattern: str
-    # BCP-47 code for Apple Vision, and the EasyOCR code.
+    # Apple Vision takes a BCP-47 code, and EasyOCR has its own code.
     ocr_lang_apple: str
     ocr_lang_easyocr: str
     # Text read by OCR without a single character of this script is noise.
     ocr_script: re.Pattern
-    # OCR languages for the lines of a language also written in Latin letters (Taigi's romanizations): their tone
-    # marks are lost by the CJK model, a Latin one sees them. None: the language's own OCR reads everything.
+    # The CJK model loses the tone marks of Taigi's romanizations, so a Latin model reads those lines again.
+    # None means that the language's own OCR reads everything.
     latin_ocr: LatinOcr | None
     voices: tuple[Voice, ...]
-    # YouTube caption codes to try, in order of preference.
+    # YouTube caption codes are tried in this order of preference.
     youtube_caption_codes: tuple[str, ...]
-    # The script its subtitles are converted from: OpenCC's "s" (simplified), "tw" (Taiwan) or "hk" (Hong Kong) for
-    # Chinese variants, "nan" for Taigi (any of its writing systems, see domain/text/taigi). None: no conversion.
+    # Chinese variants convert their subtitles from OpenCC's "s", "tw" or "hk", and Taigi from any of its systems ("nan").
+    # None means that there is no conversion.
     script: str | None
     # Whisper only knows a few languages (like Cantonese) with its large-v3 and turbo checkpoints.
     large_whisper_models_only: bool
@@ -93,4 +93,4 @@ class LanguageProfile:
         return self.voices[0] if self.voices else None
 
     def voice_id(self, label: str) -> str | None:
-        return next((v.voice_id for v in self.voices if v.label == label), None)
+        return next((voice.voice_id for voice in self.voices if voice.label == label), None)

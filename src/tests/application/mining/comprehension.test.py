@@ -9,15 +9,17 @@ from miningcat.infrastructure.files.json_files import write_json
 
 HEADERS = {"X-MiningCat": "1"}
 
-EN_TERMS = [[w, "", "", "", 0, [w], i, ""] for i, w in enumerate(["the", "cat", "dog", "eats", "fish", "a"])]
+EN_TERMS = [
+    [word, "", "", "", 0, [word], index, ""] for index, word in enumerate(["the", "cat", "dog", "eats", "fish", "a"])
+]
 
 
 @pytest.fixture(autouse=True)
 def en_dict(tmp_path):
     path = tmp_path / "en.zip"
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "Test English", "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps(EN_TERMS))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "Test English", "revision": "1", "format": 3}))
+        archive.writestr("term_bank_1.json", json.dumps(EN_TERMS))
     segmentation.clear_cache()
     return dictionaries.import_dictionary(path, "en")
 
@@ -29,31 +31,31 @@ def known(*expressions, status="known"):
 
 def test_sentence_spans():
     text = "Hello there. World!\n「你好。」再見…  Last one"
-    assert [text[a:b] for a, b in comprehension.sentence_spans(text)] == [
+    assert [text[start:end] for start, end in comprehension.sentence_spans(text)] == [
         "Hello there.",
         "World!",
         "「你好。」",
         "再見…",
         "Last one",
     ]
-    assert comprehension.sentence_spans("3.5 cats") == [(0, 8)]  # no sentence end inside a number
+    assert comprehension.sentence_spans("3.5 cats") == [(0, 8)]  # A sentence doesn't end inside a number.
 
 
 def test_comprehension_and_recommended_sentences():
     text = "The cat eats fish. The dog eats the cat. Fish, dog! Zorglub the cat."
     known("the", "cat", "eats")
     result = comprehension.evaluate("en", comprehension.profile("en", [text]))
-    # 13 dictionary words (Zorglub isn't one): the ×4, cat ×3, eats ×2 known; fish ×2, dog ×2 new
+    # Of 13 dictionary words (Zorglub isn't one), the ×4, cat ×3 and eats ×2 are known, and fish ×2 and dog ×2 are new.
     assert (result["known"], result["new"], result["total"]) == (9, 4, 13)
     assert result["percent"] == round(100 * 9 / 13, 1)
-    # "The cat eats fish." and "The dog eats the cat." have one new word; "Fish, dog!" two; the last none
+    # "The cat eats fish." and "The dog eats the cat." have one new word, "Fish, dog!" has two, and the last none.
     assert result["recommended"] == 2 and result["sentences"] == 4 and result["unique_new"] == 2
 
-    known("dog", status="learning")  # the only word missing is already being learnt: nothing to mine there
+    known("dog", status="learning")  # The only missing word is already being learnt, so there is nothing to mine.
     result = comprehension.evaluate("en", comprehension.profile("en", [text]))
     assert result["recommended"] == 1 and result["learning"] == 2
 
-    known("dog", status="ignored")  # ignored words are left out of the count
+    known("dog", status="ignored")  # Ignored words are left out of the count.
     result = comprehension.evaluate("en", comprehension.profile("en", [text]))
     assert result["total"] == 11 and result["recommended"] == 2
 
@@ -81,9 +83,9 @@ def test_cached_profile_follows_the_statuses(tmp_path):
     assert comprehension.cached(path, "en", 1, texts)["percent"] == 0
     known("the", "cat", "eats")
     assert comprehension.cached(path, "en", 1, texts)["recommended"] == 1
-    assert len(calls) == 1  # the text was segmented once
+    assert len(calls) == 1  # The text was segmented once.
     comprehension.cached(path, "en", 2, texts)
-    assert len(calls) == 2  # another version of the text
+    assert len(calls) == 2  # This is another version of the text.
 
 
 def test_book_comprehension_endpoint(tmp_path, monkeypatch):
@@ -124,7 +126,7 @@ def test_video_comprehension_endpoint(tmp_path, monkeypatch):
             "tracks": [{"id": "1", "label": "en", "sha": "a"}],
         },
     )
-    # a line is a sentence, even when its text has two
+    # A line is a sentence, even when its text has two.
     (folder / "subs" / "001.srt").write_text(
         "1\n00:00:01,000 --> 00:00:02,000\nThe cat. A fish.\n\n2\n00:00:03,000 --> 00:00:04,000\nThe dog eats fish.\n",
         encoding="utf-8",

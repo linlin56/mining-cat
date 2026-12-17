@@ -98,7 +98,7 @@ def _fetch(download: Download, log: Callable[[str], None]) -> bytes:
     log(f"Downloading {download.url}")
     try:
         data = http.download(download.url)
-    except (OSError, http_client.HTTPException, ValueError) as exc:  # unreachable, cut off midway...
+    except (OSError, http_client.HTTPException, ValueError) as exc:  # The server may be unreachable or cut off midway.
         raise ToolsError(f"{download.url} couldn't be downloaded ({exc}).") from exc
     digest = hashlib.sha256(data).hexdigest()
     if digest != download.sha256:
@@ -124,7 +124,7 @@ def unsupported(platform: str | None = None) -> str | None:
     system = platform or sys.platform
     if system not in PLATFORM_TOOLS:
         return f"adb isn't available for {system}."
-    # Google's Linux adb is x86_64 only (macOS's is universal, Windows on ARM runs the x86_64 one)
+    # Google's Linux adb is x86_64 only, while macOS's is universal and Windows on ARM runs the x86_64 one.
     if system == "linux" and machine.machine().lower() not in ("x86_64", "amd64"):
         return f"Google's adb doesn't run on {machine.machine()} Linux computers."
     return None
@@ -141,7 +141,7 @@ def install(log: Callable[[str], None] = print, platform: str | None = None) -> 
         reason = unsupported(platform)
         if reason:
             raise ToolsError(reason)
-        # downloaded first: the adb installed before keeps working if it fails (offline, Google's servers...)
+        # It is downloaded first so that the adb installed before keeps working if the download fails.
         archive = _fetch(PLATFORM_TOOLS[platform or sys.platform], log)
         tools = target / "platform-tools"
         _stop_server()

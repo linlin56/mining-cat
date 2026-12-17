@@ -8,7 +8,7 @@ def deck_name(language: str) -> str:
     name = LANGUAGES[language]
     script = preferences.chinese_script_preference(language) if language == "zh" else ""
     if script in ("traditional", "simplified"):
-        name += f" ({script})"  # "both": the language alone
+        name += f" ({script})"  # The "both" script means the language alone.
     return f"{name} - MiningCat"
 
 

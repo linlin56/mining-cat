@@ -24,7 +24,7 @@ class Listener:
         self.statuses.append((text, pct))
 
 
-# find_video_srt
+# These tests cover find_video_srt.
 def test_find_video_srt_prefers_whisper_over_ocr_and_source(tmp_path):
     for name in ("abc_source.srt", "abc_ocr.srt", "abc_whisper.srt"):
         (tmp_path / name).write_text("1\n", encoding="utf-8")
@@ -34,9 +34,9 @@ def test_find_video_srt_prefers_whisper_over_ocr_and_source(tmp_path):
 def test_find_video_srt_takes_the_latest_transcription(tmp_path):
     import os
 
-    for i, name in enumerate(("abc_ocr.srt", "abc_whisper.srt", "abc_qwen.srt")):
+    for index, name in enumerate(("abc_ocr.srt", "abc_whisper.srt", "abc_qwen.srt")):
         (tmp_path / name).write_text("1\n", encoding="utf-8")
-        os.utime(tmp_path / name, (i, i))
+        os.utime(tmp_path / name, (index, index))
     assert find_video_srt(tmp_path) == tmp_path / "abc_qwen.srt"
     os.utime(tmp_path / "abc_whisper.srt", (9, 9))
     assert find_video_srt(tmp_path) == tmp_path / "abc_whisper.srt"
@@ -57,7 +57,7 @@ def test_find_video_srt_none_when_directory_empty(tmp_path):
     assert find_video_srt(tmp_path) is None
 
 
-# the video job's command line
+# These tests cover the video job's command line.
 def video_command(**ocr) -> list[str]:
     builder = VideoRequestBuilder(Language.FRENCH).local_file(Path("/tmp/movie.mp4")).whisper("tiny")
     if ocr:
@@ -141,7 +141,7 @@ def test_install_job_runs_the_install_command(monkeypatch):
     assert commands[-1] == ["uninstall-component", "rapidocr"]
 
 
-# the audiobook job
+# These tests cover the audiobook job.
 def test_audiobook_job_runs_the_steps_of_its_mode(monkeypatch):
     commands = []
     monkeypatch.setattr(jobs.processes, "run", lambda args, on_line: commands.append(args[3:]) or 0)
@@ -185,7 +185,9 @@ def test_audiobook_request_checks_what_the_mode_needs(tmp_path):
     with pytest.raises(ConverterError, match="chapter"):
         AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH).ebook([book], [])
     save_config({"tts_use_edge": False})
-    with pytest.raises(ConverterError, match="voice"):  # Edge's voices only when the settings use edge-tts
+    with pytest.raises(
+        ConverterError, match="voice"
+    ):  # Edge's voices are only accepted when the settings use edge-tts.
         AudiobookRequestBuilder(ConversionMode.GENERATE_AUDIO, Language.FRENCH).voice(
             "Denise - French (France), female"
         )

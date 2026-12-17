@@ -17,11 +17,11 @@ def _segment_chinese(text: str) -> list[str]:
 def _segment_japanese(text: str) -> list[str]:
     from janome.tokenizer import Tokenizer
 
-    t = Tokenizer()
-    return [token.surface for token in t.tokenize(text)]
+    tokenizer = Tokenizer()
+    return [token.surface for token in tokenizer.tokenize(text)]
 
 
-# Hanji words (taibun's tokenizer) and romanized words (tsia̍h-pn̄g), keeping the tone marks.
+# Taigi words keep their tone marks, whether they are Hanji from taibun's tokenizer or romanized (tsia̍h-pn̄g).
 def _segment_taigi(text: str) -> list[str]:
     return taigi.tokenize(text)
 
@@ -41,7 +41,7 @@ _SEGMENTERS = {
 def compute(text: str, language: Language, min_length: int = 1) -> Counter:
     segment = _SEGMENTERS[language.profile.word_segmentation]
     words = segment(text)
-    return Counter(w for w in words if len(w) >= min_length and w.strip())
+    return Counter(word for word in words if len(word) >= min_length and word.strip())
 
 
 def total_count(counter: Counter) -> int:

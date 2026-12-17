@@ -17,8 +17,8 @@ def language_voices(lang: Language) -> list[Voice]:
     """The voices of a language variant, the default one first: ElevenLabs' when it's the main voice, then Edge's
     when the settings use edge-tts, then the local ones (Taigi's MMS before OmniVoice, its own voice), then
     ElevenLabs' when it isn't the main voice."""
-    edge = [v for v in lang.profile.voices if is_edge(v.voice_id)] if get_config()["tts_use_edge"] else []
-    local = [v for v in lang.profile.voices if not is_edge(v.voice_id)]
+    edge = [voice for voice in lang.profile.voices if is_edge(voice.voice_id)] if get_config()["tts_use_edge"] else []
+    local = [voice for voice in lang.profile.voices if not is_edge(voice.voice_id)]
     key = lang.profile.key
     if omnivoice_tts.installed() and omnivoice_tts.supports(key):
         local.append(Voice(omnivoice_tts.voice_label(key), omnivoice_tts.voice_id(key)))
@@ -36,9 +36,9 @@ def may_default(voice_id: str) -> bool:
 
 def default_voice(lang: Language) -> Voice | None:
     """The voice a language variant is read by when the user didn't pick one."""
-    return next((v for v in language_voices(lang) if may_default(v.voice_id)), None)
+    return next((voice for voice in language_voices(lang) if may_default(voice.voice_id)), None)
 
 
 def voice_id(lang: Language, label: str) -> str | None:
     """The id of a voice of the language variant, by its label (the converter's dropdown)."""
-    return next((v.voice_id for v in language_voices(lang) if v.label == label), None)
+    return next((voice.voice_id for voice in language_voices(lang) if voice.label == label), None)

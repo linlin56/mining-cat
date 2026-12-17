@@ -31,10 +31,10 @@ def get_prefs(video_id: str) -> dict:
     """The video's preferences. "timings": {track id: {"offset", "scale"}} of the tracks moved, video = scale ×
     track + offset."""
     prefs = read_json(store.video_folder(video_id) / "prefs.json", {})
-    if "offset" in prefs:  # one offset for both tracks shown, before each track had its timing
+    if "offset" in prefs:  # One offset served both shown tracks before each track had its own timing.
         offset = prefs.pop("offset")
         tracks = store.read_meta(video_id).get("tracks", [])
-        primary = prefs["primary"] if "primary" in prefs else next((t["id"] for t in tracks), "")
+        primary = prefs["primary"] if "primary" in prefs else next((first_track["id"] for first_track in tracks), "")
         timings = prefs.setdefault("timings", {})
         for track in {primary, prefs.get("secondary", "")} - {""}:
             if offset:
@@ -56,7 +56,7 @@ def _timing(value) -> dict:
 def save_prefs(video_id: str, values: dict) -> dict:
     meta = store.read_meta(video_id)
     prefs = get_prefs(video_id)
-    track_ids = {t["id"] for t in meta.get("tracks", [])}
+    track_ids = {known_track["id"] for known_track in meta.get("tracks", [])}
     if "language" in values:
         language = str(values["language"] or "").strip()
         if language and not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*", language):
@@ -68,7 +68,7 @@ def save_prefs(video_id: str, values: dict) -> dict:
             if track and track not in track_ids:
                 raise VideoError("No such subtitle track.")
             prefs[key] = track
-    if "timings" in values:  # only the tracks given change; {"offset": 0, "scale": 1} is the track as is
+    if "timings" in values:  # Only the given tracks change, and {"offset": 0, "scale": 1} is the track as it is.
         if not isinstance(values["timings"], dict):
             raise VideoError("Invalid subtitle timing.")
         timings = prefs.setdefault("timings", {})

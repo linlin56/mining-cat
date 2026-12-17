@@ -20,8 +20,8 @@ class YouTubeHandler(VideoHandler):
             "writeautomaticsub": True,
             "subtitleslangs": list(language.profile.youtube_caption_codes),
             "subtitlesformat": "srt",
-            # yt-dlp's default rate limit for subtitles (1 request/s) often makes YouTube's timedtext endpoint answer
-            # 429: 2 s is safer, and the pipeline falls back to Whisper or OCR when no captions come through.
+            # At yt-dlp's default subtitle rate (1 request/s), YouTube's timedtext endpoint often answers 429, so 2 s is safer.
+            # The pipeline falls back to Whisper or OCR when no captions come through.
             "sleep_interval_subtitles": 2,
         }
 

@@ -4,7 +4,7 @@ from miningcat.domain.languages import Language
 from miningcat.domain.ocr import frame_similarity, plausibility, text_similarity
 
 
-# text_similarity
+# These tests cover text_similarity.
 def test_text_similarity_identical_strings():
     assert text_similarity.text_similarity("hello world", "hello world") == 1.0
 
@@ -21,27 +21,27 @@ def test_text_similarity_minor_variation_above_threshold():
     )
 
 
-# frames_are_similar
+# These tests cover frames_are_similar.
 def test_frames_are_similar_identical_images():
-    a = Image.new("RGB", (64, 64), color=(10, 20, 30))
-    b = a.copy()
-    assert frame_similarity.frames_are_similar(a, b) is True
+    first = Image.new("RGB", (64, 64), color=(10, 20, 30))
+    second = first.copy()
+    assert frame_similarity.frames_are_similar(first, second) is True
 
 
 def test_frames_are_similar_different_solid_colors():
-    a = Image.new("RGB", (64, 64), color=(0, 0, 0))
-    b = Image.new("RGB", (64, 64), color=(255, 255, 255))
-    assert frame_similarity.frames_are_similar(a, b) is False
+    first = Image.new("RGB", (64, 64), color=(0, 0, 0))
+    second = Image.new("RGB", (64, 64), color=(255, 255, 255))
+    assert frame_similarity.frames_are_similar(first, second) is False
 
 
 def test_frames_are_similar_slightly_perturbed_image():
-    a = Image.new("RGB", (64, 64), color=(100, 100, 100))
-    b = Image.new("RGB", (64, 64), color=(102, 100, 100))  # tiny compression-noise-like delta
-    assert frame_similarity.frames_are_similar(a, b) is True
+    first = Image.new("RGB", (64, 64), color=(100, 100, 100))
+    second = Image.new("RGB", (64, 64), color=(102, 100, 100))  # This tiny delta is like compression noise.
+    assert frame_similarity.frames_are_similar(first, second) is True
 
 
-# A subtitle line appearing on a plain background (black bars, a game's dialog box): a small share of
-# the pixels, so a small mean difference, but those pixels change completely.
+# A subtitle line on a plain background (black bars, a game's dialog box) changes a small share of the pixels.
+# Its mean difference is small, but those pixels change completely.
 def test_frames_differ_when_a_line_appears_on_a_plain_background():
     blank = Image.new("RGB", (1280, 240), color=(20, 20, 20))
     subtitle = blank.copy()
@@ -50,9 +50,8 @@ def test_frames_differ_when_a_line_appears_on_a_plain_background():
     assert frame_similarity.frames_are_similar(subtitle, subtitle.copy()) is True
 
 
-# _downscale_for_diff - a subtitle crop is wide and short; squashing it into a
-# fixed small square destroys the character-stroke detail needed to tell two
-# different lines of text apart (see dedup.py's docstring for the incident).
+# A subtitle crop is wide and short, so squashing it into a small square loses the strokes that tell lines apart.
+# See dedup.py's docstring for the incident.
 def test_downscale_for_diff_preserves_aspect_ratio_of_wide_crop():
     wide_image = Image.new("RGB", (1280, 240), color=(0, 0, 0))
     result = frame_similarity._downscale_for_diff(wide_image)
@@ -65,7 +64,7 @@ def test_downscale_for_diff_does_not_upscale_small_images():
     assert result.size == (100, 20)
 
 
-# is_plausible_text
+# These tests cover is_plausible_text.
 def test_is_plausible_text_accepts_cjk_for_mandarin():
     assert plausibility.is_plausible_text("這是一句話", Language.MANDARIN_TW) is True
 
@@ -94,13 +93,13 @@ def test_is_plausible_text_reads_cyrillic_for_russian():
     assert plausibility.is_plausible_text("IY", Language.RUSSIAN) is False
 
 
-# levenshtein_distance
+# These tests cover levenshtein_distance.
 def test_levenshtein_distance_identical_strings():
     assert text_similarity.levenshtein_distance("hello", "hello") == 0
 
 
 def test_levenshtein_distance_single_substitution():
-    # real-world case: 白 misread as 口 by OCR.
+    # In this real case, the OCR misread 白 as 口.
     assert text_similarity.levenshtein_distance("我可以明白", "我可以明口") == 1
 
 
@@ -119,7 +118,7 @@ def test_levenshtein_distance_completely_different_strings():
     assert text_similarity.levenshtein_distance("hello", "xyz") >= 4
 
 
-# is_near_duplicate
+# These tests cover is_near_duplicate.
 def test_is_near_duplicate_true_within_default_max_edits():
     assert text_similarity.is_near_duplicate("我可以明白", "我可以明口") is True
 
@@ -129,5 +128,5 @@ def test_is_near_duplicate_false_beyond_max_edits():
 
 
 def test_is_near_duplicate_respects_custom_max_edits():
-    assert text_similarity.is_near_duplicate("hello", "help") is False  # 2 edits
+    assert text_similarity.is_near_duplicate("hello", "help") is False  # These words are 2 edits apart.
     assert text_similarity.is_near_duplicate("hello", "help", max_edits=2) is True

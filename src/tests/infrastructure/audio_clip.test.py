@@ -85,12 +85,14 @@ def test_without_the_voice_filter_the_sound_stays_as_it_is(tmp_path, layout, cha
     clip = tmp_path / "clip.m4a"
     clip.write_bytes(audio_clip.cut_audio(source, 1, 3, encoding=audio_clip.Encoding("m4a", voice_filter=False)))
     assert probe(clip)[1] == channels
-    assert loudness(clip) < -30  # not brought to the loudness of speech
+    assert loudness(clip) < -30  # It is not brought to the loudness of speech.
 
 
 def test_the_bitrate_of_the_settings(tmp_path):
     source = quiet_audio(tmp_path / "film.mp4", "stereo")
-    low, high = (audio_clip.cut_audio(source, 0, 4, encoding=audio_clip.Encoding("mp3", b)) for b in (64, 192))
+    low, high = (
+        audio_clip.cut_audio(source, 0, 4, encoding=audio_clip.Encoding("mp3", bitrate)) for bitrate in (64, 192)
+    )
     assert len(high) > 2.5 * len(low)
 
 

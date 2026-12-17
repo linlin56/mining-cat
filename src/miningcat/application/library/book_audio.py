@@ -35,8 +35,8 @@ class _SubtitleIndex:
     def forget(self, book_id: str) -> None:
         with self._lock:
             self._tracks.pop(book_id, None)
-            # a copy: the chapters' tracks are written by the requests meanwhile
-            for key in [k for k in list(self.chapter_track) if k[0] == book_id]:
+            # This is a copy, because requests write the chapters' tracks meanwhile.
+            for key in [chapter_key for chapter_key in list(self.chapter_track) if chapter_key[0] == book_id]:
                 self.chapter_track.pop(key, None)
 
     def tracks(self, book_id: str, language: str) -> list[SubtitleTrack]:
@@ -50,9 +50,9 @@ class _SubtitleIndex:
                 return cached[1]
         data = json.loads(path.read_text(encoding="utf-8"))
         tracks = [
-            sentence_search.track_of(parse_srt((_audio_dir(book_id) / t["srt"]).read_text(encoding="utf-8", errors="replace")),
+            sentence_search.track_of(parse_srt((_audio_dir(book_id) / track["srt"]).read_text(encoding="utf-8", errors="replace")),
                                      language)
-            for t in data["tracks"]
+            for track in data["tracks"]
         ]
         with self._lock:
             self._tracks[book_id] = (mtime, tracks)
@@ -66,7 +66,7 @@ def info(book_id: str) -> dict | None:
     data = read_json(_audio_dir(book_id) / "audio.json", None)
     if not data:
         return None
-    return {"tracks": len(data["tracks"]), "linked": data.get("linked"), "names": [t["name"] for t in data["tracks"]]}
+    return {"tracks": len(data["tracks"]), "linked": data.get("linked"), "names": [track["name"] for track in data["tracks"]]}
 
 
 def output_tracks(audio_dir: Path, srt_dir: Path) -> list[tuple[Path, Path]]:
@@ -90,8 +90,8 @@ def attach(book_id: str, pairs: list[tuple[Path, Path]]) -> dict:
     shutil.rmtree(tmp, ignore_errors=True)
     tmp.mkdir(parents=True)
     tracks = []
-    for i, (audio, srt) in enumerate(pairs, start=1):
-        name = f"{i:03d}"
+    for number, (audio, srt) in enumerate(pairs, start=1):
+        name = f"{number:03d}"
         shutil.copy2(audio, tmp / f"{name}{audio.suffix.lower()}")
         shutil.copy2(srt, tmp / f"{name}.srt")
         tracks.append({"audio": f"{name}{audio.suffix.lower()}", "srt": f"{name}.srt", "name": audio.stem})
@@ -145,16 +145,16 @@ def sync(book_id: str, chapter: int, sentences: list[str], language: str = "") -
     not found), to read the chapter along with its audio."""
     tracks = _index.tracks(book_id, language)
     order = list(range(len(tracks)))
-    # the chapter is most likely where it was found last, else where the chapter before it ended
+    # The chapter is most likely where it was found last, or else where the chapter before it ended.
     hint = _index.chapter_track.get((book_id, chapter), _index.chapter_track.get((book_id, chapter - 1)))
     if hint is not None and hint < len(tracks):
         order.remove(hint)
         order.insert(0, hint)
-    spans = read_along.sync([sentence_search.normalize(s, language) for s in sentences], tracks, order)
-    found = [s for s in spans if s is not None]
+    spans = read_along.sync([sentence_search.normalize(span, language) for span in sentences], tracks, order)
+    found = [span for span in spans if span is not None]
     if found:
         _index.chapter_track[(book_id, chapter)] = found[-1].track
-    return [None if s is None else {"track": s.track, "start": s.start, "end": s.end} for s in spans]
+    return [None if span is None else {"track": span.track, "start": span.start, "end": span.end} for span in spans]
 
 
 def clip(book_id: str, track: int, start: float, end: float, encoding: Encoding = DEFAULT_ENCODING) -> bytes:

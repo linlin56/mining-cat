@@ -65,7 +65,7 @@ def repos(tmp_path, monkeypatch, github):
     github.passing = commit(origin, "requirements/base.txt", "flask\n")
     git(tmp_path, "clone", "--quiet", str(origin), str(clone))
     monkeypatch.setattr(updates, "PROJECT_ROOT", clone)
-    # The clone's origin is a folder, not GitHub
+    # The clone's origin is a folder, not GitHub.
     monkeypatch.setattr(updates, "_is_repository", lambda url: True)
     return origin, clone
 
@@ -113,7 +113,7 @@ def test_newer_passing_commits_are_offered_newest_first(repos, github):
 def test_a_commit_whose_tests_did_not_pass_waits(repos, github):
     origin, _ = repos
     github.passing = commit(origin, "a.txt")
-    commit(origin, "b.txt")  # its CI failed, or runs
+    commit(origin, "b.txt")  # Its CI failed or still runs.
     check = updates.check()
     assert check.target == github.passing and check.commits == 1 and check.changes == ["add a.txt"]
 
@@ -128,7 +128,7 @@ def test_a_clone_ahead_of_the_passing_commit_waits(repos):
 def test_github_unreachable(repos, github):
     github.error = urllib.error.URLError("offline")
     check = updates.check()
-    # Failed this time, not off
+    # It failed this time, but is not off.
     assert not check.available and not check.off and "GitHub can't be reached" in check.error
 
 
@@ -161,7 +161,7 @@ def test_untracked_files_do_not_count(repos):
 
 
 def test_off_with_another_origin(repos, monkeypatch):
-    monkeypatch.setattr(updates, "_is_repository", IS_REPOSITORY)  # the origin is a folder
+    monkeypatch.setattr(updates, "_is_repository", IS_REPOSITORY)  # The origin is a folder.
     assert "origin isn't" in updates.why_off()
 
 
@@ -188,7 +188,7 @@ def test_update_fast_forwards_then_installs_with_the_new_code(repos, github, pro
     result = updates.update(updates.check())
     assert git(clone, "rev-parse", "HEAD") == github.passing
     assert result == updates.UpdateResult(commits=1, returncode=0)
-    # What to install: the new process decides, with the new code
+    # The new process decides what to install, with the new code.
     assert processes[0] == [[PYTHON, "-m", "miningcat.infrastructure.system.updates", old]]
 
 
@@ -294,7 +294,7 @@ def pip_r(requirements):
 
 
 def test_install_commands_of_miningcat_have_no_pytorch(engines, monkeypatch):
-    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: True)  # PyTorch comes with the components now
+    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: True)  # PyTorch comes with the components now.
     assert not any("torch" in command for command in install_commands({"requirements/base.txt"}))
 
 
@@ -321,22 +321,24 @@ def test_install_commands_of_the_installed_engines_only(engines):
 
 
 def test_qwen_asr_is_replaced_by_transformers(engines):
-    engines.add("qwen-asr")  # Qwen3-ASR's former install, which installed() doesn't recognize
+    engines.add("qwen-asr")  # This is Qwen3-ASR's former install, which installed() doesn't recognize.
     assert install_commands({"requirements/qwen.txt"}) == engine_install.commands(engine_install.TAIGI)
 
 
 def test_install_commands_of_the_translation_engines(engines, monkeypatch):
     assert install_commands({"requirements/nllb.txt", "requirements/qwen.txt"}) == []
     engines.add(engines.classes.Nllb)
-    assert install_commands({updates.TRANSLATION_INSTALL}) == [pip_r("requirements/nllb.txt")]  # how they install
+    assert install_commands({updates.TRANSLATION_INSTALL}) == [
+        pip_r("requirements/nllb.txt")
+    ]  # These files tell how they install.
     engines.discard(engines.classes.Nllb)
     engines.add(engines.classes.Nllb)
     assert install_commands({"requirements/nllb.txt", "requirements/qwen.txt"}) == [pip_r("requirements/nllb.txt")]
-    # Qwen3 without Qwen3-ASR (PyTorch is there: Qwen3 runs with it)
+    # Qwen3 can run without Qwen3-ASR when PyTorch is there.
     monkeypatch.setattr(updates.pip, "installed_pytorch_build", lambda: updates.pip.CPU)
     engines.add(engines.classes.Qwen3)
     assert install_commands({"requirements/qwen.txt"}) == [pip_r("requirements/qwen.txt")]
-    # With it: its packages once
+    # With Qwen3-ASR, its packages install once.
     engines.add(engine_install.QWEN)
     assert install_commands({"requirements/qwen.txt"}) == engine_install.commands(engine_install.QWEN)
 
@@ -353,7 +355,7 @@ def test_a_change_to_the_makefile_without_the_install_installs_nothing(repos, pr
 
 
 def test_a_passing_commit_unknown_to_git_is_an_error(repos, github):
-    github.passing = "f" * 40  # main rewritten since its CI ran
+    github.passing = "f" * 40  # Main was rewritten since its CI ran.
     check = updates.check()
     assert not check.available and "can't compare" in check.error
 
@@ -372,11 +374,11 @@ def test_a_change_to_engine_install_without_its_requirements_installs_nothing(re
     (origin / "src/miningcat/infrastructure/speech").mkdir(parents=True)
     commit(origin, updates.ENGINE_INSTALL, 'OMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"\n')
     git(clone, "pull", "--quiet")
-    assert updates._changed_since(old) == {updates.ENGINE_INSTALL}  # a new requirement
+    assert updates._changed_since(old) == {updates.ENGINE_INSTALL}  # This is a new requirement.
     old = git(clone, "rev-parse", "HEAD")
     commit(origin, updates.ENGINE_INSTALL, '# The engines\nOMNIVOICE_REQUIREMENT = "omnivoice==0.2.1"\n')
     git(clone, "pull", "--quiet")
-    assert updates._changed_since(old) == set()  # a comment
+    assert updates._changed_since(old) == set()  # This is a comment.
     assert updates.install_since(old) == 0 and processes[0] == []
 
 
@@ -385,13 +387,13 @@ def test_miningcat_packages_are_installed_before_the_engines_are_imported(repos,
     old = git(clone, "rev-parse", "HEAD")
     commit(origin, "requirements/base.txt", "flask\nnumpy\n")
     git(clone, "pull", "--quiet")
-    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: False)  # not Linux without a GPU: 2 commands
+    monkeypatch.setattr(updates.pip, "cpu_pytorch", lambda: False)  # Without Linux and no GPU, there are 2 commands.
     order = []
     monkeypatch.setattr(updates, "engine_commands", lambda changed: order.append("engines") or [])
     calls, _ = processes
     assert updates.install_since(old) == 0
     assert len(calls) == 2 and order == ["engines"]
-    # Not when MiningCat's failed
+    # Nothing installs when MiningCat's own install failed.
     calls.clear(), order.clear()
     processes[1].append(1)
     assert updates.install_since(old) == 1 and order == []

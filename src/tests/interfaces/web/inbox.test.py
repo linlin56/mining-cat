@@ -40,7 +40,7 @@ def test_a_word_waits_in_the_inbox_until_it_is_removed(client):
         1_700_000_000,
     )
     data = client.get("/api/inbox?language=ja").get_json()
-    assert [i["id"] for i in data["items"]] == [item["id"]]
+    assert [listed["id"] for listed in data["items"]] == [item["id"]]
     assert data["counts"] == {"ja": 1}
     assert client.post(f"/api/inbox/{item['id']}/delete", headers=HEADERS).get_json() == {"deleted": True}
     assert client.get("/api/inbox").get_json() == {"items": [], "counts": {}}
@@ -50,8 +50,8 @@ def test_the_oldest_word_comes_first_and_languages_are_apart(client):
     receive(client, word="説", sentence="説明", language="zh-TW", sent=20)
     receive(client, word="本", sentence="本を読む", language="ja", sent=30)
     receive(client, word="話", sentence="說話", language="zh", sent=10)
-    assert [i["word"] for i in client.get("/api/inbox?language=zh").get_json()["items"]] == ["話", "説"]
-    assert [i["word"] for i in client.get("/api/inbox").get_json()["items"]] == ["話", "説", "本"]
+    assert [item["word"] for item in client.get("/api/inbox?language=zh").get_json()["items"]] == ["話", "説"]
+    assert [item["word"] for item in client.get("/api/inbox").get_json()["items"]] == ["話", "説", "本"]
     assert client.get("/api/inbox").get_json()["counts"] == {"ja": 1, "zh": 2}
 
 
@@ -105,8 +105,10 @@ def test_a_book_s_language_without_a_dictionary_is_taken_for_a_wrong_one(client,
     study_language.set_current("zh")
     assert receive(client, word="說話", sentence="他說話。", language="en").get_json()["item"]["language"] == "zh"
     path = tmp_path / "ja.zip"
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "JA", "revision": "1", "format": 3}))
-        z.writestr("term_bank_1.json", json.dumps([["猫", "ねこ", "n", "", 0, ["cat"], 1, ""]], ensure_ascii=False))
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "JA", "revision": "1", "format": 3}))
+        archive.writestr(
+            "term_bank_1.json", json.dumps([["猫", "ねこ", "n", "", 0, ["cat"], 1, ""]], ensure_ascii=False)
+        )
     dictionaries.import_dictionary(path)
     assert receive(client, word="猫", sentence="猫だ。", language="ja").get_json()["item"]["language"] == "ja"

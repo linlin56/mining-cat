@@ -26,7 +26,9 @@ def _language_of(book_id: str, declared: str | None) -> str:
 @bp.get("/api/books")
 def api_books():
     study = studied.current()
-    shown = [b for b in books.list_books() if not study or _language_of(b["id"], b["language"]) in (study, "")]
+    shown = [
+        book for book in books.list_books() if not study or _language_of(book["id"], book["language"]) in (study, "")
+    ]
     return jsonify(books=shown, extensions=list(books.BOOK_EXTENSIONS))
 
 
@@ -47,7 +49,7 @@ def api_import():
             added.append({"id": meta["id"], "title": meta["title"], "new": meta["new"]})
         except books.BookError as exc:
             errors.append(f"{name}: {exc}")
-        except Exception as exc:  # a broken file must not break the whole upload
+        except Exception as exc:  # A broken file must not break the whole upload.
             errors.append(f"{name}: could not be read ({exc})")
     return jsonify(added=added, errors=errors, elsewhere=elsewhere)
 
@@ -87,7 +89,7 @@ def api_comprehension(book_id: str):
     if not language:
         return jsonify(comprehension=None)
     path = books.book_folder(book_id) / "comprehension.json"
-    texts = lambda: [books.chapter_text(book_id, i) for i in range(len(meta["chapters"]))]
+    texts = lambda: [books.chapter_text(book_id, chapter_index) for chapter_index in range(len(meta["chapters"]))]
     return jsonify(
         comprehension=comprehension.cached(path, language, [meta.get("render_version"), len(meta["chapters"])], texts)
     )

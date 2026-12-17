@@ -20,7 +20,7 @@ def _settings(**overrides) -> GameOcrSettings:
 def test_each_profile_keeps_its_window_and_areas():
     first = profiles.create("Quest", _settings())
     second = profiles.create("Another", _settings(backend_state={"id": 8}, text_region=(0.0, 0.0, 1.0, 0.2)))
-    assert [p["name"] for p in profiles.listing()] == ["Another", "Quest"]
+    assert [profile["name"] for profile in profiles.listing()] == ["Another", "Quest"]
     again = profiles.settings_of(first.profile, second)
     assert again == first
     assert again.text_region == (0.0, 0.7, 1.0, 0.3)
@@ -56,7 +56,7 @@ def test_invalid_names(name):
 def test_rename():
     settings = profiles.create("Quest", _settings())
     profiles.rename(settings.profile, "QUEST 2")
-    profiles.rename(settings.profile, "quest 2")  # its own name
+    profiles.rename(settings.profile, "quest 2")  # This is its own name.
     assert profiles.listing() == [{"id": settings.profile, "name": "quest 2"}]
 
 
@@ -85,13 +85,15 @@ def test_a_renewed_window_is_renewed_in_the_profiles_that_share_it():
     settings = profiles.create("Copy", profiles.settings_of(profiles.listing()[-1]["id"], first))
     settings.renew_window({"token": "b"})
     settings.save()
-    states = {p["name"]: profiles.settings_of(p["id"], settings).backend_state for p in profiles.listing()}
+    states = {
+        profile["name"]: profiles.settings_of(profile["id"], settings).backend_state for profile in profiles.listing()
+    }
     assert states == {"Quest": {"token": "b"}, "Copy": {"token": "b"}, "Elsewhere": {"token": "z"}}
 
 
 def test_each_profile_has_its_own_names_replaced():
     first = profiles.create("Quest", _settings(replacements={"小美": "她"}))
-    assert first.replacements == {"小美": "她"}  # the names given before the first profile are its own
+    assert first.replacements == {"小美": "她"}  # The names given before the first profile are its own.
     quest = first.profile
     other = profiles.create("Other", first)
     assert other.replacements == {}

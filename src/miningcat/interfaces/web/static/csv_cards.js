@@ -27,7 +27,7 @@ function csvLanguage() {
   return study ? study.id : "";
 }
 
-// ---------------------------------------------------------------- parsing
+// This section handles parsing.
 
 // RFC 4180: quoted cells may hold the delimiter, line breaks and doubled quotes. The delimiter is the one of
 // , ; and tab found most often in the first line.
@@ -72,12 +72,12 @@ function parseCsv(text) {
   return rows.filter((r) => r.some((c) => c.trim()));
 }
 
-// ---------------------------------------------------------------- screen
+// This section handles screen.
 
 function csvColumnSelect(id, optional) {
   const select = $(id);
   const options = CSV.header.map((name, i) => new Option(name || `Column ${i + 1}`, String(i)));
-  select.replaceChildren(...(optional ? [new Option("—", "")] : []), ...options);
+  select.replaceChildren(...(optional ? [new Option("(none)", "")] : []), ...options);
   return select;
 }
 
@@ -131,7 +131,7 @@ async function selectCsv(fileList) {
   CSV.header = rows[0].map((c) => c.trim());
   CSV.rows = rows.slice(1);
   $("csv-label").textContent =
-    `${file.name} — ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
+    `${file.name}: ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
   setSelected($("csv-label"), true);
   $("csv-source").value = file.name.replace(/\.(csv|tsv|txt)$/i, "");
 
@@ -230,7 +230,7 @@ async function setupCsv() {
   }
 }
 
-// ---------------------------------------------------------------- making the cards
+// This section handles making the cards.
 
 function escapeCsvHtml(text) {
   const d = document.createElement("div");
@@ -420,7 +420,7 @@ async function runCsv(send) {
               pending: send && card.error && !unreachable ? `waiting (${card.error})` : "saved",
             }[card.status] || card.status;
           appendLog(
-            `${card.status === "failed" ? "✗" : "✓"} line ${p.line} ${word}: ${state}${notes.length ? ` — ${notes.join("; ")}` : ""}\n`,
+            `${card.status === "failed" ? "✗" : "✓"} line ${p.line} ${word}: ${state}${notes.length ? ` (${notes.join("; ")})` : ""}\n`,
           );
           if (send && unreachable && !ankiWarned) {
             ankiWarned = true;

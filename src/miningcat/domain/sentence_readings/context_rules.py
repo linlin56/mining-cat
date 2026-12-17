@@ -6,15 +6,15 @@ PRONOUNS = frozenset(
     "我 你 妳 您 他 她 它 牠 我們 你們 妳們 他們 她們 它們 咱 咱們 大家 自己 誰 人家 別人 這 那".split()
 )
 
-# Before 得, these make it děi ("must"): 還得去, 就得走.
+# These words before 得 make it děi ("must"), as in 還得去 and 就得走.
 _DEI_AFTER = frozenset("就 還 也 都 總 可 非 只 真 又 必 才 先 一定 還是 總是 恐怕 可能 大概 也許".split())
 
 _NUMERALS = frozenset("一 二 三 四 五 六 七 八 九 十 兩 幾 每 半 這 那 哪 好幾".split())
 
-# Verbs after which 著 is zháo (reached the result): 睡著, 找著, 猜著.
+# After these verbs, 著 is zháo for a reached result, as in 睡著, 找著 and 猜著.
 _ZHAO_VERBS = frozenset("睡 找 猜 點 燒 碰 見 摸 夠 搆 撈 逮".split())
 
-# The reading of characters said alone, when no rule decides and the dictionary can't tell.
+# These are the readings of characters said alone, when no rule decides and the dictionary cannot tell.
 # fmt: off
 USUAL = {
     "了": "le5", "著": "zhe5", "的": "de5", "地": "di4", "都": "dou1", "看": "kan4", "還": "hai2", "長": "chang2",
@@ -31,32 +31,32 @@ USUAL = {
 
 
 class Context:
-    """The words around word `i`: text of the previous and next ones (and their readings, chosen left to right).
+    """The words around word `index`: text of the previous and next ones (and their readings, chosen left to right).
     Words separated by punctuation or a space aren't neighbours."""
 
-    def __init__(self, tokens: list[dict], i: int):
-        self.tokens, self.i = tokens, i
+    def __init__(self, tokens: list[dict], index: int):
+        self.tokens, self.index = tokens, index
 
-    def _at(self, k: int) -> dict | None:
-        j = self.i + k
-        if not 0 <= j < len(self.tokens):
+    def _at(self, offset: int) -> dict | None:
+        target = self.index + offset
+        if not 0 <= target < len(self.tokens):
             return None
-        # every word in between must touch the next one
-        for m in range(min(j, self.i), max(j, self.i)):
-            if self.tokens[m]["end"] != self.tokens[m + 1]["start"]:
+        # Every word in between must touch the next one.
+        for between in range(min(target, self.index), max(target, self.index)):
+            if self.tokens[between]["end"] != self.tokens[between + 1]["start"]:
                 return None
-        return self.tokens[j]
+        return self.tokens[target]
 
-    def prev(self, k: int = 1) -> str:
-        token = self._at(-k)
+    def prev(self, offset: int = 1) -> str:
+        token = self._at(-offset)
         return token["text"] if token else ""
 
-    def next(self, k: int = 1) -> str:
-        token = self._at(k)
+    def next(self, offset: int = 1) -> str:
+        token = self._at(offset)
         return token["text"] if token else ""
 
-    def prev_reading(self, k: int = 1) -> str:
-        token = self._at(-k)
+    def prev_reading(self, offset: int = 1) -> str:
+        token = self._at(-offset)
         return token.get("pinyin") or "" if token else ""
 
 
@@ -64,76 +64,82 @@ def _is_han(word: str) -> bool:
     return bool(word) and bool(HAN_CHARACTER.match(word[-1]))
 
 
-def _de(c: Context) -> str | None:
-    p, n = c.prev(), c.next()
-    if p in PRONOUNS or not p:
-        if n[:1] in ("了", "到"):
-            return "de2"  # 他得了第一名
-        return "dei3" if _is_han(n) else "de2"  # 我得走了
-    if p in _DEI_AFTER:
-        return "dei3"  # 還得去
-    return "de5" if _is_han(p) else None  # 跑得很快, 看得懂
+def _de(context: Context) -> str | None:
+    previous, following = context.prev(), context.next()
+    if previous in PRONOUNS or not previous:
+        if following[:1] in ("了", "到"):
+            return "de2"  # This is the reading in 他得了第一名.
+        return "dei3" if _is_han(following) else "de2"  # This is the reading in 我得走了.
+    if previous in _DEI_AFTER:
+        return "dei3"  # This is the reading in 還得去.
+    return "de5" if _is_han(previous) else None  # This is the reading in 跑得很快 and 看得懂.
 
 
-def _le(c: Context) -> str | None:
-    p = c.prev()
-    if p == "不" or (p == "得" and c.prev_reading() == "de5"):
-        return "liao3"  # 吃不了, 受得了
+def _le(context: Context) -> str | None:
+    previous = context.prev()
+    if previous == "不" or (previous == "得" and context.prev_reading() == "de5"):
+        return "liao3"  # This is the reading in 吃不了 and 受得了.
     return "le5"
 
 
-def _zhe(c: Context) -> str | None:
-    p, n = c.prev(), c.next()
-    if n[:1] == "了" or p[-1:] in _ZHAO_VERBS:
-        return "zhao2"  # 找著了, 睡著
-    return "zhe5" if _is_han(p) else None  # 看著我
+def _zhe(context: Context) -> str | None:
+    previous, following = context.prev(), context.next()
+    if following[:1] == "了" or previous[-1:] in _ZHAO_VERBS:
+        return "zhao2"  # This is the reading in 找著了 and 睡著.
+    return "zhe5" if _is_han(previous) else None  # This is the reading in 看著我.
 
 
-def _chang(c: Context) -> str | None:
-    p, n = c.prev(), c.next()
-    if n[:1] and n[:1] in "大得成出了著滿高胖":
-        return "zhang3"  # 長大, 長得很高
-    if (p[-1:] and p[-1:] in "很太好多真更最麼越比夠還") or n[:1] in ("長", "的", "度", "久", "期"):
-        return "chang2"  # 很長, 長長的
+def _chang(context: Context) -> str | None:
+    previous, following = context.prev(), context.next()
+    if following[:1] and following[:1] in "大得成出了著滿高胖":
+        return "zhang3"  # This is the reading in 長大 and 長得很高.
+    if (previous[-1:] and previous[-1:] in "很太好多真更最麼越比夠還") or following[:1] in (
+        "長",
+        "的",
+        "度",
+        "久",
+        "期",
+    ):
+        return "chang2"  # This is the reading in 很長 and 長長的.
     return None
 
 
-def _huan(c: Context) -> str | None:
-    n = c.next()
-    if n[:1] and n[:1] in "給錢債款清書":
-        return "huan2"  # 還給我, 還錢
-    if n in PRONOUNS and not _is_han(c.next(2)):
-        return "huan2"  # 我明天還你。
+def _huan(context: Context) -> str | None:
+    following = context.next()
+    if following[:1] and following[:1] in "給錢債款清書":
+        return "huan2"  # This is the reading in 還給我 and 還錢.
+    if following in PRONOUNS and not _is_han(context.next(2)):
+        return "huan2"  # This is the reading in 我明天還你。
     return "hai2"
 
 
-def _hang(c: Context) -> str | None:
-    return "hang2" if c.prev() in _NUMERALS else None  # 一行字
+def _hang(context: Context) -> str | None:
+    return "hang2" if context.prev() in _NUMERALS else None  # This is the reading in 一行字.
 
 
-def _di(c: Context) -> str | None:
-    p, n = c.prev(), c.next()
-    if _is_han(p) and _is_han(n) and p not in _NUMERALS and p[-1:] not in "塊片":
-        return "de5"  # 慢慢地走
-    return "di4"  # 這塊地
+def _di(context: Context) -> str | None:
+    previous, following = context.prev(), context.next()
+    if _is_han(previous) and _is_han(following) and previous not in _NUMERALS and previous[-1:] not in "塊片":
+        return "de5"  # This is the reading in 慢慢地走.
+    return "di4"  # This is the reading in 這塊地.
 
 
-def _chong(c: Context) -> str | None:
-    n = c.next()
-    return "chong2" if n[:1] and n[:1] in "新複來做寫逢播建組" else None
+def _chong(context: Context) -> str | None:
+    following = context.next()
+    return "chong2" if following[:1] and following[:1] in "新複來做寫逢播建組" else None
 
 
-def _shu(c: Context) -> str | None:
-    n = c.next()
-    if (n[:1] and n[:1] in "一不過到著了數") or c.prev() in PRONOUNS:
-        return "shu3"  # 數一數, 我數到十
+def _shu(context: Context) -> str | None:
+    following = context.next()
+    if (following[:1] and following[:1] in "一不過到著了數") or context.prev() in PRONOUNS:
+        return "shu3"  # This is the reading in 數一數 and 我數到十.
     return None
 
 
-def _wei(c: Context) -> str | None:
-    n = c.next()
-    if n.startswith(("了", "什麼", "何", "此", "誰")) or n in PRONOUNS or n == "大家":
-        return "wei4"  # 為你, 為了
+def _wei(context: Context) -> str | None:
+    following = context.next()
+    if following.startswith(("了", "什麼", "何", "此", "誰")) or following in PRONOUNS or following == "大家":
+        return "wei4"  # This is the reading in 為你 and 為了.
     return None
 
 
@@ -152,10 +158,10 @@ RULES = {
 
 
 def choose_reading(candidates: list[dict], text: str, context: Context) -> str:
-    readings = [c["pinyin"] for c in candidates]
+    readings = [candidate["pinyin"] for candidate in candidates]
     if len(readings) == 1:
         return readings[0]
-    # 數一數, 看一看: read like the first one
+    # A repeated verb around 一 is read like the first one, as in 數一數 and 看一看.
     if context.prev() == "一" and context.prev(2) == text and context.prev_reading(2) in readings:
         return context.prev_reading(2)
     rule = RULES.get(text)
@@ -164,4 +170,5 @@ def choose_reading(candidates: list[dict], text: str, context: Context) -> str:
         return chosen
     if USUAL.get(text) in readings:
         return USUAL[text]
-    return max(candidates, key=lambda c: c["weight"])["pinyin"]  # the first on equal weights
+    # On equal weights, the first candidate wins.
+    return max(candidates, key=lambda candidate: candidate["weight"])["pinyin"]

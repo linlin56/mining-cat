@@ -13,15 +13,15 @@ from datetime import date, timedelta
 from itertools import pairwise
 from statistics import median
 
-# Without enough of the user's own cards to measure them: a usual delay before a card is mature (21 days of
-# interval after a few weeks of reviews), and a usual share of the cards that get there.
+# Without enough of the user's own cards, a usual delay before a card is mature and a usual success share are used.
+# A card usually reaches the 21 days of interval of a mature card after a few weeks of reviews.
 DEFAULT_LAG = 35
 DEFAULT_SUCCESS = 0.85
 # The fewest cards from which the user's own lag and success are used.
 MIN_SAMPLE = 20
-# The current pace: the words that became known in the last PACE_DAYS days.
+# The current pace counts the words that became known in the last PACE_DAYS days.
 PACE_DAYS = 30
-# A card first seen less than that before today may still become known: not counted in the success rate.
+# A card first seen less than this many days ago may still become known, so the success rate leaves it out.
 SUCCESS_MARGIN = 30
 # The success rate is measured on the cards first seen in the last year.
 SUCCESS_WINDOW = 365
@@ -41,16 +41,15 @@ class Pipeline:
     doesn't tell them, `known_within` when there are too few cards to measure it."""
 
     known: int
-    # words in learning, their cards seen or still new (without Anki: when they'll be known isn't told, all count)
+    # Words in learning have cards seen or still new, and without Anki they all count since their timing is unknown.
     learning: int
-    backlog: int | None = None  # new cards not seen yet (in Anki, and made in MiningCat but not sent yet)
-    new_per_day: int | None = None  # the decks' limit of new cards a day
-    # The days since each word in learning was first reviewed. Only the words whose cards were seen: a word whose
-    # cards are all new is in the backlog, not in learning.
+    backlog: int | None = None  # New cards not seen yet are in Anki, or made in MiningCat and not sent yet.
+    new_per_day: int | None = None  # This is the decks' limit of new cards a day.
+    # A word whose cards are all new is in the backlog, so only the words whose cards were seen have an age.
     learning_ages: tuple[int, ...] | None = None
-    # [k]: the share of new cards known within k days of their first review (the last one for any later day)
+    # Each item is the share of new cards known within that many days of their first review, the last for any later day.
     known_within: tuple[float, ...] | None = None
-    seen_per_day: float | None = None  # the new cards first seen a day over the last PACE_DAYS days
+    seen_per_day: float | None = None  # This counts the new cards first seen a day over the last PACE_DAYS days.
     lag: int = DEFAULT_LAG
     success: float = DEFAULT_SUCCESS
 
@@ -73,7 +72,8 @@ def known_within(first_seen: dict[int, date], matured: dict[int, date], today: d
     shares are made like a survival curve (Kaplan-Meier), so that the recent cards, many not known yet, don't make it
     look slower or faster than it is. It stops where too few cards are old enough to tell more."""
     oldest = today - timedelta(days=SUCCESS_WINDOW)
-    known, leaving = Counter(), Counter()  # by days after the first review: cards known, cards leaving the count
+    # Both counters are by days after the first review, for the cards known and the cards leaving the count.
+    known, leaving = Counter(), Counter()
     at_risk = 0
     for card, first in first_seen.items():
         if first < oldest:
@@ -146,31 +146,29 @@ def _after(today: date, days: float) -> date | None:
 
 def _known_within(pipeline: Pipeline, days: int) -> float:
     """The share of new cards known within `days` days of their first review."""
-    p = pipeline
     if days < 0:
         return 0.0
-    if p.known_within is None:
-        return p.success if days >= p.lag else 0.0
-    return p.known_within[min(days, len(p.known_within) - 1)]
+    if pipeline.known_within is None:
+        return pipeline.success if days >= pipeline.lag else 0.0
+    return pipeline.known_within[min(days, len(pipeline.known_within) - 1)]
 
 
 def _learning_known(pipeline: Pipeline, days: int) -> float:
     """The words in learning that should be known in `days` days: each one, from how long ago it was first seen
     (one seen long ago and not known yet is a hard one: it has less of a chance). Without Anki, all of them."""
-    p = pipeline
-    if p.learning_ages is None:
-        return p.success * p.learning
+    if pipeline.learning_ages is None:
+        return pipeline.success * pipeline.learning
     total = 0.0
-    for age, count in Counter(p.learning_ages).items():
-        known_by_now = _known_within(p, age)
+    for age, count in Counter(pipeline.learning_ages).items():
+        known_by_now = _known_within(pipeline, age)
         if known_by_now < 1:
-            total += count * (_known_within(p, age + days) - known_by_now) / (1 - known_by_now)
+            total += count * (_known_within(pipeline, age + days) - known_by_now) / (1 - known_by_now)
     return total
 
 
 def _new_known(pipeline: Pipeline, days: int) -> float:
     """The words known in `days` days for each new card a day seen from tomorrow on."""
-    return sum(_known_within(pipeline, k) for k in range(days))
+    return sum(_known_within(pipeline, day) for day in range(days))
 
 
 def _runs(phases: list[tuple[int, int]]) -> list[tuple[int, int, int]]:
@@ -196,23 +194,22 @@ def forecast(
     """The words that should be known each day of the next `days`, with the words in learning and the new cards (None without Anki).
     Without `phases`, the decks' limit of new cards a day keeps coming, as if the user kept mining.
     With them, only their cards are seen: each phase (new cards, seen a day) after the previous one."""
-    p = pipeline
-    if p.learning_ages is None or p.new_per_day is None:
+    if pipeline.learning_ages is None or pipeline.new_per_day is None:
         return None
-    runs = [(1, days, p.new_per_day)] if phases is None else _runs(phases)
-    # seen[k]: the share of a day's new cards known within each number of days from 0 to k - 1, summed
+    runs = [(1, days, pipeline.new_per_day)] if phases is None else _runs(phases)
+    # Each item of seen sums the share of a day's new cards known within each number of days before its index.
     seen = [0.0]
-    for k in range(days + 1):
-        seen.append(seen[-1] + _known_within(p, k))
+    for age in range(days + 1):
+        seen.append(seen[-1] + _known_within(pipeline, age))
     points = []
     for day in range(days + 1):
-        # each run of days (first, length, cards a day): its cards seen by now, each day's known from its age
+        # Each run of days (first, length, cards a day) counts its cards seen by now, each day's known from its age.
         new = sum(
             cards * (seen[day - first + 1] - seen[max(0, day - first - length + 1)])
             for first, length, cards in runs
             if day >= first
         )
-        points.append((today + timedelta(days=day), p.known + _learning_known(p, day) + new))
+        points.append((today + timedelta(days=day), pipeline.known + _learning_known(pipeline, day) + new))
     return points
 
 
@@ -222,47 +219,45 @@ def deck_end(
     """When all the new cards waiting in the decks are seen at the decks' limit a day (or the cards of `phases`, see forecast()), then known about as much as they ever will be (SETTLED, from the user's share of cards known within each number of days).
     {seen: the day the last one is seen, day: the day they're known, points: the forecast() until then, complete: False when it goes past `max_days` from today, cut there}.
     None without Anki, or without new cards or a limit to see them."""
-    p = pipeline
-    if p.learning_ages is None or p.new_per_day is None:
+    if pipeline.learning_ages is None or pipeline.new_per_day is None:
         return None
-    phases = [(p.backlog or 0, p.new_per_day)] if phases is None else phases
+    phases = [(pipeline.backlog or 0, pipeline.new_per_day)] if phases is None else phases
     runs = _runs(phases)
     if not runs:
         return None
     first, length, _ = runs[-1]
     seen = today + timedelta(days=first + length - 1)
-    final = _known_within(p, 36_500)
-    settled = next(k for k in range(36_500) if _known_within(p, k) >= SETTLED * final - 1e-9)
+    final = _known_within(pipeline, 36_500)
+    settled = next(day for day in range(36_500) if _known_within(pipeline, day) >= SETTLED * final - 1e-9)
     days = (seen - today).days + settled
     complete = days <= max_days
     days = min(days, max_days)
     return {
         "seen": seen,
         "day": today + timedelta(days=days),
-        "points": forecast(p, today, days, phases),
+        "points": forecast(pipeline, today, days, phases),
         "complete": complete,
     }
 
 
 def _deck_eta(remaining: int, pipeline: Pipeline, today: date) -> date | None:
     """The day `remaining` more words are known with the words in learning and the decks' limit of new cards a day."""
-    p = pipeline
     new = 0.0
     for day in range(36_500):
-        if _learning_known(p, day) + p.new_per_day * new >= remaining - 1e-9:  # not missed by a rounding
+        # The small margin keeps a rounding error from missing the day.
+        if _learning_known(pipeline, day) + pipeline.new_per_day * new >= remaining - 1e-9:
             return today + timedelta(days=day)
-        new += _known_within(p, day)
+        new += _known_within(pipeline, day)
     return None
 
 
 def plan(goal: Goal, pipeline: Pipeline, current_pace: float, today: date) -> dict:
     """What it takes to know `goal.words` words by `goal.by`. Counts are rounded up: a card can't be split."""
-    p = pipeline
-    remaining = max(0, goal.words - p.known)
+    remaining = max(0, goal.words - pipeline.known)
     days_left = (goal.by - today).days
-    # the words in learning that should be known by the goal's date, and the ones later
-    learning = _learning_known(p, days_left)
-    eventually = _learning_known(p, 36_500)
+    # Some words in learning should be known by the goal's date, and the others later.
+    learning = _learning_known(pipeline, days_left)
+    eventually = _learning_known(pipeline, 36_500)
     result = {
         "remaining": remaining,
         "days_left": days_left,
@@ -270,51 +265,51 @@ def plan(goal: Goal, pipeline: Pipeline, current_pace: float, today: date) -> di
         "pace": round(current_pace, 2),
         "needed_pace": round(remaining / days_left, 2) if days_left > 0 else None,
         "eta": None,
-        "lag": p.lag,
-        "success": round(p.success, 2),
+        "lag": pipeline.lag,
+        "success": round(pipeline.success, 2),
         "learning": round(learning),
         "learning_later": round(eventually - learning),
         "cards_needed": None,
         "new_per_day": None,
         "mine_per_day": None,
         "too_late": False,
-        "backlog": p.backlog,
-        "deck_new_per_day": p.new_per_day,
+        "backlog": pipeline.backlog,
+        "deck_new_per_day": pipeline.new_per_day,
         "backlog_days": None,
         "deck_eta": None,
-        "seen_per_day": None if p.seen_per_day is None else round(p.seen_per_day, 1),
+        "seen_per_day": None if pipeline.seen_per_day is None else round(pipeline.seen_per_day, 1),
         "raise_limit": False,
     }
     if remaining == 0:
         return result
-    if p.backlog is not None:
-        # The cards to make: the words of the goal not in the decks yet (known, or in learning: their cards seen or
-        # not), over the days left. Seeing them in time is the new cards a day, not mining.
-        result["mine_per_day"] = math.ceil(max(0, goal.words - p.known - p.learning) / max(1, days_left))
+    if pipeline.backlog is not None:
+        # The cards to make are the goal's words not in the decks yet, spread over the days left.
+        # Seeing them in time depends on the new cards a day, not on mining.
+        result["mine_per_day"] = math.ceil(max(0, goal.words - pipeline.known - pipeline.learning) / max(1, days_left))
     if current_pace > 0:
         result["eta"] = _after(today, remaining / current_pace)
-    if p.new_per_day:
-        result["deck_eta"] = _deck_eta(remaining, p, today)
-        if p.backlog is not None:
-            result["backlog_days"] = math.floor(p.backlog / p.new_per_day)
-    # The learning words that should become known in time, then the new cards that make up for the rest: each new
-    # card a day from tomorrow on gives that many words by the goal's date.
+    if pipeline.new_per_day:
+        result["deck_eta"] = _deck_eta(remaining, pipeline, today)
+        if pipeline.backlog is not None:
+            result["backlog_days"] = math.floor(pipeline.backlog / pipeline.new_per_day)
+    # New cards make up for what the learning words do not reach in time.
+    # Each new card a day from tomorrow on gives that many words by the goal's date.
     missing = remaining - learning
     if missing <= 0:
-        # the learning words are enough: no new card to see
+        # The learning words are enough, so no new card needs to be seen.
         result.update(cards_needed=0, new_per_day=0)
         return result
-    per_card = _new_known(p, days_left)
+    per_card = _new_known(pipeline, days_left)
     if per_card <= 0:
-        # a new card seen from tomorrow on can't be known by then
+        # A new card seen from tomorrow on cannot be known by then.
         result["too_late"] = True
         return result
-    # the days whose new cards can be known by the goal's date, and the cards to see over them
-    useful = sum(_known_within(p, k) > 0 for k in range(days_left))
+    # Only the days whose new cards can be known by the goal's date share the cards to see.
+    useful = sum(_known_within(pipeline, day) > 0 for day in range(days_left))
     cards = math.ceil(missing * useful / per_card - 1e-9)
     new_per_day = math.ceil(cards / useful)
     result.update(cards_needed=cards, new_per_day=new_per_day)
-    result["raise_limit"] = bool(p.new_per_day is not None and new_per_day > p.new_per_day)
+    result["raise_limit"] = bool(pipeline.new_per_day is not None and new_per_day > pipeline.new_per_day)
     return result
 
 
@@ -332,12 +327,13 @@ def combine(plans: list[dict]) -> dict:
             for index, plan in enumerate(plans)
             if plan[key] is not None and not (cards and plan["too_late"])
         ]
-        return max(known) if known else (None, None)  # the farthest goal on a tie: the one that takes it longest
+        # On a tie, the farthest goal wins because it takes the longest.
+        return max(known) if known else (None, None)
 
     new_per_day, new_for = highest("new_per_day", cards=True)
     mine_per_day, mine_for = highest("mine_per_day", cards=True)
     needed_pace, pace_for = highest("needed_pace", cards=False)
-    deck = plans[0]["deck_new_per_day"] if plans else None  # the same for every goal
+    deck = plans[0]["deck_new_per_day"] if plans else None  # Every goal has the same deck limit.
     return {
         "new_per_day": new_per_day,
         "new_for": new_for,
@@ -359,7 +355,7 @@ def needed_steps(known: int, goals: list[Goal], today: date) -> list[tuple[date,
     while rest:
         day, words = steps[-1][:2]
         slope = lambda step: (step[1] - words) / (step[0] - day).days  # noqa: B023 (only used in this iteration)
-        step = max(rest, key=lambda step: (slope(step), step[0]))  # the farthest goal on a tie
+        step = max(rest, key=lambda step: (slope(step), step[0]))  # On a tie, the farthest goal wins.
         if slope(step) <= 0:
             break
         steps.append(step)
@@ -367,7 +363,7 @@ def needed_steps(known: int, goals: list[Goal], today: date) -> list[tuple[date,
     return steps
 
 
-# The statuses of a goal. Once reached or missed, a goal stays so: it's kept as the history of the user's goals.
+# A goal stays reached or missed for good, so that it is kept as the history of the user's goals.
 ACTIVE, REACHED, MISSED = "active", "reached", "missed"
 
 

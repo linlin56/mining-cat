@@ -11,7 +11,7 @@ def test_numbered_senses_and_translated_examples():
     item = split_senses(
         "1。only if\n2。only when \n例: 这家公司要破产了，除非业务好转。\nThe firm will go under. ", "除非"
     )
-    assert [s["text"] for s in item["senses"]] == ["only if", "only when"]
+    assert [sense["text"] for sense in item["senses"]] == ["only if", "only when"]
     assert item["examples"] == [{"text": "这家公司要破产了，除非业务好转。", "translation": "The firm will go under."}]
 
 
@@ -41,7 +41,7 @@ def test_meaning_keys_ignore_parentheses_and_to():
 def test_senses_already_given_are_dropped():
     seen = {"only if", "unless"}
     item = new_senses(split_senses("1。only if\n2。unless\n3。except", "除非"), seen)
-    assert [s["text"] for s in item["senses"]] == ["except"]
+    assert [sense["text"] for sense in item["senses"]] == ["except"]
     assert "except" in seen
     assert new_senses(split_senses("1。only if\n2。unless", "除非"), seen) is None
 
@@ -64,8 +64,8 @@ def ruby(text, reading):
     return {"tag": "ruby", "content": [text, {"tag": "rt", "content": reading}]}
 
 
-# words.hk: the headword with its reading, then the senses, each with its box of examples (例句 header, then examples:
-# the Cantonese sentence with its jyutping, then its English translation)
+# In words.hk, the headword and its reading come first, then each sense with its box of examples.
+# A box has the 例句 header, then the Cantonese sentence with its jyutping, then its English translation.
 def test_words_hk_examples_go_to_the_examples():
     example = {
         "tag": "li",
@@ -133,7 +133,7 @@ def test_example_sentences_of_jitendex_and_kaikki():
     ]
 
 
-# words.hk: a Cantonese explanation and its English translation in each sense, and the link to the entry
+# Each words.hk sense has a Cantonese explanation and its English translation, plus the link to the entry.
 def test_parts_in_different_languages_and_the_source_are_split():
     sense = {
         "tag": "li",
@@ -155,7 +155,7 @@ def test_parts_in_different_languages_and_the_source_are_split():
 
 
 def test_a_language_over_a_whole_entry_isnt_trusted():
-    # CC-CEDICT: a "zh" over the whole entry, its English definitions included
+    # CC-CEDICT puts a "zh" over the whole entry, its English definitions included.
     content = {"tag": "div", "lang": "zh", "content": [{"tag": "span", "lang": "zh-Hant", "content": "你好"}, "hello"]}
     assert structure([{"type": "structured-content", "content": content}], "您好") == [
         {"type": "structured-content", "content": content}
@@ -170,7 +170,7 @@ def test_an_item_that_is_only_notes_leaves_no_empty_definition():
 
 
 def test_wrappers_emptied_of_their_notes_are_dropped():
-    # kaikki: the preamble holds the grammar; without it, the list of senses is the whole definition
+    # The kaikki preamble holds the grammar, and without it the list of senses is the whole definition.
     preamble = {
         "tag": "div",
         "content": [
@@ -199,7 +199,7 @@ def test_images_and_line_breaks_stay_with_their_language():
 
 
 def test_a_sense_naming_another_spelling_goes_and_leaves_nothing_to_show():
-    # the Japanese Wiktionary's 食べる: "the kanji spelling of たべる", and its link
+    # The Japanese Wiktionary's 食べる says "the kanji spelling of たべる", with its link.
     pointer = {
         "tag": "ol",
         "data": {"content": "glosses"},
@@ -213,11 +213,11 @@ def test_a_sense_naming_another_spelling_goes_and_leaves_nothing_to_show():
     glossary = structure([{"type": "structured-content", "content": [pointer, link]}], "食べる")
     assert [item.get("role") for item in glossary] == ["source"]
     assert not has_content(glossary)
-    # a real definition stays
+    # A real definition stays.
     eat = {"tag": "ol", "content": [{"tag": "li", "content": "食物を口に入れて噛み、飲み込む。"}]}
     assert has_content(structure([{"type": "structured-content", "content": [eat, link]}], "たべる"))
     assert has_content([["たべる", ["kanji"]]]) and has_content(["to eat"])
-    assert has_content(["", "to eat"])  # every item counts, not the first one only
+    assert has_content(["", "to eat"])  # Every item counts, not only the first one.
 
 
 def test_origin():

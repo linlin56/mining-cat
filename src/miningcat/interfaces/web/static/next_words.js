@@ -72,8 +72,8 @@ function row(word, i) {
     el("td", { class: "text-end text-body-secondary", text: String(i + 1) }),
     el("td", { class: "text-end font-monospace small", text: `#${word.rank.toLocaleString(UI_LOCALE)}` }),
     el("td", { class: "fs-5", lang: STUDY, text: word.expression }),
-    el("td", { class: "text-nowrap", text: word.reading || "—" }),
-    el("td", { class: "small", text: word.meaning || "—" }),
+    el("td", { class: "text-nowrap", text: word.reading || "-" }),
+    el("td", { class: "small", text: word.meaning || "-" }),
     el(
       "td",
       { class: "text-end text-nowrap" },

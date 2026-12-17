@@ -18,7 +18,7 @@ class AudiobookRequest:
     model_name: str = "base"
     # Chinese script the subtitles are converted to.
     convert_target: str | None = None
-    # edge-tts voice reading the book (Generate audio mode).
+    # This edge-tts voice reads the book in the Generate audio mode.
     voice_id: str | None = None
     audio_files: list[Path] = field(default_factory=list)
     ebook_files: list[Path] = field(default_factory=list)
@@ -30,7 +30,7 @@ class AudiobookRequest:
     def chapter_numbers(self) -> str | None:
         """The --chapters option of the ebook extraction ("1,3,4"), None when every chapter is converted."""
         if self.selected_chapters and len(self.selected_chapters) < self.total_chapters:
-            return ",".join(str(i + 1) for i in self.selected_chapters)
+            return ",".join(str(index + 1) for index in self.selected_chapters)
         return None
 
 
@@ -71,7 +71,9 @@ class AudiobookRequestBuilder:
             book_chapters = load_chapters(files)
         except Exception:
             book_chapters = []
-        selected = sorted({i for i in chapters or [] if isinstance(i, int) and 0 <= i < len(book_chapters)})
+        selected = sorted(
+            {index for index in chapters or [] if isinstance(index, int) and 0 <= index < len(book_chapters)}
+        )
         if book_chapters and not selected:
             raise ConverterError("Select at least one chapter.", "No chapters selected")
         self._values.update(ebook_files=files, selected_chapters=selected, total_chapters=len(book_chapters))

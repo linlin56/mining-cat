@@ -60,8 +60,8 @@ class CaptureBackend:
     def grab_frame(self) -> Image.Image:
         raise NotImplementedError
 
-    # A recorder of the selected window's sound (see capture/audio.py), not started yet. None when the backend can't
-    # record it.
+    # This returns a recorder of the selected window's sound (see capture/audio.py), not started yet.
+    # It returns None when the backend can't record that sound.
     def audio_recorder(self):
         return None
 

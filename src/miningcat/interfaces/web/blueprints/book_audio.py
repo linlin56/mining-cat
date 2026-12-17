@@ -33,7 +33,7 @@ def api_audio_link(book_id: str):
     return jsonify(audio=book_audio.attach_from_output(book_id))
 
 
-# ---------------------------------------------------------------- an audiobook added from the reader
+# This section handles an audiobook added from the reader.
 
 
 @bp.get("/api/books/<book_id>/audiobook")
@@ -41,20 +41,22 @@ def api_audiobook_info(book_id: str):
     return jsonify(addition=book_audiobook.addition(book_id), precision=book_audiobook.precisions(book_id))
 
 
-# The audiobook's files (multipart "files", and "precision"): aligned on the book in the background. Their order is that
-# of the names they're sent with (their paths in a folder picked: CD1/01.mp3, CD2/01.mp3).
+# The audiobook's files (multipart "files", and "precision") are aligned on the book in the background.
+# Their order follows the names they're sent with, their paths in a picked folder (CD1/01.mp3, CD2/01.mp3).
 @bp.post("/api/books/<book_id>/audiobook")
 def api_audiobook_add(book_id: str):
     folder = book_audiobook.upload_dir(book_id)
     try:
         files, rejected = [], []
-        uploads = sorted(request.files.getlist("files"), key=lambda u: book_audiobook.natural_key(u.filename or ""))
+        uploads = sorted(
+            request.files.getlist("files"), key=lambda upload: book_audiobook.natural_key(upload.filename or "")
+        )
         for upload in uploads:
             name = Path(upload.filename or "").name
             if not name or name.startswith(".") or not book_audiobook.is_audio(name):
                 rejected.append(upload.filename or "?")
                 continue
-            path = folder / f"{len(files):03d}" / name  # two files of the same name both kept
+            path = folder / f"{len(files):03d}" / name  # Two files with the same name are both kept.
             path.parent.mkdir()
             upload.save(path)
             files.append(path)
@@ -62,7 +64,7 @@ def api_audiobook_add(book_id: str):
             left_out = f" (left out: {', '.join(rejected)})" if rejected else ""
             raise UserError("Audio", f"No audio file: add the audiobook's MP3, M4A, M4B... files{left_out}.")
         started = book_audiobook.start(book_id, files, request.form.get("precision"))
-    except BaseException:  # the upload cut, nothing to align...: the book is free again
+    except BaseException:  # The book is free again after a cut upload or nothing to align.
         book_audiobook.abandon(book_id)
         raise
     return jsonify(addition=started, rejected=rejected)
@@ -115,14 +117,14 @@ def api_audio_clip(book_id: str):
 @bp.post("/api/books/<book_id>/audio/sync")
 def api_audio_sync(book_id: str):
     body = json_body()
-    sentences = [str(s) for s in body.get("sentences") or []]
+    sentences = [str(sentence) for sentence in body.get("sentences") or []]
     chapter = _chapter(body.get("chapter"))
     return jsonify(
         spans=book_audio.sync(book_id, chapter if chapter is not None else -1, sentences, _book_language(book_id))
     )
 
 
-# ---------------------------------------------------------------- a voice reading the book aloud
+# This section handles a voice reading the book aloud.
 
 
 @bp.get("/api/books/<book_id>/speech")
@@ -152,7 +154,7 @@ def api_speech_sentence(book_id: str):
 def api_speech_generate(book_id: str):
     body = json_body()
     chapters = body.get("chapters")
-    chapters = [c for c in chapters if isinstance(c, int)] if isinstance(chapters, list) else None
+    chapters = [chapter for chapter in chapters if isinstance(chapter, int)] if isinstance(chapters, list) else None
     return jsonify(
         generation=book_speech.generate(book_id, _book_language(book_id), str(body.get("voice") or ""), chapters)
     )

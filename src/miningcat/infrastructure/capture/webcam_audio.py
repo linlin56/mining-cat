@@ -43,7 +43,7 @@ _GENERIC = {"usb", "video", "audio", "capture", "device", "digital", "interface"
 
 @dataclass(frozen=True)
 class AudioInput:
-    id: str  # what FFmpeg opens: the device's name (macOS, Windows), plughw:CARD=...,DEV=... (Linux)
+    id: str  # FFmpeg opens the device's name on macOS and Windows, and plughw:CARD=...,DEV=... on Linux.
     label: str
 
 
@@ -54,11 +54,11 @@ def _words(name: str) -> set[str]:
 def match_by_name(camera: str, inputs: list[AudioInput]) -> AudioInput | None:
     """The input named like the camera ("Game Capture HD60 S+" and "Game Capture HD60 S+ Audio"), the one sharing the
     most telling words; None when none shares any (a laptop's camera and its microphone: not recorded unless chosen)."""
-    exact = next((i for i in inputs if i.label.casefold() == camera.casefold()), None)
+    exact = next((audio_input for audio_input in inputs if audio_input.label.casefold() == camera.casefold()), None)
     if exact is not None:
         return exact
     wanted = _words(camera)
-    scored = [(len(wanted & _words(i.label)), i) for i in inputs]
+    scored = [(len(wanted & _words(audio_input.label)), audio_input) for audio_input in inputs]
     best = max(scored, key=lambda pair: pair[0], default=(0, None))
     return best[1] if best[0] > 0 else None
 
@@ -91,7 +91,7 @@ def list_inputs(dshow_output: str | None = None) -> list[AudioInput]:
     return []
 
 
-# ---------------------------------------------------------------- Linux
+# This section handles Linux.
 
 
 def linux_inputs(sys_sound: Path = _SYS_SOUND) -> list[AudioInput]:
@@ -99,7 +99,7 @@ def linux_inputs(sys_sound: Path = _SYS_SOUND) -> list[AudioInput]:
     if not sys_sound.is_dir():
         return []
     inputs = []
-    for pcm in sorted(sys_sound.glob("pcmC*D*c"), key=lambda p: tuple(map(int, re.findall(r"\d+", p.name)))):
+    for pcm in sorted(sys_sound.glob("pcmC*D*c"), key=lambda path: tuple(map(int, re.findall(r"\d+", path.name)))):
         card, device = re.findall(r"\d+", pcm.name)
         try:
             card_id = (sys_sound / f"card{card}" / "id").read_text().strip()
@@ -151,7 +151,7 @@ def _linux_same_device(
     return None
 
 
-# ---------------------------------------------------------------- Windows
+# This section handles Windows.
 
 _DSHOW_AUDIO = re.compile(r'"(?P<name>[^"]+)"\s+\(audio\)')
 
@@ -176,10 +176,10 @@ def directshow_list() -> str:
 
 
 def parse_directshow_audio(output: str) -> list[AudioInput]:
-    return [AudioInput(m["name"], m["name"]) for m in _DSHOW_AUDIO.finditer(output)]
+    return [AudioInput(match["name"], match["name"]) for match in _DSHOW_AUDIO.finditer(output)]
 
 
-# ---------------------------------------------------------------- macOS
+# This section handles macOS.
 
 
 def _macos_inputs() -> list[AudioInput]:
@@ -188,13 +188,13 @@ def _macos_inputs() -> list[AudioInput]:
     except ImportError:
         return []
     types = [
-        t
-        for t in (
+        candidate
+        for candidate in (
             getattr(AV, "AVCaptureDeviceTypeMicrophone", None),
             getattr(AV, "AVCaptureDeviceTypeBuiltInMicrophone", None),
             getattr(AV, "AVCaptureDeviceTypeExternal", None) or getattr(AV, "AVCaptureDeviceTypeExternalUnknown", None),
         )
-        if t is not None
+        if candidate is not None
     ]
     session = AV.AVCaptureDeviceDiscoverySession.discoverySessionWithDeviceTypes_mediaType_position_(
         list(dict.fromkeys(types)), AV.AVMediaTypeAudio, AV.AVCaptureDevicePositionUnspecified
@@ -219,7 +219,7 @@ def _check_macos_permission() -> None:
         raise CaptureError(MACOS_MICROPHONE_HINT)
 
 
-# ---------------------------------------------------------------- recording
+# This section records the sound.
 
 
 def ffmpeg_input(input_id: str, platform: str | None = None) -> list[str]:

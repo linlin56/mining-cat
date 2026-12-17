@@ -19,8 +19,8 @@ from miningcat.domain.text.variants import text_variants
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQueries
 
-MAX_SCAN = 20  # characters tried from the cursor in languages without spaces
-MAX_WORDS = 5  # words tried from the cursor in other languages
+MAX_SCAN = 20  # This many characters are tried from the cursor in languages without spaces.
+MAX_WORDS = 5  # This many words are tried from the cursor in other languages.
 MAX_RESULTS = 12
 STRICT_PART_OF_SPEECH = {"ja", "ko"}
 
@@ -35,17 +35,17 @@ def _sources(text: str, language: str) -> list[str]:
     romanized = language == "nan" and bool(re.match(r"[A-Za-z\u00c0-\u024f\u1e00-\u1eff]", text))
     if is_no_space(language) and not romanized:
         text = text[:MAX_SCAN]
-        return [text[:n] for n in range(len(text), 0, -1) if text[:n].strip()]
+        return [text[:length] for length in range(len(text), 0, -1) if text[:length].strip()]
     ends = []
-    for m in (_TAIGI_WORD_END if romanized else _WORD_END).finditer(text):
-        ends.append(m.end())
+    for match in (_TAIGI_WORD_END if romanized else _WORD_END).finditer(text):
+        ends.append(match.end())
         if len(ends) >= MAX_WORDS:
             break
     candidates = [text[:end].rstrip("-’'") for end in reversed(ends)]
     # Korean words carry their particles and endings (친구와): the start of the word is a word too.
     if language == "ko" and ends:
         candidates += [text[:end] for end in range(ends[0] - 1, 0, -1)]
-    return [c for c in dict.fromkeys(candidates) if c]
+    return [candidate for candidate in dict.fromkeys(candidates) if candidate]
 
 
 def _convert_senses(entries: list[dict], language: str) -> None:
@@ -60,8 +60,8 @@ def _convert_senses(entries: list[dict], language: str) -> None:
         for sub in sense.get("subs", ()):
             convert(sub)
 
-    for g in entries:
-        for definition in g["definitions"]:
+    for group in entries:
+        for definition in group["definitions"]:
             for item in definition["glossary"]:
                 if isinstance(item, dict) and item.get("type") == "senses":
                     for sense in item["senses"]:
@@ -76,26 +76,26 @@ def _taiwan_targets(groups: dict[tuple, dict]) -> list[tuple[dict, str, bool]]:
     same syllables first, else the dictionaries' first and best entry of the word (its main reading: 和 hé "and", not
     huò "to mix")."""
     by_expression: dict[str, list[dict]] = {}
-    for g in groups.values():
-        by_expression.setdefault(g["expression"], []).append(g)
+    for group in groups.values():
+        by_expression.setdefault(group["expression"], []).append(group)
     targets = []
     for expression, found in by_expression.items():
         pinyin = taiwan_reading(expression)
         if not pinyin:
             continue
         key = reading_key(pinyin, "zh")
-        matching = [g for g in found if reading_key(g["reading"], "zh") == key]
+        matching = [group for group in found if reading_key(group["reading"], "zh") == key]
         if matching:
-            targets += [(g, pinyin, True) for g in matching]
+            targets += [(group, pinyin, True) for group in matching]
         else:
             closest = max(
                 found,
-                key=lambda g: (
-                    reading_match(g["reading"], pinyin, "zh"),
-                    g["rank"],
-                    -min(d["priority"] for d in g["definitions"]),
-                    g["score"],
-                    -min(d["row"] for d in g["definitions"]),
+                key=lambda group: (
+                    reading_match(group["reading"], pinyin, "zh"),
+                    group["rank"],
+                    -min(definition["priority"] for definition in group["definitions"]),
+                    group["score"],
+                    -min(definition["row"] for definition in group["definitions"]),
                 ),
             )
             targets.append((closest, pinyin, False))
@@ -109,41 +109,43 @@ def _accented(pinyin: str) -> str:
 def _prefer_taiwan_readings(groups: dict[tuple, dict]) -> None:
     """With "Force Taiwanese pronunciation": the entries of _taiwan_targets() read the Taiwan way and come first.
     They get "taiwan_reading": {"replaced": the dictionaries' reading the Taiwan one took the place of, or ""}."""
-    for g, pinyin, matched in _taiwan_targets(groups):
-        g["taiwan_reading"] = {"replaced": "" if matched else g["reading"]}
+    for group, pinyin, matched in _taiwan_targets(groups):
+        group["taiwan_reading"] = {"replaced": "" if matched else group["reading"]}
         if not matched:
-            g["reading"] = _accented(pinyin)
+            group["reading"] = _accented(pinyin)
 
 
 def _mark_taiwan_aliases(groups: dict[tuple, dict]) -> None:
     """Without it: the Taiwan reading a word of the list may have been saved under while it was on."""
-    for g, pinyin, matched in _taiwan_targets(groups):
+    for group, pinyin, matched in _taiwan_targets(groups):
         if not matched:
-            g["_taiwan_alias"] = _accented(pinyin)
+            group["_taiwan_alias"] = _accented(pinyin)
 
 
 def _taigi_readings(entries: list[dict]) -> None:
     """Taigi dictionaries in Hanji only (no reading): taibun's Tâi-lô reading."""
-    for g in entries:
-        if not g["reading"] or g["reading"] == g["expression"]:
-            g["reading"] = taigi.reading(g["expression"]) or g["reading"]
+    for group in entries:
+        if not group["reading"] or group["reading"] == group["expression"]:
+            group["reading"] = taigi.reading(group["expression"]) or group["reading"]
 
 
-def _links(g: dict) -> set[str] | None:
+def _links(group: dict) -> set[str] | None:
     """The words an entry only links to ("→ たべる", Wiktionary's "non-lemma"), or None when it defines the word."""
     targets: set[str] = set()
-    for d in g["definitions"]:
-        if glossary.has_definition(d["glossary"]):
+    for definition in group["definitions"]:
+        if glossary.has_definition(definition["glossary"]):
             return None
-        targets |= {item[0] for item in d["glossary"] if isinstance(item, list) and item and isinstance(item[0], str)}
+        targets |= {
+            item[0] for item in definition["glossary"] if isinstance(item, list) and item and isinstance(item[0], str)
+        }
     return targets
 
 
 def _without_shown_links(groups: dict[tuple, dict]) -> dict[tuple, dict]:
     """The entries without those that only link to words the results already show (食べる → たべる when たべる,
     found by its reading, is there). A link to a word that isn't shown stays: it's the way to it (parlo → parlare)."""
-    shown = {g["expression"] for g in groups.values() if _links(g) is None}
-    return {key: g for key, g in groups.items() if (targets := _links(g)) is None or not targets <= shown}
+    shown = {group["expression"] for group in groups.values() if _links(group) is None}
+    return {key: group for key, group in groups.items() if (targets := _links(group)) is None or not targets <= shown}
 
 
 class DictionaryLookup:
@@ -155,7 +157,7 @@ class DictionaryLookup:
         self.language = language
         self.text = text
         self.transformer: LanguageTransformer | None = transformer_for(language)
-        self.by_reading: set[str] = set()  # the candidates that are the kana reading of another one (_candidates)
+        self.by_reading: set[str] = set()  # These candidates are the kana reading of another one (_candidates).
 
     def run(self) -> dict:
         sources = _sources(self.text, self.language)
@@ -171,7 +173,7 @@ class DictionaryLookup:
             groups = _without_shown_links(groups)
             if self.language in CHINESE_LANGUAGES:
                 move_other_readings(groups, self.language)
-            # frequencies and pronunciations first: they go with the dictionaries' readings
+            # Frequencies and pronunciations come first, because they go with the dictionaries' readings.
             self._add_frequencies_and_pronunciations(queries, dicts, groups)
             if preferences.taiwan_readings_apply(self.language):
                 _prefer_taiwan_readings(groups)
@@ -198,11 +200,11 @@ class DictionaryLookup:
                 deinflections = (
                     self.transformer.transform(variant) if self.transformer else [Deinflection(variant, 0, ())]
                 )
-                for d in deinflections:
-                    candidates.setdefault(d.text, []).append((source, d))
+                for deinflection in deinflections:
+                    candidates.setdefault(deinflection.text, []).append((source, deinflection))
         if self.language == "ja":
-            # its kana reading too: a dictionary may define 食べる under たべる only (the Japanese Wiktionary). Not
-            # for a single character, whose readings are many (日: ひ, にち, か…) and whose kana entries are other words'
+            # Its kana reading is tried too, since a dictionary may define 食べる under たべる only, like the Japanese Wiktionary.
+            # A single character is left out, because its readings are many (日: ひ, にち, か…) and its kana entries are other words'.
             for text, found in list(candidates.items()):
                 reading = kana_reading(text) if len(text) > 1 and HAN_CHARACTER.search(text) else ""
                 if reading and reading not in candidates:
@@ -214,26 +216,26 @@ class DictionaryLookup:
         """The best match of each dictionary row: {row id: (rank, source, deinflection, row)}."""
         transformer = self.transformer
         matches: dict[int, tuple] = {}
-        # Japanese and Korean dictionaries always give parts of speech, so a deinflected form must fit
-        # them (like Yomitan). Other dictionaries often don't: an entry without any is accepted.
+        # Japanese and Korean dictionaries always give parts of speech, so a deinflected form must fit them, like in Yomitan.
+        # Other dictionaries often do not, so an entry without any is accepted.
         strict = self.language in STRICT_PART_OF_SPEECH
         for row in queries.terms(list(dicts), list(candidates)):
             pos_flags = transformer.flags_for_parts_of_speech(row["rules"].split()) if transformer else 0
             for key in (row["expression"], row["reading"]):
-                # a reading found the entries written in kana (たべる), not every word read the same (書く: 掻く, 欠く)
+                # A reading only finds the entries written in kana (たべる), not every word read the same (書く: 掻く, 欠く).
                 if key in self.by_reading and key != row["expression"]:
                     continue
-                for source, d in candidates.get(key, ()):
+                for source, deinflection in candidates.get(key, ()):
                     if (
                         transformer
-                        and not transformer.conditions_match(d.conditions, pos_flags)
+                        and not transformer.conditions_match(deinflection.conditions, pos_flags)
                         and (strict or row["rules"].strip())
                     ):
                         continue
-                    rank = (len(source), key not in self.by_reading, -len(d.trace), key == row["expression"])
+                    rank = (len(source), key not in self.by_reading, -len(deinflection.trace), key == row["expression"])
                     best = matches.get(row["id"])
                     if best is None or rank > best[0]:
-                        matches[row["id"]] = (rank, source, d, row)
+                        matches[row["id"]] = (rank, source, deinflection, row)
         return matches
 
     def _group(self, matches: dict[int, tuple], dicts: dict[int, dict]) -> dict[tuple, dict]:
@@ -241,12 +243,16 @@ class DictionaryLookup:
         行 xíng from two dictionaries (or two rows of one) is one, whether written xíng or xing2."""
         transformer = self.transformer
         groups: dict[tuple, dict] = {}
-        for rank, source, d, row in matches.values():
+        for rank, source, deinflection, row in matches.values():
             raw = json.loads(row["glossary"])
             structured = glossary.structure(raw, row["expression"])
-            if not glossary.has_content(structured):  # nothing left but its source ("たべるの漢字表記"): not shown
+            if not glossary.has_content(
+                structured
+            ):  # An entry with nothing left but its source ("たべるの漢字表記") is not shown.
                 continue
-            reading = (row["reading"] or row["expression"]).replace("\u0261", "g")  # 兩岸詞典 writes xínɡ
+            reading = (row["reading"] or row["expression"]).replace(
+                "\u0261", "g"
+            )  # The 兩岸詞典 writes xínɡ with a special g.
             key = (row["expression"], reading_key(reading, self.language))
             group = groups.get(key)
             if group is None or rank > group["rank"]:
@@ -259,12 +265,14 @@ class DictionaryLookup:
                     "reading": reading,
                     "source": source,
                     "length": len(source),
-                    "inflections": transformer.describe(tuple(reversed(d.trace))) if transformer and d.trace else [],
+                    "inflections": transformer.describe(tuple(reversed(deinflection.trace)))
+                    if transformer and deinflection.trace
+                    else [],
                     "definitions": kept,
                     "score": row["score"],
-                    # found by the kana reading of the text: how it's written there (食べる for たべる), else None
-                    "written": None if rank[1] else d.text,
-                    # a verb or an i-adjective, whose pitch accent moves as it conjugates (kifuku)
+                    # An entry found by the kana reading of the text keeps how the text writes it (食べる for たべる), or else None.
+                    "written": None if rank[1] else deinflection.text,
+                    # The pitch accent of a verb or an i-adjective moves as it conjugates (kifuku).
                     "conjugated": bool(group and group["conjugated"]),
                     "hanja": group["hanja"] if group else "",
                 }
@@ -277,8 +285,8 @@ class DictionaryLookup:
                     "dictionary": dictionary["title"],
                     "dict_id": dictionary["id"],
                     "priority": dictionary["priority"],
-                    "tags": [t for t in row["def_tags"].split() if t],
-                    "term_tags": [t for t in row["term_tags"].split() if t],
+                    "tags": [tag for tag in row["def_tags"].split() if tag],
+                    "term_tags": [tag for tag in row["term_tags"].split() if tag],
                     "glossary": structured,
                     "score": row["score"],
                     "sequence": row["sequence"],
@@ -286,10 +294,10 @@ class DictionaryLookup:
                 }
             )
             group["score"] = max(group["score"], row["score"])
-            # a Korean word's hanja (學校 for 학교), shown next to it: KRDICT gives it in its headword, not shown
+            # A Korean word's hanja (學校 for 학교) is shown next to it, since KRDICT gives it in its headword.
             if self.language == "ko" and not group["hanja"]:
                 origin = glossary.origin(raw)
-                # (not for KRDICT's words written in hanja, 學校 read 학교)
+                # This does not apply to KRDICT's words written in hanja, like 學校 read 학교.
                 if HAN_CHARACTER.search(origin) and origin != row["expression"]:
                     group["hanja"] = origin
             if self.language == "ja" and pitch_accent.conjugated(row["rules"].split()):
@@ -304,43 +312,51 @@ class DictionaryLookup:
     def _add_frequencies_and_pronunciations(
         self, queries: DictionaryQueries, dicts: dict[int, dict], groups: dict[tuple, dict]
     ) -> None:
-        expressions = list({g["expression"] for g in groups.values()})
+        expressions = list({group["expression"] for group in groups.values()})
         freqs = queries.frequencies(dicts, expressions)
         sounds = queries.pronunciations(dicts, expressions)
-        for g in groups.values():
-            g["frequencies"] = [
-                f
-                for f in sorted(freqs.get(g["expression"], []), key=lambda f: f["priority"])
-                if self._same_reading(f, g)
+        for group in groups.values():
+            group["frequencies"] = [
+                frequency
+                for frequency in sorted(freqs.get(group["expression"], []), key=lambda frequency: frequency["priority"])
+                if self._same_reading(frequency, group)
             ]
-            g["pronunciations"] = [
-                {k: v for k, v in p.items() if k != "priority"}
-                for p in sorted(sounds.get(g["expression"], []), key=lambda p: p["priority"])
-                if self._same_reading(p, g)
+            group["pronunciations"] = [
+                {field: value for field, value in sound_entry.items() if field != "priority"}
+                for sound_entry in sorted(sounds.get(group["expression"], []), key=lambda sound: sound["priority"])
+                if self._same_reading(sound_entry, group)
             ]
             if self.language == "ja":
-                self._add_pitch_patterns(g)
-            # rank in the first frequency list that has the word (smaller = more frequent)
-            g["frequency_rank"] = next(
-                (f["value"] for f in g["frequencies"] if isinstance(f["value"], (int, float))), float("inf")
+                self._add_pitch_patterns(group)
+            # The rank comes from the first frequency list that has the word, and smaller means more frequent.
+            group["frequency_rank"] = next(
+                (
+                    frequency["value"]
+                    for frequency in group["frequencies"]
+                    if isinstance(frequency["value"], (int, float))
+                ),
+                float("inf"),
             )
 
     @staticmethod
     def _add_pitch_patterns(group: dict) -> None:
         """The pattern of each pitch accent (heiban, kifuku...), and the card's: its first dictionary's first."""
         group["pitch"] = ""
-        for p in group["pronunciations"]:
-            if "pitches" not in p:
+        for pronunciation in group["pronunciations"]:
+            if "pitches" not in pronunciation:
                 continue
-            reading = p["reading"] or group["reading"]
-            p["patterns"] = [
+            reading = pronunciation["reading"] or group["reading"]
+            pronunciation["patterns"] = [
                 pitch_accent.pattern(reading, position, group.get("conjugated", False))
                 if isinstance(position, int)
                 else ""
-                for position in p["pitches"]
+                for position in pronunciation["pitches"]
             ]
-            if not group["pitch"]:  # one that fits the reading
-                position = next((x for x, pattern in zip(p["pitches"], p["patterns"]) if pattern), None)
+            if not group["pitch"]:  # The first pitch is the one that fits the reading.
+                position = next(
+                    (pitch for pitch, pattern in zip(pronunciation["pitches"], pronunciation["patterns"]) if pattern),
+                    None,
+                )
                 if position is not None:
                     group["pitch"] = pitch_accent.marker(position, group.get("conjugated", False))
 
@@ -351,15 +367,15 @@ class DictionaryLookup:
         frequent, the first dictionary, the best score."""
         return sorted(
             groups.values(),
-            key=lambda g: (
-                -g["rank"][0],
-                -g["rank"][1],
-                -g["rank"][2],
-                not g["rank"][3],
-                "taiwan_reading" not in g,
-                g["frequency_rank"],
-                min(x["priority"] for x in g["definitions"]),
-                -g["score"],
+            key=lambda group: (
+                -group["rank"][0],
+                -group["rank"][1],
+                -group["rank"][2],
+                not group["rank"][3],
+                "taiwan_reading" not in group,
+                group["frequency_rank"],
+                min(definition["priority"] for definition in group["definitions"]),
+                -group["score"],
             ),
         )[:MAX_RESULTS]
 
@@ -367,67 +383,79 @@ class DictionaryLookup:
     def _finish_definitions(queries: DictionaryQueries, ordered: list[dict]) -> None:
         """Definitions in the dictionaries' order, without repeats, with the notes of their tags."""
         tag_cache: dict[int, dict] = {}
-        for g in ordered:
-            g["definitions"].sort(key=lambda x: (x["priority"], x["row"]))  # senses keep the dictionary's order
-            g["definitions"] = merge_definitions(g["definitions"])
-            for definition in g["definitions"]:
+        for group in ordered:
+            group["definitions"].sort(
+                key=lambda definition: (definition["priority"], definition["row"])
+            )  # Senses keep the dictionary's order.
+            group["definitions"] = merge_definitions(group["definitions"])
+            for definition in group["definitions"]:
                 names = set(definition["tags"]) | set(definition["term_tags"])
                 notes = queries.tag_notes(definition["dict_id"], names - set(tag_cache.get(definition["dict_id"], {})))
                 tag_cache.setdefault(definition["dict_id"], {}).update(notes)
-                definition["tag_info"] = {n: tag_cache[definition["dict_id"]].get(n, {}) for n in names}
-            del g["rank"]
-            del g["frequency_rank"]
+                definition["tag_info"] = {name: tag_cache[definition["dict_id"]].get(name, {}) for name in names}
+            del group["rank"]
+            del group["frequency_rank"]
 
     @staticmethod
     def _add_characters(queries: DictionaryQueries, dicts: dict[int, dict], ordered: list[dict], language: str) -> None:
         """The sheets of the characters of each word (of its hanja in Korean), which the popup opens on a click: from
         the character dictionaries, or only the strokes of a stroke order. A sheet says whether the stroke order of the
         standard chosen draws its character: the strokes themselves are only sent when it opens (stroke_order())."""
-        written = {id(g): g["expression"] + g.get("hanja", "") for g in ordered}
+        written = {id(group): group["expression"] + group.get("hanja", "") for group in ordered}
         found = queries.characters(dicts, list(written.values()))
-        sheets = {c: _character_sheet(c, entries, language) for c, entries in found.items()}
-        if any(d["stroke_standard"] for d in dicts.values()):
+        sheets = {character: _character_sheet(character, entries, language) for character, entries in found.items()}
+        if any(dictionary["stroke_standard"] for dictionary in dicts.values()):
             standard = preferences.stroke_order(language)
-            characters = list(dict.fromkeys(c for text in written.values() for c in HAN_CHARACTER.findall(text)))
-            for c in queries.stroked_characters(dicts, characters, standard):
-                sheets.setdefault(c, _character_sheet(c, [], language))["strokes"] = True
-        for g in ordered:
-            g["characters"] = [sheets[c] for c in dict.fromkeys(HAN_CHARACTER.findall(written[id(g)])) if c in sheets]
+            characters = list(
+                dict.fromkeys(character for text in written.values() for character in HAN_CHARACTER.findall(text))
+            )
+            for character in queries.stroked_characters(dicts, characters, standard):
+                sheets.setdefault(character, _character_sheet(character, [], language))["strokes"] = True
+        for group in ordered:
+            group["characters"] = [
+                sheets[character]
+                for character in dict.fromkeys(HAN_CHARACTER.findall(written[id(group)]))
+                if character in sheets
+            ]
 
     @staticmethod
-    def _other_saved_readings(g: dict, ordered: list[dict]) -> list[str]:
+    def _other_saved_readings(group: dict, ordered: list[dict]) -> list[str]:
         """The other readings a word of the list of Taiwan readings may have been saved under: with the Taiwan reading
         forced, the dictionaries' (the one it replaced, and for a word of several characters the other entries': 垃圾
         lājī for lèsè); without it, the Taiwan one it would get."""
-        taiwan = g.get("taiwan_reading")
+        taiwan = group.get("taiwan_reading")
         if taiwan:
             readings = [taiwan["replaced"]] if taiwan["replaced"] else []
-            if len(g["expression"]) > 1:
-                readings += [o["reading"] for o in ordered if o is not g and o["expression"] == g["expression"]]
+            if len(group["expression"]) > 1:
+                readings += [
+                    other["reading"]
+                    for other in ordered
+                    if other is not group and other["expression"] == group["expression"]
+                ]
             return readings
-        alias = g.pop("_taiwan_alias", None)
+        alias = group.pop("_taiwan_alias", None)
         return [alias] if alias else []
 
     def _add_statuses(self, ordered: list[dict]) -> None:
         """The form the word is saved under, its status, and for Chinese its script and its other form."""
         language = self.language
-        for g in ordered:
-            # found by its kana reading (たべる for 食べる): saved as written in the text, たべる its reading
-            form = g.get("written") or words.preferred_form(language, g["expression"])
-            g["form"] = form
-            g["status"] = words.status_of(language, form, g["reading"])
-            # a word of the list of Taiwan readings saved under another reading of it, before "Force Taiwanese
-            # pronunciation" was turned on or off: it keeps its status, under that reading (status_reading)
-            others = self._other_saved_readings(g, ordered)  # always: it takes the private _taiwan_alias out
-            for reading in others if g["status"]["status"] == "new" else ():
+        for group in ordered:
+            # A word found by its kana reading (たべる for 食べる) is saved as written in the text, with たべる as its reading.
+            form = group.get("written") or words.preferred_form(language, group["expression"])
+            group["form"] = form
+            group["status"] = words.status_of(language, form, group["reading"])
+            # A word of the Taiwan readings list may be saved under another reading from before "Force Taiwanese pronunciation" changed.
+            # It keeps its status under that reading (status_reading).
+            others = self._other_saved_readings(group, ordered)  # This always takes the private _taiwan_alias out.
+            for reading in others if group["status"]["status"] == "new" else ():
                 saved = words.status_of(language, form, reading)
                 if saved["status"] != "new":
-                    g["status"], g["status_reading"] = saved, reading
+                    group["status"], group["status_reading"] = saved, reading
                     break
             if language in CHINESE_LANGUAGES:
-                g["script"] = chinese_script(g["expression"])
-                other = chinese_counterpart(g["expression"], language)
-                g["counterpart"] = {"script": other[0], "expression": other[1]} if other else None
+                group["script"] = chinese_script(group["expression"])
+                other = chinese_counterpart(group["expression"], language)
+                group["counterpart"] = {"script": other[0], "expression": other[1]} if other else None
 
 
 def lookup(language: str, text: str) -> dict:
@@ -440,7 +468,7 @@ def lookup_selection(language: str, text: str) -> dict:
     without definitions ("free": True), so that a card can still be made of it (好嗎, a set phrase)."""
     text = text.strip()
     result = lookup(language, text)
-    result["entries"] = [e for e in result["entries"] if e["length"] == len(text)]
+    result["entries"] = [entry for entry in result["entries"] if entry["length"] == len(text)]
     if text and not result["entries"]:
         result["entries"] = [_free_entry(language, text)]
     return result
@@ -477,22 +505,26 @@ def _character_sheet(character: str, entries: list[dict], language: str) -> dict
     """A character's sheet from its character dictionaries: its readings, each with its meanings merged without
     repeats, like a word's (CC-CEDICT Hanzi's two 你 nǐ are one), Unihan's only when no other dictionary has the
     character; and their figures, the first dictionary's when several give one."""
-    shown = [e for e in entries if recommended.UNIHAN_TAG not in e["tags"]] or entries
+    shown = [entry for entry in entries if recommended.UNIHAN_TAG not in entry["tags"]] or entries
     readings: dict[tuple, dict] = {}
-    for e in shown:
-        # Mandarin in pinyin or zhuyin, as the user reads it
-        onyomi = [words.display_reading(language, character, r) for r in e["onyomi"]]
+    for entry in shown:
+        # Mandarin is shown in pinyin or zhuyin, as the user reads it.
+        onyomi = [words.display_reading(language, character, reading_entry) for reading_entry in entry["onyomi"]]
         reading = readings.setdefault(
-            (tuple(onyomi), tuple(e["kunyomi"])), {"onyomi": onyomi, "kunyomi": e["kunyomi"], "meanings": []}
+            (tuple(onyomi), tuple(entry["kunyomi"])), {"onyomi": onyomi, "kunyomi": entry["kunyomi"], "meanings": []}
         )
-        reading["meanings"] += [m for m in e["meanings"] if m not in reading["meanings"]]
+        reading["meanings"] += [meaning for meaning in entry["meanings"] if meaning not in reading["meanings"]]
     stats: dict = {}
-    for e in entries:
-        for key, value in e["stats"].items():
+    for entry in entries:
+        for key, value in entry["stats"].items():
             stats.setdefault(key, value)
     return {
         "character": character,
-        "entries": [r for r in readings.values() if r["onyomi"] or r["kunyomi"] or r["meanings"]],
+        "entries": [
+            reading_entry
+            for reading_entry in readings.values()
+            if reading_entry["onyomi"] or reading_entry["kunyomi"] or reading_entry["meanings"]
+        ],
         "stats": stats,
         "frequencies": entries[0]["frequencies"] if entries else [],
     }
@@ -522,9 +554,9 @@ def _free_reading(language: str, text: str) -> str:
 def _chinese_reading(language: str, text: str) -> str:
     """The pinyin of the words of `text`, chosen by the context like the readings of a card's sentence: 好嗎 hǎo ma."""
     tokens = sentence_readings.annotate(language, html.escape(text, quote=False))["tokens"]
-    if not tokens or any(HAN_CHARACTER.search(t["text"]) and not t["pinyin"] for t in tokens):
+    if not tokens or any(HAN_CHARACTER.search(token["text"]) and not token["pinyin"] for token in tokens):
         return ""
-    return " ".join(display_pinyin(t["pinyin"], "pinyin").replace(" ", "") for t in tokens if t["pinyin"])
+    return " ".join(display_pinyin(token["pinyin"], "pinyin").replace(" ", "") for token in tokens if token["pinyin"])
 
 
 def _japanese_reading(text: str) -> str:
@@ -532,7 +564,9 @@ def _japanese_reading(text: str) -> str:
     tokens = segmentation.segment("ja", text)
     found: dict[str, str] = {}
     with database.session() as conn:
-        for expression, reading, _ in DictionaryQueries(conn).readings("ja", [t[2] for t in tokens if t[2]]):
+        for expression, reading, _ in DictionaryQueries(conn).readings(
+            "ja", [token[2] for token in tokens if token[2]]
+        ):
             found.setdefault(expression, reading or expression)
     parts, pos = [], 0
     for start, length, headword in tokens:

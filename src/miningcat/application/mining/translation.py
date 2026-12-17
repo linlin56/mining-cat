@@ -44,7 +44,7 @@ def card_model() -> str:
     name = model()
     if _engine(name) is nllb or get_config().get("translation_cards_with_context"):
         return name
-    return next((n for n in ("nllb-1.3b", "nllb-600m") if installed(n)), DEFAULT_MODEL)
+    return next((model_name for model_name in ("nllb-1.3b", "nllb-600m") if installed(model_name)), DEFAULT_MODEL)
 
 
 def translatable(language: str) -> bool:
@@ -117,12 +117,12 @@ def models() -> dict:
         "models": [
             {
                 "id": name,
-                "label": m.label,
+                "label": model_info.label,
                 "installed": installed(name),
-                "size": m.size,
+                "size": model_info.size,
                 "context": _engine(name) is qwen,
             }
-            for name, m in MODELS.items()
+            for name, model_info in MODELS.items()
         ],
         "job": dict(_install.state),
     }
@@ -157,7 +157,7 @@ def _translate(
             f"or with `{model_install.MAKE_TARGET}`."
         )
     engine = _engine(name)
-    # the memory of an engine the settings don't use anymore
+    # This frees the memory of an engine the settings no longer use.
     used = {_engine(model()), _engine(card_model())}
     for other in (nllb, qwen):
         if other not in used:

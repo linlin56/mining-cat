@@ -37,7 +37,7 @@ def test_converts_to_simplified(client):
 
 
 def test_leaves_a_text_already_in_the_script_as_it_is(client):
-    # OpenCC alone would write 臺北 and 裡面
+    # OpenCC alone would write 臺北 and 裡面.
     assert convert(client, "我住在台北，裡面", "traditional").get_json()["text"] == "我住在台北，裡面"
     assert convert(client, "台北里面", "simplified").get_json()["text"] == "台北里面"
 
@@ -48,7 +48,7 @@ def test_converts_only_the_lines_not_in_the_script(client):
 
 
 def test_cantonese_takes_hong_kong_forms(client):
-    assert convert(client, "里面说", "traditional", "yue").get_json()["text"] == "裏面説"  # Hong Kong forms
+    assert convert(client, "里面说", "traditional", "yue").get_json()["text"] == "裏面説"  # These are Hong Kong forms.
 
 
 def test_converts_the_quotation_marks_of_every_line(client):
@@ -67,7 +67,7 @@ def test_tells_the_script_of_most_characters_without_conversion(client):
         "source": "traditional",
     }
     assert convert(client, "你好", "none").get_json()["script"] == "both"
-    # a tie: the study's default tag
+    # A tie gives the study's default tag.
     assert convert(client, "我們说", "none").get_json()["script"] == "both"
 
 

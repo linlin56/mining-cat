@@ -47,7 +47,7 @@ def test_unknown_language_is_refused(client):
 
 def test_home_lists_every_language_with_its_words(client):
     words.set_status("ja", "猫", "ねこ", "known")
-    languages = {l["id"]: l for l in client.get("/api/profile").get_json()["languages"]}
+    languages = {language["id"]: language for language in client.get("/api/profile").get_json()["languages"]}
     assert languages["ja"]["words"] == 1 and languages["ja"]["native"] == "日本語"
     assert languages["nan"]["converter"] is True
     assert languages["yue"]["converter"] is True
@@ -56,7 +56,7 @@ def test_home_lists_every_language_with_its_words(client):
 def test_converter_only_offers_the_variants_of_the_language(client):
     choose(client, "zh")
     options = client.get("/api/options").get_json()
-    assert [l["id"] for l in options["languages"]] == ["mandarin_tw", "mandarin_cn"]
+    assert [language["id"] for language in options["languages"]] == ["mandarin_tw", "mandarin_cn"]
     assert options["default_language"] == "mandarin_tw"
 
     preferences.set_chinese_script_preference("zh", "simplified")
@@ -64,10 +64,10 @@ def test_converter_only_offers_the_variants_of_the_language(client):
     assert profile.default_tag("zh") == "zh-Hans"
 
     choose(client, "fr")
-    assert [l["id"] for l in client.get("/api/options").get_json()["languages"]] == ["french"]
+    assert [language["id"] for language in client.get("/api/options").get_json()["languages"]] == ["french"]
     choose(client, "nan")
     options = client.get("/api/options").get_json()
-    assert [l["id"] for l in options["languages"]] == ["taigi"] and options["default_language"] == "taigi"
+    assert [language["id"] for language in options["languages"]] == ["taigi"] and options["default_language"] == "taigi"
     taigi = options["languages"][0]
     assert taigi["precision"][0].startswith("Qwen3-ASR") and taigi["voices"] == ["MMS - Taigi (local, Meta MMS-TTS)"]
     assert taigi["convert"] == ["No conversion", "Hanji (漢字)", "Tâi-lô", "Pe̍h-ōe-jī (POJ)"]
@@ -80,20 +80,20 @@ def test_reader_library_holds_the_books_of_the_language(client):
     assert len(res["added"]) == 2
     assert res["elsewhere"] == ["neko (Japanese)"]
 
-    # detection calls Chinese text Mandarin: imported while studying Cantonese, the book is Cantonese
+    # Detection calls Chinese text Mandarin, but a book imported while studying Cantonese is Cantonese.
     shown = client.get("/reader/api/books").get_json()["books"]
-    assert [b["title"] for b in shown] == ["hk"]
+    assert [book["title"] for book in shown] == ["hk"]
     assert books.get_prefs(shown[0]["id"])["language"] == "yue-Hant"
 
     choose(client, "ja")
-    assert [b["title"] for b in client.get("/reader/api/books").get_json()["books"]] == ["neko"]
+    assert [book["title"] for book in client.get("/reader/api/books").get_json()["books"]] == ["neko"]
 
 
 def test_cards_are_listed_per_language(client):
     anki.create_card("zh", {"word": "我們"}, {}, "", send=False)
     anki.create_card("ja", {"word": "猫"}, {}, "", send=False)
     cards = client.get("/api/cards?language=ja").get_json()["cards"]
-    assert [c["expression"] for c in cards] == ["猫"]
+    assert [card["expression"] for card in cards] == ["猫"]
     assert len(client.get("/api/cards").get_json()["cards"]) == 2
 
 
@@ -113,7 +113,7 @@ def test_home_counts_dictionaries_and_frequency_lists_apart(client):
     add_dictionary("zh", terms=1000)
     add_dictionary("zh", meta=500)
     add_dictionary("zh", meta=200)
-    languages = {l["id"]: l for l in client.get("/api/profile").get_json()["languages"]}
+    languages = {language["id"]: language for language in client.get("/api/profile").get_json()["languages"]}
     assert languages["zh"]["dictionaries"] == 1 and languages["zh"]["frequency_lists"] == 2
     assert languages["ja"]["dictionaries"] == 0 and languages["ja"]["frequency_lists"] == 0
 
@@ -128,19 +128,19 @@ def test_guided_setup_opens_until_the_language_has_a_dictionary_and_a_deck(clien
     assert state["show"] is True and state["dictionaries"] == 0 and state["deck"] == ""
     assert state["new_deck"] == "Japanese - MiningCat"
 
-    add_dictionary("ja", meta=500)  # a frequency list isn't a dictionary
+    add_dictionary("ja", meta=500)  # A frequency list isn't a dictionary.
     state = onboarding(client, "ja")
     assert state["frequency_lists"] == 1 and state["dictionaries"] == 0 and state["show"] is True
 
     add_dictionary("ja", terms=1000)
-    add_dictionary("zh", terms=1000)  # another language's
+    add_dictionary("zh", terms=1000)  # This dictionary is another language's.
     assert onboarding(client, "ja")["dictionaries"] == 1 and onboarding(client, "ja")["show"] is True
 
     anki.save_config({"notes": {"ja": {"deck": "Japanese", "model": "MiningCat", "fields": {"Word": "{word}"}}}})
     state = onboarding(client, "ja")
     assert state["deck"] == "Japanese" and state["model"] == "MiningCat" and state["show"] is False
-    assert state["complete"] is True  # a dictionary, a frequency list and a deck
-    assert onboarding(client, "zh")["complete"] is False  # no frequency list, no deck
+    assert state["complete"] is True  # There are a dictionary, a frequency list and a deck.
+    assert onboarding(client, "zh")["complete"] is False  # There is no frequency list and no deck.
     assert onboarding(client, "ko")["show"] is True
 
 
@@ -157,21 +157,28 @@ def test_what_the_popup_and_the_cards_show_of_a_dictionary(client):
     from miningcat.application.mining import dictionaries
 
     add_dictionary("yue", terms=10)
-    [d] = [d for d in client.get("/api/dict").get_json()["dictionaries"] if d["language"] == "yue"]
-    assert d["display"] == {
+    [dictionary] = [
+        dictionary
+        for dictionary in client.get("/api/dict").get_json()["dictionaries"]
+        if dictionary["language"] == "yue"
+    ]
+    assert dictionary["display"] == {
         "popup": ["translations", "monolingual", "examples", "forms", "notes", "source"],
         "card": None,
     }
 
     res = client.post(
-        f"/api/dict/{d['id']}/display",
+        f"/api/dict/{dictionary['id']}/display",
         json={"popup": ["source", "translations"], "card": ["examples"]},
         headers=HEADERS,
     )
     assert res.get_json()["display"] == {"popup": ["translations", "source"], "card": ["examples"]}
-    client.post(f"/api/dict/{d['id']}/display", json={"card": []}, headers=HEADERS)
-    assert dictionaries.display(d["id"]) == {"popup": ["translations", "source"], "card": []}
-    assert client.post(f"/api/dict/{d['id']}/display", json={"popup": ["pictures"]}, headers=HEADERS).status_code == 400
+    client.post(f"/api/dict/{dictionary['id']}/display", json={"card": []}, headers=HEADERS)
+    assert dictionaries.display(dictionary["id"]) == {"popup": ["translations", "source"], "card": []}
+    assert (
+        client.post(f"/api/dict/{dictionary['id']}/display", json={"popup": ["pictures"]}, headers=HEADERS).status_code
+        == 400
+    )
 
-    dictionaries.delete_dictionary(d["id"])
-    assert dictionaries.display(d["id"])["card"] is None
+    dictionaries.delete_dictionary(dictionary["id"])
+    assert dictionaries.display(dictionary["id"])["card"] is None

@@ -78,7 +78,7 @@ def test_tw_to_s(tw_srt_dir, monkeypatch):
 
 @skip_if_no_srt_cn
 def test_no_conversion_s(cn_srt_dir, monkeypatch):
-    # source == target (s) : file must remain untouched.
+    # The source script is the target (s), so the file must remain untouched.
     srt = cn_srt_dir / MOCK_SRT_CN.name
     original = srt.read_text(encoding="utf-8")
     redirect_path(monkeypatch, "srt", cn_srt_dir)
@@ -90,7 +90,7 @@ def test_no_conversion_s(cn_srt_dir, monkeypatch):
 
 @skip_if_no_srt_tw
 def test_no_conversion_tw(tw_srt_dir, monkeypatch):
-    # source == target (tw) : file must remain untouched.
+    # The source script is the target (tw), so the file must remain untouched.
     srt = tw_srt_dir / MOCK_SRT_TW.name
     original = srt.read_text(encoding="utf-8")
     redirect_path(monkeypatch, "srt", tw_srt_dir)
@@ -106,7 +106,7 @@ def test_invalid_pair_raises():
         chinese_converter.convert_srt_dir("tw", "t")
 
 
-# convert_text
+# These tests cover convert_text.
 def test_convert_text_s_to_tw_converts_characters_and_quotes():
     assert convert_text("“这里”", "s", "tw") == "「這裡」"
 

@@ -71,9 +71,13 @@ def test_install_downloads_the_model_at_its_revision(fake_hub):
     steps = []
     model.install("nllb-600m", lambda done, total: steps.append(done))
     info = nllb.MODELS["nllb-600m"]
-    assert fake_hub == [f"https://huggingface.co/{info.repo}/resolve/{info.revision}/{f}" for f in info.files]
+    assert fake_hub == [
+        f"https://huggingface.co/{info.repo}/resolve/{info.revision}/{file_name}" for file_name in info.files
+    ]
     assert model.installed("nllb-600m") and not model.installed("nllb-1.3b")
-    assert steps == sorted(steps) and steps[-1] == sum(len(f) for f in info.files)  # over all the files
+    assert steps == sorted(steps) and steps[-1] == sum(
+        len(file_name) for file_name in info.files
+    )  # The steps go over all the files.
     assert model_files.size_on_disk(info) == steps[-1]
     model.uninstall("nllb-600m")
     assert not model.installed("nllb-600m")
@@ -86,7 +90,7 @@ def test_failed_download_leaves_no_model(fake_hub):
     with pytest.raises(TranslateError, match="connection reset"):
         model_files.download(broken)
     assert not model_files.downloaded(broken)
-    assert [f.name for f in model_files.folder(broken).iterdir()] == ["config.json"]  # no half file
+    assert [path.name for path in model_files.folder(broken).iterdir()] == ["config.json"]  # No half file is left.
 
 
 def test_translate_with_the_languages_codes(fake_hub, fake_packages, monkeypatch):
@@ -94,16 +98,18 @@ def test_translate_with_the_languages_codes(fake_hub, fake_packages, monkeypatch
     model.install("nllb-600m")
     assert model.translate("nllb-600m", ["我們 去", "公園"], "zt", "fr") == ["我們 去", "公園"]
     assert model.translate("nllb-600m", ["neih hou"], "yue", "en") == ["NEIH HOU"]
-    assert len(fake_packages) == 1  # loaded once
+    assert len(fake_packages) == 1  # It is loaded once.
     tokens, prefix = fake_packages[0].asked[0]
     assert tokens == [["zho_Hant", "我們", "去", "</s>"], ["zho_Hant", "公園", "</s>"]]
     assert prefix == [["fra_Latn"], ["fra_Latn"]]
     with pytest.raises(TranslateError, match="can't translate"):
-        model.translate("nllb-600m", ["a"], "nan", "en")  # Taigi
-    # subtitles, a few lines at a time
+        model.translate("nllb-600m", ["a"], "nan", "en")  # This is Taigi.
+    # Subtitles go a few lines at a time.
     monkeypatch.setattr(nllb, "LINES_PER_STEP", 2)
     steps = []
-    assert model.translate_lines("nllb-600m", ["a", "b", "c"], "en", "fr", lambda *s: steps.append(s)) == [
+    assert model.translate_lines(
+        "nllb-600m", ["a", "b", "c"], "en", "fr", lambda *sentence: steps.append(sentence)
+    ) == [
         "A",
         "B",
         "C",
@@ -111,7 +117,7 @@ def test_translate_with_the_languages_codes(fake_hub, fake_packages, monkeypatch
     assert steps == [(2, 3), (3, 3)]
     model.unload()
     model.translate("nllb-600m", ["a"], "en", "fr")
-    assert len(fake_packages) == 2  # loaded again
+    assert len(fake_packages) == 2  # It is loaded again.
 
 
 def test_missing_packages_tell_how_to_install(fake_hub, monkeypatch):
@@ -136,7 +142,7 @@ def test_install_runs_the_engines_pip_then_downloads(fake_hub, monkeypatch):
     assert ran == [["install", "-r", str(install.PROJECT_ROOT / "requirements/nllb.txt")]]
     files = nllb.MODELS["nllb-1.3b"].files
     assert nllb.Nllb().installed("nllb-1.3b") and len(fake_hub) == len(files)
-    assert install.install("nllb-1.3b") == 0 and len(fake_hub) == len(files)  # already downloaded
+    assert install.install("nllb-1.3b") == 0 and len(fake_hub) == len(files)  # It is already downloaded.
     assert install.install("qwen3-4b") == 0 and qwen3.Qwen3().installed("qwen3-4b")
     assert ran[-1] == ["install", "-r", str(install.PROJECT_ROOT / "requirements/qwen.txt")]
     returncode[0] = 2
@@ -157,7 +163,7 @@ def test_cli_install_command(fake_hub, monkeypatch, capsys):
         TranslationInstallCommand().run(build_parser().parse_args(["install-translation", "--model", "qwen3-4b"]))
 
 
-# Qwen3: subtitles in numbered chunks, after the lines before them
+# Qwen3 gets subtitles in numbered chunks, after the lines before them.
 def test_qwen_prompt_and_answer():
     chat = qwen3.messages(["やあ", "旅人さ"], [("おい", "Hey")], "ja", "en")
     assert "from Japanese to English" in chat[0]["content"]
@@ -165,7 +171,7 @@ def test_qwen_prompt_and_answer():
     assert "Context" not in qwen3.messages(["a"], [], "zt", "fr")[1]["content"]
     assert "traditional" in qwen3.messages(["a"], [], "zt", "fr")[0]["content"]
     assert qwen3.parse("1. Hi\n2) I'm a traveler.\n", 2) == ["Hi", "I'm a traveler."]
-    assert qwen3.parse("Sure!\n1. Hi\n2. Bye", 2) == ["Hi", "Bye"]  # a line before
+    assert qwen3.parse("Sure!\n1. Hi\n2. Bye", 2) == ["Hi", "Bye"]  # A line comes before.
     assert qwen3.parse("1. Hi", 2) is None and qwen3.parse("1. Hi\n2. Bye\n3. ?", 2) is None
     assert "nan" in qwen3.LANGUAGES and "zt" not in qwen3.LANGUAGES
 
@@ -180,7 +186,7 @@ class FakeQwen(qwen3.Qwen3):
     def _generate(self, name, chat, max_tokens):
         self.chats.append(chat[1]["content"])
         lines = chat[1]["content"].split("Translate:\n")[1].splitlines()
-        answer = [f"{i + 1}. {line.split('. ', 1)[1].upper()}" for i, line in enumerate(lines)]
+        answer = [f"{index + 1}. {line.split('. ', 1)[1].upper()}" for index, line in enumerate(lines)]
         return "\n".join(answer[:-1] if len(lines) in self.broken else answer)
 
 
@@ -190,7 +196,13 @@ def test_qwen_translates_in_chunks_with_context(monkeypatch):
     model = FakeQwen()
     steps = []
     lines = ["a", "b", "c", "d", "e"]
-    assert model.translate_lines("qwen3-4b", lines, "en", "fr", lambda *s: steps.append(s)) == ["A", "B", "C", "D", "E"]
+    assert model.translate_lines("qwen3-4b", lines, "en", "fr", lambda *sentence: steps.append(sentence)) == [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+    ]
     assert steps == [(3, 5), (5, 5)]
     assert model.chats == [
         "Translate:\n1. a\n2. b\n3. c",
@@ -204,10 +216,10 @@ def test_qwen_splits_a_chunk_it_answers_wrong(monkeypatch):
     monkeypatch.setattr(qwen3, "CHUNK", 4)
     model = FakeQwen(broken={4})
     assert model.translate_lines("qwen3-4b", ["a", "b", "c", "d"], "en", "fr") == ["A", "B", "C", "D"]
-    # the halves, the second after the first
+    # The halves are sent, the second after the first.
     assert model.chats[1:] == [
         "Translate:\n1. a\n2. b",
         "Context (already translated):\na => A\nb => B\n\nTranslate:\n1. c\n2. d",
     ]
     model = FakeQwen(broken={1})
-    assert model.translate_lines("qwen3-4b", ["a"], "en", "fr") == [""]  # nothing to cut: no translation
+    assert model.translate_lines("qwen3-4b", ["a"], "en", "fr") == [""]  # With nothing to cut, there is no translation.

@@ -14,7 +14,7 @@ from miningcat.infrastructure.translation.model_files import PinnedModel
 # fmt: off
 MODELS = {
     model.name: model for model in (
-        # the instruct version, without thinking
+        # This is the instruct version, without thinking.
         PinnedModel("qwen3-4b", "Qwen3 4B (with context)", "Qwen/Qwen3-4B-Instruct-2507",
                     "cdbee75f17c01a7cc42f958dc650907174af0554", 8_060_000_000,
                     ("config.json", "generation_config.json", "tokenizer_config.json", "tokenizer.json", "vocab.json",
@@ -35,8 +35,8 @@ NAMES = {
 # fmt: on
 LANGUAGES = set(NAMES) - {"zt"}
 
-CHUNK = 16  # lines translated at once
-CONTEXT = 8  # lines before them, with their translations
+CHUNK = 16  # This many lines are translated at once.
+CONTEXT = 8  # This many lines before them are given, with their translations.
 TOKENS_PER_LINE = 40
 
 SYSTEM = (
@@ -57,8 +57,11 @@ def messages(lines: list[str], context: list[tuple[str, str]], source: str, targ
     """The chat asking for the translation of `lines`, after `context` [(line, its translation)]."""
     parts = []
     if context:
-        parts.append("Context (already translated):\n" + "\n".join(f"{s} => {t}" for s, t in context))
-    parts.append("Translate:\n" + "\n".join(f"{i + 1}. {line}" for i, line in enumerate(lines)))
+        parts.append(
+            "Context (already translated):\n"
+            + "\n".join(f"{original} => {translation}" for original, translation in context)
+        )
+    parts.append("Translate:\n" + "\n".join(f"{index + 1}. {line}" for index, line in enumerate(lines)))
     return [
         {"role": "system", "content": SYSTEM.format(source=NAMES[source], target=NAMES[target])},
         {"role": "user", "content": "\n\n".join(parts)},
@@ -69,10 +72,10 @@ def parse(answer: str, count: int) -> list[str] | None:
     """The translations of an answer's numbered lines, None when they aren't exactly 1 to `count`."""
     found = {}
     for line in answer.strip().splitlines():
-        m = _NUMBERED.match(line)
-        if m:
-            found[int(m.group(1))] = m.group(2).strip()
-    return [found[i] for i in range(1, count + 1)] if sorted(found) == list(range(1, count + 1)) else None
+        match = _NUMBERED.match(line)
+        if match:
+            found[int(match.group(1))] = match.group(2).strip()
+    return [found[number] for number in range(1, count + 1)] if sorted(found) == list(range(1, count + 1)) else None
 
 
 class Qwen3:
@@ -82,13 +85,13 @@ class Qwen3:
     LANGUAGES = LANGUAGES
 
     def __init__(self):
-        self._loaded: tuple[str, object, object, str] | None = None  # (name, model, tokenizer, device)
+        self._loaded: tuple[str, object, object, str] | None = None  # It is (name, model, tokenizer, device).
         self._lock = threading.Lock()
 
     @staticmethod
     def available() -> bool:
         """Whether its packages are installed (transformers, accelerate and PyTorch)."""
-        return all(importlib.util.find_spec(m) is not None for m in ("transformers", "accelerate", "torch"))
+        return all(importlib.util.find_spec(module) is not None for module in ("transformers", "accelerate", "torch"))
 
     @staticmethod
     def installed(name: str) -> bool:
@@ -124,7 +127,7 @@ class Qwen3:
         from miningcat.infrastructure.speech.local_models import torch_device
 
         device = torch_device()
-        # half precision on GPUs (the model takes 8 GB, twice as much in float32)
+        # GPUs use half precision, since the model takes 8 GB and twice as much in float32.
         dtype = torch.bfloat16 if device in ("cuda", "mps") else torch.float32
         folder = model_files.folder(MODELS[name])
         print(f"Loading {MODELS[name].label} on {device}...")

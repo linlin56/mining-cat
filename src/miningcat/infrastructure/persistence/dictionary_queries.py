@@ -4,8 +4,8 @@ import sqlite3
 from miningcat.domain.dictionary.recommended import bare_title
 from miningcat.domain.text.scripts import HAN_CHARACTER
 
-# Character details kept for the popup: the rest of a kanji dictionary's stats are reference numbers.
-# KANJIDIC's (its jlpt: the levels before 2010, 4 the easiest) and Unihan's (infrastructure/dictionaries/unihan.py)
+# These character details are kept for the popup, since a kanji dictionary's other stats are reference numbers.
+# They come from KANJIDIC, whose jlpt is the pre-2010 levels with 4 the easiest, and from Unihan (dictionaries/unihan.py).
 _KANJI_STATS = ("strokes", "grade", "jlpt", "freq", "traditional", "simplified", "hanja")
 
 
@@ -21,7 +21,7 @@ class DictionaryQueries:
             " ORDER BY priority, id",
             (language,),
         ).fetchall()
-        return {r["id"]: dict(r) for r in rows}
+        return {row["id"]: dict(row) for row in rows}
 
     def terms(self, dict_ids: list[int], texts: list[str]):
         dict_marks = ",".join("?" * len(dict_ids))
@@ -39,12 +39,12 @@ class DictionaryQueries:
         ids = list(dict_ids)
         marks = ",".join("?" * len(expressions))
         result: dict[str, list] = {}
-        for r in self._conn.execute(
+        for row in self._conn.execute(
             f"SELECT dict_id, expression, data FROM term_meta WHERE mode = 'freq' AND dict_id IN ({','.join('?' * len(ids))})"
             f" AND expression IN ({marks})",
             [*ids, *expressions],
         ):
-            data = json.loads(r["data"])
+            data = json.loads(row["data"])
             reading = None
             if isinstance(data, dict) and "frequency" in data:
                 reading = data.get("reading")
@@ -53,10 +53,10 @@ class DictionaryQueries:
                 value, display = data.get("value"), data.get("displayValue")
             else:
                 value, display = data, None
-            result.setdefault(r["expression"], []).append(
+            result.setdefault(row["expression"], []).append(
                 {
-                    "dictionary": dict_ids[r["dict_id"]]["title"],
-                    "priority": dict_ids[r["dict_id"]]["priority"],
+                    "dictionary": dict_ids[row["dict_id"]]["title"],
+                    "priority": dict_ids[row["dict_id"]]["priority"],
                     "reading": reading,
                     "value": value,
                     "display": str(display if display is not None else value),
@@ -70,28 +70,32 @@ class DictionaryQueries:
             return {}
         ids = list(dict_ids)
         result: dict[str, list] = {}
-        for r in self._conn.execute(
+        for row in self._conn.execute(
             f"SELECT dict_id, expression, mode, data FROM term_meta WHERE mode IN ('pitch', 'ipa')"
             f" AND dict_id IN ({','.join('?' * len(ids))}) AND expression IN ({','.join('?' * len(expressions))})",
             [*ids, *expressions],
         ):
-            data = json.loads(r["data"])
+            data = json.loads(row["data"])
             if not isinstance(data, dict):
                 continue
             item = {
-                "dictionary": dict_ids[r["dict_id"]]["title"],
-                "priority": dict_ids[r["dict_id"]]["priority"],
+                "dictionary": dict_ids[row["dict_id"]]["title"],
+                "priority": dict_ids[row["dict_id"]]["priority"],
                 "reading": str(data.get("reading") or ""),
             }
-            if r["mode"] == "pitch":
-                positions = [p.get("position") for p in data.get("pitches") or [] if isinstance(p, dict)]
-                # a pattern written as "HLL" instead of a downstep position is kept as text
-                item["pitches"] = [p for p in positions if isinstance(p, (int, str))]
+            if row["mode"] == "pitch":
+                positions = [
+                    position.get("position") for position in data.get("pitches") or [] if isinstance(position, dict)
+                ]
+                # A pattern written as "HLL" instead of a downstep position is kept as text.
+                item["pitches"] = [position for position in positions if isinstance(position, (int, str))]
             else:
                 item["ipa"] = [
-                    t.get("ipa") for t in data.get("transcriptions") or [] if isinstance(t, dict) and t.get("ipa")
+                    transcription.get("ipa")
+                    for transcription in data.get("transcriptions") or []
+                    if isinstance(transcription, dict) and transcription.get("ipa")
                 ]
-            result.setdefault(r["expression"], []).append(item)
+            result.setdefault(row["expression"], []).append(item)
         return result
 
     def tag_notes(self, dict_id: int, names: set[str]) -> dict[str, dict]:
@@ -99,56 +103,64 @@ class DictionaryQueries:
             return {}
         marks = ",".join("?" * len(names))
         return {
-            r["name"]: {"category": r["category"], "notes": r["notes"]}
-            for r in self._conn.execute(
+            row["name"]: {"category": row["category"], "notes": row["notes"]}
+            for row in self._conn.execute(
                 f"SELECT name, category, notes FROM tags WHERE dict_id = ? AND name IN ({marks})", [dict_id, *names]
             )
         }
 
     # Character dictionary entries of the Chinese characters / kanji of `expressions`: {character: [entries]}.
     def characters(self, dict_ids: dict[int, dict], expressions: list[str]) -> dict[str, list[dict]]:
-        chars = list(dict.fromkeys(c for e in expressions for c in HAN_CHARACTER.findall(e)))
+        chars = list(
+            dict.fromkeys(character for expression in expressions for character in HAN_CHARACTER.findall(expression))
+        )
         if not chars or not dict_ids:
             return {}
         ids = list(dict_ids)
         id_marks, char_marks = ",".join("?" * len(ids)), ",".join("?" * len(chars))
         freqs: dict[str, list] = {}
-        for r in self._conn.execute(
+        for row_data in self._conn.execute(
             f"SELECT dict_id, character, data FROM kanji_meta WHERE mode = 'freq' AND dict_id IN ({id_marks})"
             f" AND character IN ({char_marks})",
             [*ids, *chars],
         ):
-            data = json.loads(r["data"])
+            data = json.loads(row_data["data"])
             value = data.get("displayValue", data.get("value")) if isinstance(data, dict) else data
-            freqs.setdefault(r["character"], []).append(f"{bare_title(dict_ids[r['dict_id']]['title'])} {value}")
+            freqs.setdefault(row_data["character"], []).append(
+                f"{bare_title(dict_ids[row_data['dict_id']]['title'])} {value}"
+            )
         result: dict[str, list[dict]] = {}
         rows = self._conn.execute(
             f"SELECT * FROM kanji WHERE dict_id IN ({id_marks}) AND character IN ({char_marks})",
             [*ids, *chars],
         ).fetchall()
-        for r in sorted(rows, key=lambda r: dict_ids[r["dict_id"]]["priority"]):
-            stats = json.loads(r["stats"])
-            result.setdefault(r["character"], []).append(
+        for row_data in sorted(rows, key=lambda row: dict_ids[row["dict_id"]]["priority"]):
+            stats = json.loads(row_data["stats"])
+            result.setdefault(row_data["character"], []).append(
                 {
-                    "tags": r["tags"].split(),
-                    "onyomi": r["onyomi"].split(),
-                    "kunyomi": r["kunyomi"].split(),
-                    "meanings": json.loads(r["meanings"]),
-                    "stats": {k: stats[k] for k in _KANJI_STATS if k in stats},
-                    "frequencies": freqs.get(r["character"], []),
+                    "tags": row_data["tags"].split(),
+                    "onyomi": row_data["onyomi"].split(),
+                    "kunyomi": row_data["kunyomi"].split(),
+                    "meanings": json.loads(row_data["meanings"]),
+                    "stats": {stat_key: stats[stat_key] for stat_key in _KANJI_STATS if stat_key in stats},
+                    "frequencies": freqs.get(row_data["character"], []),
                 }
             )
         return result
 
     def stroked_characters(self, dict_ids: dict[int, dict], characters: list[str], standard: str) -> set[str]:
         """Those of the characters that a stroke order of a standard draws."""
-        ids = [i for i, d in dict_ids.items() if standard and d["stroke_standard"] == standard]
+        ids = [
+            dict_id
+            for dict_id, dictionary in dict_ids.items()
+            if standard and dictionary["stroke_standard"] == standard
+        ]
         if not characters or not ids:
             return set()
         id_marks, char_marks = ",".join("?" * len(ids)), ",".join("?" * len(characters))
         return {
-            r["character"]
-            for r in self._conn.execute(
+            row["character"]
+            for row in self._conn.execute(
                 f"SELECT DISTINCT character FROM strokes WHERE character IN ({char_marks}) AND dict_id IN ({id_marks})",
                 [*characters, *ids],
             )
@@ -157,7 +169,11 @@ class DictionaryQueries:
     def stroke_order(self, dict_ids: dict[int, dict], character: str, standard: str) -> dict | None:
         """{"data", "credit"}: the strokes of a character in the stroke orders of a standard (the first dictionary's
         when several have it), with the name of their makers."""
-        ids = [i for i, d in dict_ids.items() if standard and d["stroke_standard"] == standard]
+        ids = [
+            dict_id
+            for dict_id, dictionary in dict_ids.items()
+            if standard and dictionary["stroke_standard"] == standard
+        ]
         if not ids:
             return None
         rows = self._conn.execute(
@@ -166,7 +182,7 @@ class DictionaryQueries:
         ).fetchall()
         if not rows:
             return None
-        first = min(rows, key=lambda r: dict_ids[r["dict_id"]]["priority"])
+        first = min(rows, key=lambda candidate: dict_ids[candidate["dict_id"]]["priority"])
         return {"data": json.loads(first["data"]), "credit": dict_ids[first["dict_id"]]["author"] or ""}
 
     def signature(self, language: str) -> tuple:
@@ -175,7 +191,7 @@ class DictionaryQueries:
             "SELECT id, enabled, imported, term_count FROM dictionaries WHERE language = ? ORDER BY id",
             (language,),
         ).fetchall()
-        return tuple(tuple(r) for r in rows)
+        return tuple(tuple(row) for row in rows)
 
     def headwords(self, language: str):
         """(expression, reading, rules, def_tags, score) of every term of the enabled dictionaries of a language."""
@@ -192,17 +208,18 @@ class DictionaryQueries:
             " AND EXISTS (SELECT 1 FROM term_meta m WHERE m.dict_id = d.id AND m.mode = 'freq') ORDER BY d.priority, d.id",
             (language,),
         ).fetchall()
-        # has_terms: a dictionary with definitions too, not only a frequency list. meta_count: its frequency (and pitch) entries
+        # The has_terms flag marks a dictionary with definitions, not only a frequency list.
+        # The meta_count value counts its frequency and pitch entries.
         return [
             {
-                "id": r["id"],
-                "title": r["title"],
-                "enabled": bool(r["enabled"]),
-                "imported": r["imported"],
-                "has_terms": bool(r["term_count"]),
-                "meta_count": r["meta_count"],
+                "id": row["id"],
+                "title": row["title"],
+                "enabled": bool(row["enabled"]),
+                "imported": row["imported"],
+                "has_terms": bool(row["term_count"]),
+                "meta_count": row["meta_count"],
             }
-            for r in rows
+            for row in rows
         ]
 
     def counts_occurrences(self, dict_id: int) -> bool:
@@ -213,15 +230,15 @@ class DictionaryQueries:
     def frequencies_of_list(self, dict_id: int) -> list[tuple[str, str]]:
         """(expression, JSON data) of every word of a frequency list."""
         return [
-            tuple(r)
-            for r in self._conn.execute(
+            tuple(row)
+            for row in self._conn.execute(
                 "SELECT expression, data FROM term_meta WHERE dict_id = ? AND mode = 'freq'", (dict_id,)
             )
         ]
 
     def readings(self, language: str, headwords: list[str]):
         """(expression, reading, glossary) of the entries of some headwords, the first dictionary first."""
-        unique = list(dict.fromkeys(h for h in headwords if h))
+        unique = list(dict.fromkeys(headword for headword in headwords if headword))
         for start in range(0, len(unique), 400):
             chunk = unique[start : start + 400]
             yield from self._conn.execute(

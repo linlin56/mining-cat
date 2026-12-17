@@ -7,20 +7,19 @@ from miningcat.infrastructure import capture
 from miningcat.infrastructure.capture import CaptureBackend, CaptureError, WindowInfo
 
 
-# Asks the user to choose a window from a list of windows
 def choose_window(windows: list[WindowInfo], query: str | None, ask: Callable[[str], str] = input) -> WindowInfo:
     if not windows:
         raise CaptureError("No capturable window found: is the game open (and not minimized)?")
     if query:
         needle = query.lower()
-        matches = [w for w in windows if needle in w.label.lower()]
+        matches = [listed for listed in windows if needle in listed.label.lower()]
         if not matches:
             raise CaptureError(
-                f"No window matches '{query}'. Open windows:\n" + "\n".join(f"  {w.label}" for w in windows)
+                f"No window matches '{query}'. Open windows:\n" + "\n".join(f"  {listed.label}" for listed in windows)
             )
         return matches[0]
-    for i, window in enumerate(windows, 1):
-        print(f"  {i:2d}. {window.label}")
+    for number, window in enumerate(windows, 1):
+        print(f"  {number:2d}. {window.label}")
     while True:
         answer = ask(f"Window number [1-{len(windows)}]: ").strip()
         if answer.isdigit() and 1 <= int(answer) <= len(windows):
@@ -28,8 +27,8 @@ def choose_window(windows: list[WindowInfo], query: str | None, ask: Callable[[s
         print("  Invalid choice.")
 
 
-# Asks the user for the game window: through the OS dialog (Wayland portal), or from a list MiningCat prints (macOS, Windows,
-# webcams). `source_id` is the backend's id in capture.sources(), the OS's window backend by default.
+# This asks for the game window, through the OS dialog (Wayland portal) or from a list MiningCat prints.
+# The `source_id` is the backend's id in capture.sources(), by default the OS's window backend.
 def select_window(
     backend: CaptureBackend, settings: GameOcrSettings, query: str | None = None, source_id: str | None = None
 ) -> None:
@@ -68,8 +67,8 @@ def select_areas(backend: CaptureBackend, settings: GameOcrSettings) -> bool:
         return False
     settings.text_region = text_region
     settings.save()
-    print(f"Screenshot area: {tuple(round(v, 3) for v in screenshot_region)}")
-    print(f"Text area:       {tuple(round(v, 3) for v in text_region)}")
+    print(f"Screenshot area: {tuple(round(value, 3) for value in screenshot_region)}")
+    print(f"Text area:       {tuple(round(value, 3) for value in text_region)}")
     return True
 
 
@@ -94,8 +93,8 @@ def setup(
     print("Done. Now run: python -m miningcat game serve")
 
 
-# The recorder of the window's sound, started. None when the source can't record it, or when it fails (the capture
-# goes on without the sound: it's explained in the log).
+# This starts the recorder of the window's sound, or returns None when the source can't record it or it fails.
+# The capture then goes on without the sound, and the log explains why.
 def start_recorder(backend: CaptureBackend):
     try:
         recorder = backend.audio_recorder()
@@ -149,7 +148,7 @@ def serve(
             except HotkeyError as exc:
                 print(f"[capture key] {exc}", flush=True)
         freeze_key = None
-        if backend.takes_shots:  # no Live view to freeze: the screenshots are all in the page
+        if backend.takes_shots:  # There is no Live view to freeze, since the screenshots are all in the page.
             freeze_hotkey = None
         if freeze_hotkey and key is not None and freeze_hotkey == hotkey:
             print(f"[freeze key] {freeze_hotkey} is the capture key: choose another one.", flush=True)
@@ -160,7 +159,7 @@ def serve(
                 print(f"[freeze key] {exc}", flush=True)
         recorder = start_recorder(backend) if record_audio else None
         audio = CaptureAudio(recorder.ring) if recorder is not None else None
-        # the lines looked up in the Live view don't push the captures' clips out
+        # Its own audio keeps the lines looked up in the Live view from pushing the captures' clips out.
         live_audio = CaptureAudio(recorder.ring) if recorder is not None else None
         app = server.create_app(
             session,
@@ -175,7 +174,7 @@ def serve(
         )
         print(f"Mode:      {_mode(backend.takes_shots, auto, interval, hotkey)}")
         print(f"Page:      {server.page_url(port)}")
-        if not backend.takes_shots:  # nothing to capture by hand: each screenshot is read once
+        if not backend.takes_shots:  # There is nothing to capture by hand, since each screenshot is read once.
             print(f"Capture:   curl -X POST {server.page_url(port)}capture", flush=True)
         server.run(app, port=port, open_browser=open_browser)
     finally:

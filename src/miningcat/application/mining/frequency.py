@@ -9,7 +9,9 @@ from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQu
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
-SETTING = "frequency_lists"  # {language: [dictionary ids]} (a single id before lists could be combined)
+SETTING = (
+    "frequency_lists"  # Each language maps to dictionary ids, or to a single id from before lists could be combined.
+)
 # The setting is read, changed and written back: by the settings page and by the imports running in the background.
 _choice_lock = threading.Lock()
 # The recommended words are the first LIMIT_BASE of the list, and LIMIT_PER_KNOWN_WORD more per known word of it.
@@ -22,10 +24,14 @@ class _FrequencyCache:
 
     def __init__(self):
         self.lock = threading.Lock()
-        self.ranks: dict[int, tuple[tuple, dict[str, int]]] = {}  # dict id -> (key, {expression: rank})
-        self.combined: dict[str, tuple[tuple, dict[str, int]]] = {}  # language -> (key, ranks of its lists combined)
-        self.known: dict[str, tuple[tuple, int]] = {}  # language -> (key, words of the lists known)
-        self.ordered: dict[str, tuple[dict, list[str]]] = {}  # language -> (table, its words by rank)
+        self.ranks: dict[
+            int, tuple[tuple, dict[str, int]]
+        ] = {}  # Each dictionary id maps to (key, {expression: rank}).
+        self.combined: dict[
+            str, tuple[tuple, dict[str, int]]
+        ] = {}  # Each language maps to (key, the combined ranks of its lists).
+        self.known: dict[str, tuple[tuple, int]] = {}  # Each language maps to (key, the known words of the lists).
+        self.ordered: dict[str, tuple[dict, list[str]]] = {}  # Each language maps to (table, its words by rank).
 
     def clear(self) -> None:
         with self.lock:
@@ -49,21 +55,21 @@ def _chosen_ids(language: str) -> list[int] | None:
     chosen = (settings.get(SETTING, {}) or {}).get(language)
     if chosen is None:
         return None
-    return [chosen] if isinstance(chosen, int) else [i for i in chosen if isinstance(i, int)]
+    return [chosen] if isinstance(chosen, int) else [list_id for list_id in chosen if isinstance(list_id, int)]
 
 
 def references(language: str) -> list[dict]:
     """The enabled frequency lists used for the language, combined: the ones chosen in the settings, else the first one
     (none when the user unticked them all)."""
-    available = [d for d in lists(language) if d["enabled"]]
+    available = [dictionary for dictionary in lists(language) if dictionary["enabled"]]
     chosen = _chosen_ids(language)
     if chosen is None:
         return available[:1]
-    return [d for d in available if d["id"] in chosen]
+    return [dictionary for dictionary in available if dictionary["id"] in chosen]
 
 
 def choose(language: str, dict_ids: list[int]) -> None:
-    unknown = set(dict_ids) - {d["id"] for d in lists(language)}
+    unknown = set(dict_ids) - {dictionary["id"] for dictionary in lists(language)}
     if unknown:
         raise ValueError("This dictionary has no word frequencies.")
     with _choice_lock:
@@ -75,8 +81,8 @@ def choose(language: str, dict_ids: list[int]) -> None:
 def add_list(language: str, dict_id: int) -> None:
     """A list just imported joins the lists the recommendations combine. The lists chosen but disabled for now stay
     chosen; never chosen, the first list was the one used, and stays."""
-    if dict_id not in {d["id"] for d in lists(language)}:
-        return  # no word frequencies (pitch accents only)
+    if dict_id not in {dictionary["id"] for dictionary in lists(language)}:
+        return  # The list has no word frequencies, only pitch accents.
     with _choice_lock:
         chosen = _chosen_ids(language)
         if chosen is None:
@@ -92,7 +98,7 @@ def forget_list(dict_id: int) -> None:
     with _choice_lock:
         stored = settings.get(SETTING, {}) or {}
         kept = {
-            language: [i for i in ids if i != dict_id] if isinstance(ids, list) else ids
+            language: [list_id for list_id in ids if list_id != dict_id] if isinstance(ids, list) else ids
             for language, ids in stored.items()
         }
         kept = {language: ids for language, ids in kept.items() if ids != dict_id}
@@ -140,7 +146,7 @@ def combined_ranks(language: str, refs: list[dict]) -> dict[str, int]:
     result = combine([ranks(ref["id"], ref["imported"]) for ref in refs], spell)
     with _cache.lock:
         _cache.combined[language] = (key, result)
-        _cache.ordered.pop(language, None)  # sorted from the previous table
+        _cache.ordered.pop(language, None)  # The words are sorted from the previous table.
     return result
 
 
@@ -166,7 +172,7 @@ def known_in_list(language: str, refs: list[dict], table: dict[str, int]) -> int
             if cached and cached[0] == key:
                 return cached[1]
         expressions = repository.known_expressions(language)
-    count = sum(1 for e in expressions if rank_in(table, language, e) is not None)
+    count = sum(1 for expression in expressions if rank_in(table, language, expression) is not None)
     with _cache.lock:
         _cache.known[language] = (key, count)
     return count

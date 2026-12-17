@@ -14,8 +14,7 @@ FIELDS = ["Word", "Reading", "Word with reading", "Sentence", "Sentence translat
           "Sentence audio", "Image", "Notes", "Source", "Language"]
 # fmt: on
 
-# The languages whose cards get their readings in brackets (application.anki.note_fields.derived_fields): the word's
-# and the sentence's, or the word's only (Japanese: 食[た]べる).
+# Cards of these languages get readings in brackets for the word and the sentence, or the word only (食[た]べる).
 _BRACKET_LANGUAGES = ("zh", "nan")
 _WORD_READING_LANGUAGES = ("zh", "nan", "ja")
 

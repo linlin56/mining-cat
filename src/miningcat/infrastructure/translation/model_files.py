@@ -17,8 +17,8 @@ class PinnedModel:
     label: str
     repo: str
     revision: str
-    size: int  # bytes, to tell the user before the download
-    files: tuple[str, ...]  # the largest last: a folder with it is complete
+    size: int  # This is the size in bytes, told to the user before the download.
+    files: tuple[str, ...]  # The largest file comes last, so a folder that has it is complete.
 
 
 def folder(model: PinnedModel) -> Path:
@@ -30,7 +30,7 @@ def downloaded(model: PinnedModel) -> bool:
 
 
 def size_on_disk(model: PinnedModel) -> int:
-    return sum(f.stat().st_size for f in folder(model).rglob("*") if f.is_file())
+    return sum(file.stat().st_size for file in folder(model).rglob("*") if file.is_file())
 
 
 def download(model: PinnedModel, progress: Callable[[int, int], None] | None = None) -> None:

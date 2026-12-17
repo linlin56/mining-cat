@@ -12,14 +12,14 @@ from miningcat.infrastructure.hotkeys import DEFAULT_FREEZE_HOTKEY, DEFAULT_HOTK
 _NOT_IN_PROFILES = ("profile", "hotkey", "freeze_hotkey")
 
 
-# What the user picked, persisted between runs (and between the GUI and the `game serve` subprocess).
-# Areas are normalized (x, y, w, h) fractions, like the hardsubs OCR region, so they survive window resizes and Retina scaling:
-# - screenshot_region: relative to the captured frame. It's the image sent to the web page.
-#   On GNOME/Wayland the portal frame is screen-sized with the window pasted on black, so this crops the window borders.
-# - text_region: relative to the screenshot area. It's the only part that goes through OCR.
+# The user's choices persist between runs, and between the GUI and the `game serve` subprocess.
+# Areas are normalized (x, y, w, h) fractions like the hardsubs OCR region, so they survive window resizes and Retina scaling.
+# The screenshot region is relative to the captured frame, and it is the image sent to the web page.
+# On GNOME and Wayland the portal frame is screen-sized with the window pasted on black, so this crops the window borders.
+# The text region is relative to the screenshot area, and it is the only part that goes through OCR.
 @dataclass
 class GameOcrSettings:
-    backend: str | None = None  # id of the backend `backend_state` belongs to (see capture.sources())
+    backend: str | None = None  # This is the id of the backend `backend_state` belongs to (see capture.sources()).
     backend_state: dict = field(default_factory=dict)
     window_label: str = ""
     screenshot_region: Region | None = None
@@ -56,20 +56,20 @@ class GameOcrSettings:
         self.screenshot_region = None
         self.text_region = None
 
-    # The same window, restored: its state may have changed (a Wayland restore token is single-use), in the other
-    # profiles of this window too (one made from another, or kept as it was when left).
+    # A restored window may have a new state, since a Wayland restore token is single-use.
+    # The other profiles of this window get it too.
     def renew_window(self, state: dict) -> None:
         old, self.backend_state = self.backend_state, state
         profiles = read_json(paths.game_profiles, None) if old != state else None
         if not isinstance(profiles, dict):
             return
         shared = [
-            p["settings"]
-            for p in profiles.values()
-            if isinstance(p, dict)
-            and isinstance(p.get("settings"), dict)
-            and p["settings"].get("backend") == self.backend
-            and p["settings"].get("backend_state") == old
+            profile["settings"]
+            for profile in profiles.values()
+            if isinstance(profile, dict)
+            and isinstance(profile.get("settings"), dict)
+            and profile["settings"].get("backend") == self.backend
+            and profile["settings"].get("backend_state") == old
         ]
         for settings in shared:
             settings["backend_state"] = state
@@ -101,16 +101,20 @@ class GameOcrSettings:
 
     @classmethod
     def from_dict(cls, data: dict) -> GameOcrSettings:
-        known = {k: v for k, v in data.items() if k in cls.__dataclass_fields__}
+        known = {name: replacement for name, replacement in data.items() if name in cls.__dataclass_fields__}
         for key in ("screenshot_region", "text_region"):
             if known.get(key) is not None:
                 known[key] = tuple(known[key])
         if "replacements" in known:
             replacements = known["replacements"]
             pairs = replacements.items() if isinstance(replacements, dict) else ()
-            # the same names as the GUI's, whatever the file holds: a name of spaces would remove every space
+            # Names are cleaned like the GUI's, because a name of spaces would remove every space.
             known["replacements"] = name_replacements.cleaned(
-                [{"name": k, "replacement": v} for k, v in pairs if isinstance(k, str) and isinstance(v, str)]
+                [
+                    {"name": name, "replacement": replacement}
+                    for name, replacement in pairs
+                    if isinstance(name, str) and isinstance(replacement, str)
+                ]
             )
         return cls(**known)
 
@@ -126,5 +130,7 @@ class GameOcrSettings:
         profiles = read_json(paths.game_profiles, None) if self.profile else None
         if not isinstance(profiles, dict) or not isinstance(profiles.get(self.profile), dict):
             return
-        profiles[self.profile]["settings"] = {k: v for k, v in asdict(self).items() if k not in _NOT_IN_PROFILES}
+        profiles[self.profile]["settings"] = {
+            key: value for key, value in asdict(self).items() if key not in _NOT_IN_PROFILES
+        }
         write_json(paths.game_profiles, profiles)

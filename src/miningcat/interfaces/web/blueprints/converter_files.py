@@ -48,8 +48,8 @@ def api_chapters():
     except Exception as exc:
         chapters, error = [], f"Could not read the book: {exc}"
     return jsonify(
-        files=[uploads.describe(p) for p in files],
-        chapters=[{"index": i, "title": title} for i, (title, _) in enumerate(chapters)],
+        files=[uploads.describe(path) for path in files],
+        chapters=[{"index": index, "title": title} for index, (title, _) in enumerate(chapters)],
         error=error,
     )
 
@@ -66,8 +66,8 @@ def api_video_tracks():
     except Exception:
         subtitles = []
     return jsonify(
-        tracks=[{"index": t["index"], "label": options.audio_track_label(t)} for t in tracks],
-        subtitles=[{"index": i, "label": label} for i, label in enumerate(subtitles)],
+        tracks=[{"index": track["index"], "label": options.audio_track_label(track)} for track in tracks],
+        subtitles=[{"index": index, "label": label} for index, label in enumerate(subtitles)],
     )
 
 
@@ -77,8 +77,8 @@ def api_video_validate():
     return jsonify(error=options.validate_video_url(str(body.get("url") or "").strip(), body.get("website")))
 
 
-# Grabs a carousel of candidate frames for the subtitle region picker. For a URL the video is
-# downloaded first (yt-dlp then skips re-downloading it when the video is generated).
+# This grabs a carousel of candidate frames for the subtitle region picker.
+# A URL's video is downloaded first, and yt-dlp then skips downloading it again when the video is generated.
 @bp.post("/api/ocr/preview")
 def api_ocr_preview():
     body = json_body()
@@ -98,12 +98,12 @@ def api_ocr_preview():
     except Exception as exc:
         raise UserError("Preview failed", f"Could not load preview frames:\n{exc}")
     preview = current_state().ocr_preview
-    preview["frames"] = [Path(p) for p in preview_paths]
+    preview["frames"] = [Path(path) for path in preview_paths]
     preview["version"] += 1
     return jsonify(
         width=width,
         height=height,
-        frames=[f"/api/ocr/frame/{i}?v={preview['version']}" for i in range(len(preview_paths))],
+        frames=[f"/api/ocr/frame/{index}?v={preview['version']}" for index in range(len(preview_paths))],
     )
 
 

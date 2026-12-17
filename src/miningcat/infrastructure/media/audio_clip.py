@@ -12,8 +12,8 @@ CLIP_PADDING_S = 0.15
 class Codec(NamedTuple):
     extension: str
     mime: str
-    args: tuple[str, ...]  # ffmpeg's output arguments, without the bitrate
-    bitrates: tuple[int, ...] = ()  # the bitrates to choose from (kb/s), none for WAV
+    args: tuple[str, ...]  # These are ffmpeg's output arguments, without the bitrate.
+    bitrates: tuple[int, ...] = ()  # These are the bitrates to choose from in kb/s, with none for WAV.
     default_bitrate: int = 0
     # MP4 writes its index once the audio is written, going back to the start of the file: it can't go to a pipe.
     to_file: bool = False
@@ -48,7 +48,7 @@ class Encoding(NamedTuple):
         return ["-b:a", f"{self.bitrate or codec.default_bitrate}k", *codec.args]
 
 
-DEFAULT_ENCODING = Encoding()  # MP3 at 96 kb/s, with the voice filter
+DEFAULT_ENCODING = Encoding()  # The default is MP3 at 96 kb/s, with the voice filter.
 
 
 # The channel layouts with a front center channel, where films and series put the voices.
@@ -57,8 +57,8 @@ _CENTER_LAYOUTS = {"3.0", "3.0(back)", "4.0", "4.1", "5.0", "5.0(side)", "5.1", 
                    "6.1(back)", "7.0", "7.0(front)", "7.1", "7.1(wide)", "7.1(wide-side)", "hexagonal", "octagonal"}
 # fmt: on
 
-# Films are mixed quietly, with room for the loud scenes: the clips are brought to the loudness of speech (as loud as
-# the TTS), the rumble under the voices removed.
+# Films are mixed quietly to leave room for loud scenes, so clips are brought to the loudness of speech, as loud as the TTS.
+# The rumble under the voices is removed.
 _LEVEL = "highpass=f=80,loudnorm=I=-16:TP=-1.5:LRA=11"
 # Without a center channel: all channels evenly, then levelled.
 _DOWNMIX = f"aformat=channel_layouts=mono,{_LEVEL}"

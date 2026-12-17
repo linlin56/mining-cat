@@ -54,9 +54,9 @@ def _source(comic_id: str, number: int, language: str) -> tuple[Path, dict] | No
     return (path, data) if data is not None else None
 
 
-# The pages the reader shows are read before those read in the background: a background read waits while one of
-# them waits for the OCR (it then waits for the page being read, not more), and for READER_PAUSE seconds after the
-# reader read one: while someone reads, the OCR is theirs, in their language (it restarts for another).
+# The pages the reader shows are read before background pages, which wait while one of them waits for the OCR.
+# Background reading also waits READER_PAUSE seconds after the reader read a page.
+# While someone reads, the OCR is theirs in their language, and it restarts for another language.
 READER_PAUSE = 30
 _shown_waiting = 0
 _last_shown = float("-inf")
@@ -101,7 +101,7 @@ def _keep(comic_id: str, number: int, data: dict) -> None:
 def page_text(comic_id: str, number: int, language: str, again: bool = False) -> dict:
     """The text blocks of a page, read by OCR the first time (or `again`, a page of a PDF too): {"blocks": [...]}.
     A page the background reading couldn't read is read again when it's shown."""
-    page_path(comic_id, number)  # the page exists
+    page_path(comic_id, number)  # The page exists.
     source = None if again else _source(comic_id, number, language)
     data = source[1] if source else None
     if data is None or data.get("error"):
@@ -113,16 +113,16 @@ def page_text(comic_id: str, number: int, language: str, again: bool = False) ->
 
 
 def _blocks(comic_id: str, data: dict, language: str) -> list[dict]:
-    lines = [layout.Line(text, x, y, w, h) for text, x, y, w, h in data["lines"]]
+    lines = [layout.Line(text, left, top, width, height) for text, left, top, width, height in data["lines"]]
     blocks = layout.group_lines(lines, right_to_left=right_to_left(comic_id, language))
     lang = Language.for_tag(language)
-    if lang is not None:  # noise read by the OCR (or a PDF's formulas): no letter of the language
-        blocks = [b for b in blocks if is_plausible_text(layout.block_text(b, True), lang)]
+    if lang is not None:  # Text without a letter of the language is OCR noise or a PDF's formulas.
+        blocks = [block for block in blocks if is_plausible_text(layout.block_text(block, True), lang)]
     no_space = is_no_space(language_key(language))
     return layout.to_json(blocks, data["width"], data["height"], no_space)
 
 
-# text_state() of each comic, kept while its text files don't change: {(comic id, language): (key, read, failed)}.
+# The text_state() of each comic is kept while its text files do not change, as {(comic id, language): (key, read, failed)}.
 _states: dict[tuple[str, str], tuple[str, int, int]] = {}
 
 
@@ -132,7 +132,7 @@ def _files(comic_id: str) -> list:
     for sub in ("ocr", "text"):
         try:
             with os.scandir(comic_folder(comic_id) / sub) as it:
-                entries += [(sub, e.name, e.stat().st_mtime_ns) for e in it if e.name.endswith(".json")]
+                entries += [(sub, entry.name, entry.stat().st_mtime_ns) for entry in it if entry.name.endswith(".json")]
         except FileNotFoundError:
             pass
     return sorted(entries)
@@ -167,9 +167,9 @@ def page_texts(comic_id: str, language: str) -> list[str]:
     return texts
 
 
-# The background reading: one comic after the other (the OCR reads one page at a time, in one language), and why a
-# comic can't be read: {(comic id, language): (message, until)}, until None when there's no OCR for its language;
-# else the OCR failed, and it's tried again after RETRY_AFTER seconds (or as soon as it reads a page again).
+# The OCR reads one page at a time in one language, so the background reading goes one comic after the other.
+# Comics that cannot be read map to (message, until), with until None when there is no OCR for their language.
+# Otherwise the OCR failed, and the comic is tried again after RETRY_AFTER seconds or as soon as a page is read again.
 RETRY_AFTER = 300
 _queue: list[tuple[str, str, bool]] = []
 _unavailable: dict[tuple[str, str], tuple[str, float | None]] = {}
@@ -188,7 +188,7 @@ def read_all_pages(comic_id: str, language: str, retry_failed: bool = False) -> 
         _unavailable[(comic_id, language)] = (str(exc), None)
         return False
     with _queue_lock:
-        if any(q[:2] == (comic_id, language) for q in _queue):
+        if any(queued[:2] == (comic_id, language) for queued in _queue):
             return True
         if ocr_unavailable(comic_id, language) or retry_failed and (comic_id, language) in _retried:
             return False
@@ -226,10 +226,10 @@ def _read_queue() -> None:
         while True:
             with _queue_lock:
                 if not _queue:
-                    _reader = None  # in the lock: a comic queued from now on starts another reader
+                    _reader = None  # This happens in the lock, so that a comic queued from now on starts another reader.
                     return
-                # the comics in the language the OCR has loaded first
-                item = next((q for q in _queue if q[1] == language), _queue[0])
+                # Comics in the language the OCR has loaded go first.
+                item = next((queued for queued in _queue if queued[1] == language), _queue[0])
             try:
                 _read_comic(*item)
             finally:
@@ -238,7 +238,7 @@ def _read_queue() -> None:
             language = item[1]
     finally:
         with _queue_lock:
-            if _reader is threading.current_thread():  # stopped by an unexpected error
+            if _reader is threading.current_thread():  # An unexpected error stopped the reading.
                 _reader = None
 
 
@@ -253,11 +253,11 @@ def _read_comic(comic_id: str, language: str, retry_failed: bool) -> None:
             try:
                 _ocr(comic_id, number, lang, background=True)
             except OcrPageError as exc:
-                # kept as a page without text (read again when it's shown), not to stop the comic's comprehension
+                # The page is kept without text and read again when shown, so that the comic's comprehension does not stop.
                 _keep(comic_id, number, {
                     "version": OCR_VERSION, "language": lang.name, "width": page["width"], "height": page["height"],
                     "lines": [], "error": str(exc)})
     except OcrWorkerError as exc:
         _unavailable[(comic_id, language)] = (str(exc), time.monotonic() + RETRY_AFTER)
     except ComicError:
-        pass  # removed meanwhile
+        pass  # The comic was removed meanwhile.

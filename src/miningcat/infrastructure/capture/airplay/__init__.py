@@ -6,7 +6,7 @@ it isn't installed."""
 # The local service MiningCat's processes ask for the screen and sound (service.py).
 HOST = "127.0.0.1"
 PORT = 7110
-# The port phones connect to: Apple's 7000 is the Mac's own AirPlay Receiver's. The mirroring's streams use the four
-# next ones (see receiver.StreamPorts): the ports to open in a firewall that filters by port.
+# Phones connect to this port, because Apple's 7000 belongs to the Mac's own AirPlay Receiver.
+# The mirroring streams use the next four ports (see receiver.StreamPorts), which a port-filtering firewall must open.
 RECEIVER_PORT = 7100
 NAME = "MiningCat"

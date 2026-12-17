@@ -27,7 +27,7 @@ def item_meaning_keys(item) -> set[str]:
     if item.get("type") == "text":
         return item_meaning_keys(str(item.get("text", "")))
     if item.get("type") == "senses":
-        return {k for s in item["senses"] for k in _sense_keys(s)}
+        return {key for sense in item["senses"] for key in _sense_keys(sense)}
     if item.get("type") == "structured-content":
         keys: set[str] = set()
         _list_item_keys(item.get("content"), keys)
@@ -37,8 +37,8 @@ def item_meaning_keys(item) -> set[str]:
 
 def _list_item_keys(node, keys: set[str]) -> None:
     if isinstance(node, list):
-        for n in node:
-            _list_item_keys(n, keys)
+        for child in node:
+            _list_item_keys(child, keys)
     elif isinstance(node, dict):
         if node.get("tag") == "li":
             keys.update(meaning_keys(node_text(node)))
@@ -67,8 +67,12 @@ def new_senses(item: dict, seen: set[str]) -> dict | None:
             continue
         seen |= keys
         kept.append(sense)
-    # a pronunciation none of whose senses is left
-    kept = [s for i, s in enumerate(kept) if "reading" not in s or (i + 1 < len(kept) and "reading" not in kept[i + 1])]
-    if not any("text" in s for s in kept) and not item["examples"]:
+    # A pronunciation goes when none of its senses is left.
+    kept = [
+        sense
+        for index, sense in enumerate(kept)
+        if "reading" not in sense or (index + 1 < len(kept) and "reading" not in kept[index + 1])
+    ]
+    if not any("text" in sense for sense in kept) and not item["examples"]:
         return None
     return {**item, "senses": kept}

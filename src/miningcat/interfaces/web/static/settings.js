@@ -59,7 +59,7 @@ function options(select, values, value) {
   if (value !== undefined) select.value = value;
 }
 
-// ---------------------------------------------------------------- tabs
+// This section handles tabs.
 
 function showTab() {
   const name = (location.hash || "#dictionaries").slice(1);
@@ -79,7 +79,7 @@ function showTab() {
   if (name === "ereader") loadEreader();
 }
 
-// ---------------------------------------------------------------- dictionaries
+// This section handles dictionaries.
 
 // A dictionary that only has word frequencies: listed with the frequency lists, not with the dictionaries.
 const frequencyOnly = (d, frequencyIds) => frequencyIds.has(d.id) && !d.term_count && !d.kanji_count;
@@ -312,7 +312,7 @@ function displayPanel(d) {
   );
 }
 
-// ---------------------------------------------------------------- frequency lists
+// This section handles frequency lists.
 
 async function loadFrequency() {
   const {
@@ -454,7 +454,7 @@ async function importDictionary(file, kind = "dict") {
   }
 }
 
-// ---------------------------------------------------------------- languages & words
+// This section handles languages & words.
 
 async function loadLanguages() {
   const data = await api("/api/mining/languages");
@@ -623,7 +623,7 @@ async function loadWords() {
     );
 }
 
-// ---------------------------------------------------------------- Anki
+// This section handles Anki.
 
 async function refreshAnki() {
   const { config, card_fields, audio_formats } = await api("/api/anki/config");
@@ -1406,7 +1406,7 @@ async function syncNow() {
   }
 }
 
-// ---------------------------------------------------------------- cards
+// This section handles cards.
 
 const CARD_STATUS = { pending: "waiting", failed: "refused", sent: "in Anki", exported: "exported" };
 // The colours of the word and card statuses
@@ -1545,7 +1545,7 @@ async function exportCards() {
   }
 }
 
-// ---------------------------------------------------------------- e-reader (KOReader plugin)
+// This section handles e-reader (KOReader plugin).
 
 async function copyText(text) {
   try {
@@ -1624,7 +1624,7 @@ async function renewEreaderToken() {
   }
 }
 
-// ---------------------------------------------------------------- user preferences: Discord and the updates (the colours: theme.js)
+// This section handles user preferences: Discord and the updates (the colours: theme.js).
 // The buttons of a preference (data-mc-<key>-choice), the chosen one pressed.
 function markChoice(key, choice) {
   for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
@@ -1651,7 +1651,7 @@ async function loadChoices() {
   }
 }
 
-// ---------------------------------------------------------------- user preferences: the vocabulary goals (the home page)
+// This section handles user preferences: the vocabulary goals (the home page).
 const goalDate = (iso) => new Date(`${iso}T00:00:00`).toLocaleDateString(UI_LOCALE, { dateStyle: "long" });
 
 function goalOutcome(goal) {
@@ -1749,9 +1749,9 @@ async function loadGoals() {
   renderGoals((await api(`/api/goals?language=${encodeURIComponent(STUDY)}`)).goals);
 }
 
-// ---------------------------------------------------------------- init
+// This section handles init.
 
-// ---------------------------------------------------------------- components
+// This section handles components.
 
 // What's installed (infrastructure/system/components.py) and the OCR engines (infrastructure/ocr/engine.py).
 const ONLINE_COMPANIES = { glens: "Google", bing: "Microsoft", gvision: "Google Cloud (your account)" };

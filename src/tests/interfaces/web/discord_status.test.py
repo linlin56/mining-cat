@@ -131,8 +131,8 @@ def test_the_anki_streak_is_shown(client, presence, monkeypatch):
         assert "-day streak" in presence.shown[-1].state
         shown = len(presence.shown)
         client.get("/api/anki/reviews?language=ja")
-        assert len(presence.shown) == shown  # the same streak: not sent again
-        anki.save_config({"notes": {"ja": None}})  # no deck linked any more: no streak
+        assert len(presence.shown) == shown  # The same streak is not sent again.
+        anki.save_config({"notes": {"ja": None}})  # Without a linked deck there is no streak.
         assert client.get("/api/anki/reviews?language=ja").get_json() == {"linked": False}
         assert presence.shown[-1].state == "Japanese"
     finally:

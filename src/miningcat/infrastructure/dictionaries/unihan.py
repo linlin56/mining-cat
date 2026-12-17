@@ -56,8 +56,8 @@ def _fields(archive: zipfile.ZipFile) -> dict[str, dict[str, str]]:
 
 def _readings(language: str, info: dict[str, str]) -> list[str]:
     if language == "ko":
-        # 학:0E: the hangul, then the lists that have it (see _hanja_list)
-        return list(dict.fromkeys(r.split(":")[0] for r in info.get("kHangul", "").split()))
+        # An entry such as 학:0E is the hangul, then the lists that have it (see _hanja_list).
+        return list(dict.fromkeys(reading.split(":")[0] for reading in info.get("kHangul", "").split()))
     if language in ("zh", "yue"):
         return list(dict.fromkeys(info.get(_READ_IN[language][0], "").split()))
     return []
@@ -66,12 +66,12 @@ def _readings(language: str, info: dict[str, str]) -> list[str]:
 def _hanja_list(info: dict[str, str]) -> str:
     """Korean's lists of hanja: E the 1,800 basic hanja taught at school (漢文敎育用基礎漢字), N those of given names
     (人名用漢字)."""
-    sources = "".join(r.partition(":")[2] for r in info.get("kHangul", "").split())
+    sources = "".join(reading.partition(":")[2] for reading in info.get("kHangul", "").split())
     return "basic" if "E" in sources else "names" if "N" in sources else ""
 
 
 def _forms(field: str, character: str, info: dict[str, str]) -> str:
-    return "".join(c for c in (_character(v) for v in info.get(field, "").split()) if c != character)
+    return "".join(form for form in (_character(value) for value in info.get(field, "").split()) if form != character)
 
 
 def rows(fields: dict[str, dict[str, str]], language: str) -> list[list]:
@@ -80,11 +80,11 @@ def rows(fields: dict[str, dict[str, str]], language: str) -> list[list]:
     for character, info in fields.items():
         if not any(info.get(field) for field in _READ_IN[language]):
             continue
-        meanings = [m.strip() for m in info.get("kDefinition", "").split(";") if m.strip()]
+        meanings = [meaning.strip() for meaning in info.get("kDefinition", "").split(";") if meaning.strip()]
         stats = {
             "strokes": info.get("kTotalStrokes", ""),
             "traditional": _forms("kTraditionalVariant", character, info),
-            # hanja are written in their traditional forms
+            # Hanja are written in their traditional forms.
             "simplified": _forms("kSimplifiedVariant", character, info) if language != "ko" else "",
             "hanja": _hanja_list(info) if language == "ko" else "",
         }

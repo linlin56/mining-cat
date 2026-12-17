@@ -16,7 +16,7 @@ from miningcat.config.runtime import PYTHON
 from miningcat.infrastructure.system import pip
 
 SPEECH, EASYOCR, RAPIDOCR, MEIKIOCR, GOOGLE_VISION = "speech", "easyocr", "rapidocr", "meikiocr", "gvision"
-QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"  # same ids as engine_install's
+QWEN, TAIGI, OMNIVOICE = "qwen", "taigi", "omnivoice"  # These are the same ids as engine_install's.
 AIRPLAY, ANDROID = "airplay", "android"
 
 
@@ -27,20 +27,20 @@ class Component:
     description: str
     # Roughly what the install downloads, in MB, without PyTorch (PYTORCH_MB) nor the models downloaded at first use.
     size_mb: int
-    group: str  # "speech", "ocr" or "capture": the section of the page
-    requires: tuple[str, ...] = ()  # components installed first
+    group: str  # It names the page's section: "speech", "ocr" or "capture".
+    requires: tuple[str, ...] = ()  # These components are installed first.
     pytorch: bool = False
-    requirements: str = ""  # a requirements file of the project root
-    packages: tuple[str, ...] = ()  # pip install's
-    no_deps: tuple[str, ...] = ()  # pip install --no-deps'
-    modules: tuple[str, ...] = ()  # importable once installed
-    systems: tuple[str, ...] = ("Windows", "Darwin", "Linux")  # platform.system()'s
-    online: bool = False  # sends what it reads to a company's servers
-    engines: str = ""  # installed by engine_install (QWEN, TAIGI, OMNIVOICE)
+    requirements: str = ""  # It is a requirements file of the project root.
+    packages: tuple[str, ...] = ()  # These go to pip install.
+    no_deps: tuple[str, ...] = ()  # These go to pip install --no-deps.
+    modules: tuple[str, ...] = ()  # These are importable once installed.
+    systems: tuple[str, ...] = ("Windows", "Darwin", "Linux")  # These are platform.system() values.
+    online: bool = False  # An online component sends what it reads to a company's servers.
+    engines: str = ""  # These are installed by engine_install (QWEN, TAIGI, OMNIVOICE).
     # Packages its dependencies bring that only run on an NVIDIA GPU: uninstalled after it with PyTorch's CPU build.
     gpu_only: tuple[str, ...] = ()
-    # A module downloading what isn't a Python package (programs), after them: its installed(), install(log),
-    # remove() and supported() (the programs run on this computer).
+    # This module downloads programs that aren't Python packages, after the packages.
+    # It has installed(), install(log), remove() and supported(), which tells whether the programs run on this computer.
     tools: str = ""
 
     @property
@@ -48,13 +48,13 @@ class Component:
         return platform.system() in self.systems and (not self.tools or _tools(self).supported())
 
 
-# Downloads, in MB, of PyTorch's builds (torch, torchaudio, torchvision) for Python 3.14, measured on torch 2.14-2.15:
-# CPU 125 (Windows) to 200 (Linux), CUDA 13.0 1900 (Windows; Linux's 530 plus the nvidia-* packages), macOS's 140.
+# These are the downloads in MB of PyTorch's builds (torch, torchaudio, torchvision) for Python 3.14, on torch 2.14 and 2.15.
+# CPU takes 125 (Windows) to 200 (Linux), CUDA 13.0 takes 1900 on Windows and 530 plus the nvidia-* packages on Linux, macOS 140.
 PYTORCH_MB = {pip.CPU: 200, pip.CUDA: 2000, pip.DEFAULT: 150}
 
 COMPONENTS: dict[str, Component] = {
-    c.id: c
-    for c in [
+    declared.id: declared
+    for declared in [
         Component(
             SPEECH,
             "Transcription & alignment (Whisper)",
@@ -65,7 +65,7 @@ COMPONENTS: dict[str, Component] = {
             requirements="requirements/speech.txt",
             modules=("stable_whisper", "faster_whisper"),
             gpu_only=("triton",),
-        ),  # openai-whisper's on Linux x86_64 (1 GB), its CUDA kernels
+        ),  # This is openai-whisper's size on Linux x86_64 (1 GB), with its CUDA kernels.
         Component(
             QWEN,
             "Qwen3-ASR",
@@ -159,7 +159,7 @@ COMPONENTS: dict[str, Component] = {
 def _importable(module: str) -> bool:
     try:
         return importlib.util.find_spec(module) is not None
-    except ImportError, ValueError:  # a parent package missing
+    except ImportError, ValueError:  # A parent package is missing.
         return False
 
 
@@ -253,7 +253,11 @@ def _needed_by_others(names: set[str]) -> set[str]:
 
 def required_by(component_id: str) -> list[str]:
     """The installed components needing this one (Qwen3-ASR needs Whisper's): it can't be uninstalled before them."""
-    return [c.label for c in COMPONENTS.values() if component_id in c.requires and c.supported and installed(c.id)]
+    return [
+        component.label
+        for component in COMPONENTS.values()
+        if component_id in component.requires and component.supported and installed(component.id)
+    ]
 
 
 def uninstall_commands(component_id: str) -> list[list[str]]:
@@ -291,9 +295,12 @@ def _of_other_components(component_id: str) -> set[str]:
     """The packages another installed component installs too: PyAV is AirPlay's and Android's."""
     return set().union(
         *(
-            _requirements(c)
-            for c in COMPONENTS.values()
-            if c.id != component_id and not c.engines and c.supported and installed(c.id)
+            _requirements(component)
+            for component in COMPONENTS.values()
+            if component.id != component_id
+            and not component.engines
+            and component.supported
+            and installed(component.id)
         )
     )
 
@@ -342,18 +349,18 @@ def status() -> list[dict]:
     """The components of this computer's system, for Settings › Components."""
     return [
         {
-            "id": c.id,
-            "label": c.label,
-            "description": c.description,
-            "group": c.group,
-            "online": c.online,
-            "size_mb": c.size_mb,
-            "pytorch": c.pytorch or any(COMPONENTS[r].pytorch for r in c.requires),
-            "requires": list(c.requires),
-            "installed": installed(c.id),
+            "id": component.id,
+            "label": component.label,
+            "description": component.description,
+            "group": component.group,
+            "online": component.online,
+            "size_mb": component.size_mb,
+            "pytorch": component.pytorch or any(COMPONENTS[required].pytorch for required in component.requires),
+            "requires": list(component.requires),
+            "installed": installed(component.id),
         }
-        for c in COMPONENTS.values()
-        if c.supported
+        for component in COMPONENTS.values()
+        if component.supported
     ]
 
 

@@ -16,7 +16,7 @@ class XlsxError(ValueError):
 
 
 def _text(element) -> str:
-    return "".join(t.text or "" for t in element.iter(f"{_NS}t"))
+    return "".join(text_element.text or "" for text_element in element.iter(f"{_NS}t"))
 
 
 def _column(reference: str) -> int:
@@ -50,13 +50,13 @@ def rows(path: Path, sheet: int = 0) -> Iterator[list[str]]:
             shared = []
             if "xl/sharedStrings.xml" in archive.namelist():
                 with archive.open("xl/sharedStrings.xml") as file:
-                    # read as it goes, each string forgotten once taken (a list of 160,000 words)
+                    # The file is read as it goes and each string is forgotten once taken, for lists of 160,000 words.
                     for _, element in ElementTree.iterparse(file):
                         if element.tag == f"{_NS}si":
                             shared.append(_text(element))
                             element.clear()
             with archive.open(_sheet_path(archive, sheet)) as file:
-                parent = None  # sheetData: each row is dropped from it once read
+                parent = None  # This is sheetData, from which each row is dropped once read.
                 for event, element in ElementTree.iterparse(file, events=("start", "end")):
                     if event == "start":
                         if element.tag == f"{_NS}sheetData":

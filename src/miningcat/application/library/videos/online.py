@@ -34,7 +34,7 @@ def _online_title(url: str) -> str | None:
 def _download(job: dict, language, tag: str | None = None) -> None:
     try:
         path = download_video(job["url"], paths.videos, app_id="web", language=language)
-        subtitles = [(p, sidecar_tag(p, path.stem)) for p in find_platform_subtitles(path.parent, path.stem)]
+        subtitles = [(subtitle_path, sidecar_tag(subtitle_path, path.stem)) for subtitle_path in find_platform_subtitles(path.parent, path.stem)]
         meta = import_file(path, title=_online_title(job["url"]), language=language.profile.tag if language else tag,
                            subtitles=subtitles)
         job.update(status="done", video=meta["id"])
@@ -43,7 +43,7 @@ def _download(job: dict, language, tag: str | None = None) -> None:
 
 
 def downloads() -> list[dict]:
-    return [dict(j) for j in _downloads.values() if j["status"] != "done"]
+    return [dict(job) for job in _downloads.values() if job["status"] != "done"]
 
 
 def dismiss_download(job_id: str) -> None:

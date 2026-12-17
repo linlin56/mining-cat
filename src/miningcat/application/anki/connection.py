@@ -33,5 +33,7 @@ def deck_fields(deck: str) -> list[str]:
         counts[note["modelName"]] = counts.get(note["modelName"], 0) + 1
     fields: list[str] = []
     for model in sorted(counts, key=counts.get, reverse=True):
-        fields += [f for f in client.invoke("modelFieldNames", modelName=model) if f not in fields]
+        fields += [
+            field_name for field_name in client.invoke("modelFieldNames", modelName=model) if field_name not in fields
+        ]
     return fields

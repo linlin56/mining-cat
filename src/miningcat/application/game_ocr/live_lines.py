@@ -16,14 +16,14 @@ _MIN_LENGTH_RATIO = 0.6
 _KEEP = 200
 # A text read differently this many times in a row is shown all the same (the last one): it changed, the OCR can't agree.
 _MAX_WAITS = 2
-# A line goes in the history once its text stays the same this long (it isn't being drawn any more): longer than the
-# time between two readings of an area that hardly changes (game_page/live.py), for its final punctuation to be read...
+# A line goes in the history once its text stays the same this long, so that it is no longer being drawn.
+# This is longer than the time between two readings of a quiet area (game_page/live.py), so its final punctuation gets read.
 _SETTLED_S = 1.5
 # ...or once it's gone for this long, if it was skipped before: sooner, for the lines to stay in order.
 _GONE_S = 0.8
-# One of the last lines told that comes back (a screen scrolled, the page opened again...) isn't told again. Only the
-# very same text: two real lines can differ by a character (他 / 她...).
-# A line still shown whose numbers alone change (a distance, a counter...) is the same line, not told again (_same_line).
+# One of the last lines told that comes back, after a scroll or a reopened page, is not told again.
+# Only the very same text counts, because two real lines can differ by one character (他 / 她).
+# A shown line whose numbers alone change, like a distance or a counter, is the same line (_same_line).
 _RECENT = 30
 
 
@@ -32,22 +32,22 @@ class LiveLine:
     id: str
     text: str
     box: list[float]
-    at: float  # when it appeared
-    seen: float  # when it was last read
-    end: float | None = None  # when it was gone
-    changed: float = 0.0  # when its text last changed
-    block: dict | None = None  # as last read, with the screenshot it was read on: until it's told
+    at: float  # This is when it appeared.
+    seen: float  # This is when it was last read.
+    end: float | None = None  # This is when it was gone.
+    changed: float = 0.0  # This is when its text last changed.
+    block: dict | None = None  # The block is kept as last read, with its screenshot, until it is told.
     screenshot: object = None
-    told: bool = False  # it's in the history, with this text
+    told: bool = False  # The line is in the history with this text.
 
 
 def _letters(text: str) -> str:
-    return "".join(c for c in text if c.isalnum()) or text
+    return "".join(character for character in text if character.isalnum()) or text
 
 
 def _words(text: str) -> str:
     """Its letters without its digits: a line in the history whose numbers change (a distance, a counter...) is still the same one."""
-    return "".join(c for c in _letters(text) if not c.isdigit())
+    return "".join(character for character in _letters(text) if not character.isdigit())
 
 
 def _grown(old: str, new: str) -> bool:
@@ -56,9 +56,9 @@ def _grown(old: str, new: str) -> bool:
     return len(new) > len(old) and new.startswith(old)
 
 
-def _overlap(a: list[float], b: list[float]) -> bool:
-    ax, ay, aw, ah = a
-    bx, by, bw, bh = b
+def _overlap(first: list[float], second: list[float]) -> bool:
+    ax, ay, aw, ah = first
+    bx, by, bw, bh = second
     return min(ax + aw, bx + bw) > max(ax, bx) and min(ay + ah, by + bh) > max(ay, by)
 
 
@@ -66,7 +66,7 @@ def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
     if not _overlap(line.box, box):
         return False
     if _words(text) == _words(line.text):
-        return True  # only its numbers changed
+        return True  # Only its numbers changed.
     # In the history already: other letters are another line in its place, not the line still being drawn.
     if line.told and not _grown(line.text, text):
         return False
@@ -78,7 +78,7 @@ def _same_line(line: LiveLine, text: str, box: list[float]) -> bool:
 class LiveLines:
     def __init__(self):
         run = uuid.uuid4().hex[:8]
-        self._ids = (f"live-{run}-{n}" for n in itertools.count(1))
+        self._ids = (f"live-{run}-{number}" for number in itertools.count(1))
         self._lines: dict[str, LiveLine] = {}
         self._recent: deque[str] = deque(maxlen=_RECENT)
 
@@ -91,7 +91,9 @@ class LiveLines:
         free = {line.id: line for line in self._lines.values() if now - line.seen <= _GRACE_S or line.end is None}
         shown = set()
         for block in blocks:
-            line = next((l for l in free.values() if _same_line(l, block["text"], block["box"])), None)
+            line = next(
+                (live_line for live_line in free.values() if _same_line(live_line, block["text"], block["box"])), None
+            )
             if line is None:
                 line = LiveLine(next(self._ids), block["text"], block["box"], at=appeared_at, seen=now, changed=now)
                 self._lines[line.id] = line
@@ -100,7 +102,7 @@ class LiveLines:
                 if line.text != block["text"]:
                     line.changed = now
                     if line.told and _words(line.text) != _words(block["text"]):
-                        line.told = False  # it went on after a pause: its entry is told again, whole
+                        line.told = False  # The line went on after a pause, so its whole entry is told again.
                 line.text, line.box, line.seen, line.end = block["text"], block["box"], now, None
             block["id"] = line.id
             if not line.told and (line.block is None or line.changed == now):
@@ -111,7 +113,7 @@ class LiveLines:
             line.end = max(appeared_at, line.at)
             line.seen = now
         while len(self._lines) > _KEEP:
-            oldest = next((i for i, l in self._lines.items() if l.end is not None), None)
+            oldest = next((line_id for line_id, live_line in self._lines.items() if live_line.end is not None), None)
             if oldest is None:
                 break
             del self._lines[oldest]
@@ -135,7 +137,7 @@ class LiveLines:
             line.end = line.seen = now
         told = self._tell(list(self._lines.values()))
         for line in gone:
-            line.seen = float("-inf")  # the next reading, whenever it is, starts over
+            line.seen = float("-inf")  # The next reading starts over, whenever it is.
         return gone, told
 
     def _tell(self, lines: list[LiveLine]) -> list[LiveLine]:
@@ -159,9 +161,9 @@ class LiveLines:
 @dataclass
 class _Shown:
     block: dict
-    pending: str | None = None  # another text read once in its place: shown if it's read again
-    missed: bool = False  # missing from the last reading
-    waits: int = 0  # the readings in a row whose text wasn't shown
+    pending: str | None = None  # Another text read once in its place is only shown if it is read again.
+    missed: bool = False  # The line is missing from the last reading.
+    waits: int = 0  # This counts the readings in a row whose text was not shown.
 
 
 class SteadyText:
@@ -177,14 +179,14 @@ class SteadyText:
     @property
     def unsure(self) -> bool:
         """Whether a text read once waits for the next reading: it's best read again at once."""
-        return any(s.pending is not None or s.missed for s in self._shown)
+        return any(shown_line.pending is not None or shown_line.missed for shown_line in self._shown)
 
     def update(self, blocks: list[dict]) -> tuple[list[dict], list[dict]]:
         """(the blocks to show, those to follow as lines): a block missed is shown, but gone as a line, when it went."""
         free = list(self._shown)
         shown = []
         for block in blocks:
-            match = next((s for s in free if _slip(s.block, block)), None)
+            match = next((shown_line for shown_line in free if _slip(shown_line.block, block)), None)
             if match is None:
                 shown.append(_Shown(block))
                 continue
@@ -195,22 +197,24 @@ class SteadyText:
                 shown.append(_Shown(block))
             else:
                 shown.append(_Shown(match.block, pending=text, waits=match.waits + 1))
-        followed = [s.block for s in shown]
-        # where they were: the same blocks in the same order are the same text, sent to the page again for nothing
+        followed = [shown_line.block for shown_line in shown]
+        # The same blocks in the same order are the same text, which would be sent to the page again for nothing.
         for missing in free:
-            if not missing.missed and not any(_overlap(missing.block["box"], s.block["box"]) for s in shown):
+            if not missing.missed and not any(
+                _overlap(missing.block["box"], shown_line.block["box"]) for shown_line in shown
+            ):
                 shown.insert(min(self._shown.index(missing), len(shown)), _Shown(missing.block, missed=True))
         self._shown = shown
-        return [s.block for s in shown], followed
+        return [shown_line.block for shown_line in shown], followed
 
 
-def _close(a: str, b: str) -> bool:
+def _close(first: str, second: str) -> bool:
     """Whether two texts are alike: mostly the same characters, or only one character apart (a short name: 砂糖 / 砂粗)."""
-    matcher = SequenceMatcher(None, a, b, autojunk=False)
+    matcher = SequenceMatcher(None, first, second, autojunk=False)
     if matcher.ratio() >= _MIN_RATIO:
         return True
     same = sum(block.size for block in matcher.get_matching_blocks())
-    return same > 0 and max(len(a), len(b)) - same <= 1
+    return same > 0 and max(len(first), len(second)) - same <= 1
 
 
 def _slip(shown: dict, block: dict) -> bool:

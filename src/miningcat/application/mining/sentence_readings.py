@@ -25,7 +25,7 @@ def _candidates(language: str, headwords: list[str]) -> dict[str, list[dict]]:
                 continue
             candidate = found.setdefault(expression, {}).setdefault(pinyin, {"pinyin": pinyin, "weight": 0})
             candidate["weight"] += reading_weight(glossary)
-    return {h: list(readings.values()) for h, readings in found.items()}
+    return {headword: list(readings.values()) for headword, readings in found.items()}
 
 
 def annotate(language: str, sentence_html: str, word_reading: str = "") -> dict:
@@ -38,51 +38,59 @@ def annotate(language: str, sentence_html: str, word_reading: str = "") -> dict:
     lex = segmentation.lexicon(language)
     pieces = [(0, bold[0]), bold, (bold[1], len(text))] if bold else [(0, len(text))]
     tokens: list[dict] = []
-    for a, b in pieces:
-        if a >= b:
+    for piece_start, piece_end in pieces:
+        if piece_start >= piece_end:
             continue
-        if (a, b) == bold:
-            word = text[a:b].strip()
-            lead = len(text[a:b]) - len(text[a:b].lstrip())
+        if (piece_start, piece_end) == bold:
+            word = text[piece_start:piece_end].strip()
+            lead = len(text[piece_start:piece_end]) - len(text[piece_start:piece_end].lstrip())
             headword = match(lex, word) or word
             tokens.append(
-                {"start": a + lead, "end": a + lead + len(word), "text": word, "headword": headword, "target": True}
+                {
+                    "start": piece_start + lead,
+                    "end": piece_start + lead + len(word),
+                    "text": word,
+                    "headword": headword,
+                    "target": True,
+                }
             )
             continue
-        for start, length, headword in segmentation.segment(language, text[a:b]):
+        for start, length, headword in segmentation.segment(language, text[piece_start:piece_end]):
             tokens.append(
                 {
-                    "start": a + start,
-                    "end": a + start + length,
-                    "text": text[a + start : a + start + length],
+                    "start": piece_start + start,
+                    "end": piece_start + start + length,
+                    "text": text[piece_start + start : piece_start + start + length],
                     "headword": headword,
                     "target": False,
                 }
             )
 
-    candidates = _candidates(language, [t["headword"] for t in tokens])
+    candidates = _candidates(language, [token_data["headword"] for token_data in tokens])
     system = reading_system(language)
     taiwan = taiwan_readings_apply(language)
     target_pinyin = numbered_pinyin(word_reading)
-    for i, token in enumerate(tokens):
+    for index, token in enumerate(tokens):
         options = candidates.get(token["headword"], [])
-        # the card's reading, else the forced Taiwan reading of MiningCat's list, else the dictionaries'
+        # The card's reading wins, then the forced Taiwan reading of MiningCat's list, then the dictionaries'.
         forced = (
             target_pinyin if token["target"] and target_pinyin else taiwan_reading(token["headword"]) if taiwan else ""
         )
         if forced:
             token["pinyin"] = forced
-            if forced not in [o["pinyin"] for o in options]:
+            if forced not in [option["pinyin"] for option in options]:
                 options = [{"pinyin": forced, "weight": 0}, *options]
         elif options:
-            token["pinyin"] = choose_reading(options, token["headword"], Context(tokens, i))
+            token["pinyin"] = choose_reading(options, token["headword"], Context(tokens, index))
         else:
             token["pinyin"] = ""
-        token["choices"] = [o["pinyin"] for o in options]
+        token["choices"] = [option["pinyin"] for option in options]
         del token["headword"]
     tokens = [part for token in tokens for part in _han_parts(token)]
     for token in tokens:
-        token["choices"] = [{"pinyin": c, "display": display_pinyin(c, system)} for c in token["choices"]]
+        token["choices"] = [
+            {"pinyin": choice, "display": display_pinyin(choice, system)} for choice in token["choices"]
+        ]
     return {"text": text, "tokens": tokens, "field": bracketed(text, tokens)}
 
 
@@ -90,10 +98,12 @@ def _han_parts(token: dict) -> list[dict]:
     """A token split into its Chinese characters, read, and the rest (letters, digits), not read: A has no reading,
     AA制 is AA and 制[zhi4] (see han_readings). Each part keeps the readings that can be its own."""
     parts = han_readings(token["text"], token["pinyin"])
-    choices = [han_readings(token["text"], c) for c in token["choices"]]
+    choices = [han_readings(token["text"], choice) for choice in token["choices"]]
     split, start = [], token["start"]
-    for i, (text, pinyin) in enumerate(parts):
-        own = [c[i][1] for c in choices if len(c) == len(parts) and c[i][1]] if pinyin else []
+    for index, (text, pinyin) in enumerate(parts):
+        own = (
+            [choice[index][1] for choice in choices if len(choice) == len(parts) and choice[index][1]] if pinyin else []
+        )
         split.append(
             {
                 **token,

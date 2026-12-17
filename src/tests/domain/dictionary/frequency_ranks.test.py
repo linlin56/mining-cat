@@ -16,7 +16,7 @@ def test_numbers_and_objects_are_ranks():
 
 
 def test_ranks_written_as_text_are_read():
-    # the Sinica list writes ["了", "freq", "1"]
+    # The Sinica list writes ["了", "freq", "1"].
     table = ranks_from_rows(rows(("了", "1"), ("的", "2"), ("道", {"value": "4"}), ("?", "n/a")), occurrences=False)
     assert table == {"了": 1, "的": 2, "道": 4}
 
@@ -27,9 +27,9 @@ def test_occurrence_counts_are_ordered():
 
 
 def test_levels_rank_the_easiest_level_first():
-    # yomitan-jlpt-vocab: -5 for N5... -1 for N1
-    def level(n):
-        return {"reading": "", "frequency": {"value": -n, "displayValue": f"N{n}"}}
+    # The yomitan-jlpt-vocab lists use -5 for N5 down to -1 for N1.
+    def level(number):
+        return {"reading": "", "frequency": {"value": -number, "displayValue": f"N{number}"}}
 
     table = ranks_from_rows(
         rows(("相", level(1)), ("会う", level(5)), ("青", level(5)), ("愛", level(4))), occurrences=False
@@ -38,20 +38,20 @@ def test_levels_rank_the_easiest_level_first():
 
 
 def test_combined_lists_rank_words_by_their_best_rank():
-    a = {"的": 1, "是": 2, "說": 3}
-    b = {"是": 1, "我": 2, "的": 3}
-    # best ranks: 的 1, 是 1, 我 2, 說 3; 是 (1, 2) is ahead of 的 (1, 3) in the average
-    assert combine([a, b]) == {"是": 1, "的": 2, "我": 3, "說": 4}
+    first_ranks = {"的": 1, "是": 2, "說": 3}
+    second_ranks = {"是": 1, "我": 2, "的": 3}
+    # The best ranks are 的 1, 是 1, 我 2 and 說 3, and 是 (1, 2) is ahead of 的 (1, 3) in the average.
+    assert combine([first_ranks, second_ranks]) == {"是": 1, "的": 2, "我": 3, "說": 4}
 
 
 def test_a_single_list_is_kept():
-    a = {"的": 1, "是": 5}
-    assert combine([a]) is a
+    first_ranks = {"的": 1, "是": 5}
+    assert combine([first_ranks]) is first_ranks
 
 
 def test_combined_lists_share_their_words_once_respelled():
     simplified = {"的": 1, "说": 2}
     traditional = {"說": 1, "的": 2}
     spell = lambda word: word.replace("说", "說")
-    # without respelling, 说 and 說 would be two words
+    # Without respelling, 说 and 說 would be two words.
     assert combine([simplified, traditional], spell) == {"的": 1, "說": 2}

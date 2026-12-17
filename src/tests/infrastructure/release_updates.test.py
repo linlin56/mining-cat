@@ -111,7 +111,7 @@ def processes(monkeypatch):
     monkeypatch.setattr(
         updates.subprocess,
         "run",
-        lambda command, *a, **k: calls.append(command) or subprocess.CompletedProcess(command, 0),
+        lambda command, *args, **kwargs: calls.append(command) or subprocess.CompletedProcess(command, 0),
     )
     return calls
 
@@ -182,16 +182,16 @@ def test_the_update_writes_what_changed_and_keeps_the_users_files(root, github, 
     assert result.returncode == 0 and processes == []
     assert updates.current_version() == "0.2.0"
     assert (root / "src/miningcat/b.py").read_text() == "B = 2\n"
-    assert not (root / "src/miningcat/a.py").exists()  # gone from the release
+    assert not (root / "src/miningcat/a.py").exists()  # It is gone from the release.
     assert words(root / "my-data/library/miningcat.db") == ["the user's words"]
-    assert words(root / "my-data/library/backups/miningcat-0.1.0.db") == ["the user's words"]  # backed up first
+    assert words(root / "my-data/library/backups/miningcat-0.1.0.db") == ["the user's words"]  # It was backed up first.
     assert "src/miningcat/b.py" in (root / "MANIFEST.txt").read_text()
-    # this system's launcher at the root
+    # This system's launcher is at the root.
     launcher = {"Windows": "MiningCat.bat", "Darwin": "MiningCat.command"}.get(
         __import__("platform").system(), "MiningCat.sh"
     )
     assert (root / launcher).exists()
-    # the packages: requirements/base.txt didn't change
+    # The packages are not reinstalled, since requirements/base.txt didn't change.
     assert updates.read_pending() == {
         "from": "0.1.0",
         "to": "0.2.0",

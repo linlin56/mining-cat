@@ -47,7 +47,7 @@ def test_a_folder_that_cant_move_stays_in_use_and_moves_later(project, tmp_path,
     monkeypatch.setattr(Path, "rename", locked)
     assert project.move_legacy_folders() == ["sources", "output", "user"]
     assert project.database == tmp_path / "library" / "miningcat.db"
-    assert not (tmp_path / "my-data" / "library").exists()  # nothing blocks the next try
+    assert not (tmp_path / "my-data" / "library").exists()  # Nothing blocks the next try.
     monkeypatch.setattr(Path, "rename", rename)
     assert project.move_legacy_folders() == ["library"]
     assert project.database == tmp_path / "my-data" / "library" / "miningcat.db"

@@ -34,8 +34,8 @@ def test_resolve_downloaded_path_logs_skip_when_not_real_download(capsys):
 
 
 def test_resolve_downloaded_path_logs_skip_when_flag_missing():
-    # yt-dlp doesn't always set __real_download explicitly on the skip path -
-    # its absence must be treated the same as False, not as a real download.
+    # On the skip path, yt-dlp doesn't always set __real_download explicitly.
+    # Its absence must count as False, not as a real download.
     mock_ydl = MagicMock()
     info = {"requested_downloads": [{"filepath": "/tmp/abc.mp4"}]}
 

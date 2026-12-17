@@ -3,7 +3,7 @@ import re
 
 from miningcat.domain.cards import note_type
 
-# MiningCat card fields and the marker that inserts each one in a note field.
+# Each MiningCat card field has a marker that inserts it in a note field.
 CARD_FIELDS = {
     "word": "Word",
     "reading": "Reading",
@@ -27,12 +27,11 @@ CARD_FIELDS = {
 
 MEDIA_FIELDS = ("image", "audio", "sentence_audio")
 
-# Field names guessed from the user's note type. Each marker goes to the first unused field matching its pattern,
-# patterns being tried in this order: a clear "Definitions" field wins over a "Translation" one (in some note
-# types, "Translation" is the sentence's), which only gets the definition when there's nothing better.
+# Each marker goes to the first unused field of the user's note type that matches its pattern, in this order.
+# A clear "Definitions" field wins over a "Translation" one, since some note types use "Translation" for the sentence.
 _GUESSES = [
     (re.compile(r"sentence.*(audio|sound)|(audio|sound).*sentence", re.I), "{sentence_audio}"),
-    # the downstep position, not a pattern name (Lapis' PitchCategories) nor a recording
+    # This is the downstep position, and not a pattern name like Lapis' PitchCategories or a recording.
     (re.compile(r"^pitch$|pitch.?(position|accent|num|pos$)", re.I), "{pitch}"),
     (re.compile(r"(audio|sound|pronunciation)", re.I), "{audio}"),
     (re.compile(r"(image|picture|screenshot|photo)", re.I), "{image}"),
@@ -55,7 +54,7 @@ _GUESSES = [
     (re.compile(r"^lang(uage)?$", re.I), "{language}"),
 ]
 
-# Flags of some note types ("Is Vocabulary Card", "Is Audio Card"): never filled with content.
+# Some note types have flag fields like "Is Vocabulary Card", which must never be filled with content.
 _FLAG_FIELD = re.compile(r"^is\b", re.I)
 
 
@@ -71,12 +70,18 @@ def guess_field_templates(field_names: list[str], language: str = "") -> dict[st
         if template in used:
             continue
         name = next(
-            (n for n in field_names if not templates[n] and not _FLAG_FIELD.match(n) and pattern.search(n)), None
+            (
+                field_name
+                for field_name in field_names
+                if not templates[field_name] and not _FLAG_FIELD.match(field_name) and pattern.search(field_name)
+            ),
+            None,
         )
         if name is not None:
             templates[name] = template
             used.add(template)
-    if not used and field_names:  # nothing recognised: word on the front, definition on the back
+    # When nothing is recognised, the word goes on the front and the definition on the back.
+    if not used and field_names:
         templates[field_names[0]] = "{word}"
         if len(field_names) > 1:
             templates[field_names[1]] = "{definition}"

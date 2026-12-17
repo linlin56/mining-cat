@@ -169,6 +169,7 @@ BIOME    := npx --yes @biomejs/biome@2.6.10
 
 lint:
 	$(PYTHON) -m ruff check .
+	$(PYTHON) tools/check_conventions.py
 	$(PYTHON) -m ruff format --check .
 	$(BIOME) ci .
 

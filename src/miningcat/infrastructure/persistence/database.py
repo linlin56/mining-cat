@@ -90,7 +90,7 @@ def dictionary_statistics_stale(conn: sqlite3.Connection) -> bool:
     stat = conn.execute("SELECT stat FROM sqlite_stat1 WHERE tbl = 'terms' AND idx = 'terms_dict'").fetchone()
     counted = (
         int(stat[0].split()[0]) if stat else 0
-    )  # the first number is the row count, exact even with analysis_limit
+    )  # The first number is the row count, exact even with analysis_limit.
     return counted != conn.execute("SELECT coalesce(sum(term_count), 0) FROM dictionaries").fetchone()[0]
 
 

@@ -35,7 +35,7 @@ const S = {
   replayUntil: 0, // events up to this id are a replay (page reload): no dialogs
 };
 
-// ---------------------------------------------------------------- API
+// This section handles API.
 
 class ApiError extends Error {
   constructor(title, message) {
@@ -96,7 +96,7 @@ function upload(kind, fileList, statusEl) {
   });
 }
 
-// ---------------------------------------------------------------- dialogs
+// This section handles dialogs.
 
 // Resolves to whether the button of value true was clicked (ui.js).
 function showDialog(title, message, buttons) {
@@ -168,7 +168,7 @@ async function offerPlayer() {
   }
 }
 
-// ---------------------------------------------------------------- helpers
+// This section handles helpers.
 
 // A file or window label: dimmed until something is chosen.
 function setSelected(label, selected) {
@@ -181,7 +181,7 @@ function fillSelect(select, values, value) {
   select.value = values.includes(value) ? value : values[0];
 }
 
-// ---------------------------------------------------------------- language / source / mode
+// This section handles language / source / mode.
 
 function onLanguageChange() {
   S.lang = S.opts.languages.find((l) => l.id === $("language").value);
@@ -266,7 +266,7 @@ function renderMode() {
   $("freq-panel").hidden = mode === "Generate subtitles";
 }
 
-// ---------------------------------------------------------------- audio files
+// This section handles audio files.
 
 function renderAudio() {
   const list = $("audio-list");
@@ -315,7 +315,7 @@ async function removeAudio(file) {
   }
 }
 
-// ---------------------------------------------------------------- ebook & chapters
+// This section handles ebook & chapters.
 
 function renderEbook() {
   const label = $("ebook-label");
@@ -408,7 +408,7 @@ async function selectEbook(fileList) {
   }
 }
 
-// ---------------------------------------------------------------- video
+// This section handles video.
 
 function hasVideoSource() {
   return S.video.mode === "Local file" ? S.video.file !== null : S.video.url !== "";
@@ -518,7 +518,7 @@ async function selectVideo(fileList) {
   }
 }
 
-// ---------------------------------------------------------------- OCR region picker
+// This section handles OCR region picker.
 
 // The same picker serves the subtitle region and the video game areas: `open` describes what to load and where to save.
 const ocr = { frames: [], index: 0, region: null, drag: null, token: 0, onOk: null };
@@ -661,7 +661,7 @@ function setupOcrDialog() {
   });
 }
 
-// ---------------------------------------------------------------- video game / screen share
+// This section handles video game / screen share.
 
 const GAME_AREAS = {
   screenshot: {
@@ -1194,7 +1194,7 @@ async function startGame() {
   }
 }
 
-// ---- names replaced in the lines: a row per name, replaced by a pronoun of the language or by the user's own text
+// This section handles names replaced in the lines: a row per name, replaced by a pronoun of the language or by the user's own text.
 
 const CUSTOM_REPLACEMENT = "\u0000custom";
 
@@ -1322,7 +1322,7 @@ function setupGame() {
   $("window-list").addEventListener("change", suggestWindowAudio);
 }
 
-// ---------------------------------------------------------------- frequency lists
+// This section handles frequency lists.
 
 function updateFreqButtons() {
   const charOk = S.lang && S.lang.char_list;
@@ -1349,7 +1349,7 @@ async function runFrequency(kind, source, button) {
   }
 }
 
-// ---------------------------------------------------------------- run
+// This section handles run.
 
 function refreshBusy() {
   $("controls").disabled = S.running;
@@ -1467,7 +1467,7 @@ async function clearOutput() {
   }
 }
 
-// ---------------------------------------------------------------- progress & log (Server-Sent Events)
+// This section handles progress & log (Server-Sent Events).
 
 const LOG_MAX_CHARS = 400_000;
 
@@ -1565,7 +1565,7 @@ function connectEvents() {
   };
 }
 
-// ---------------------------------------------------------------- drag & drop
+// This section handles drag & drop.
 
 // A drop zone while files are dragged over it.
 const DRAG_OVER = ["border-primary", "bg-primary-subtle"];
@@ -1591,7 +1591,7 @@ function setupDropzones() {
   window.addEventListener("drop", (e) => e.preventDefault());
 }
 
-// ---------------------------------------------------------------- wiring
+// This section handles wiring.
 
 function filePicker(buttonId, inputId, accept, handler) {
   const input = $(inputId);

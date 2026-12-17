@@ -22,9 +22,9 @@ class PairingError(ValueError):
 class Identity:
     """Kept in user/airplay.json, so that a phone finds the receiver back as the same device."""
 
-    device_id: str  # like a MAC address
-    pi: str  # a UUID
-    private_key: bytes  # Ed25519, raw
+    device_id: str  # It looks like a MAC address.
+    pi: str  # It is a UUID.
+    private_key: bytes  # It is a raw Ed25519 key.
 
     @property
     def key(self) -> Ed25519PrivateKey:
@@ -44,7 +44,7 @@ class Identity:
         # A locally administered MAC address (second bit of the first byte), so that it can't be a real one.
         mac = bytes([secrets.randbits(8) & 0xFC | 0x02]) + secrets.token_bytes(5)
         identity = cls(
-            ":".join(f"{b:02X}" for b in mac), str(uuid.uuid4()), Ed25519PrivateKey.generate().private_bytes_raw()
+            ":".join(f"{byte:02X}" for byte in mac), str(uuid.uuid4()), Ed25519PrivateKey.generate().private_bytes_raw()
         )
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(

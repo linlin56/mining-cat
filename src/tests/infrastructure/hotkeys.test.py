@@ -19,7 +19,7 @@ SCHEMA = gnome._GNOME_BINDING_SCHEMA
 
 
 def test_supported_keys_and_default():
-    assert tuple(f"F{i}" for i in range(1, 13)) == hotkey.HOTKEYS
+    assert tuple(f"F{index}" for index in range(1, 13)) == hotkey.HOTKEYS
     assert hotkey.DEFAULT_HOTKEY == "F9"
 
 
@@ -60,7 +60,7 @@ def test_parse_gsettings_list(value, expected):
     assert gnome._parse_gsettings_list(value) == expected
 
 
-# ---- GNOME
+# These tests cover GNOME.
 
 
 class FakeGsettings:
@@ -96,7 +96,7 @@ def test_gnome_start_registers_shortcut_running_curl(tools_available):
 def test_gnome_start_does_not_duplicate_existing_shortcut(tools_available):
     gsettings = FakeGsettings(bindings=str([PATH]))
     GnomeHotkey("F2", run=gsettings).start(lambda: None, URL)
-    assert not any(c[0] == "set" and c[2] == gnome._GNOME_LIST_KEY for c in gsettings.calls)
+    assert not any(call[0] == "set" and call[2] == gnome._GNOME_LIST_KEY for call in gsettings.calls)
 
 
 def test_gnome_stop_removes_shortcut(tools_available):
@@ -107,7 +107,7 @@ def test_gnome_stop_removes_shortcut(tools_available):
     assert gsettings.values[("get", gnome._GNOME_SCHEMA, gnome._GNOME_LIST_KEY)] == "[]"
     assert ("reset", SCHEMA, "binding") in gsettings.calls
     calls = len(gsettings.calls)
-    key.stop()  # idempotent
+    key.stop()  # Stopping twice is harmless.
     assert len(gsettings.calls) == calls
 
 
@@ -130,19 +130,19 @@ def test_gnome_gsettings_failure_raises(tools_available):
         GnomeHotkey("F9", run=FakeGsettings(fail_on="set")).start(lambda: None, URL)
 
 
-# ---- macOS (fake Quartz)
+# These tests cover macOS, with a fake Quartz.
 
 
 def _fake_quartz(listen_access=True, tap=object()):
-    q = MagicMock()
-    q.kCGEventKeyDown = 10
-    q.kCGEventTapDisabledByTimeout = 0xFFFFFFFE
-    q.kCGEventTapDisabledByUserInput = 0xFFFFFFFF
-    q.CGPreflightListenEventAccess.return_value = listen_access
-    q.CGEventTapCreate.return_value = tap
+    quartz = MagicMock()
+    quartz.kCGEventKeyDown = 10
+    quartz.kCGEventTapDisabledByTimeout = 0xFFFFFFFE
+    quartz.kCGEventTapDisabledByUserInput = 0xFFFFFFFF
+    quartz.CGPreflightListenEventAccess.return_value = listen_access
+    quartz.CGEventTapCreate.return_value = tap
     # The run loop must return, or the listener thread would block forever in the test.
-    q.CFRunLoopRun.return_value = None
-    return q
+    quartz.CFRunLoopRun.return_value = None
+    return quartz
 
 
 def _macos_hotkey(quartz, key="F9"):
@@ -175,12 +175,12 @@ def test_macos_listens_to_the_selected_key_only():
     def press(keycode, autorepeat=0):
         event = object()
         fields[event] = {quartz.kCGKeyboardEventKeycode: keycode, quartz.kCGKeyboardEventAutorepeat: autorepeat}
-        assert callback(None, quartz.kCGEventKeyDown, event, None) is event  # the key still reaches the game
+        assert callback(None, quartz.kCGEventKeyDown, event, None) is event  # The key still reaches the game.
 
-    press(100)  # F8
-    press(101, autorepeat=1)  # F9 held down
+    press(100)  # This presses F8.
+    press(101, autorepeat=1)  # This holds F9 down.
     on_press.assert_not_called()
-    press(101)  # F9
+    press(101)  # This presses F9.
     on_press.assert_called_once()
 
 
@@ -201,11 +201,11 @@ def test_macos_stop_stops_run_loop():
     run_loop = key._run_loop
     key.stop()
     quartz.CFRunLoopStop.assert_called_once_with(run_loop)
-    key.stop()  # idempotent
+    key.stop()  # Stopping twice is harmless.
     quartz.CFRunLoopStop.assert_called_once()
 
 
-# ---- Windows (fake ctypes.WinDLL)
+# These tests cover Windows, with a fake ctypes.WinDLL.
 
 
 def _fake_windows_api():
@@ -217,13 +217,13 @@ def _fake_windows_api():
     return {"user32": user32, "kernel32": kernel32}
 
 
-# ctypes.WinDLL and ctypes.WINFUNCTYPE only exist on Windows: faked here (with create=True) so the test runs on any OS.
-# WINFUNCTYPE is faked as a no-op decorator, so `self._hook_ref` stays the plain Python callback, callable directly.
+# Since ctypes.WinDLL and ctypes.WINFUNCTYPE only exist on Windows, they are faked (create=True) so the test runs on any OS.
+# WINFUNCTYPE is a no-op decorator here, so `self._hook_ref` stays the plain Python callback, callable directly.
 @contextlib.contextmanager
 def _windows_hotkey_modules(dlls):
     with (
         patch.object(windows.ctypes, "WinDLL", lambda name, **_kwargs: dlls[name], create=True),
-        patch.object(windows.ctypes, "WINFUNCTYPE", lambda *_types: lambda f: f, create=True),
+        patch.object(windows.ctypes, "WINFUNCTYPE", lambda *_types: lambda function: function, create=True),
     ):
         yield
 
@@ -248,9 +248,9 @@ def test_windows_listens_to_the_selected_key_only():
     assert dlls["user32"].SetWindowsHookExW.call_args[0][0] == windows._WH_KEYBOARD_LL
     callback = key._hook_ref
 
-    _press(callback, 0x77)  # F8
+    _press(callback, 0x77)  # This presses F8.
     on_press.assert_not_called()
-    _press(callback, 0x78)  # F9
+    _press(callback, 0x78)  # This presses F9.
     on_press.assert_called_once()
 
 
@@ -269,7 +269,7 @@ def test_windows_ignores_events_from_a_disabled_hook_code():
         key = WindowsHotkey("F9")
         on_press = MagicMock()
         key.start(on_press, URL)
-    # code != 0 (HC_ACTION): must not read the (possibly meaningless) lparam, just forward the event.
+    # A code other than 0 (HC_ACTION) must not read the possibly meaningless lparam, and only forwards the event.
     key._hook_ref(-1, windows._WM_KEYDOWN, 0)
     on_press.assert_not_called()
 
@@ -292,7 +292,7 @@ def test_windows_pumps_messages_until_none_are_left():
         if len(calls) >= 2:
             done.set()
             return 0
-        return 1  # one message, then none: the loop must exit
+        return 1  # After one message and then none, the loop must exit.
 
     dlls["user32"].GetMessageW.side_effect = get_message
 
@@ -314,7 +314,7 @@ def test_windows_stop_unhooks_and_posts_quit():
         key.stop()
     dlls["user32"].UnhookWindowsHookEx.assert_called_once_with(777)
     dlls["user32"].PostThreadMessageW.assert_called_once_with(4242, windows._WM_QUIT, 0, 0)
-    key.stop()  # idempotent
+    key.stop()  # Stopping twice is harmless.
     dlls["user32"].UnhookWindowsHookEx.assert_called_once()
 
 

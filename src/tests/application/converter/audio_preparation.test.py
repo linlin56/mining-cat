@@ -36,10 +36,10 @@ def test_detect_audio_mode():
     audiobook("ch1.mp3", "ch2.flac", "notes.txt")
     mode, files = audio_preparation.detect_audio_mode()
     assert mode is AudioSourceMode.MULTI_AUDIO
-    assert [f.name for f in files] == ["ch1.mp3", "ch2.flac"]
+    assert [file.name for file in files] == ["ch1.mp3", "ch2.flac"]
 
 
-# --- print_chapters ---
+# These tests cover print_chapters.
 
 
 def test_print_chapters(capsys):
@@ -50,7 +50,7 @@ def test_print_chapters(capsys):
     assert "book.m4b" in out
 
 
-# --- save_chapters_json ---
+# These tests cover save_chapters_json.
 
 
 def test_save_chapters_json(tmp_path):
@@ -62,7 +62,7 @@ def test_save_chapters_json(tmp_path):
     assert data[1]["slug"] == chapters[1].slug
 
 
-# --- copy_audio_chapters ---
+# These tests cover copy_audio_chapters.
 
 
 def test_copy_audio_chapters_copies_files(tmp_path):
@@ -95,7 +95,7 @@ def test_copy_audio_chapters_handles_non_mp3(tmp_path):
     assert (dst_dir / "ch1.flac").read_bytes() == b"audio"
 
 
-# --- run non-dry-run paths ---
+# These tests cover the paths of a real run.
 
 
 def test_run_multi_mp3_copies_files():

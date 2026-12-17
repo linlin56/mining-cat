@@ -8,8 +8,8 @@ from flask import jsonify, redirect, request
 from miningcat.application import ereader_link, study_language
 from miningcat.interfaces.web.lan import LAN_REQUEST
 
-# Mutating requests must carry this header. A web page from another site can't add it without
-# a CORS preflight, which this server never approves: it protects the local API from other tabs.
+# Mutating requests must carry this header, which a page from another site can't add without a CORS preflight.
+# This server never approves preflights, which protects the local API from other tabs.
 CSRF_HEADER = "X-MiningCat"
 LOCAL_HOSTNAMES = {"localhost", "127.0.0.1", "::1"}
 # Pages that need a language: without one, they send the user to the home page to choose it.

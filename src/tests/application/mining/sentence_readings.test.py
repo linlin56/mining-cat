@@ -22,7 +22,7 @@ def cedict_entry(senses):
                         {
                             "tag": "ul",
                             "data": {"cccedict": "definition"},
-                            "content": [{"tag": "li", "content": s} for s in senses],
+                            "content": [{"tag": "li", "content": sense} for sense in senses],
                         },
                     ],
                 }
@@ -73,7 +73,7 @@ TERMS = [
     ("一", "ㄧ", ["one"]),
     ("受", "ㄕㄡˋ", ["to receive"]),
     ("不", "ㄅㄨˋ", ["not"]),
-    # letters have readings in CC-CEDICT: not readings of Chinese characters
+    # Letters have readings in CC-CEDICT, but they are not readings of Chinese characters.
     ("A", "A", ["(slang) (Tw) to steal"]),
     ("AA制", "A A zhi4", ["to split the bill"]),
     ("AA制", "A A zhi1", ["(made up) another reading"]),
@@ -84,11 +84,14 @@ TERMS = [
 @pytest.fixture
 def cedict(tmp_path):
     path = tmp_path / "cedict.zip"
-    with zipfile.ZipFile(path, "w") as z:
-        z.writestr("index.json", json.dumps({"title": "CC-CEDICT test", "revision": "1", "format": 3}))
-        z.writestr(
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "CC-CEDICT test", "revision": "1", "format": 3}))
+        archive.writestr(
             "term_bank_1.json",
-            json.dumps([[e, r, "", "", 0, cedict_entry(s), 0, ""] for e, r, s in TERMS], ensure_ascii=False),
+            json.dumps(
+                [[expression, reading, "", "", 0, cedict_entry(sense), 0, ""] for expression, reading, sense in TERMS],
+                ensure_ascii=False,
+            ),
         )
     dictionaries.import_dictionary(path, "zh")
     segmentation.clear_cache()
@@ -99,18 +102,18 @@ def cedict(tmp_path):
 def test_sentence_with_one_bracketed_reading_per_word(cedict):
     result = annotate("zh", "<b>繁體字</b>你都看得懂嗎？", "ㄈㄢˊㄊㄧˇㄗˋ")
     assert result["field"] == "<b>繁體字[fan2 ti3 zi4]</b>你[ni3]都[dou1]看[kan4]得[de5]懂[dong3]嗎[ma5]？"
-    tokens = {t["text"]: t for t in result["tokens"]}
+    tokens = {token["text"]: token for token in result["tokens"]}
     assert tokens["繁體字"]["target"] and not tokens["你"]["target"]
-    # the other readings stay available to correct a choice
-    assert [c["pinyin"] for c in tokens["得"]["choices"]] == ["de2", "de4", "de5", "dei3"]
+    # The other readings stay available to correct a choice.
+    assert [choice["pinyin"] for choice in tokens["得"]["choices"]] == ["de2", "de4", "de5", "dei3"]
 
 
 @pytest.mark.parametrize(
     "sentence, field",
     [
-        ("我得走了。", "我[wo3]得[dei3]走[zou3]了[le5]。"),  # must
-        ("他跑得很快。", "他[ta1]跑[pao3]得[de5]很[hen3]快[kuai4]。"),  # complement
-        ("他得了。", "他[ta1]得[de2]了[le5]。"),  # obtained
+        ("我得走了。", "我[wo3]得[dei3]走[zou3]了[le5]。"),  # Here 得 means must.
+        ("他跑得很快。", "他[ta1]跑[pao3]得[de5]很[hen3]快[kuai4]。"),  # Here 得 is a complement.
+        ("他得了。", "他[ta1]得[de2]了[le5]。"),  # Here 得 means obtained.
         ("我受不了了", "我[wo3]受[shou4]不[bu4]了[liao3]了[le5]"),
         ("他長得很高。", "他[ta1]長[zhang3]得[de5]很[hen3]高[gao1]。"),
         ("很長", "很[hen3]長[chang2]"),
@@ -132,11 +135,14 @@ def test_words_missing_from_the_dictionaries_and_punctuation_are_kept(cedict):
 def test_only_chinese_characters_are_read(cedict):
     result = annotate("zh", "我AA制，他<b>A</b>錢")
     assert result["field"] == "我[wo3]AA制[zhi4]，他[ta1]<b>A</b>錢[qian2]"
-    tokens = {t["text"]: t for t in result["tokens"]}
+    tokens = {token["text"]: token for token in result["tokens"]}
     assert tokens["AA"]["pinyin"] == "" and tokens["AA"]["choices"] == []
-    assert [c["pinyin"] for c in tokens["制"]["choices"]] == ["zhi4", "zhi1"]  # the readings of AA制, for 制
+    assert [choice["pinyin"] for choice in tokens["制"]["choices"]] == [
+        "zhi4",
+        "zhi1",
+    ]  # These are the readings of AA制, for 制.
     assert tokens["A"]["target"] and tokens["A"]["pinyin"] == ""
-    assert annotate("zh", "他<b>A</b>錢", "A")["field"] == "他[ta1]<b>A</b>錢[qian2]"  # the popup's reading
+    assert annotate("zh", "他<b>A</b>錢", "A")["field"] == "他[ta1]<b>A</b>錢[qian2]"  # This is the popup's reading.
 
 
 def test_the_cards_word_keeps_the_reading_picked_in_the_popup(cedict):
@@ -159,7 +165,7 @@ def test_word_field():
     assert word_field("A", "A") == "A"
     assert word_field("AA制", "A A zhi4") == word_field("AA制", "zhi4") == "AA制[zhi4]"
     assert word_field("A咖", "a5 ka1") == "A咖[ka1]"
-    assert word_field("卡拉OK", "ka3 la1 O K") == "卡拉OK"  # not a reading MiningCat reads
+    assert word_field("卡拉OK", "ka3 la1 O K") == "卡拉OK"  # This is not a reading MiningCat reads.
 
 
 def test_other_languages_get_nothing(cedict):

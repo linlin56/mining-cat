@@ -26,8 +26,8 @@ class VideoRequest:
     use_ocr: bool = False
     ocr_region: Region | None = None
     ocr_fps: int = OCR_FPS_DEFAULT
-    # Second subtitles: a track translated to the language of the settings, from the subtitles the video came with
-    # (`second_from`: the index of one of its tracks) or, when None, from the ones made by Whisper or the OCR.
+    # Second subtitles are translated to the language of the settings, from the video's track `second_from`.
+    # When `second_from` is None, they are translated from the subtitles made by Whisper or the OCR.
     second_subtitles: bool = False
     second_from: int | None = None
 

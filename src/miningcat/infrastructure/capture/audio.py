@@ -6,10 +6,10 @@ import numpy as np
 
 # The recording kept in memory, for the lines of the last captures (it's never written to disk).
 RING_S = 120
-# A chunk arriving later than its own length plus this is after a gap (the OS sends nothing while nothing plays):
-# the gap is filled with silence, so that the recording's times stay those of the clock. Chunks are timed by when they
-# reach Python, which can be late by the time another thread holds the GIL (OCR, screenshots): that delay isn't a gap,
-# and shouldn't put silence in the middle of a line.
+# A chunk arriving later than its own length plus this follows a gap, since the OS sends nothing while nothing plays.
+# The gap is filled with silence so that the recording's times stay those of the clock.
+# Chunks are timed when they reach Python, which another thread holding the GIL (OCR, screenshots) can delay.
+# That delay is not a gap, and must not put silence in the middle of a line.
 _GAP_TOLERANCE_S = 0.5
 
 
@@ -21,8 +21,8 @@ class AudioRing:
         self.rate = rate
         self._clock = clock
         self._data = np.zeros(round(rate * seconds), dtype=np.float32)
-        self._written = 0  # samples written since the start
-        self._last_time: float | None = None  # clock time of the last sample written
+        self._written = 0  # This counts the samples written since the start.
+        self._last_time: float | None = None  # This is the clock time of the last sample written.
         self._lock = threading.Lock()
 
     def now(self) -> float:

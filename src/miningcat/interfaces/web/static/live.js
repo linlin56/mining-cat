@@ -179,7 +179,7 @@ const MiningCatLive = (() => {
     connect();
   }
 
-  // ------------------------------------------------------------ full screen
+  // This section handles full screen.
 
   // The whole page is (the popup and the card creator are in it), with only the game shown.
   const isFullscreen = () => Boolean(document.fullscreenElement);
@@ -216,7 +216,7 @@ const MiningCatLive = (() => {
     togglePause();
   }
 
-  // ------------------------------------------------------------ Chinese characters
+  // This section handles Chinese characters.
 
   // Each profile (game) has its own choice.
   const storeConvert = () => (options.profile() ? `${STORE_CONVERT}-${options.profile()}` : STORE_CONVERT);
@@ -255,7 +255,7 @@ const MiningCatLive = (() => {
     return language.startsWith("yue") ? "zh-Hant-HK" : "zh-Hant-TW";
   }
 
-  // ------------------------------------------------------------ the text read on the image
+  // This section handles the text read on the image.
 
   const fit = () => MiningCatOcrLayer.fitLines($("live-text"), NO_SPACE.test(options.language()));
 
@@ -484,7 +484,7 @@ const MiningCatLive = (() => {
     return [...textBlocks, ...others];
   }
 
-  // ------------------------------------------------------------ freezing on purpose
+  // This section handles freezing on purpose.
 
   function pause(on) {
     if (on === paused || !wanted || (on && !drawn)) return;

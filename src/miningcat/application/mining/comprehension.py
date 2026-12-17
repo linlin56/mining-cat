@@ -18,22 +18,22 @@ def profile(language: str, texts: list[str], whole: bool = False) -> dict:
     for text in texts:
         tokens = segmentation.segment(language, text)
         spans = [(0, len(text))] if whole else sentence_spans(text)
-        k = 0
+        position = 0
         for _start, end in spans:
             members: list[int] = []
-            while k < len(tokens) and tokens[k][0] < end:
-                headword = tokens[k][2]
-                k += 1
+            while position < len(tokens) and tokens[position][0] < end:
+                headword = tokens[position][2]
+                position += 1
                 if headword is None:
                     continue
                 if headword not in index:
                     index[headword] = len(words)
                     words.append(headword)
                     counts.append(0)
-                i = index[headword]
-                counts[i] += 1
-                if i not in members:
-                    members.append(i)
+                word_index = index[headword]
+                counts[word_index] += 1
+                if word_index not in members:
+                    members.append(word_index)
             if members:
                 sentences.append(members)
     return {"words": words, "counts": counts, "sentences": sentences}
@@ -42,29 +42,29 @@ def profile(language: str, texts: list[str], whole: bool = False) -> dict:
 def evaluate(language: str, data: dict) -> dict:
     """Comprehension of a profile() with the current word statuses."""
     info = segmentation.statuses(language, data["words"])
-    status = [info[h]["status"] for h in data["words"]]
-    form = [info[h]["form"] for h in data["words"]]
+    status = [info[headword]["status"] for headword in data["words"]]
+    form = [info[headword]["form"] for headword in data["words"]]
     totals = {"known": 0, "learning": 0, "new": 0}
-    for i, n in enumerate(data["counts"]):
-        if status[i] in totals:
-            totals[status[i]] += n
+    for word_index, count in enumerate(data["counts"]):
+        if status[word_index] in totals:
+            totals[status[word_index]] += count
     ranker = Ranker(language)
     i1 = recommended = 0
     for members in data["sentences"]:
-        missing = {form[i]: i for i in members if status[i] in ("new", "learning")}
+        missing = {form[word_index]: word_index for word_index in members if status[word_index] in ("new", "learning")}
         if len(missing) == 1:
-            i = next(iter(missing.values()))
-            if status[i] == "new":
+            word_index = next(iter(missing.values()))
+            if status[word_index] == "new":
                 i1 += 1
-                recommended += ranker.frequent(data["words"][i], form[i])
+                recommended += ranker.frequent(data["words"][word_index], form[word_index])
     total = sum(totals.values())
     return {
         **totals,
         "total": total,
         "percent": round(100 * totals["known"] / total, 1) if total else None,
-        "unique_new": len({form[i] for i, s in enumerate(status) if s == "new"}),
+        "unique_new": len({form[word_index] for word_index, word_status in enumerate(status) if word_status == "new"}),
         "sentences": len(data["sentences"]),
-        "i1": i1,  # sentences with one new word, frequent or not
+        "i1": i1,  # These are sentences with one new word, frequent or not.
         "recommended": recommended,
         "frequency": ranker.frontier,
     }

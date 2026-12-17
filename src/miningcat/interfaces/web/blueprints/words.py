@@ -17,12 +17,17 @@ SEGMENT_MAX_CHARS = 2_000_000
 @bp.get("/api/mining/languages")
 def api_languages():
     counts = words.counts()
-    # a language is studied once it has a dictionary or saved words: only those get script settings
-    studied = set(counts) | {d["language"] for d in dictionaries.list_dictionaries()}
+    # A language is studied once it has a dictionary or saved words, and only those get script settings.
+    studied = set(counts) | {dictionary["language"] for dictionary in dictionaries.list_dictionaries()}
     return jsonify(
         languages=[
-            {"id": k, "name": v, "chinese": k in CHINESE_LANGUAGES, "studied": k in studied}
-            for k, v in LANGUAGES.items()
+            {
+                "id": language_id,
+                "name": language_name,
+                "chinese": language_id in CHINESE_LANGUAGES,
+                "studied": language_id in studied,
+            }
+            for language_id, language_name in LANGUAGES.items()
         ],
         scripts={lang: preferences.chinese_script_preference(lang) for lang in CHINESE_LANGUAGES},
         readings={language: preferences.reading_system(language) for language in READING_SYSTEMS},
@@ -90,7 +95,9 @@ def api_word_statuses():
     if not isinstance(expressions, list):
         raise UserError("Error", "Expected a list of words.")
     return jsonify(
-        statuses=words.statuses_for(study_language(body.get("language")), [str(e) for e in expressions[:20000]])
+        statuses=words.statuses_for(
+            study_language(body.get("language")), [str(expression) for expression in expressions[:20000]]
+        )
     )
 
 

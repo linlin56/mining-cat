@@ -23,9 +23,9 @@ COALESCE_DELAY = 1.0
 
 @dataclass(frozen=True)
 class Activity:
-    details: str  # first line, e.g. "Reading a book"
-    state: str = ""  # second line, e.g. "Japanese"
-    large_image: str = ""  # the key of an image uploaded in the Discord application's Rich Presence assets
+    details: str  # This is the first line, such as "Reading a book".
+    state: str = ""  # This is the second line, such as "Japanese".
+    large_image: str = ""  # This is the key of an image uploaded in the Discord application's Rich Presence assets.
     large_text: str = ""
 
 
@@ -69,7 +69,7 @@ class DiscordPresence:
 
     def _pypresence_client(self):
         client = Presence(self.client_id)
-        # connect() makes its own event loop: closed here, and on failure, so that retrying doesn't leak them.
+        # Each connect() makes its own event loop, closed here and on failure so that retrying doesn't leak loops.
         client.loop.close()
         try:
             client.connect()
@@ -96,7 +96,7 @@ class DiscordPresence:
             try:
                 self._client = self._connect()
             except PyPresenceException, OSError, RuntimeError:
-                return  # Discord isn't running: tried again later
+                return  # Discord isn't running, so this is tried again later.
             self._shown = None
         if wanted == self._shown:
             return
@@ -113,7 +113,7 @@ class DiscordPresence:
                 )
             self._shown = wanted
         except PyPresenceException, OSError, RuntimeError:
-            self._disconnect()  # Discord was closed: connected again later
+            self._disconnect()  # Discord was closed, so this connects again later.
 
     def _disconnect(self) -> None:
         client, self._client, self._shown = self._client, None, None

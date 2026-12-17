@@ -76,7 +76,15 @@ class Advertiser:
             for name, kind, txt in self._services:
                 self._processes.append(
                     subprocess.Popen(
-                        ["dns-sd", "-R", name, kind, "local", str(self._port), *(f"{k}={v}" for k, v in txt.items())],
+                        [
+                            "dns-sd",
+                            "-R",
+                            name,
+                            kind,
+                            "local",
+                            str(self._port),
+                            *(f"{key}={value}" for key, value in txt.items()),
+                        ],
                         stdout=subprocess.DEVNULL,
                         stderr=subprocess.DEVNULL,
                     )

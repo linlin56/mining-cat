@@ -39,9 +39,9 @@ def api_taigi_convert():
         raise UserError("Error", str(exc))
 
 
-# A Chinese text as the Clipboard page shows it to read: in traditional or simplified characters, or as it is ("none").
-# With the script of most of its characters, as read and as typed, for their language tags: told from a sample of it,
-# a text of any length is read without delay.
+# This gives a Chinese text as the Clipboard page shows it, in traditional or simplified characters, or as it is ("none").
+# It adds the script of most characters, as read and as typed, for their language tags.
+# The script comes from a sample, so a text of any length is read without delay.
 @bp.post("/api/chinese/convert")
 def api_chinese_convert():
     body = json_body()
@@ -97,8 +97,8 @@ def api_tts_new_voice():
     return jsonify(ok=True)
 
 
-# ElevenLabs, the online voice of the user's account: its settings for the language studied (never the key itself),
-# its models and the credits left (asked to ElevenLabs with the key).
+# This gives the settings of ElevenLabs, the user's online voice, for the studied language, but never the key itself.
+# It also gives the models and the credits left, asked to ElevenLabs with the key.
 @bp.get("/api/tts/elevenlabs")
 def api_tts_elevenlabs():
     return jsonify(elevenlabs.public_settings(study_language(request.args.get("language"))))

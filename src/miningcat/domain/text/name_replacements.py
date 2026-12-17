@@ -5,8 +5,7 @@ Each game has its own (its profile's).
 
 import re
 
-# The default pronouns offered as replacements, by language.
-# In the end the user can use any replacement, this is just a list of common ones to gain time.
+# These common pronouns are only offered to save time, and the user can replace a name with anything.
 PRONOUNS: dict[str, tuple[str, ...]] = {
     "mandarin_tw": ("我", "你", "妳", "他", "她", "它"),
     "mandarin_cn": ("我", "你", "他", "她", "它"),
@@ -26,11 +25,11 @@ PRONOUNS: dict[str, tuple[str, ...]] = {
     "polish": ("ja", "ty", "on", "ona", "ono"),
 }
 
-# Letters of the alphabets written with spaces: a name in them is only replaced as a whole word (Ann isn't Anna's beginning).
-# A name in Chinese characters or kana is replaced wherever it is: these scripts have no spaces.
+# A name in a script written with spaces is only replaced as a whole word, so that Ann does not match inside Anna.
+# A name in Chinese characters or kana is replaced wherever it is, since these scripts have no spaces.
 _SPACED_LETTERS = r"A-Za-z\u00C0-\u024F\u0300-\u036F\u0370-\u04FF\u1E00-\u1EFF"
 _SPACED_LETTER = re.compile(f"[{_SPACED_LETTERS}]")
-# The start of the line, or the end of a sentence, then opening quotes: a pronoun there takes a capital letter, like the name did.
+# A pronoun at the start of a line or a sentence, after any opening quotes, takes a capital letter like the name did.
 _SENTENCE_START = re.compile(r"(?:^|[.!?…][»”\"’)]*\s+)[«“\"‘(¿¡\s]*$")
 
 

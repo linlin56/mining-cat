@@ -10,4 +10,6 @@ def glob_audio_files(directory: Path) -> list[Path]:
     """The audio files of a folder, sorted by name."""
     if not directory.exists():
         return []
-    return sorted(f for f in directory.iterdir() if f.is_file() and f.suffix.lower().lstrip(".") in AUDIO_EXTENSIONS)
+    return sorted(
+        file for file in directory.iterdir() if file.is_file() and file.suffix.lower().lstrip(".") in AUDIO_EXTENSIONS
+    )

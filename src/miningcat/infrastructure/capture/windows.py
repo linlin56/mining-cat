@@ -13,8 +13,12 @@ _MIN_WINDOW_SIZE = 50
 _GW_HWNDNEXT = 2
 _GWL_EXSTYLE = -20
 _WS_EX_TOOLWINDOW = 0x00000080
-_DWMWA_CLOAKED = 14  # sits on another virtual desktop, or is a suspended UWP app: not really "on screen"
-_PW_RENDERFULLCONTENT = 0x00000002  # renders GPU-accelerated content too (DirectX, browsers...), needs Windows 8.1+
+_DWMWA_CLOAKED = (
+    14  # A cloaked window sits on another virtual desktop or is a suspended UWP app, so it is not really on screen.
+)
+_PW_RENDERFULLCONTENT = (
+    0x00000002  # This also renders GPU-accelerated content (DirectX, browsers) and needs Windows 8.1 or later.
+)
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
 _BI_RGB = 0
 
@@ -39,8 +43,8 @@ class _BITMAPINFO(ctypes.Structure):
     _fields_ = [("bmiHeader", _BITMAPINFOHEADER), ("bmiColors", wintypes.DWORD * 3)]
 
 
-# Declares argtypes/restypes for the handle-returning functions: ctypes defaults to a 32-bit int otherwise,
-# which truncates pointers on 64-bit Windows.
+# This declares argtypes and restypes for the handle-returning functions.
+# Otherwise ctypes defaults to a 32-bit int, which truncates pointers on 64-bit Windows.
 def _configure_winapi(user32, gdi32, kernel32, dwmapi) -> None:
     user32.GetTopWindow.restype = wintypes.HWND
     user32.GetTopWindow.argtypes = [wintypes.HWND]
@@ -133,9 +137,9 @@ class WindowsCapture(CaptureBackend):
         saved = WindowInfo(id=int(state.get("id", 0)), owner=state["owner"], title=state.get("title", ""))
         windows = self.list_windows()
         match = (
-            next((w for w in windows if w.id == saved.id), None)
-            or next((w for w in windows if (w.owner, w.title) == (saved.owner, saved.title)), None)
-            or next((w for w in windows if w.owner == saved.owner), None)
+            next((window for window in windows if window.id == saved.id), None)
+            or next((window for window in windows if (window.owner, window.title) == (saved.owner, saved.title)), None)
+            or next((window for window in windows if window.owner == saved.owner), None)
         )
         if match is None:
             raise CaptureError(
@@ -245,7 +249,7 @@ class WindowsCapture(CaptureBackend):
         info = _BITMAPINFO()
         info.bmiHeader.biSize = ctypes.sizeof(_BITMAPINFOHEADER)
         info.bmiHeader.biWidth = width
-        info.bmiHeader.biHeight = -height  # negative: top-down DIB, so rows don't come out flipped
+        info.bmiHeader.biHeight = -height  # A negative height makes a top-down DIB, so rows don't come out flipped.
         info.bmiHeader.biPlanes = 1
         info.bmiHeader.biBitCount = 32
         info.bmiHeader.biCompression = _BI_RGB

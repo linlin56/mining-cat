@@ -15,7 +15,7 @@
   const INSIDE_WORD = /['’\-‐·]/u; // l'école, peut-être
   const BRACKETS = /\[([^[\]\n]*)\]/g;
 
-  // ------------------------------------------------------------ pinyin (ported from MiningCat's zhuyin.py)
+  // This section handles pinyin (ported from MiningCat's zhuyin.py).
 
   const ZHUYIN = (() => {
     // biome-ignore format: a table, kept dense
@@ -108,7 +108,7 @@
     return (syllable.slice(0, at + 1) + TONE_MARKS[tone] + syllable.slice(at + 1)).normalize("NFC");
   }
 
-  // ------------------------------------------------------------ readings
+  // This section handles readings.
 
   // The syllables of a reading: those with a tone number (ni3hao3, ni3 hao3, tai5-gi2), else its space or hyphen
   // separated parts (Tâi-gí).
@@ -130,7 +130,7 @@
     return { text: syllable, tone: `mc-tone${tone}` }; // Cantonese: jyutping keeps its numbers
   }
 
-  // ------------------------------------------------------------ Taiwanese Hokkien
+  // This section handles Taiwanese Hokkien.
 
   // The tones of Tâi-lô's and POJ's marks: 6 is rare (merged with 7 in Taiwan), 9 left uncolored.
   const TAIGI_MARKS = { "́": 2, "̀": 3, "̂": 5, "̌": 7, "̄": 7, "̍": 8 };
@@ -398,7 +398,7 @@
     word.addEventListener("click", () => word.classList.toggle("mc-shown"));
   });
 
-  // ------------------------------------------------------------ copy
+  // This section handles copy.
 
   const COPY_ICON =
     '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" ' +

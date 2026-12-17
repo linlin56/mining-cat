@@ -27,7 +27,7 @@ def list_videos() -> list[dict]:
             "added": meta.get("added", 0), "opened": progress.get("updated", 0), "percent": progress.get("percent", 0),
             "language": get_prefs(folder.name).get("language") or meta.get("language") or "",
         })
-    videos.sort(key=lambda v: (v["opened"] or 0, v["added"] or 0), reverse=True)
+    videos.sort(key=lambda video: (video["opened"] or 0, video["added"] or 0), reverse=True)
     return videos
 
 

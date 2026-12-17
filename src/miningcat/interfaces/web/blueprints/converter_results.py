@@ -19,7 +19,7 @@ bp = Blueprint("converter_results", __name__)
 def _selected_chapters(indices, total: int) -> list[int]:
     if not isinstance(indices, list):
         return []
-    return sorted({i for i in indices if isinstance(i, int) and 0 <= i < total})
+    return sorted({index for index in indices if isinstance(index, int) and 0 <= index < total})
 
 
 def _not_running() -> None:
@@ -41,7 +41,7 @@ def _source_text(body: dict) -> tuple[str, str]:
     selected = _selected_chapters(body.get("chapters"), len(chapters))
     if not selected:
         raise UserError("No chapters selected", "Select at least one chapter.")
-    return "\n".join(chapters[i][1] for i in selected), ebook_files[0].stem
+    return "\n".join(chapters[index][1] for index in selected), ebook_files[0].stem
 
 
 @bp.post("/api/frequency")
@@ -86,7 +86,9 @@ def api_player_from_output():
     _not_running()
     body = json_body()
     finals = (
-        sorted(paths.final.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True) if paths.final.exists() else []
+        sorted(paths.final.glob("*.mp4"), key=lambda path: path.stat().st_mtime, reverse=True)
+        if paths.final.exists()
+        else []
     )
     if not finals:
         raise UserError("No video", "No converted video found in output/final: generate one first.")

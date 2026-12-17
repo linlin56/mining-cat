@@ -27,7 +27,7 @@ def main() -> None:
                 if img.mode not in ("RGB", "L"):
                     img = img.convert("RGB")
                 lines = engine.read_lines(img)
-                answer = {"width": img.width, "height": img.height, "lines": [list(l) for l in lines]}
+                answer = {"width": img.width, "height": img.height, "lines": [list(line) for line in lines]}
         except Exception as exc:
             answer = {"error": f"{type(exc).__name__}: {exc}"}
         print(RESULT_PREFIX + json.dumps(answer, ensure_ascii=False), flush=True)

@@ -7,7 +7,7 @@ from itertools import groupby
 from miningcat.domain.languages import Language
 from miningcat.domain.text import chinese_script, taigi
 
-# OpenCC configuration per (source script, target script): s to tw, t or hk, and tw or hk to s.
+# OpenCC converts s to tw, t or hk, and tw or hk to s.
 _CONFIGS: dict[tuple[str, str], str] = {
     ("s", "tw"): "s2tw",
     ("s", "t"): "s2t",
@@ -16,7 +16,7 @@ _CONFIGS: dict[tuple[str, str], str] = {
     ("hk", "s"): "hk2s",
 }
 
-# OpenCC doesn't convert quotation marks: simplified text from China uses “ ” ‘ ’, traditional text 「 」 『 』.
+# OpenCC does not convert quotation marks, and simplified text from China uses “ ” ‘ ’ where traditional text uses 「 」 『 』.
 _TO_TRADITIONAL_QUOTES = {"“": "「", "”": "」", "‘": "『", "’": "』"}
 _TO_SIMPLIFIED_QUOTES = {"「": "“", "」": "”", "『": "‘", "』": "’"}
 _QUOTES: dict[tuple[str, str], dict[str, str]] = {
@@ -27,15 +27,15 @@ _QUOTES: dict[tuple[str, str], dict[str, str]] = {
     ("hk", "s"): _TO_SIMPLIFIED_QUOTES,
 }
 
-# The scripts subtitles in each script can be converted to, with their label.
+# Subtitles in each script can be converted to these labelled scripts.
 CONVERSION_TARGETS: dict[str, list[tuple[str, str]]] = {
     "s": [("Traditional - Taiwan", "tw"), ("Traditional - Chinese", "t")],
     "tw": [("Simplified - China", "s")],
     "hk": [("Simplified - China", "s")],
-    # Taigi: whatever the text is written in (Hanji, Tâi-lô, POJ or a mix), into one of them.
+    # Taigi text in Hanji, Tâi-lô, POJ or a mix can be converted to any one of them.
     "nan": [(taigi.LABELS[system], system) for system in taigi.SYSTEMS],
 }
-# Taigi isn't converted with OpenCC: "nan" stands for any of its writing systems.
+# Taigi is not converted with OpenCC, and "nan" stands for any of its writing systems.
 TAIGI = "nan"
 
 
@@ -85,7 +85,7 @@ def convert_chinese(text: str, language: str, target: str) -> str:
         raise ConversionError("Converting Chinese characters needs OpenCC (pip install opencc-python-reimplemented).")
     kept = (target, "both") if target == "traditional" else (target,)
     quotes = str.maketrans(_TO_TRADITIONAL_QUOTES if target == "traditional" else _TO_SIMPLIFIED_QUOTES)
-    # the lines to convert, a run of them at once (OpenCC's calls cost)
+    # Each OpenCC call has a cost, so runs of lines to convert are converted at once.
     runs = groupby(text.splitlines(keepends=True), key=lambda line: scripts.script(line) not in kept)
     return "".join(
         converter.convert(run) if convert else run
@@ -101,7 +101,7 @@ def sample(text: str, size: int = 20_000, pieces: int = 20) -> str:
     return "\n".join(text[start : start + length] for start in range(0, step * pieces, step))
 
 
-# Index and timecode lines of an SRT file: Taigi's conversion leaves them as they are.
+# Taigi's conversion leaves the index and timecode lines of an SRT file as they are.
 _SRT_CUE_LINE = re.compile(r"^\s*(\d+|[\d:,.]+ --> [\d:,.]+.*)\s*$")
 
 
@@ -122,6 +122,6 @@ def whisper_script_target(language: Language) -> str | None:
     nothing to do."""
     canonical = language.profile.script
     if canonical == TAIGI:
-        # Qwen3-ASR writes Taigi in Chinese characters, often simplified: Hanji are traditional, as in Taiwan.
+        # Qwen3-ASR often writes Taigi in simplified characters, while Hanji are traditional as in Taiwan.
         return "tw"
     return canonical if canonical not in (None, "s") else None

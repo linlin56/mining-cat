@@ -36,7 +36,7 @@ def test_update(fake, capsys):
 
 def test_updates_off_is_not_a_failure(fake):
     fake["check"] = updates.UpdateCheck(off="git isn't installed (or not in the PATH).")
-    main(["update"])  # no SystemExit: `make update && make gui` goes on
+    main(["update"])  # Without SystemExit, `make update && make gui` goes on.
 
 
 @pytest.mark.parametrize("result", [updates.UpdateError("git merge failed: no"), updates.UpdateResult(1, 1)])

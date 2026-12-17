@@ -10,7 +10,7 @@ _HAN = re.compile(r"[一-鿿㐀-䶿]")
 
 _LATIN = re.compile(r"[A-Za-zÀ-ɏ]")
 
-# Very frequent characters that only exist in one of the two scripts.
+# These very frequent characters only exist in one of the two scripts.
 _TRAD_ONLY = set("這們個說國對來時會為們與從學後還麼開關見話讓認經長過現發問進點樣頭邊應實當")
 
 _SIMP_ONLY = set("这们个说国对来时会为们与从学后还么开关见话让认经长过现发问进点样头边应实当")
@@ -27,8 +27,7 @@ _LATIN_HINTS = {
 }
 
 
-# Guesses a BCP-47 language tag from a text sample (used for TXT files, and to fix EPUBs whose
-# metadata language is obviously wrong, e.g. a Japanese book tagged "fr" by its authoring tool).
+# TXT files have no language tag, and some EPUBs have a wrong one, like a Japanese book tagged "fr" by its authoring tool.
 def detect_language(text: str) -> str | None:
     sample = text[:40_000]
     kana, hangul, han = len(_KANA.findall(sample)), len(_HANGUL.findall(sample)), len(_HAN.findall(sample))
@@ -38,12 +37,12 @@ def detect_language(text: str) -> str | None:
     if hangul > 20 and hangul >= han:
         return "ko"
     if han > 20 and han > latin:
-        trad = sum(1 for ch in sample if ch in _TRAD_ONLY)
-        simp = sum(1 for ch in sample if ch in _SIMP_ONLY)
+        trad = sum(1 for character in sample if character in _TRAD_ONLY)
+        simp = sum(1 for character in sample if character in _SIMP_ONLY)
         return "zh-Hans" if simp > trad else "zh-Hant"
     if latin > 50:
         lowered = f" {sample.lower()} "
-        scores = {lang: sum(lowered.count(w) for w in words) for lang, words in _LATIN_HINTS.items()}
+        scores = {lang: sum(lowered.count(word) for word in words) for lang, words in _LATIN_HINTS.items()}
         best = max(scores, key=scores.get)
         return best if scores[best] > 0 else None
     return None

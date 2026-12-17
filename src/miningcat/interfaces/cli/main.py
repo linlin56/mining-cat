@@ -34,7 +34,7 @@ def build_parser(commands: list[Command] = COMMANDS) -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None, commands: list[Command] = COMMANDS) -> None:
     args = build_parser(commands).parse_args(argv)
-    command = next(c for c in commands if c.name == args.command)
+    command = next(candidate for candidate in commands if candidate.name == args.command)
     try:
         command.run(args)
     except ConverterError as exc:

@@ -134,7 +134,7 @@ async function loadInbox() {
   $("inbox-count").hidden = !n;
 }
 
-// ---------------------------------------------------------------- Anki reviews
+// This section handles Anki reviews.
 
 const plural = (n, word) => `${n.toLocaleString(UI_LOCALE)} ${word}${n === 1 ? "" : "s"}`;
 
@@ -162,7 +162,7 @@ function streakText(r) {
   if (!r.streak)
     return r.longest ? `No streak right now · longest: ${plural(r.longest, "day")}` : "Review today to start a streak.";
   const longest = r.longest > r.streak ? ` · longest: ${plural(r.longest, "day")}` : "";
-  return `🔥 ${r.streak.toLocaleString(UI_LOCALE)}-day streak${longest}`;
+  return `${r.streak.toLocaleString(UI_LOCALE)}-day streak${longest}`;
 }
 
 // Dates as "YYYY-MM-DD", computed in UTC so that no time zone shifts a day.
@@ -301,10 +301,8 @@ async function loadReviews() {
   const [icon, text] = reviewsMessage(r, study.name);
   const message = $("reviews-message");
   message.className = `m-0${r.state === "not_started" ? " fw-semibold" : ""}`;
-  const i = Object.assign(document.createElement("i"), { className: `bi bi-${icon} text-primary-emphasis me-2` });
-  i.setAttribute("aria-hidden", "true");
-  message.replaceChildren(i, text);
-  $("reviews-streak").textContent = streakText(r);
+  message.replaceChildren(MiningCatUI.icon(icon, "text-primary-emphasis me-2"), text);
+  $("reviews-streak").replaceChildren(...(r.streak ? [MiningCatUI.icon("fire", "me-1")] : []), streakText(r));
   $("reviews").hidden = false;
   $("reviews-history-decks").textContent = r.decks.join(" · ");
   reviewsShown = r;
@@ -312,7 +310,7 @@ async function loadReviews() {
   $("reviews-history").hidden = false;
 }
 
-// ---------------------------------------------------------------- the vocabulary goal (Settings › User preferences)
+// This section handles the vocabulary goal (Settings › User preferences).
 
 const dayMs = (iso) => Date.parse(`${iso}T00:00:00Z`);
 const longDate = (iso) =>
@@ -1281,7 +1279,7 @@ async function choose(id) {
   }
 }
 
-// ---------------------------------------------------------------- updates (blueprints/updates.py)
+// This section handles updates (blueprints/updates.py).
 const UPDATE_POLL_MS = 2000;
 const UPDATE_WAIT_MS = 15 * 60 * 1000; // pip can take minutes; past that, something went wrong
 

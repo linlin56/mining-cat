@@ -1,5 +1,5 @@
 STATUSES = ("learning", "known", "ignored")
-# Interval (days) from which a card counts as known: Anki's definition of a mature card.
+# A card counts as known from this interval in days, which is how Anki defines a mature card.
 DEFAULT_KNOWN_INTERVAL = 21
 
 

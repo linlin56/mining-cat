@@ -23,7 +23,7 @@ from miningcat.infrastructure.system import components, pip
 
 REPOSITORY = GITHUB_URL.removeprefix("https://github.com/")
 BRANCH = "main"
-WORKFLOW = "actions.yml"  # .github/workflows/: the tests, on every push
+WORKFLOW = "actions.yml"  # This workflow in .github/workflows/ runs the tests on every push.
 # The newest run of the CI that passed, on a commit pushed to main.
 RUNS_URL = f"https://api.github.com/repos/{REPOSITORY}/actions/workflows/{WORKFLOW}/runs"
 RUNS_PARAMS = {"branch": BRANCH, "event": "push", "status": "success", "per_page": "1"}
@@ -36,26 +36,27 @@ OWOCR_REQUIREMENT = "owocr>=1.26.8"
 ENGINE_INSTALL = "src/miningcat/infrastructure/speech/engine_install.py"
 TRANSLATION_INSTALL = "src/miningcat/infrastructure/translation/install.py"
 COMPONENTS_INSTALL = "src/miningcat/infrastructure/system/components.py"
-# The files telling how the packages are installed, besides the requirements: only the lines telling what they install
-# count (a new target of the Makefile, a comment... install nothing again).
+# These files tell how the packages are installed, besides the requirements.
+# Only their lines that install something count, so a new Makefile target or a comment installs nothing again.
 INSTALL_FILES = {"Makefile", ENGINE_INSTALL, TRANSLATION_INSTALL, COMPONENTS_INSTALL}
 
-# The portable release (no .git, a VERSION file): it updates to GitHub's latest release. Its update archive holds the
-# code only (no Python, no FFmpeg, no component): the files that changed replace the old ones in place, then only the
-# packages whose requirements changed are installed again. MANIFEST.txt lists the files the release owns: a file it
-# no longer has is removed; nothing else in the folder is touched (my-data/, python/...).
+# The portable release (no .git, a VERSION file) updates to GitHub's latest release.
+# Its update archive holds the code only, without Python, FFmpeg or components.
+# Changed files replace the old ones in place, then only packages whose requirements changed are installed again.
+# MANIFEST.txt lists the files the release owns, and a file it no longer lists is removed.
+# Nothing else in the folder is touched (my-data/, python/).
 VERSION_FILE = "VERSION"
 MANIFEST_FILE = "MANIFEST.txt"
 RELEASES_URL = f"https://api.github.com/repos/{REPOSITORY}/releases/latest"
 UPDATE_ASSET = "MiningCat-{version}-update.tar.gz"
 CHECKSUMS_ASSET = "SHA256SUMS.txt"
 DOWNLOAD_TIMEOUT_S = 120
-# Where an update is unpacked, the files it replaced kept (to put them back if it fails), and what it changed
-# (pending.json: until the packages that changed are installed, the next launch installs them).
+# An update is unpacked here, with the files it replaced kept so they can be put back if it fails.
+# Its pending.json records what changed, so the next launch installs the changed packages until they are in.
 UPDATE_DIR = ".update"
 PENDING_FILE = "pending.json"
-# Never written by an update, whatever its manifest says.
-# sources/, output/, library/ and user/: the data of the versions before my-data/, until the next launch moves them there (config/paths.py).
+# An update never writes these, whatever its manifest says.
+# The folders sources/, output/, library/ and user/ hold older versions' data until the next launch moves it to my-data/ (config/paths.py).
 KEPT = {
     DATA_FOLDER,
     "sources",
@@ -71,8 +72,8 @@ KEPT = {
 }
 # The launchers of each system, in the release; the one of this system is copied to the root.
 LAUNCHERS = "launchers"
-# Before an update writes its files, a copy of the library's database (the user's progress: the new version may
-# migrate it), in my-data/library/backups; the last DATABASE_BACKUPS stay.
+# Before an update writes its files, it copies the library's database to my-data/library/backups, keeping the last DATABASE_BACKUPS.
+# The database holds the user's progress, and the new version may migrate it.
 DATABASE_BACKUPS = 3
 _INSTALL_LINE = re.compile(r"^[+-](?![+-]).*(REQUIREMENT|requirements|pip|torch|owocr)", re.M)
 
@@ -186,7 +187,7 @@ def why_off() -> str:
             return f"The clone's origin isn't {GITHUB_URL}: update it with git."
         if _local_changes():
             return "The code has local changes (git status): update it with git."
-    except UpdateError as exc:  # not why it's off: what failed this time
+    except UpdateError as exc:  # This tells what failed this time, not why updates are off.
         raise UpdateError(f"git doesn't answer: {exc}")
     return ""
 
@@ -195,7 +196,10 @@ def latest_passing_commit() -> str:
     """The newest commit of main whose CI passed, from GitHub."""
     try:
         runs = json.loads(http.get(RUNS_URL, RUNS_PARAMS, timeout=API_TIMEOUT_S)).get("workflow_runs") or []
-    except (OSError, ValueError) as exc:  # URLError and HTTPError are OSErrors; ValueError: not JSON
+    except (
+        OSError,
+        ValueError,
+    ) as exc:  # URLError and HTTPError are OSErrors, and ValueError means the answer isn't JSON.
         raise UpdateError(f"GitHub can't be reached: {exc}")
     if not runs or not runs[0].get("head_sha"):
         raise UpdateError("GitHub knows no commit of main whose tests passed.")
@@ -219,7 +223,7 @@ def check() -> UpdateCheck:
         ancestor = _git("merge-base", "--is-ancestor", current, target).returncode
         if ancestor == 1:
             return UpdateCheck(current, target)
-        if ancestor != 0:  # the commit is unknown (main rewritten?), or git failed
+        if ancestor != 0:  # The commit is unknown, maybe after a rewrite of main, or git failed.
             raise UpdateError(f"git can't compare the code with {target[:7]}.")
         commits = int(_git_out("rev-list", "--count", f"{current}..{target}"))
         changes = _git_out("log", f"--max-count={MAX_CHANGES}", "--format=%s", f"{current}..{target}").splitlines()
@@ -254,10 +258,14 @@ def engine_commands(changed: set[str]) -> list[list[str]]:
         commands += engine_install.commands(engine_install.QWEN)
     if engine_install.installed(engine_install.OMNIVOICE) and (engines or "requirements/omnivoice.txt" in changed):
         commands += engine_install.commands(engine_install.OMNIVOICE)
-    # The translation models' engines (Qwen3 shares Qwen3-ASR's packages: not twice)
+    # These are the translation models' engines, without Qwen3, which shares Qwen3-ASR's packages.
     for engine, requirements in translation_install.ENGINES.items():
         if changed & {requirements, TRANSLATION_INSTALL} and engine.available():
-            commands += [c for c in translation_install.commands(next(iter(engine.MODELS))) if c not in commands]
+            commands += [
+                command
+                for command in translation_install.commands(next(iter(engine.MODELS)))
+                if command not in commands
+            ]
     return commands
 
 
@@ -331,7 +339,7 @@ def update(check_: UpdateCheck, install: bool = True) -> UpdateResult:
     return UpdateResult(check_.commits, install_packages(current) if install else 0)
 
 
-# ---------------------------------------------------------------- the portable release
+# This section handles the portable release.
 
 
 def is_release() -> bool:
@@ -376,7 +384,7 @@ def latest_release() -> dict:
     try:
         release = json.loads(http.get(RELEASES_URL, timeout=API_TIMEOUT_S))
     except urllib.error.HTTPError as exc:
-        if exc.code == 404:  # releases/latest of a repository without any
+        if exc.code == 404:  # GitHub answers 404 to releases/latest for a repository without releases.
             raise UpdateError("GitHub knows no release of MiningCat.")
         raise UpdateError(f"GitHub can't be reached: {exc}")
     except (OSError, ValueError) as exc:
@@ -471,8 +479,10 @@ def _launchers_dir() -> str:
     return f"{LAUNCHERS}/" + {"Windows": "windows", "Darwin": "macos"}.get(platform.system(), "linux") + "/"
 
 
-def _same(a: Path, b: Path) -> bool:
-    return a.is_file() and a.stat().st_size == b.stat().st_size and a.read_bytes() == b.read_bytes()
+def _same(first: Path, second: Path) -> bool:
+    return (
+        first.is_file() and first.stat().st_size == second.stat().st_size and first.read_bytes() == second.read_bytes()
+    )
 
 
 def _install_lines_changed(old: Path, new: Path) -> bool:
@@ -516,7 +526,9 @@ def apply_release(new_root: Path, before_writing=lambda changed: None) -> set[st
         for name in existed:
             (backup / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(PROJECT_ROOT / name, backup / name)
-        for name in sorted(changed, key=lambda n: n == VERSION_FILE):  # VERSION last
+        for name in sorted(
+            changed, key=lambda changed_name: changed_name == VERSION_FILE
+        ):  # The VERSION file is written last.
             path = PROJECT_ROOT / name
             path.parent.mkdir(parents=True, exist_ok=True)
             temporary = path.with_name(path.name + ".mcnew")
@@ -544,7 +556,7 @@ def apply_release(new_root: Path, before_writing=lambda changed: None) -> set[st
 
 def _remove_empty_folders(removed: set[str]) -> None:
     """The folders the removed files leave empty (a package the release no longer has), up to the root."""
-    for name in sorted(removed, key=lambda n: -n.count("/")):
+    for name in sorted(removed, key=lambda removed_name: -removed_name.count("/")):
         folder = (PROJECT_ROOT / name).parent
         while folder != PROJECT_ROOT and folder.is_dir() and not any(folder.iterdir()):
             folder.rmdir()
@@ -634,7 +646,7 @@ def update_release(check_: UpdateCheck, install: bool = True) -> UpdateResult:
         try:
             apply_release(new_root, write_pending)
         except UpdateError:
-            _pending_path().unlink(missing_ok=True)  # the old files are back: nothing to install
+            _pending_path().unlink(missing_ok=True)  # The old files are back, so there is nothing to install.
             raise
     return UpdateResult(1, install_packages(check_.current) if install else 0)
 

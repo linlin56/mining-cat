@@ -23,8 +23,7 @@ from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
-# {language: [{id, words, by (ISO date), created (ISO date), reached_on (ISO date) or missed_known (words known on
-# its date) once settled}]}
+# Each language has goals with an id, words, a date (by), a creation date, and once settled reached_on or missed_known.
 _SETTING = "vocabulary_goals"
 MAX_WORDS = 1_000_000
 # The last plan made for each language ({language: summary()}): the home page shows it at once, then the new one.
@@ -72,7 +71,7 @@ def add_goal(language: str, words_goal, by, today: date | None = None) -> dict:
         raise WordError(f"You already know {known:,} words: aim for more.")
     language_goals = _all_goals().get(language, [])
     goal = {
-        "id": max((g["id"] for g in language_goals), default=0) + 1,
+        "id": max((existing["id"] for existing in language_goals), default=0) + 1,
         "words": count,
         "by": day.isoformat(),
         "created": today.isoformat(),
@@ -95,13 +94,17 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
     day of late.
     Also the new cards suspended, and their decks' limit of new cards a day, once they're not."""
     decks, top = existing_decks(client, language_decks(language))
-    # each deck's new cards and limit, read with the reviews (AnkiConnect answers each request after a delay)
-    groups = [(deck, [d for d in decks if reviews.in_deck(d, deck)]) for deck in top]
+    # AnkiConnect answers each request after a delay, so each deck's new cards and limit are read with the reviews.
+    groups = [(deck, [name for name in decks if reviews.in_deck(name, deck)]) for deck in top]
     history, results = review_days.cards(
         client, decks, [call for _, members in groups for deck in members for call in _new_cards_calls(deck)]
     )
-    first_seen = {card: _day(h.first) for card, h in history.items()}
-    matured = {card: _day(reached) for card, h in history.items() if (reached := h.reached(known_interval)) is not None}
+    first_seen = {card: _day(card_history.first) for card, card_history in history.items()}
+    matured = {
+        card: _day(reached)
+        for card, card_history in history.items()
+        if (reached := card_history.reached(known_interval)) is not None
+    }
     notes = card_notes.of(client, list(first_seen))
 
     def by_note(days: dict[int, date]) -> dict[int, date]:
@@ -154,7 +157,9 @@ def _new_cards(top: str, decks: list[str], results: list) -> tuple[int, int, int
     suspended_limits: dict[str, int] = {}
     waiting = suspended = top_limit = 0
     for index, deck in enumerate(decks):
-        new, new_suspended, config = results[3 * index : 3 * index + 3]  # see _new_cards_calls()
+        new, new_suspended, config = results[
+            3 * index : 3 * index + 3
+        ]  # See _new_cards_calls() for the order of these calls.
         own, own_suspended = len(new), len(new_suspended)
         limit = int((config or {}).get("new", {}).get("perDay") or 0)
         waiting += own
@@ -231,11 +236,11 @@ def summary(language: str, now: datetime | None = None) -> dict:
     if not language_goals:
         return {"goals": []}
     today = reviews.anki_day(now or datetime.now())
-    known = words.record_known(language, today)  # the curve's today too
+    known = words.record_known(language, today)  # The curve includes today too.
     with database.session() as conn:
         repository = WordRepository(conn)
         known_words = repository.known_words(language)
-        snapshots = {date.fromisoformat(day): n for day, n in repository.known_history(language).items()}
+        snapshots = {date.fromisoformat(day): count for day, count in repository.known_history(language).items()}
         counts = repository.counts().get(language, {})
         learning_notes = repository.learning_notes(language)
         pending = CardRepository(conn).count("pending", language)
@@ -255,19 +260,18 @@ def summary(language: str, now: datetime | None = None) -> dict:
     )
 
     note_known = state["note_known"] if state else {}
-    curve = goals.known_curve([_known_day(w, note_known, lag) for w in known_words], snapshots, today)
+    curve = goals.known_curve([_known_day(known_word, note_known, lag) for known_word in known_words], snapshots, today)
     # A goal is settled for good: not from guessed days, when Anki should tell them but doesn't answer.
     settled = language_goals
     if state is not None or not status["linked"]:
         settled = [goals.settle(goal, curve, today) for goal in language_goals]
         if settled != language_goals:
             _save_goals(language, settled)
-    active = [{**g, "status": goals.ACTIVE} for g in goals.active(settled)]
+    active = [{**active_goal, "status": goals.ACTIVE} for active_goal in goals.active(settled)]
     current_pace = goals.pace(curve, today)
     plans, needs, steps, forecast, deck, suspended, maturity = [], None, [], None, None, None, None
     if active:
-        # With Anki, the words in learning are the ones whose cards were seen: the others are new cards, in the
-        # backlog.
+        # With Anki, the words in learning are the ones whose cards were seen, and the others are new cards in the backlog.
         learning_ages, within = None, None
         if state:
             learning_ages = tuple(
@@ -288,7 +292,7 @@ def summary(language: str, now: datetime | None = None) -> dict:
             lag=lag,
             success=success,
         )
-        targets = [goals.Goal(g["words"], date.fromisoformat(g["by"])) for g in active]
+        targets = [goals.Goal(active_goal["words"], date.fromisoformat(active_goal["by"])) for active_goal in active]
         plans = [goals.plan(target, pipeline, current_pace, today) for target in targets]
         needs = goals.combine(plans)
         steps = [
@@ -300,7 +304,7 @@ def summary(language: str, now: datetime | None = None) -> dict:
         forecast = None if points is None else [[day.isoformat(), round(words)] for day, words in points]
         deck = _deck_json(goals.deck_end(pipeline, today, DECK_MAX_DAYS))
         if state and state["suspended"] and state["suspended_per_day"]:
-            # the suspended cards, seen once the others are, at their own decks' limit
+            # Suspended cards are seen once the others are, at their own decks' limit.
             phases = [(pipeline.backlog or 0, pipeline.new_per_day), (state["suspended"], state["suspended_per_day"])]
             suspended = _deck_json(goals.deck_end(pipeline, today, DECK_MAX_DAYS, phases))
             if suspended is not None:
@@ -312,10 +316,10 @@ def summary(language: str, now: datetime | None = None) -> dict:
         "today": today.isoformat(),
         "anki": status,
         "pace": round(current_pace, 2),
-        "plans": [_plan_json(g, plan, measured) for g, plan in zip(active, plans)],
+        "plans": [_plan_json(active_goal, plan, measured) for active_goal, plan in zip(active, plans)],
         "needs": needs,
         "steps": steps,
-        "history": [[day.isoformat(), n] for day, n in curve.items()],
+        "history": [[day.isoformat(), count] for day, count in curve.items()],
         "forecast": forecast,
         "deck": deck,
         "suspended": suspended,

@@ -18,8 +18,8 @@ class EventBus:
         self._ids = itertools.count(1)
         self._closed = False
 
-    # Forgets past events (a new job starts with an empty log) while keeping ids increasing,
-    # so that a browser resuming with an old Last-Event-ID receives the whole new job.
+    # This forgets past events so that a new job starts with an empty log, while ids keep increasing.
+    # A browser resuming with an old Last-Event-ID then receives the whole new job.
     def reset(self) -> None:
         with self._cond:
             self._events = []
@@ -38,17 +38,17 @@ class EventBus:
 
     def events_after(self, last_id: int) -> list[tuple[int, dict]]:
         with self._cond:
-            return [(i, e) for i, e in self._events if i > last_id]
+            return [(event_id, event) for event_id, event in self._events if event_id > last_id]
 
-    # Yields (id, event) pairs newer than last_id as they arrive, or None every
-    # `keepalive` seconds of inactivity so that the caller can keep the connection alive.
+    # This yields the (id, event) pairs newer than last_id as they arrive.
+    # It yields None after `keepalive` idle seconds so that the caller can keep the connection alive.
     def follow(self, last_id: int, keepalive: float = KEEPALIVE_SECONDS) -> Iterator[tuple[int, dict] | None]:
         while True:
             with self._cond:
-                pending = [(i, e) for i, e in self._events if i > last_id]
+                pending = [(event_id, event) for event_id, event in self._events if event_id > last_id]
                 if not pending and not self._closed:
                     self._cond.wait(timeout=keepalive)
-                    pending = [(i, e) for i, e in self._events if i > last_id]
+                    pending = [(event_id, event) for event_id, event in self._events if event_id > last_id]
                 closed = self._closed
             if not pending:
                 if closed:

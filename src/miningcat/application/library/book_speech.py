@@ -50,9 +50,9 @@ def voices(language: str) -> dict:
     that uses credits, even the main one."""
     found = sentence_tts.voices(language)["voices"]
     chosen = sentence_tts.default_voice(language)
-    free = [v["id"] for v in found if not is_paid(v["id"])]
+    free = [voice["id"] for voice in found if not is_paid(voice["id"])]
     default = chosen if chosen in free else (free[0] if free else "")
-    return {"voices": [{**v, "paid": is_paid(v["id"])} for v in found], "default": default}
+    return {"voices": [{**voice, "paid": is_paid(voice["id"])} for voice in found], "default": default}
 
 
 def readable(sentence: str, language: str = "") -> bool:
@@ -63,8 +63,8 @@ def readable(sentence: str, language: str = "") -> bool:
 def chapter_sentences(book_id: str, chapter: int, language: str = "") -> list[str]:
     """The sentences of a chapter the reader reads aloud, in order."""
     text = chapter_text(book_id, chapter)
-    sentences = (_clean(text[a:b]) for a, b in sentence_spans(text))
-    return [s for s in sentences if readable(s, language)]
+    sentences = (_clean(text[start:end]) for start, end in sentence_spans(text))
+    return [sentence for sentence in sentences if readable(sentence, language)]
 
 
 def _pieces(text: str) -> list[str]:
@@ -73,14 +73,14 @@ def _pieces(text: str) -> list[str]:
         return [text]
     pieces = []
     for part in split_sentences(text, sentence_tts.MAX_CHARS // 2):
-        pieces += [part[i : i + sentence_tts.MAX_CHARS] for i in range(0, len(part), sentence_tts.MAX_CHARS)]
+        pieces += [part[start : start + sentence_tts.MAX_CHARS] for start in range(0, len(part), sentence_tts.MAX_CHARS)]
     return pieces
 
 
 @dataclass
 class Speech:
-    audio: bytes  # MP3
-    notice: str = ""  # why another voice read it (then it isn't kept)
+    audio: bytes  # The audio is MP3.
+    notice: str = ""  # This says why another voice read it, and then it is not kept.
 
 
 # A sentence is read once even when the reader and the generation ahead of time ask for it together.
@@ -106,7 +106,7 @@ def sentence(book_id: str, language: str, voice: str, text: str) -> Speech:
             speech = sentence_tts.synthesize(language, piece, voice)
             audio += speech.audio
             notice = notice or speech.notice
-        if notice:  # another voice read it: not kept as this voice's
+        if notice:  # Another voice read it, so it is not kept as this voice's.
             return Speech(audio, notice)
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
@@ -122,7 +122,7 @@ def is_stored(book_id: str, voice: str, text: str) -> bool:
 def stored(book_id: str) -> dict:
     """What the voices read of the book so far: {"sentences", "bytes"}."""
     files = list(_speech_dir(book_id).glob("*/*.mp3"))
-    return {"sentences": len(files), "bytes": sum(f.stat().st_size for f in files)}
+    return {"sentences": len(files), "bytes": sum(file.stat().st_size for file in files)}
 
 
 def remove(book_id: str) -> None:
@@ -130,7 +130,7 @@ def remove(book_id: str) -> None:
     shutil.rmtree(_speech_dir(book_id), ignore_errors=True)
 
 
-# ---------------------------------------------------------------- ahead of time
+# This section reads the book ahead of time.
 
 
 @dataclass
@@ -139,9 +139,9 @@ class Generation:
 
     voice: str
     chapters: list[int]
-    total: int = 0  # sentences
+    total: int = 0  # This counts the sentences.
     done: int = 0
-    state: str = "running"  # running, done, cancelled, error
+    state: str = "running"  # The state is running, done, cancelled or error.
     error: str = ""
     stop: threading.Event = field(default_factory=threading.Event)
 
@@ -170,10 +170,10 @@ def generate(book_id: str, language: str, voice: str, chapters: list[int] | None
     """Reads the chapters (all of them: None) ahead of time, in the background (wait: here)."""
     meta = get_meta(book_id)
     count = len(meta["chapters"])
-    chapters = list(range(count)) if chapters is None else sorted({c for c in chapters if 0 <= c < count})
+    chapters = list(range(count)) if chapters is None else sorted({chapter for chapter in chapters if 0 <= chapter < count})
     if not chapters:
         raise TtsError("No chapter to read.")
-    if voice not in {v["id"] for v in sentence_tts.voices(language)["voices"]}:
+    if voice not in {known_voice["id"] for known_voice in sentence_tts.voices(language)["voices"]}:
         raise TtsError(f"Unknown voice: {voice!r}")
     with _generations_lock:
         running = _generations.get(book_id)
@@ -197,7 +197,7 @@ def cancel(book_id: str) -> None:
 
 def _run(book_id: str, language: str, job: Generation) -> None:
     try:
-        todo = [s for c in job.chapters for s in chapter_sentences(book_id, c, language)]
+        todo = [todo_sentence for chapter in job.chapters for todo_sentence in chapter_sentences(book_id, chapter, language)]
         job.total = len(todo)
         for text in todo:
             if job.stop.is_set():
@@ -210,10 +210,10 @@ def _run(book_id: str, language: str, job: Generation) -> None:
                 except TtsError:
                     if attempt == RETRIES:
                         raise
-            if speech.notice:  # another voice took over: nothing would be kept
+            if speech.notice:  # Another voice took over, so nothing would be kept.
                 raise TtsError(speech.notice)
             job.done += 1
         job.state = "done"
-    except Exception as exc:  # the voice failing, the book removed meanwhile...
+    except Exception as exc:  # The voice may fail, or the book may be removed meanwhile.
         job.error = str(exc)
         job.state = "error"

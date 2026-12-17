@@ -5,6 +5,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **MiningCat as an app, for Windows, macOS and Linux.** Install it like any other app (`.exe`, `.dmg`, `.AppImage` in the release): MiningCat opens in its own window, with no terminal and no browser, and closing the window quits it. It installs MiningCat at its first launch, and offers to import the data of the portable version (later: File › Import from the Portable Version). Updates and components work as in the portable version, which stays available.
 
 ### Changed
 - **Qwen3-ASR runs with transformers itself.** Its former package pinned an old transformers with known security flaws: the update installs a recent one and downloads Qwen3-ASR's model again (1.6 GB for 0.6B, 4.1 GB for 1.7B) the next time it transcribes.

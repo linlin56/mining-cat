@@ -7,9 +7,10 @@ const http = require("node:http");
 const net = require("node:net");
 const path = require("node:path");
 const { spawn } = require("node:child_process");
-const { app, BrowserWindow, session, shell } = require("electron");
+const { app, BrowserWindow, Menu, dialog, session, shell } = require("electron");
 
 const pages = require("./pages");
+const portable = require("./portable");
 const runtime = require("./runtime");
 
 const HOST = "127.0.0.1";
@@ -23,6 +24,7 @@ const ALLOWED_PERMISSIONS = new Set(["clipboard-sanitized-write", "clipboard-rea
 // MININGCAT_DESKTOP_SMOKE=1 (the CI): quit once MiningCat's home page has loaded, with code 0, or 1 when it can't.
 const SMOKE = process.env.MININGCAT_DESKTOP_SMOKE === "1";
 const SMOKE_TIMEOUT_MS = 5 * 60 * 1000;
+const DOCS_URL = "https://linlin56.github.io/mining-cat/";
 
 const LOGO = app.isPackaged
   ? path.join(process.resourcesPath, "miningcat.png")
@@ -32,6 +34,9 @@ let server = null; // the launcher's process
 let port = null;
 let mainWindow = null;
 let quitting = false;
+let restarting = false; // the server stopped on purpose (an import), to start again
+let runtimeRoot = null;
+let pythonPath = null;
 const lastLines = [];
 
 // The app's own settings (not MiningCat's): the port and the window's place.
@@ -176,10 +181,21 @@ function startServer(root, python) {
   server.on("exit", (code, signal) => {
     server = null;
     log.end();
-    if (quitting) return;
+    if (quitting || restarting) return;
     const reason = signal ? `It was stopped (${signal}).` : `It ended with code ${code}.`;
     smokeEnd(1, `MiningCat stopped. ${reason}`);
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(pages.stopped(LOGO, reason, lastLines.join("\n")));
+  });
+}
+
+// Stops the server, and resolves once it's gone.
+function stopServer() {
+  if (server === null) return Promise.resolve();
+  const stopping = server;
+  return new Promise((resolve) => {
+    stopping.once("exit", resolve);
+    stopping.stdin.end(); // the launcher sees its parent gone and stops the server
+    stopping.kill();
   });
 }
 
@@ -247,23 +263,145 @@ function guardContents(contents) {
   });
 }
 
+// Asks for a portable MiningCat's folder and copies its data into the app's. Returns whether it did. The server
+// must be stopped: MiningCat's database is replaced.
+async function importFromPortable() {
+  const choice = await dialog.showOpenDialog(mainWindow, {
+    title: "Choose the folder of your portable MiningCat",
+    message:
+      "Choose the folder of your portable MiningCat (the one with MiningCat.command, .bat or .sh, or its my-data folder).",
+    properties: ["openDirectory"],
+  });
+  if (choice.canceled || !choice.filePaths.length) return false;
+  const found = portable.findData(choice.filePaths[0], runtime.DATA_FOLDERS);
+  if (!found || path.resolve(found.source) === path.resolve(runtimeRoot)) {
+    await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "No MiningCat data in this folder.",
+      detail: "Choose the folder of your portable MiningCat: it holds a my-data folder.",
+    });
+    return false;
+  }
+  while (await portable.portableRunning()) {
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      message: "Your portable MiningCat is running.",
+      detail: "Close it first (close its terminal window), so that its library is copied whole.",
+      buttons: ["Try again", "Cancel"],
+      defaultId: 0,
+      cancelId: 1,
+    });
+    if (response === 1) return false;
+  }
+  showStatus("Copying your data from the portable MiningCat (a few minutes for a large library)…");
+  try {
+    const kept = await portable.importData(found.source, found.folders, runtimeRoot, runtime.DATA_FOLDERS);
+    await dialog.showMessageBox(mainWindow, {
+      type: "info",
+      message: "Your data is imported.",
+      detail:
+        "The portable folder is unchanged: you can delete it once you're happy with the app. " +
+        "Components such as Whisper or the OCR engines are installed again from Settings › Components." +
+        (kept ? `\n\nThe app's data from before the import is kept in ${kept}.` : ""),
+    });
+    return true;
+  } catch (error) {
+    await dialog.showMessageBox(mainWindow, {
+      type: "error",
+      message: "The data couldn't be imported: nothing changed.",
+      detail: String(error.message || error),
+    });
+    return false;
+  }
+}
+
+// The menu's import: the server stops meanwhile, then starts again on the imported data.
+async function importFromMenu() {
+  if (!runtimeRoot) return;
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "question",
+    message: "Import the data of a portable MiningCat?",
+    detail:
+      "Its library, settings, words, books and videos replace the app's. The app's current data is kept aside, not deleted.",
+    buttons: ["Choose its folder…", "Cancel"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 1) return;
+  restarting = true;
+  await stopServer();
+  await mainWindow.loadURL(pages.loading(LOGO));
+  await importFromPortable();
+  restarting = false;
+  startServer(runtimeRoot, pythonPath);
+  await openWhenReady(`${origin()}/`);
+}
+
+// At the first launch: someone who used the portable version takes their data along.
+async function offerImport() {
+  const { response } = await dialog.showMessageBox(mainWindow, {
+    type: "question",
+    message: "Did you use the portable version of MiningCat?",
+    detail:
+      "Its library, settings, words, books and videos can be copied into the app. You can also do it later: File › Import from the portable version.",
+    buttons: ["Import my data…", "Start fresh"],
+    defaultId: 0,
+    cancelId: 1,
+  });
+  if (response === 0) await importFromPortable();
+}
+
+function setMenu() {
+  const mac = process.platform === "darwin";
+  const importItem = {
+    label: "Import from the Portable Version…",
+    enabled: app.isPackaged, // from the repository, my-data/ is the developer's own
+    click: () => importFromMenu(),
+  };
+  const template = [
+    ...(mac ? [{ role: "appMenu" }] : []),
+    { label: "File", submenu: [importItem, { type: "separator" }, mac ? { role: "close" } : { role: "quit" }] },
+    { role: "editMenu" },
+    { role: "viewMenu" },
+    { role: "windowMenu" },
+    {
+      role: "help",
+      submenu: [
+        { label: "Documentation", click: () => shell.openExternal(DOCS_URL) },
+        { type: "separator" },
+        { label: "Open MiningCat's Folder", click: () => runtimeRoot && shell.openPath(runtimeRoot) },
+        { label: "Open the Logs", click: () => shell.openPath(path.join(app.getPath("userData"), "logs")) },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 async function start() {
   createWindow();
   await mainWindow.loadURL(pages.loading(LOGO));
-  let root;
-  let python;
+  let installed;
   try {
-    ({ root, python } = await runtime.prepare(app, showStatus));
+    ({ root: runtimeRoot, python: pythonPath, installed } = await runtime.prepare(app, showStatus));
   } catch (error) {
     mainWindow.loadURL(pages.stopped(LOGO, "MiningCat couldn't be installed.", String(error.stack || error)));
     lastLines.push(String(error.stack || error));
     smokeEnd(1, "MiningCat couldn't be installed.");
     return;
   }
+  if (installed === "first" && !SMOKE) await offerImport();
   port = await choosePort();
   writeSettings({ port });
-  startServer(root, python);
+  startServer(runtimeRoot, pythonPath);
   await openWhenReady(`${origin()}/`);
+  if (installed === "python" && !SMOKE) {
+    dialog.showMessageBox(mainWindow, {
+      type: "info",
+      message: "MiningCat now runs on a newer Python.",
+      detail:
+        "Your data is all there. If you used components (Whisper, the OCR engines, translation...), install them again in Settings › Components.",
+    });
+  }
 }
 
 if (linuxSandboxBlocked()) app.commandLine.appendSwitch("no-sandbox");
@@ -287,6 +425,7 @@ if (!app.requestSingleInstanceLock()) {
     session.defaultSession.setPermissionCheckHandler((_contents, permission, requestingOrigin) => {
       return isMiningCat(requestingOrigin) && ALLOWED_PERMISSIONS.has(permission);
     });
+    setMenu();
     if (SMOKE) setTimeout(() => smokeEnd(1, "MiningCat didn't start in time."), SMOKE_TIMEOUT_MS);
     start();
   });

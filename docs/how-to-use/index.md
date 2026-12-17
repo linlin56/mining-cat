@@ -2,9 +2,30 @@
 
 ## Download
 
-The simplest way: the **portable version**, with nothing to install. Download the archive of your system from the
-[latest release](https://github.com/linlin56/mining-cat/releases/latest), unpack it where you want to keep MiningCat
-(not in a folder synced to the cloud), then:
+The simplest way: the **app**. Download the file of your system from the
+[latest release](https://github.com/linlin56/mining-cat/releases/latest) and install it:
+
+| System | File | Install |
+|---|---|---|
+| Windows 10/11 (64 bits) | `MiningCat-X.Y.Z-windows-x64-setup.exe` | double-click it (no administrator rights needed) |
+| macOS (Apple Silicon) | `MiningCat-X.Y.Z-macos-arm64.dmg` | open it, drag MiningCat into Applications |
+| Linux (64 bits) | `MiningCat-X.Y.Z-linux-x86_64.AppImage` | make it executable (`chmod +x`), then run it |
+
+MiningCat opens in its own window, and closing the window quits it. At its first launch it installs MiningCat (about a
+minute), and offers to import the data of the portable version if you used it (later: **File › Import from the
+Portable Version**). Updates, components and your data work as in the portable version below; the app keeps them in
+its own folder (**Help › Open MiningCat's Folder**).
+
+!!! note "The first launch of an app that isn't signed"
+    MiningCat isn't signed by Apple or Microsoft. **macOS:** the first time, macOS refuses to open it: open
+    **System Settings › Privacy & Security** and click **Open Anyway**. **Windows:** if SmartScreen warns about the
+    file, choose **More info › Run anyway**. **Linux:** the AppImage needs FUSE 2 (`libfuse2`, or `libfuse2t64` on
+    Ubuntu 24.04).
+
+### Portable version
+
+Prefer a folder you keep where you want, MiningCat opening in your browser? Download the **portable version** of your
+system from the same release, unpack it where you want to keep MiningCat (not in a folder synced to the cloud), then:
 
 | System | Archive | Start |
 |---|---|---|

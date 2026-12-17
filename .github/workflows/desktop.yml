@@ -1,13 +1,20 @@
-# Builds the desktop app (desktop/) of each system around the latest release's portable archive, checks that it
-# starts (it installs MiningCat, then quits once the home page loads), and keeps the installers as the run's artifacts.
-# Nothing is published.
-#
-# Run it from Actions > Desktop > Run workflow.
+# Builds the desktop app (desktop/) of each system around a portable archive, checks that it starts (it installs
+# MiningCat, then quits once the home page loads), and keeps the installers as the run's artifacts
+# (miningcat-desktop-<platform>).
+# - Run by hand (Actions > Desktop > Run workflow): around the latest release's portable archives. Nothing is published.
+# - Called by the Release workflow: around the portable archives its build job just made (artifacts
+#   miningcat-<platform>); it publishes the installers with them.
 
 name: Desktop
 
 on:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      portable-artifacts:
+        description: "Build around this run's portable archives (artifacts miningcat-<platform>)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -42,8 +49,23 @@ jobs:
 
       - run: npm ci
 
+      - name: Tests (the runtime's install, the import of a portable MiningCat)
+        run: npm test
+
+      - name: Get this run's portable archive
+        if: ${{ inputs.portable-artifacts }}
+        uses: actions/download-artifact@v4
+        with:
+          name: miningcat-${{ matrix.platform }}
+          path: portable
+
       - name: Build the app
-        run: bash scripts/dist.sh "${{ matrix.platform }}"
+        run: |
+          if [ -d ../portable ]; then
+            bash scripts/dist.sh "${{ matrix.platform }}" ../portable/MiningCat-*
+          else
+            bash scripts/dist.sh "${{ matrix.platform }}"
+          fi
 
       - name: Smoke test (install MiningCat, start it, quit once the home page loads)
         env:

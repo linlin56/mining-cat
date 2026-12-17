@@ -10,6 +10,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test test/*.test.js",
     "dist:mac": "bash scripts/dist.sh macos",
     "dist:win": "bash scripts/dist.sh windows",
     "dist:linux": "bash scripts/dist.sh linux"
@@ -21,6 +22,7 @@
       "main.js",
       "runtime.js",
       "pages.js",
+      "portable.js",
       "package.json"
     ],
     "extraResources": [

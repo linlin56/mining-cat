@@ -44,9 +44,10 @@ It is a Python project with a local web interface, tested on Linux, macOS and Wi
 
 ## Getting started
 
-**Download** the portable version of your system (Windows, macOS Apple Silicon, Linux) from the
-[latest release](https://github.com/linlin56/mining-cat/releases/latest), unpack it and double-click `MiningCat.bat`,
-`MiningCat.command` or `MiningCat.sh`: nothing to install, Python and FFmpeg are included.
+**Download** the app of your system (Windows, macOS Apple Silicon, Linux) from the
+[latest release](https://github.com/linlin56/mining-cat/releases/latest) and install it: MiningCat opens in its own
+window, Python and FFmpeg are included. Or take the portable version: unpack it and double-click `MiningCat.bat`,
+`MiningCat.command` or `MiningCat.sh`, and MiningCat opens in your browser.
 Whisper, the OCR engines and the other large parts install from MiningCat when you need them (Settings › Components),
 and the home page offers each new version. See [Getting started](https://linlin56.github.io/mining-cat/how-to-use/).
 

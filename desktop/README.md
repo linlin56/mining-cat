@@ -35,6 +35,22 @@ never written to.
 | Windows | `%APPDATA%\MiningCat\runtime\` | `%APPDATA%\MiningCat\` |
 | Linux | `~/.local/share/MiningCat/runtime/` | `~/.config/MiningCat/` |
 
+Two cases replace or fill that folder, never touching the user's data (`my-data/`, and the folders of the versions
+before it):
+
+- **A newer Python.** `scripts/dist.sh` writes the Python of the shipped runtime into the app (`miningcatPython` in its
+  package.json). When it's newer than the installed runtime's, the app replaces the runtime and tells the user to
+  install their components again. MiningCat's code itself is never replaced by a newer app: its own updates do that.
+- **Data from the portable version.** At the first launch the app offers to import the `my-data/` of a portable
+  MiningCat (later: File › Import from the Portable Version). It's copied, the portable folder stays as it was, and the
+  app's former data is kept aside in `before-import-<date>/`.
+
+## Tests
+
+```bash
+npm test           # the runtime's install and the import, on folders in a temporary directory
+```
+
 ## Not signed
 
 - macOS: ad-hoc signature only. The first time, macOS asks to allow the app in System Settings › Privacy & Security ›

@@ -29,8 +29,8 @@ class Achievement:
     key: str
     category: str
     title: str
-    # This says what to do for a goal: "{n}" is replaced by the goal, and "{singular|plural}" by the form agreeing
-    # with it, such as "Make {n} card{|s}" for "Make 1 card" or "Make 100 cards".
+    # This says what to do for a goal, "{n}" being replaced by the goal and "{singular|plural}" by the form agreeing.
+    # For instance, "Make {n} card{|s}" gives "Make 1 card" or "Make 100 cards".
     description: str
     # This names the count it follows, measured by application/achievements.py.
     metric: str

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from miningcat.application import activity
 from miningcat.domain.languages import Language
 from miningcat.domain.subtitles.punctuation import (
     fix_leading_punct,
@@ -29,4 +30,6 @@ def align_text(aligner, audio_file: Path, text: str, lang: Language) -> tuple[li
 
 def transcribe(transcriber, audio_file: Path, lang: Language) -> list[Segment]:
     """The subtitles of an audio file transcribed by speech_engines.load_transcriber's model."""
-    return _fix_punctuation(transcriber.transcribe(audio_file, lang), lang)
+    segments = _fix_punctuation(transcriber.transcribe(audio_file, lang), lang)
+    activity.record("transcription", lang.profile.key, transcriber.name)
+    return segments

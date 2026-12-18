@@ -6,12 +6,14 @@ import math
 import time
 import uuid
 import webbrowser
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from aiohttp import WSMsgType, web
 from PIL import Image
 
+from miningcat.application import activity
 from miningcat.application.game_ocr.capture_audio import CaptureAudio
 from miningcat.application.game_ocr.session import NO_NEW_SHOT, CaptureResult, GameOcrSession
 from miningcat.domain.languages import Language
@@ -61,9 +63,11 @@ def build_payload(result: CaptureResult, capture_id: str = "", audio: bool = Fal
 
 
 class Hub:
-    def __init__(self):
+    # `on_line` runs for each new line of the history (not a live line that went on).
+    def __init__(self, on_line: Callable[[], None] = lambda: None):
         self.sockets: set = set()
         self.history: list[dict] = []
+        self._on_line = on_line
 
     async def broadcast(self, payload: dict) -> None:
         # A live line that went on after a pause takes the place of its beginning.
@@ -77,6 +81,7 @@ class Hub:
         )
         if index is None:
             self.history = (self.history + [payload])[-_HISTORY_MAX:]
+            await asyncio.to_thread(self._on_line)
         else:
             self.history = [*self.history[:index], payload, *self.history[index + 1 :]]
         await self._send_all(payload)
@@ -322,6 +327,7 @@ async def handle_ws(request: web.Request) -> web.WebSocketResponse:
 
 async def handle_index(request: web.Request) -> web.Response:
     language: Language = request.app[LANGUAGE_KEY]
+    await asyncio.to_thread(activity.record, "game_page", language.profile.key, once=True)
     html = PAGE_FILE.read_text(encoding="utf-8")
     html = (
         html.replace("{{LANG}}", language.profile.ocr_lang_apple)
@@ -349,7 +355,7 @@ def create_app(
     app = web.Application(middlewares=[local_only])
     app[SESSION_KEY] = session
     app[LANGUAGE_KEY] = language
-    app[HUB_KEY] = Hub()
+    app[HUB_KEY] = Hub(lambda: session.record_line())
     app[EXECUTOR_KEY] = ThreadPoolExecutor(max_workers=1, thread_name_prefix="game-ocr")
     app[AUTO_KEY] = auto
     app[INTERVAL_KEY] = interval

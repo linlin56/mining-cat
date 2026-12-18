@@ -22,6 +22,8 @@ EDGE = 4  # This many sentences are heard at each end of a file.
 class FakeSpeech:
     """Whisper: an excerpt is "<file>|<start>|<end>"; a file's text is what it reads."""
 
+    name = "Whisper"
+
     def __init__(self, monkeypatch):
         self.aligned: list[tuple[str, str]] = []
         self.transcribed: list[str] = []

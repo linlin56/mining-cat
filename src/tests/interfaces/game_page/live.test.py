@@ -21,6 +21,8 @@ from miningcat.interfaces.game_page import live, server
 
 
 class FakeEngine:
+    engine_name = "Fake OCR"
+
     def __init__(self, text):
         self.text = text
 

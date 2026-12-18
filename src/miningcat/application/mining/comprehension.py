@@ -2,6 +2,7 @@ import json
 from collections.abc import Callable
 from pathlib import Path
 
+from miningcat.application import activity
 from miningcat.application.mining import segmentation
 from miningcat.application.mining.frequency import Ranker
 from miningcat.domain.text.sentences import sentence_spans
@@ -87,4 +88,7 @@ def cached(path: Path, language: str, version, texts: Callable[[], list[str]], w
         saved = {"key": key, "profile": profile(language, texts(), whole)}
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(saved, ensure_ascii=False), encoding="utf-8")
-    return evaluate(language, saved["profile"])
+    result = evaluate(language, saved["profile"])
+    if result.get("percent") is not None:
+        activity.record("comprehension", language, str(int(result["percent"])), once=True)
+    return result

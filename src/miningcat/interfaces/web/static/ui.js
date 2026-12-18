@@ -130,5 +130,125 @@ window.MiningCatUI = (() => {
     return element;
   }
 
-  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon };
+  // This section handles the popups of the achievements unlocked (application/achievements.py), stacked in a corner.
+  // A page asks for new ones when it opens, comes back in view, and every half minute while it is seen.
+  const ACHIEVEMENT_CHECK_MS = 30_000;
+  const ACHIEVEMENT_POPUP_MS = 9000;
+  let achievementStack = null;
+  // The popups not closed yet: the server gives each tier once, so they follow the user to the next page of the tab.
+  const ACHIEVEMENT_QUEUE = "mc-achievement-queue";
+  let checking = false;
+
+  function achievementPopup(item) {
+    if (!achievementStack) {
+      achievementStack = document.createElement("div");
+      achievementStack.className = "toast-container position-fixed top-0 end-0 p-3 mc-achievements";
+      achievementStack.setAttribute("aria-live", "polite");
+      document.body.append(achievementStack);
+    }
+    const box = document.createElement("div");
+    box.dataset.mcItem = JSON.stringify(item);
+    box.className = "toast show shadow mc-achievement"; // Shown at once, as the edge of the pile.
+    box.dataset.mcTier = item.tier_name || "single";
+    box.setAttribute("role", "status");
+    const link = document.createElement("a");
+    link.className = "toast-body d-flex flex-grow-1 align-items-center gap-3 text-reset text-decoration-none";
+    link.href = "/achievements/";
+    // The medal, its points written small under it.
+    const badge = document.createElement("div");
+    badge.className = "mc-achievement-badge flex-shrink-0";
+    const medal = document.createElement("span");
+    medal.className = "mc-medal";
+    medal.append(icon(item.icon || "trophy"));
+    const points = document.createElement("small");
+    points.className = "text-body-secondary";
+    points.textContent = `+${item.points} pt${item.points === 1 ? "" : "s"}`;
+    badge.append(medal, points);
+    const text = document.createElement("div");
+    text.className = "mc-achievement-text flex-grow-1";
+    const kicker = document.createElement("div");
+    kicker.className = "small text-body-secondary";
+    kicker.textContent = "Achievement unlocked";
+    if (item.tier_name) {
+      const tier = document.createElement("span");
+      tier.className = "text-nowrap"; // "· Diamond" goes to the next line in one piece.
+      tier.textContent = `· ${item.tier_name}`;
+      kicker.append(" ", tier);
+    }
+    const title = document.createElement("div");
+    title.className = "fw-semibold";
+    title.textContent = item.title;
+    const detail = document.createElement("div");
+    detail.className = "small";
+    detail.textContent = item.text;
+    text.append(kicker, title, detail);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn-close ms-2 flex-shrink-0";
+    close.setAttribute("data-bs-dismiss", "toast");
+    close.setAttribute("aria-label", "Close");
+    link.append(badge, text);
+    const row = document.createElement("div");
+    row.className = "d-flex align-items-center pe-2";
+    row.append(link, close);
+    box.append(row);
+    achievementStack.append(box);
+    // The next one comes forward as this one starts to fade: it shows under it, not after it.
+    box.addEventListener("hide.bs.toast", () => {
+      box.classList.add("mc-leaving");
+      box.style.zIndex = achievementStack.children.length + 1;
+      layoutAchievements();
+    });
+    box.addEventListener("hidden.bs.toast", () => box.remove());
+    layoutAchievements();
+  }
+
+  // The popups pile up one in front of the other, in the order unlocked, and only the front one counts down.
+  // Once it is closed or its time is up, the next one comes forward and starts its own.
+  function layoutAchievements() {
+    if (!achievementStack) return;
+    const boxes = [...achievementStack.children].filter((box) => !box.classList.contains("mc-leaving"));
+    const promoted = boxes.length > 0 && boxes[0].classList.contains("mc-behind");
+    sessionStorage.setItem(ACHIEVEMENT_QUEUE, JSON.stringify(boxes.map((box) => JSON.parse(box.dataset.mcItem))));
+    boxes.forEach((box, depth) => {
+      box.style.setProperty("--mc-depth", depth);
+      box.style.zIndex = boxes.length - depth;
+      box.classList.toggle("mc-behind", depth > 0);
+      box.classList.toggle("mc-buried", depth > 2); // Two edges at most show under the front.
+      box.style.height = depth > 0 ? `${boxes[0].offsetHeight}px` : ""; // Only its edge shows under the front.
+      box.inert = depth > 0;
+    });
+    if (boxes.length && !bootstrap.Toast.getInstance(boxes[0])) {
+      // One coming forward is already in view: it starts its countdown without fading in again.
+      boxes[0].classList.toggle("mc-promoted", promoted);
+      boxes[0].addEventListener("shown.bs.toast", () => boxes[0].classList.remove("mc-promoted"), { once: true });
+      bootstrap.Toast.getOrCreateInstance(boxes[0], { delay: ACHIEVEMENT_POPUP_MS }).show();
+    }
+  }
+
+  async function checkAchievements() {
+    if (document.documentElement.dataset.mcAchievements !== "on" || checking || document.hidden) return;
+    checking = true;
+    try {
+      const res = await fetch("/api/achievements/new", { method: "POST", headers: { "X-MiningCat": "1" } });
+      const data = await res.json().catch(() => ({}));
+      for (const item of data.new || []) achievementPopup(item);
+    } catch {
+      // The server is away (restarting, updating): the next check asks again.
+    } finally {
+      checking = false;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    if (document.documentElement.dataset.mcAchievements === "on") {
+      for (const item of JSON.parse(sessionStorage.getItem(ACHIEVEMENT_QUEUE) || "[]")) achievementPopup(item);
+    }
+    checkAchievements();
+    setInterval(checkAchievements, ACHIEVEMENT_CHECK_MS);
+    window.addEventListener("resize", layoutAchievements); // The front may wrap to another height.
+  });
+  document.addEventListener("visibilitychange", checkAchievements);
+
+  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon, checkAchievements };
 })();

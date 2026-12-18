@@ -638,6 +638,20 @@
         </div>
       </div>
       <div class="card">
+        <h2 class="card-header h6">Achievements</h2>
+        <div class="card-body vstack gap-3">
+          <p class="small text-body-secondary m-0">Goals reached by what you do in MiningCat (cards made, words known,
+            books read, reviews…), each from Bronze to Diamond, and a rank for all of them. A popup tells you when you
+            reach one. Off by default; turned on, what you did before counts too. Kept in
+            <code>my-data/user/user-config.json</code>.</p>
+          <div class="btn-group align-self-start" role="group" aria-label="Achievements">
+            <button type="button" class="btn btn-outline-primary" data-mc-achievements-choice="on"><i class="bi bi-trophy" aria-hidden="true"></i> On</button>
+            <button type="button" class="btn btn-outline-primary" data-mc-achievements-choice="off"><i class="bi bi-slash-circle" aria-hidden="true"></i> Off</button>
+          </div>
+          <a class="btn btn-outline-secondary align-self-start" href="/achievements/" id="achievements-link"><i class="bi bi-trophy" aria-hidden="true"></i> See your achievements</a>
+        </div>
+      </div>
+      <div class="card">
         <h2 class="card-header h6">Discord</h2>
         <div class="card-body vstack gap-3">
           <p class="small text-body-secondary m-0">While MiningCat runs, your Discord profile shows what you do (reading

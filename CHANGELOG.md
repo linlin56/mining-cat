@@ -5,6 +5,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Achievements.** Unlock achievements by mining, reading, watching, playing and reviewing, each from Bronze to Diamond, and climb from Curious cat to Legend. A popup tells you when you reach one, and the Achievements page shows them all with the way to the next tier. Off by default: the home page offers them, and Settings › User preferences turns them on or off. Turned on, your cards, words, books and reviews so far count too; the rest counts from then on.
 
 ### Changed
 

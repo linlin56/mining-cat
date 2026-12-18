@@ -2,6 +2,7 @@
 
 from flask import Blueprint, jsonify
 
+from miningcat.application import activity
 from miningcat.application.converter import source_files
 from miningcat.application.converter.frequency_lists import MAKERS
 from miningcat.application.library import book_audio, books, videos
@@ -61,6 +62,7 @@ def api_frequency():
         state.info(f"{maker.label} error: {exc}\n")
         raise UserError(f"{maker.label} error", str(exc), 500)
     state.info(saved.log + "\n")
+    activity.record("frequency_list", lang.profile.key, maker.label)
     return jsonify(message=saved.message, path=str(saved.path))
 
 

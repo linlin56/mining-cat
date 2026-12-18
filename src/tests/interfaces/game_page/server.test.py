@@ -33,6 +33,9 @@ class FakeSession:
     def forget_last_text(self):
         self.forgot += 1
 
+    def record_line(self):
+        pass
+
 
 def _result(text="你好"):
     return CaptureResult(text=text, screenshot=Image.new("RGB", (40, 20), "red"), ms=12), ""

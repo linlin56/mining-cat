@@ -2,7 +2,7 @@
 
 from flask import Blueprint, jsonify, request, send_file
 
-from miningcat.application import anki
+from miningcat.application import activity, anki
 from miningcat.application.anki import goals, reviews
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import current_state
@@ -132,6 +132,7 @@ def api_create_card():
         send=body.get("send", True) is not False,
         key_reading=str(body.get("key_reading") or ""),
     )
+    activity.record_card(card, str(body.get("origin") or ""), body.get("recommended") is True)
     return jsonify(card=card)
 
 

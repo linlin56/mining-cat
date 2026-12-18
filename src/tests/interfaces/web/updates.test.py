@@ -111,7 +111,7 @@ def server(monkeypatch):
     class Presence:
         available = True
 
-        def __init__(self, client_id):
+        def __init__(self, client_id, on_connect=None):
             pass
 
         def start(self):

@@ -457,6 +457,33 @@
     };
   }
 
+  // Whether the word looked up at `node` is in a recommended (i+1) sentence of its text, for the achievements.
+  function inRecommended(node) {
+    if (!node) return false;
+    for (const [key, colours] of colourSets) {
+      if (!colours.sentences || !colours.sentences.length) continue;
+      const analysis = analyse(key);
+      const unit = analysis && analysis.units.find((one) => one.range && one.range.intersectsNode(node));
+      if (unit) return Boolean(unit.recommended);
+    }
+    return false;
+  }
+
+  // The page a card is made on (application/achievements.py ORIGINS).
+  function cardOrigin() {
+    const page = location.pathname;
+    if (page.startsWith("/reader/comic/")) return "comic";
+    for (const [prefix, origin] of [
+      ["/reader/", "reader"],
+      ["/player/", "player"],
+      ["/game/", "game"],
+      ["/clipboard/", "clipboard"],
+      ["/inbox/", "inbox"],
+    ])
+      if (page.startsWith(prefix)) return origin;
+    return "";
+  }
+
   function onAnalysis(fn) {
     analysisListeners.push(fn);
   }
@@ -2714,6 +2741,8 @@
           send: sendNow,
           tags: tags.value,
           key_reading: entry.status_reading || (entry.reading !== entry.expression ? entry.reading : ""),
+          origin: cardOrigin(),
+          recommended: inRecommended(ctx && ctx.node),
           fields: {
             word: word.value.trim(),
             reading: reading.value.trim(),

@@ -11,6 +11,7 @@ def test_defaults_without_a_file():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     assert not paths.user_config.exists()
@@ -23,6 +24,7 @@ def test_saved_in_user_config_json():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     assert user_preferences.save_preferences({"highlights": "tritan"}) == {
@@ -31,6 +33,7 @@ def test_saved_in_user_config_json():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     assert paths.user_config == paths.root / "user" / "user-config.json"
@@ -40,6 +43,7 @@ def test_saved_in_user_config_json():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
 
@@ -52,6 +56,7 @@ def test_unknown_values_are_ignored():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
 
@@ -65,6 +70,7 @@ def test_a_broken_file_gives_the_defaults():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     paths.user_config.write_text('{"theme": "sepia", "highlights": "deutan"}', encoding="utf-8")
@@ -74,6 +80,7 @@ def test_a_broken_file_gives_the_defaults():
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
 

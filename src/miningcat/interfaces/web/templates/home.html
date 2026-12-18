@@ -41,6 +41,9 @@
           <h2 class="display-6 fw-semibold m-0"><span id="hub-native" class="text-primary-emphasis"></span> <span id="hub-name"></span></h2>
         </div>
         <div class="d-flex flex-wrap gap-2">
+          <a class="btn btn-outline-secondary" href="/achievements/" id="open-achievements"{% if preferences.achievements != "on" %} hidden{% endif %}>
+            <i class="bi bi-trophy" aria-hidden="true"></i> Achievements
+          </a>
           <button type="button" class="btn btn-outline-secondary" id="open-onboarding" hidden>
             <i class="bi bi-signpost-split" aria-hidden="true"></i> Guided setup
           </button>
@@ -49,6 +52,22 @@
           </button>
         </div>
       </div>
+      <!-- The achievements are off until the user says (Settings › User preferences): this asks once -->
+      {% if preferences.achievements == "ask" %}
+      <section class="alert alert-info d-flex flex-wrap flex-md-nowrap align-items-center gap-3" id="achievements-offer" aria-labelledby="achievements-offer-title">
+        <i class="bi bi-trophy fs-3" aria-hidden="true"></i>
+        <div class="flex-grow-1">
+          <h2 class="h6 fw-semibold mb-1" id="achievements-offer-title">Do you want achievements?</h2>
+          <p class="small m-0">Unlock them by mining, reading, watching and reviewing, from Bronze to Diamond, and climb
+            from Curious cat to Legend. What you did before counts too. You can change your mind in Settings › User
+            preferences.</p>
+        </div>
+        <div class="d-flex gap-2 flex-shrink-0">
+          <button type="button" class="btn btn-primary" data-mc-achievements-offer="on">Turn on</button>
+          <button type="button" class="btn btn-outline-secondary" data-mc-achievements-offer="off">No thanks</button>
+        </div>
+      </section>
+      {% endif %}
       <nav class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 g-3">
         <div class="col">
           <a class="card h-100 text-reset text-decoration-none focus-ring" href="/converter/" id="tile-converter">

@@ -1,7 +1,7 @@
 import re
 from dataclasses import dataclass
 
-from miningcat.application import elevenlabs
+from miningcat.application import activity, elevenlabs
 from miningcat.application.anki.config import get_config
 from miningcat.application.voices import language_voices, may_default
 from miningcat.domain.languages import Language, language_key
@@ -87,6 +87,7 @@ def synthesize(language: str, text: str, voice: str) -> Speech:
         raise TtsError(f"Sentences are limited to {MAX_CHARS} characters.")
     if voice not in {known_voice["id"] for known_voice in voices(language)["voices"]}:
         raise TtsError(f"Unknown voice: {voice!r}")
+    activity.record("voice", language, voice, once=True)
     if mms_tts.is_local(voice):
         try:
             return Speech(mms_tts.synthesize_mp3(text, voice))

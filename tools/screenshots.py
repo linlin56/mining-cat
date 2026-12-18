@@ -344,9 +344,15 @@ class FakeAnki(BaseHTTPRequestHandler):
                 return (
                     [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []
                 )
+            if "prop:ivl>0" in query:
+                return [card for card, (_, interval, _) in deck["cards"].items() if interval]
             if query.startswith("nid:"):
                 return [deck["notes"][int(note)][1] for note in query[4:].split(",") if int(note) in deck["notes"]]
-            return []
+            return list(deck["cards"]) if "Mining::Chinese" in query else []
+        if action == "getIntervals":
+            return [deck["cards"][card][1] if card in deck["cards"] else 0 for card in params.get("cards", [])]
+        if action == "notesModTime":
+            return [{"noteId": note, "mod": 1} for note in params.get("notes", []) if note in deck["notes"]]
         if action == "notesInfo":
             return [
                 {
@@ -648,7 +654,7 @@ class Shooter:
 
     def home(self):
         self.go("/")
-        self.shot("home-hub", down_to="#reviews-history")
+        self.shot("home-hub")
 
     def achievements(self):
         self.demo.call("/api/preferences", {"achievements": "on"})
@@ -666,7 +672,12 @@ class Shooter:
         )  # This asks for the new plan, not the cached one.
         self.page.click("#goal-details")
         self.page.wait_for_timeout(600)
+        viewport = self.page.viewport_size
+        height = self.page.evaluate("document.documentElement.scrollHeight")
+        self.page.set_viewport_size({"width": viewport["width"], "height": max(height, viewport["height"])})
+        self.page.wait_for_timeout(300)
         self.page.locator("#goal").screenshot(path=str(OUT / "home-goal.png"))
+        self.page.set_viewport_size(viewport)
         print("  home-goal.png")
 
     def reader(self):
@@ -679,8 +690,10 @@ class Shooter:
         self.page.keyboard.press("Escape")
         self.page.click("#settings-btn")
         self.shot("reader-settings")
-        self.page.keyboard.press("Escape")
+        self.page.locator("#settings-panel [data-bs-dismiss='offcanvas']").click()
+        self.page.locator("#settings-panel").wait_for(state="hidden")
         self.click_text("#content", WORD)
+        self.page.wait_for_selector("#mc-popup:not([hidden])", timeout=10_000)
         self.shot("reader-lookup")
 
     def card(self):
@@ -795,7 +808,7 @@ def main():
                 OUT.mkdir(parents=True, exist_ok=True)
                 if args.only in (None, "home"):  # The home page is taken before a language is chosen.
                     shooter.go("/")
-                    shooter.shot("home-language-picker")
+                    shooter.shot("home-language-picker", True)
                 print("Demo data...")
                 demo.seed(frequency)
                 for group in GROUPS:

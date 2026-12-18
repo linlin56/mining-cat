@@ -1108,9 +1108,9 @@ function updateStatus() {
   const ch = state.book.chapters[state.chapter];
   $("chapter-title").textContent = ch ? ch.title : "";
   $("chapter-title").lang = effectiveLanguage();
-  $("page-info").textContent = `${state.page + 1} / ${state.pages}`;
+  $("page-info").textContent = `Page ${state.page + 1} of ${state.pages}`;
   const pct = percent();
-  $("percent-info").textContent = `${pct.toFixed(1)}%`;
+  $("percent-info").textContent = `${Math.round(pct)}%`;
   $("progress-fill").style.width = `${pct}%`;
   for (const link of document.querySelectorAll("#toc a")) {
     const current = Number(link.dataset.chapter) === state.chapter;

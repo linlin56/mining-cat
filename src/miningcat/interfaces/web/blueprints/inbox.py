@@ -36,6 +36,11 @@ def api_inbox():
     return jsonify(items=inbox.list_items(study_language(language) if language else None), counts=inbox.counts())
 
 
+@bp.get("/api/inbox/readings")
+def api_readings():
+    return jsonify(readings=inbox.readings(study_language(request.args.get("language"))))
+
+
 @bp.post("/api/inbox/<int:item_id>/delete")
 def api_remove(item_id: int):
     inbox.remove(item_id)

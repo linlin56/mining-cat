@@ -2,6 +2,7 @@
 {% block title %}MiningCat · E-reader{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
 {% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
@@ -9,20 +10,21 @@
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block heading %}E-reader{% endblock %}
-{% block status %}<span class="small text-body-secondary" id="count" role="status"></span>{% endblock %}
 {% block tools %}
-  <select class="form-select w-auto" id="language" title="Characters" aria-label="Characters" hidden></select>
   <button type="button" class="btn btn-outline-secondary" id="refresh" title="Show the words sent since the page was opened">
     <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
   </button>
 {% endblock %}
 {% block content %}
-  <section class="mc-panel mc-panel-solid mc-feed flex-grow-1">
-    <p class="small text-body-secondary">
-      The words looked up on your e-reader, with their sentence. Click a word to look it up and make its card:
-      once the card is made, the sentence leaves the list.
-    </p>
-    <div id="items"></div>
+  <section class="mc-panel mc-panel-solid flex-grow-1">
+    <div class="mc-panel-header mc-toolbar p-0">
+      <div>
+        <h2 class="mc-panel-title" id="count" role="status"></h2>
+        <p class="small text-body-secondary m-0" id="inbox-hint" hidden>You can also click another word of a sentence. Once its card is made, the sentence leaves the list.</p>
+      </div>
+      <select class="form-select" id="language" title="Characters" aria-label="Characters" hidden></select>
+    </div>
+    <div class="mc-inbox" id="items"></div>
     <div class="text-center text-body-secondary py-5" id="empty" hidden>
       <i class="bi bi-inbox fs-1" aria-hidden="true"></i>
       <p class="mt-2 mb-0">No word waiting. Send words from KOReader with the MiningCat plugin.</p>

@@ -50,7 +50,7 @@ function resetFeed() {
   $("count").textContent = "";
   $("empty").hidden = false;
   $("empty").innerHTML =
-    "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture</b> above.<br>" +
+    "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture now</b>.<br>" +
     "Click a word to look it up, then <b>+ Card</b>: the screenshot goes on the card.";
 }
 
@@ -101,38 +101,22 @@ function replaceLine(data) {
 
 function addCapture(data) {
   $("empty").hidden = true;
-  // A card: the time on top, the screenshot as a thumbnail (a click opens it wide) and the line, which is what's mined.
+  // The line is what is mined, with its time and its buttons under it.
   const article = document.createElement("article");
-  article.className = "mc-capture card shadow-sm";
+  article.className = "mc-capture";
+  const line = document.createElement("p");
+  line.className = "mc-text";
+  line.lang = gameState.language;
+  line.textContent = data.text;
   const meta = document.createElement("div");
-  meta.className = "mc-capture-meta card-header small text-body-secondary py-1";
+  meta.className = "mc-capture-meta";
   // CSS shows the meta line, so it is neither coloured nor looked up.
   meta.dataset.meta = data.live ? data.ts : `${data.ts} · ${data.ms} ms`;
-  const body = document.createElement("div");
-  body.className = "mc-capture-body card-body";
-  const thumb = document.createElement("button");
-  thumb.type = "button";
-  thumb.className = "mc-capture-thumb rounded";
-  thumb.title = "Show the screenshot larger";
-  thumb.setAttribute("aria-label", "Show the screenshot larger");
   const img = document.createElement("img");
   img.className = "mc-capture-shot";
   img.src = data.image;
   img.alt = "";
-  thumb.append(img);
-  thumb.addEventListener("click", (event) => {
-    event.stopPropagation(); // A click on the button is not a lookup.
-    const open = article.classList.toggle("open");
-    thumb.title = open ? "Show the screenshot smaller" : "Show the screenshot larger";
-    thumb.setAttribute("aria-label", thumb.title);
-  });
-  const line = document.createElement("p");
-  line.className = "mc-text fs-3 lh-lg m-0";
-  line.style.whiteSpace = "pre-line";
-  line.lang = gameState.language;
-  line.textContent = data.text;
-  body.append(thumb, line);
-  article.append(meta, body);
+  article.append(line, meta, img);
   gameState.images.set(article, data.image);
   if (data.live) article.dataset.live = data.id;
   if (data.id && data.audio) {
@@ -140,13 +124,15 @@ function addCapture(data) {
     gameState.audio.set(data.id, data.audio);
     meta.append(replayButton(data.id));
   }
-  const stick = $("live").hidden && window.innerHeight + window.scrollY >= document.body.offsetHeight - 80;
-  $("feed").append(article);
+  meta.append(imageButton(article));
+  const feed = $("feed");
+  const stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 80;
+  feed.append(article);
   gameState.count += 1;
   trimFeed(stick);
   $("count").textContent = `${gameState.count} capture${gameState.count > 1 ? "s" : ""}`;
   if (gameState.count > FEED_MAX) $("count").textContent += ` (the last ${FEED_MAX} shown)`;
-  if (stick) article.scrollIntoView({ behavior: "smooth", block: "end" });
+  if (stick) feed.scrollTop = feed.scrollHeight;
   scheduleColours();
 }
 
@@ -156,13 +142,16 @@ function trimFeed(stick) {
   const shown = [...$("feed").querySelectorAll(".mc-capture")];
   const old = shown.slice(0, Math.max(0, shown.length - FEED_MAX));
   if (!old.length) return;
-  const anchor = stick ? null : shown.slice(old.length).find((article) => article.getBoundingClientRect().bottom > 0);
+  const edge = $("feed").getBoundingClientRect().top;
+  const anchor = stick
+    ? null
+    : shown.slice(old.length).find((article) => article.getBoundingClientRect().bottom > edge);
   const top = anchor ? anchor.getBoundingClientRect().top : 0;
   for (const article of old) {
     gameState.audio.delete(article.dataset.capture || article.dataset.live);
     article.remove();
   }
-  if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top);
+  if (anchor) $("feed").scrollBy(0, anchor.getBoundingClientRect().top - top);
 }
 
 // Whether a text has a word that's new to the user, as the colours tell (a word missing from the dictionaries isn't).
@@ -221,6 +210,29 @@ function connect() {
   };
 }
 
+// What is captured is chosen in Games, and only shown here.
+function showCapture(state) {
+  const { settings } = state;
+  $("game-facts").hidden = !settings.has_window;
+  $("fact-window").textContent = settings.window_label || "Selected";
+  $("fact-window").title = settings.window_label;
+  $("fact-trigger").textContent = settings.continuous ? "When the text changes" : settings.hotkey;
+  $("fact-area").textContent = settings.text_region ? "Selected" : "Not selected";
+  $("stop").hidden = !state.running;
+}
+
+async function stopCapture() {
+  $("stop").disabled = true;
+  try {
+    await MiningCatMining.api("/api/game/stop", {});
+    $("stop").hidden = true;
+  } catch (err) {
+    notice(err.message);
+  } finally {
+    $("stop").disabled = false;
+  }
+}
+
 // The capture server only answers while the capture runs: wait for it, and learn its language.
 async function waitForCapture() {
   try {
@@ -229,6 +241,7 @@ async function waitForCapture() {
     gameState.sourceName = state.settings.source_name;
     gameState.profile = state.settings.profile;
     gameState.recording = state.settings.record_audio;
+    showCapture(state);
     // A folder's screenshots are all in the history already: no live image, nothing to capture by hand.
     const source = (state.sources || []).find((source) => source.id === state.settings.source);
     $("live-toggle").hidden = $("capture").hidden = Boolean(source && source.folder);
@@ -238,7 +251,7 @@ async function waitForCapture() {
       connect();
       return;
     }
-    setStatus("the capture isn't running: start it from MiningCat (Video game / Screen share)");
+    setStatus("the capture isn't running: press Start in Games");
   } catch {
     setStatus("MiningCat isn't answering");
   }
@@ -297,19 +310,30 @@ async function replay(id, button) {
   }
 }
 
-function replayButton(id) {
+function captureButton(name, icon, title, action) {
   const button = document.createElement("button");
   button.type = "button";
-  button.className = "btn btn-link btn-sm p-0 ms-2 align-baseline lh-1 mc-replay";
-  button.title = "Play the line again";
-  button.setAttribute("aria-label", "Play the line again");
-  button.innerHTML = '<i class="bi bi-play-circle" aria-hidden="true"></i>';
+  button.className = name;
+  button.title = title;
+  button.setAttribute("aria-label", title);
+  button.innerHTML = `<i class="bi bi-${icon}" aria-hidden="true"></i>`;
   button.addEventListener("click", (event) => {
     event.stopPropagation(); // A click on the button is not a lookup.
-    replay(id, button);
+    action(button);
   });
   return button;
 }
+
+const replayButton = (id) =>
+  captureButton("mc-replay", "volume-up", "Play the line again", (button) => replay(id, button));
+
+const imageButton = (article) =>
+  captureButton("mc-capture-image", "image", "Show the screenshot", (button) => {
+    const open = article.classList.toggle("open");
+    button.title = open ? "Hide the screenshot" : "Show the screenshot";
+    button.setAttribute("aria-label", button.title);
+    if (open) article.scrollIntoView({ block: "nearest" });
+  });
 
 // The card creator's waveform shows the line found in the capture's clip, with a small margin around it.
 const AUDIO_MARGIN_S = 0.2;
@@ -360,6 +384,7 @@ function init() {
     profile: () => gameState.profile,
   });
   $("capture").addEventListener("click", () => post("capture"));
+  $("stop").addEventListener("click", stopCapture);
   $("clear").addEventListener("click", () => post("clear"));
   window.addEventListener("focus", refreshSourceName);
   MiningCatMining.onAnalysis(markRecommended);

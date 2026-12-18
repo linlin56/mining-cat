@@ -85,6 +85,16 @@ def list_items(language: str | None = None) -> list[dict]:
         return InboxRepository(conn).search(language)
 
 
+def readings(language: str) -> dict[str, str]:
+    """The reading of each word waiting, as the popup writes it, for the words the dictionaries have."""
+    found = {}
+    for word in sorted({item["word"] for item in list_items(language)}):
+        entry = dictionary_lookup.lookup_selection(language, word)["entries"][0]
+        if reading := entry.get("reading"):
+            found[word] = words.display_reading(language, entry["expression"], reading)
+    return found
+
+
 def counts() -> dict[str, int]:
     """The number of words waiting, by language."""
     with database.session() as conn:

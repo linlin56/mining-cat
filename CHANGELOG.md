@@ -16,6 +16,12 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 - **One screen for each thing.** Games, Subtitles, Audiobooks, Word lists and CSV to cards each have their own screen. They replace the Converter.
 - **Your words and your cards have their own screens.** They are in the side menu, and no longer in the settings. The menu shows how many cards are waiting for Anki.
 - **The settings have their own menu**, on the left. The characters and the goals have their own page there.
+- **Simpler settings.** Each page says less and shows more. Drag your dictionaries to change their order, and get new ones with one button. See how far you are from each goal. Choose your main voice in Voice.
+- **New look for the pages where you read and watch.** The books, the comics and the videos leave more room for what you read, and have the same buttons. The video player has its own controls, with the speed, the volume and picture in picture.
+- **New look for the dictionary popup and the new card.** The word comes first, then its status and its definitions.
+- **Games show everything on one screen.** The game is on the left, and the lines read are on the right.
+- **Paste a text in one click** in the Clipboard.
+- **The E-reader page shows how each word is read**, and has a button to make its card.
 - **A job goes on when you change screen.** The other screens tell you what is running, and MiningCat tells you when it is done.
 
 ### Fixed

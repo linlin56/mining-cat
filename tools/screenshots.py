@@ -750,7 +750,7 @@ class Shooter:
         self.demo.study("nan")
         self.go("/clipboard/")
         self.page.fill("#editor", TAIGI_TEXT)
-        self.page.click("#toggle")
+        self.page.click("label[for=clip-mode-2]")
         self.page.wait_for_timeout(1500)
         self.click_text("#text", "食飯")
         self.shot("taigi-lookup")
@@ -758,7 +758,7 @@ class Shooter:
         self.click_text("#text", "chia̍h")
         self.shot("taigi-lookup-romanized")
         self.page.evaluate("() => MiningCatMining.hide()")
-        self.page.click("#toggle")  # This clicks Edit.
+        self.page.click("label[for=clip-mode-1]")  # This clicks Edit.
         self.page.select_option("#taigi-convert", "poj")
         self.page.wait_for_function("() => document.querySelector('#editor').value.startsWith('Kin')")
         self.page.evaluate("() => document.activeElement && document.activeElement.blur()")

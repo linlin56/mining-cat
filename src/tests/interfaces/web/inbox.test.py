@@ -112,3 +112,21 @@ def test_a_book_s_language_without_a_dictionary_is_taken_for_a_wrong_one(client,
         )
     dictionaries.import_dictionary(path)
     assert receive(client, word="猫", sentence="猫だ。", language="ja").get_json()["item"]["language"] == "ja"
+
+
+def test_the_readings_are_those_of_the_dictionaries(client, tmp_path):
+    import json
+    import zipfile
+
+    from miningcat.application.mining import dictionaries
+
+    path = tmp_path / "ja.zip"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("index.json", json.dumps({"title": "JA", "revision": "1", "format": 3}))
+        archive.writestr(
+            "term_bank_1.json", json.dumps([["猫", "ねこ", "n", "", 0, ["cat"], 1, ""]], ensure_ascii=False)
+        )
+    dictionaries.import_dictionary(path)
+    receive(client, word="猫", sentence="猫だ。", language="ja")
+    receive(client, word="犬", sentence="犬だ。", language="ja")
+    assert client.get("/api/inbox/readings?language=ja").get_json()["readings"] == {"猫": "ねこ"}

@@ -2,8 +2,8 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, options, showError } = MiningCatPage;
-  const { EMPTY } = MiningCatSettings;
+  const { $, study, api, el, options, showError, chosen } = MiningCatPage;
+  const { EMPTY, done, plain } = MiningCatSettings;
 
   const ankiState = {
     anki: { decks: [], models: [], connected: false }, // This is what Anki answers.
@@ -20,19 +20,36 @@
     $("anki-url").value = config.url;
     $("known-interval").value = config.known_interval;
     renderCardAudio();
-    $("anki-state").textContent = "Checking Anki…";
-    $("anki-state").className = "small text-body-secondary m-0";
+    loadWaitingCards().catch(showError);
+    $("anki-badge").replaceChildren(el("span", { class: "small text-body-secondary", text: "Checking Anki…" }));
     ankiState.anki = await api("/api/anki/status");
-    const state = $("anki-state");
-    if (ankiState.anki.connected) {
-      state.textContent = `Connected to Anki (AnkiConnect ${ankiState.anki.version}): ${ankiState.anki.decks.length} decks, ${ankiState.anki.models.length} note types.`;
-      state.className = "small text-success m-0";
-    } else {
-      state.textContent = ankiState.anki.error;
-      state.className = "small text-danger m-0";
-    }
+    const { connected, version, decks, models, error } = ankiState.anki;
+    $("anki-state").textContent = connected ? "" : error;
+    $("anki-badge").replaceChildren(...(connected ? [done("Connected")] : []));
+    $("anki-badge").title = connected
+      ? `AnkiConnect ${version}: ${decks.length} decks, ${models.length} note types`
+      : "";
     renderNoteSetup();
     renderSyncSources();
+  }
+
+  async function loadWaitingCards() {
+    const { count } = await api(`/api/cards/waiting?language=${encodeURIComponent(study.id)}`);
+    $("cards-waiting").hidden = !count;
+    $("cards-waiting").querySelector("strong").textContent = `${MiningCatFormat.plural(count, "card")} waiting`;
+  }
+
+  // The cards were sent or exported, so the counts change.
+  function refreshCards() {
+    loadWaitingCards().catch(showError);
+    MiningCatSidebar.refreshCounts();
+  }
+
+  // The fields of the card are folded, until a note type is to be chosen.
+  function showFields(shown) {
+    $("note-fields").hidden = !shown;
+    $("note-fields-toggle").setAttribute("aria-expanded", String(shown));
+    $("note-fields-toggle").classList.toggle("active", shown);
   }
 
   function selectWith(values, value, placeholder) {
@@ -62,7 +79,10 @@
     $("note-model").replaceWith(model);
     $("note-tags").value = setup.tags || "mining-cat";
     renderVoices(language);
-    model.addEventListener("change", () => renderMapping(model.value, {}));
+    model.addEventListener("change", () => {
+      showFields(Boolean(model.value));
+      renderMapping(model.value, {});
+    });
     $("deck-create").disabled = !ankiState.anki.connected;
     renderNoteTypeOffer();
     await renderMapping(setup.model, setup.fields);
@@ -92,8 +112,9 @@
   function renderNoteTypeOffer() {
     const installed = ankiState.anki.models.includes(NOTE_TYPE);
     $("note-type-install").disabled = !ankiState.anki.connected;
-    $("note-type-install-label").textContent = installed
-      ? `Update the ${NOTE_TYPE} note type`
+    $("note-type-install-label").textContent = installed ? `Update ${NOTE_TYPE}'s` : `Create ${NOTE_TYPE}'s`;
+    $("note-type-install").title = installed
+      ? `Update the ${NOTE_TYPE} note type in Anki`
       : `Create ${NOTE_TYPE}'s note type in Anki`;
     $("note-type-help").textContent = installed
       ? "Updating it brings its templates up to date (Mandarin readings: in the pinyin or zhuyin of Settings › Characters). Changes you made to its templates in Anki are replaced, your fields and notes are kept."
@@ -108,6 +129,7 @@
       const select = $("note-model");
       if (![...select.options].some((option) => option.value === model)) select.add(new Option(model, model));
       select.value = model;
+      showFields(true);
       await renderMapping(model, templates);
       $("note-saved").textContent = $("note-deck").value
         ? `${model} is ready in Anki: Save to use it.`
@@ -122,16 +144,16 @@
     const select = $("note-voice");
     select.replaceChildren();
     try {
-      const { voices, chosen } = await api(`/api/tts/voices?language=${encodeURIComponent(language)}`);
+      const answer = await api(`/api/tts/voices?language=${encodeURIComponent(language)}`);
       options(
         select,
         [
-          ["", voices.length ? "None: generate by hand" : "No voice for this language"],
-          ...voices.map((voice) => [voice.id, voice.label]),
+          ["", answer.voices.length ? "None: generate by hand" : "No voice for this language"],
+          ...answer.voices.map((voice) => [voice.id, voice.label]),
         ],
-        chosen,
+        answer.chosen,
       );
-      select.disabled = !voices.length;
+      select.disabled = !answer.voices.length;
     } catch (err) {
       showError(err);
     }
@@ -141,7 +163,7 @@
   function renderCardAudio() {
     const fmt = ankiState.config.audio_format;
     const { bitrates, default: standard } = ankiState.audioFormats[fmt];
-    $("audio-format").value = fmt;
+    for (const input of document.querySelectorAll('input[name="audio-format"]')) input.checked = input.value === fmt;
     $("audio-voice-filter").checked = ankiState.config.audio_voice_filter;
     options(
       $("audio-bitrate"),
@@ -155,8 +177,8 @@
 
   // A new format starts at its default bitrate.
   async function saveCardAudio(event) {
-    const values = { audio_format: $("audio-format").value, audio_voice_filter: $("audio-voice-filter").checked };
-    if (event.target.id !== "audio-format") values.audio_bitrate = Number($("audio-bitrate").value);
+    const values = { audio_format: chosen("audio-format"), audio_voice_filter: $("audio-voice-filter").checked };
+    if (event.target.name !== "audio-format") values.audio_bitrate = Number($("audio-bitrate").value);
     try {
       ankiState.config = (await api("/api/anki/config", values)).config;
     } catch (err) {
@@ -188,20 +210,20 @@
       ["", "(leave empty)"],
       ...Object.entries(ankiState.cardFields).map(([key, value]) => [`{${key}}`, value]),
     ];
-    const rows = fields.map((name) => {
+    const rows = fields.flatMap((name, index) => {
       const value = saved && name in saved ? saved[name] : guess[name] || "";
       const select = el("select", {
-        class: "form-select form-select-sm",
+        class: "form-select",
         "data-field": name,
-        "aria-label": `Content of ${name}`,
+        id: `note-field-${index}`,
       });
       const known = markers.some(([marker]) => marker === value);
       options(select, known ? markers : [...markers, [value, value]], value);
-      return el("tr", {}, el("th", { class: "w-50", scope: "row", text: name }), el("td", {}, select));
+      return [el("label", { for: select.id, text: name }), select];
     });
     box.replaceChildren(
       rows.length
-        ? el("table", { class: "table table-sm table-borderless align-middle mb-0" }, el("tbody", {}, ...rows))
+        ? el("div", { class: "mc-field-map" }, ...rows)
         : el("p", { class: EMPTY, text: "Open Anki to see the fields of this note type." }),
     );
   }
@@ -271,21 +293,11 @@
     });
     const row = el(
       "div",
-      { class: "sync-source d-flex flex-wrap align-items-end gap-2 mb-2" },
+      { class: "sync-source" },
       labelled("Deck", deck),
       fieldLabel,
       readingLabel,
-      el(
-        "button",
-        {
-          class: "btn btn-outline-danger",
-          type: "button",
-          title: "Remove",
-          "aria-label": "Remove",
-          onclick: () => row.remove(),
-        },
-        icon("trash"),
-      ),
+      plain("trash", "Remove this deck", () => row.remove()),
     );
     renderFields(source.field, source.reading_field);
     return row;
@@ -337,7 +349,7 @@
         );
       }
       report.textContent = parts.join(" · ");
-      MiningCatSidebar.refreshCounts();
+      refreshCards();
     } catch (err) {
       report.textContent = "";
       showError(err);
@@ -356,8 +368,20 @@
     $("note-save").addEventListener("click", saveNoteSetup);
     $("note-type-install").addEventListener("click", installNoteType);
     $("deck-create").addEventListener("click", createDeck);
-    for (const id of ["audio-format", "audio-bitrate", "audio-voice-filter"])
-      $(id).addEventListener("change", saveCardAudio);
+    $("note-fields-toggle").addEventListener("click", () => showFields($("note-fields").hidden));
+    $("cards-send").addEventListener("click", async () => {
+      $("cards-send").disabled = true;
+      await MiningCatWaitingCards.send();
+      $("cards-send").disabled = false;
+      refreshCards();
+    });
+    $("cards-export").addEventListener("click", () => MiningCatWaitingCards.exportFile().then(refreshCards));
+    for (const input of [
+      ...document.querySelectorAll('input[name="audio-format"]'),
+      $("audio-bitrate"),
+      $("audio-voice-filter"),
+    ])
+      input.addEventListener("change", saveCardAudio);
     $("sync-add").addEventListener("click", () => {
       $("sync-sources").querySelector(".sync-empty")?.remove();
       $("sync-sources").append(syncRow());

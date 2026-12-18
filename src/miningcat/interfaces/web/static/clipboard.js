@@ -105,7 +105,22 @@ async function readText() {
   }
 }
 
+// What is known of the text covers the chunks read so far, since the others are only coloured near the screen.
+function showKnown() {
+  const totals = { known: 0, learning: 0, new: 0, total: 0 };
+  for (const section of $("text").children) {
+    const analysis = MiningCatMining.analyse(section.dataset.key);
+    if (!analysis) continue;
+    for (const key of Object.keys(totals)) totals[key] += analysis[key];
+  }
+  $("known").hidden = !state.reading || !totals.total;
+  if ($("known").hidden) return;
+  $("known").textContent = `${Math.round((100 * totals.known) / totals.total)}% known`;
+  $("count").textContent = `${totals.new} new words, ${totals.learning} in learning`;
+}
+
 function showCount() {
+  $("known").hidden = true;
   const length = $("editor").value.length;
   $("count").textContent = length ? `${length.toLocaleString(UI_LOCALE)} character${length > 1 ? "s" : ""}` : "";
 }
@@ -187,17 +202,48 @@ function edit() {
   $("text").replaceChildren();
 }
 
+const modes = () => document.querySelectorAll("[name=clip-mode]");
+
+function showMode() {
+  for (const mode of modes()) mode.checked = (mode.value === "read") === state.reading;
+}
+
+function setText(text) {
+  $("editor").value = text;
+  store(STORE_TEXT, text);
+  showCount();
+}
+
+// The browser may refuse to give the text copied, and the user then pastes it themselves.
+async function pasteText() {
+  let text;
+  try {
+    text = await navigator.clipboard.readText();
+  } catch {
+    setReading(false);
+    MiningCatUI.toast("Your browser didn't give the text: paste it here with Ctrl+V (⌘V).", "info");
+    return;
+  }
+  if (!text.trim()) {
+    MiningCatUI.toast("There is no text to paste: copy one first.", "info");
+    return;
+  }
+  if (state.reading) edit();
+  setText(text);
+  setReading(true);
+}
+
 function setReading(reading) {
   if (reading && !$("editor").value.trim()) {
+    showMode();
     $("editor").focus();
     return;
   }
   state.reading = reading;
   $("editor").hidden = reading;
   $("text").hidden = !reading;
-  $("toggle").querySelector("i").className = `bi bi-${reading ? "pencil" : "book"}`;
-  $("toggle").querySelector("span").textContent = reading ? "Edit" : "Read";
-  $("clear").hidden = reading;
+  showMode();
+  showCount();
   if (reading) read();
   else {
     edit();
@@ -234,9 +280,7 @@ function init() {
     convert.disabled = true;
     try {
       const data = await post("/api/taigi/convert", { text: $("editor").value, target });
-      $("editor").value = data.text;
-      store(STORE_TEXT, data.text);
-      showCount();
+      setText(data.text);
       if (state.reading) {
         edit();
         read();
@@ -256,13 +300,13 @@ function init() {
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(() => store(STORE_TEXT, editor.value), 400);
   });
-  $("toggle").addEventListener("click", () => setReading(!state.reading));
+  for (const mode of modes()) mode.addEventListener("change", () => setReading(mode.value === "read"));
+  $("paste").addEventListener("click", pasteText);
   $("clear").addEventListener("click", () => {
-    editor.value = "";
-    store(STORE_TEXT, "");
-    showCount();
-    editor.focus();
+    setText("");
+    setReading(false);
   });
+  MiningCatMining.onAnalysis(showKnown);
   document.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
       event.preventDefault();

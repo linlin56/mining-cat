@@ -2,40 +2,33 @@
 "use strict";
 
 (() => {
-  const { api, showError } = MiningCatPage;
+  const { $, api, showError } = MiningCatPage;
 
-  const KEYS = ["achievements", "discord", "updates"];
+  const SWITCHES = ["achievements", "discord"];
+  const updates = () => document.querySelectorAll('input[name="updates"]');
 
-  // The chosen button of a preference (data-mc-<key>-choice) is pressed.
-  function markChoice(key, choice) {
-    for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
-      const on = button.getAttribute(`data-mc-${key}-choice`) === choice;
-      button.classList.toggle("active", on);
-      button.setAttribute("aria-pressed", String(on));
+  function mark(preferences) {
+    for (const key of SWITCHES) if (key in preferences) $(key).checked = preferences[key] === "on";
+    if ("updates" in preferences) for (const input of updates()) input.checked = input.value === preferences.updates;
+  }
+
+  async function save(changes) {
+    try {
+      const saved = await api("/api/preferences", changes);
+      mark(saved);
+      if ("achievements" in changes) MiningCatUI.achievementsChosen(saved.achievements);
+    } catch (err) {
+      showError(err);
+      show().catch(showError); // The controls show what is saved again.
     }
   }
 
   function init() {
-    for (const key of KEYS) {
-      for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
-        button.addEventListener("click", async () => {
-          const value = button.getAttribute(`data-mc-${key}-choice`);
-          try {
-            const choice = (await api("/api/preferences", { [key]: value }))[key];
-            markChoice(key, choice);
-            if (key === "achievements") MiningCatUI.achievementsChosen(choice);
-          } catch (err) {
-            showError(err);
-          }
-        });
-      }
-    }
+    for (const key of SWITCHES) $(key).addEventListener("change", () => save({ [key]: $(key).checked ? "on" : "off" }));
+    for (const input of updates()) input.addEventListener("change", () => save({ updates: input.value }));
   }
 
-  async function show() {
-    const preferences = await api("/api/preferences");
-    for (const key of KEYS) markChoice(key, preferences[key]);
-  }
+  const show = async () => mark(await api("/api/preferences"));
 
   MiningCatSettings.tab("preferences", { init, show });
 })();

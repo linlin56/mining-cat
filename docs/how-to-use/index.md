@@ -101,11 +101,11 @@ the base and the Whisper, EasyOCR and AirPlay components. `make install-base` in
 has it; the components then install from Settings › Components, `make install-speech`, `make install-easyocr`, `make install-airplay`, `make install-android`, or
 `python -m miningcat install-component <id>` (`python -m miningcat components` lists them).
 The local voice reading the sentences and the books, [OmniVoice](https://github.com/k2-fsa/OmniVoice), is large: install
-it from Settings › Voice (Install OmniVoice), or with `make install-omnivoice` (about 4 GB with its model, in its own
+it from Settings › Voice, or with `make install-omnivoice` (about 4 GB with its model, in its own
 environment `.venv-omnivoice`). The first use can be long: the model is put in the cache, and each language's voice is made up once.
 
-![Settings › Voice: edge-tts or OmniVoice, its install and its quality](../assets/screenshots/settings-voice.png) Settings › Voice also sets its quality. edge-tts is used by default (faster, but online): once OmniVoice is installed,
-OmniVoice takes over when Edge fails (a message tells you), and reads everything if you untick "Use edge-tts when available".
+![Settings › Voice: the voices, and the one used](../assets/screenshots/settings-voice.png) Settings › Voice lists the voices of the language you study: click **Use** to choose the main one. It also sets OmniVoice's quality. edge-tts is used by default (faster, but online): once OmniVoice is installed,
+OmniVoice takes over when Edge fails (a message tells you), and reads everything if you turn off *Use Edge when it's available*.
 
 ### ElevenLabs (optional, paid)
 
@@ -122,7 +122,7 @@ your own account's credits. In **Settings › Voice › ElevenLabs**:
    [voice library](https://elevenlabs.io/app/voice-library), then *Copy voice ID*.
 
 Its voice is then offered in every voice list (the card creator, *CSV to cards*, **Audiobooks**), after
-the others: it only reads what you pick it for. Tick **Use ElevenLabs as the main voice** to have it read every sentence
+the others: it only reads what you pick it for. Turn on **Use ElevenLabs as the main voice** to have it read every sentence
 without audio of the cards you make (and every word without a recording) and be the first voice of **Audiobooks**: each
 character read uses credits, and the audio isn't generated once they run out. The text in square brackets (the
 readings of `字[zi4]`) is never sent: the recent models would read it as audio tags.

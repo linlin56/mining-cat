@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, pageError, el, icon, dialog, showError, confirmBox, chosen } = MiningCatPage;
+  const { $, study, api, pageError, el, icon, showError, confirmBox, chosen } = MiningCatPage;
 
   const STATUSES = {
     pending: ["Waiting", "bg-warning-subtle text-warning-emphasis"],
@@ -108,44 +108,14 @@
 
   async function sendAll() {
     $("send").disabled = true;
-    try {
-      const result = await api("/api/cards/send-pending", { language: study.id });
-      dialog("Cards", `${result.sent} sent to Anki, ${result.failed} refused, ${result.pending} still waiting.`);
-      refresh();
-    } catch (err) {
-      showError(err);
-    } finally {
-      $("send").disabled = false;
-    }
-  }
-
-  // The answer is a file, which a link downloads.
-  async function exportAll() {
-    try {
-      const res = await fetch("/api/cards/export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-MiningCat": "1" },
-        body: JSON.stringify({ language: study.id }),
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw pageError(data.title || "Export", data.error || "Export failed");
-      }
-      const name = (res.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)"?/);
-      const href = URL.createObjectURL(await res.blob());
-      const link = el("a", { href, download: name ? name[1] : "miningcat.apkg" });
-      document.body.append(link);
-      link.click();
-      link.remove();
-      refresh();
-    } catch (err) {
-      showError(err);
-    }
+    await MiningCatWaitingCards.send();
+    $("send").disabled = false;
+    refresh();
   }
 
   for (const input of document.querySelectorAll('input[name="status"]'))
     input.addEventListener("change", () => load().catch(showError));
   $("send").addEventListener("click", sendAll);
-  $("export").addEventListener("click", exportAll);
+  $("export").addEventListener("click", () => MiningCatWaitingCards.exportFile().then(refresh));
   load().catch(showError);
 })();

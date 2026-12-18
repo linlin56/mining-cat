@@ -30,6 +30,55 @@
 .btn:disabled { border-color: transparent; }
 :is(.btn-primary, .btn-outline-secondary, .btn-outline-primary):focus-visible { box-shadow: 0 0 0 .25rem var(--mc-focus-ring); }
 
+/* A round button holds an icon, or a short text such as i+1. */
+.mc-round {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 36px; padding: 0 9px;
+  border: 0; border-radius: 18px; background: var(--mc-chrome); box-shadow: var(--mc-chrome-shadow); color: var(--bs-body-color);
+  font-size: .9375rem; font-weight: 600; line-height: 1; text-decoration: none;
+}
+.mc-round:hover { background: var(--mc-chrome-hover); color: var(--bs-body-color); }
+.mc-round:is([aria-pressed="true"], .active) { background: var(--mc-selected); box-shadow: var(--mc-selected-shadow); color: var(--mc-selected-icon); }
+.mc-round:focus-visible { outline: 3px solid var(--mc-focus-ring); }
+.mc-round:disabled { opacity: .5; }
+
+/* A plain button is only an icon, for what is seldom done. */
+.mc-plain { flex: none; padding: 5px; border: 0; border-radius: 8px; background: none; color: var(--bs-secondary-color); font-size: 1.05rem; line-height: 1; }
+.mc-plain:hover { background: var(--mc-hover); color: var(--bs-body-color); }
+.mc-plain:focus-visible { outline: 3px solid var(--mc-focus-ring); }
+.mc-plain:disabled { opacity: .4; }
+/* This says that something is ready. */
+.mc-done {
+  display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border-radius: 99px; font-size: .8125rem; font-weight: 600; line-height: 24px;
+  white-space: nowrap; color: var(--bs-success-text-emphasis); background: var(--bs-success-bg-subtle);
+}
+/* The part of a track already played is drawn up to --filled, which the scripts set. */
+.mc-track { flex: 1; min-width: 40px; height: 22px; margin: 0 6px; appearance: none; background: none; cursor: pointer; }
+.mc-track::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #f7a233, #f0641c) 0 / var(--filled, 0%) 100% no-repeat, var(--mc-track-rest, var(--mc-track)); }
+.mc-track::-moz-range-track { height: 6px; border-radius: 3px; background: linear-gradient(90deg, #f7a233, #f0641c) 0 / var(--filled, 0%) 100% no-repeat, var(--mc-track-rest, var(--mc-track)); }
+.mc-track::-webkit-slider-thumb { width: 14px; height: 14px; margin-top: -4px; border-radius: 50%; appearance: none; background: #fff; box-shadow: 0 1px 4px #0009; }
+.mc-track::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0009; }
+.mc-track:focus-visible { outline: 3px solid var(--mc-focus-ring); border-radius: 11px; }
+
+.form-range::-webkit-slider-thumb { background: var(--mc-gel); box-shadow: var(--mc-gel-shadow); }
+.form-range::-moz-range-thumb { background: var(--mc-gel); box-shadow: var(--mc-gel-shadow); }
+
+/* Bootstrap's cross is drawn in the colour of the text, over the same round button. */
+.btn-close {
+  --bs-btn-close-filter: none; --bs-btn-close-opacity: 1; --bs-btn-close-hover-opacity: 1; flex: none; width: 32px; height: 32px; padding: 0 !important; margin: 0 0 0 auto !important;
+  border-radius: 50%; background: var(--bs-btn-close-bg) center / 10px no-repeat, var(--mc-chrome); box-shadow: var(--mc-chrome-shadow);
+}
+.btn-close:hover { background: var(--bs-btn-close-bg) center / 10px no-repeat, var(--mc-chrome-hover); }
+.btn-close:focus-visible { box-shadow: 0 0 0 .25rem var(--mc-focus-ring); }
+[data-bs-theme="dark"] .btn-close {
+  --bs-btn-close-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23ede6e1' stroke-width='2' stroke-linecap='round'%3e%3cpath d='M1 1l14 14M15 1L1 15'/%3e%3c/svg%3e");
+}
+
+/* A toast has its own colour, so its cross is plain. */
+.toast .btn-close { background: var(--bs-btn-close-bg) center / 10px no-repeat; box-shadow: none; margin: auto 8px auto auto !important; }
+.toast .btn-close-white { --bs-btn-close-filter: invert(1) grayscale(100%) brightness(200%); }
+[data-bs-theme="dark"] .toast .btn-close {
+  --bs-btn-close-bg: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' stroke='%23000' stroke-width='2' stroke-linecap='round'%3e%3cpath d='M1 1l14 14M15 1L1 15'/%3e%3c/svg%3e");
+}
 /* This large button holds several lines, such as a language to choose. */
 .mc-choice {
   --bs-btn-border-radius: var(--mc-radius); display: flex; flex-direction: column; width: 100%; height: 100%; padding: 1rem;
@@ -65,16 +114,27 @@
 .mc-segments .btn-check:checked + label { background: var(--mc-chrome); box-shadow: var(--mc-chrome-shadow); color: var(--bs-body-color); font-weight: 600; }
 .mc-segments .btn-check:focus-visible + label { outline: 3px solid var(--mc-focus-ring); }
 
+/* These segments are made of buttons, which the scripts mark as active, and they share the width. */
+.mc-segments-fill { display: flex; }
+.mc-segments > button {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 30px; padding: 0 10px; border: 0;
+  border-radius: var(--mc-radius-pill); background: none; color: var(--bs-secondary-color); font-size: .9rem; font-weight: 500; white-space: nowrap;
+}
+.mc-segments > button:hover { color: var(--bs-body-color); }
+.mc-segments > button.active { background: var(--mc-chrome); box-shadow: var(--mc-chrome-shadow); color: var(--bs-body-color); font-weight: 600; }
+.mc-segments > button:focus-visible { outline: 3px solid var(--mc-focus-ring); outline-offset: -1px; }
+
 /* This toolbar goes over a list, with its select and its field among its buttons. */
 .mc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 2px 4px 0; }
 .mc-toolbar-end { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
 .mc-toolbar .form-control { border-radius: var(--mc-radius-pill); }
-.mc-toolbar .form-select {
-  width: auto; border-radius: var(--mc-radius-pill); background-color: transparent;
+:is(.mc-toolbar, .mc-settings-page) .form-select {
+  border-radius: var(--mc-radius-pill); background-color: transparent;
   background-image: var(--bs-form-select-bg-img), var(--mc-chrome); background-position: right .75rem center, 0 0; background-size: 16px 12px, 100% 100%;
   box-shadow: var(--mc-chrome-shadow); font-weight: 500;
 }
-.mc-toolbar .form-select:focus-visible { box-shadow: 0 0 0 .25rem var(--mc-focus-ring); }
+:is(.mc-toolbar, .mc-row-control, .mc-panel-actions) .form-select { width: auto; max-width: 100%; }
+:is(.mc-toolbar, .mc-settings-page) .form-select:focus-visible { box-shadow: 0 0 0 .25rem var(--mc-focus-ring); }
 
 /* The fields go side by side, as many as the width allows. */
 .mc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr)); align-items: start; gap: 14px 18px; }
@@ -98,6 +158,12 @@
 .mc-row-hint:empty { display: none; }
 .mc-row-control { grid-row: 1 / span 2; grid-column: 2; margin: 0; }
 .mc-row-more { display: grid; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--mc-divider); }
+/* These controls go side by side, and under the text on a phone when they are wide. */
+.mc-row-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+@media (max-width: 575.98px) {
+  .mc-row:has(> .mc-row-controls > :is(.btn:not(:only-child), .form-select, .form-control, .mc-segments, .mc-size + .mc-done)) { grid-template-columns: minmax(0, 1fr); }
+  .mc-row > .mc-row-controls:has(> :is(.btn:not(:only-child), .form-select, .form-control, .mc-segments, .mc-size + .mc-done)) { grid-row: auto; grid-column: 1; justify-content: flex-start; margin-top: 8px; }
+}
 .form-switch .form-check-input { width: 2.6em; height: 1.45em; }
 .form-switch.mc-row-control { padding-left: 0; }
 .form-switch.mc-row-control .form-check-input { float: none; margin: 0; }
@@ -109,7 +175,7 @@
   box-shadow: 0 0 0 1px var(--mc-divider); cursor: pointer;
 }
 .mc-option:hover { box-shadow: 0 0 0 1px var(--mc-selected-icon); }
-.mc-option strong { display: block; font-weight: 600; }
+.mc-option strong { display: block; padding-right: 22px; font-weight: 600; }
 .mc-option-example { display: block; margin-top: 4px; font-size: 1.5rem; line-height: 1.4; }
 .mc-option small { color: var(--bs-secondary-color); }
 .btn-check:checked + .mc-option { box-shadow: 0 0 0 2px var(--mc-selected-icon); }

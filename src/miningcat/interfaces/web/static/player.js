@@ -590,23 +590,22 @@ function renderList() {
   const lang = effectiveLanguage();
   const items = playerState.cues.map((cue, index) => {
     const li = document.createElement("li");
-    li.className = "cue d-flex align-items-baseline gap-2 py-2 ps-3 pe-2 border-bottom";
+    li.className = "cue";
     li.dataset.i = String(index);
     const select = document.createElement("input");
     select.type = "checkbox";
-    select.className = "form-check-input flex-shrink-0 align-self-center m-0 cue-select";
+    select.className = "form-check-input cue-select";
     select.dataset.mcIgnore = "";
     select.title = "Select this line for the card (with the lines next to it, for a sentence split across lines)";
     select.setAttribute("aria-label", "Select this line");
     const time = document.createElement("button");
     time.type = "button";
-    time.className =
-      "btn btn-sm btn-link link-secondary text-decoration-none font-monospace px-1 py-0 flex-shrink-0 cue-time";
+    time.className = "cue-time";
     time.dataset.mcIgnore = "";
     time.textContent = formatTime(cue.start);
     time.title = "Go to this subtitle";
     const text = document.createElement("p");
-    text.className = "cue-text fs-5 m-0 flex-grow-1 text-break";
+    text.className = "cue-text";
     text.lang = lang;
     text.textContent = cue.text;
     li.append(select, time, text);
@@ -1012,6 +1011,8 @@ function syncSettingsForm() {
   $("set-audio-before").value = settings.audio_before;
   $("set-audio-after").value = settings.audio_after;
   document.body.classList.toggle("no-list", !settings.list);
+  $("list-btn").setAttribute("aria-pressed", String(settings.list));
+  $("control-subtitles").classList.toggle("off", settings.sub_display === "hidden");
 }
 
 function syncVideoSettings() {
@@ -1277,6 +1278,115 @@ function changeSpeed(delta) {
   osd(`Speed ${video.playbackRate}×`);
 }
 
+// This section handles the controls over the video.
+
+function togglePlay() {
+  const video = $("video");
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+}
+
+// The line before the one on screen, or the one just said between two lines.
+function previousCue() {
+  const { index, inside } = cueAtPlayhead();
+  seekToCue(inside ? index - 1 : index);
+}
+
+const nextCue = () => seekToCue(cueAtPlayhead().index + 1);
+
+function cueAtPlayhead() {
+  const time = $("video").currentTime;
+  const index = lastStarted(time);
+  return { index, inside: index >= 0 && playerState.cues[index].end > time };
+}
+
+function toggleMute() {
+  const video = $("video");
+  video.muted = !video.muted;
+  osd(video.muted ? "Sound off" : "Sound on");
+}
+
+function setControl(id, icon, label) {
+  const button = $(id);
+  button.querySelector("i").className = `bi bi-${icon}`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+function fillTrack(track, value, max) {
+  track.max = String(max);
+  track.value = String(value);
+  track.style.setProperty("--filled", `${max ? (value / max) * 100 : 0}%`);
+}
+
+function showPosition() {
+  const video = $("video");
+  const duration = Number.isFinite(video.duration) ? video.duration : 0;
+  $("control-time").textContent = formatTime(video.currentTime);
+  $("control-duration").textContent = formatTime(duration);
+  fillTrack($("control-seek"), video.currentTime, duration);
+  $("control-seek").setAttribute("aria-valuetext", formatTime(video.currentTime));
+}
+
+function showPlaying() {
+  const playing = !$("video").paused;
+  $("screen").classList.toggle("playing", playing);
+  setControl("control-play", playing ? "pause-fill" : "play-fill", playing ? "Pause (Space)" : "Play (Space)");
+}
+
+function showVolume() {
+  const video = $("video");
+  const silent = video.muted || !video.volume;
+  setControl("control-mute", silent ? "volume-mute" : "volume-up", silent ? "Turn the sound on (M)" : "Mute (M)");
+  fillTrack($("control-volume"), silent ? 0 : video.volume, 1);
+}
+
+function showSpeed() {
+  const speed = $("video").playbackRate;
+  $("control-speed").textContent = `${speed}×`;
+  for (const button of $("controls").querySelectorAll("[data-speed]"))
+    button.classList.toggle("active", Number(button.dataset.speed) === speed);
+}
+
+function wireControls() {
+  const video = $("video");
+  $("control-play").addEventListener("click", togglePlay);
+  $("control-previous").addEventListener("click", previousCue);
+  $("control-next").addEventListener("click", nextCue);
+  $("control-mute").addEventListener("click", toggleMute);
+  $("control-subtitles").addEventListener("click", () => cycleDisplay("sub_display", "Subtitles"));
+  $("control-seek").addEventListener("input", (event) => seekTo(Number(event.target.value)));
+  $("control-volume").addEventListener("input", (event) => {
+    video.volume = Number(event.target.value);
+    video.muted = false;
+  });
+  // A track clicked gives the keyboard back to the player's shortcuts.
+  for (const track of $("controls").querySelectorAll(".mc-track"))
+    track.addEventListener("pointerup", () => track.blur());
+  for (const button of $("controls").querySelectorAll("[data-speed]"))
+    button.addEventListener("click", () => {
+      video.playbackRate = Number(button.dataset.speed);
+    });
+  for (const item of $("controls").querySelectorAll(".mc-picture")) item.hidden = !document.pictureInPictureEnabled;
+  $("control-picture").addEventListener("click", () => video.requestPictureInPicture().catch(showError));
+
+  for (const type of ["play", "pause", "emptied"]) video.addEventListener(type, showPlaying);
+  for (const type of ["timeupdate", "seeked", "durationchange", "emptied"]) video.addEventListener(type, showPosition);
+  video.addEventListener("volumechange", showVolume);
+  video.addEventListener("ratechange", showSpeed);
+  // On a touch screen, the first tap shows the controls and the next one plays or pauses.
+  let controlsShown = true;
+  video.addEventListener("pointerdown", () => {
+    controlsShown = video.paused || document.body.classList.contains("bar-shown");
+    showBarForAWhile();
+  });
+  video.addEventListener("click", (event) => {
+    if (event.pointerType !== "touch" || controlsShown) togglePlay();
+  });
+  showVolume();
+  showSpeed();
+}
+
 function wireSettings() {
   $("settings-btn").addEventListener("click", () => togglePanel());
   $("list-btn").addEventListener("click", toggleList);
@@ -1407,17 +1517,14 @@ function onKey(event) {
   const video = $("video");
   const popupOpen = window.MiningCatMining && MiningCatMining.isOpen();
   if (popupOpen && event.key !== " ") return; // The popup handles its own keys (mining.js).
-  const time = video.currentTime;
-  const cur = lastStarted(time);
-  const inside = cur >= 0 && playerState.cues[cur].end > time;
+  const cur = cueAtPlayhead().index;
   const actions = {
     " ": () => {
       if (popupOpen) MiningCatMining.hide();
-      if (video.paused) video.play().catch(() => {});
-      else video.pause();
+      togglePlay();
     },
-    ArrowLeft: () => (event.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : seekToCue(inside ? cur - 1 : cur)),
-    ArrowRight: () => (event.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : seekToCue(cur + 1)),
+    ArrowLeft: () => (event.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : previousCue()),
+    ArrowRight: () => (event.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : nextCue()),
     ArrowDown: () => playCue(Math.max(0, cur)),
     "[": () => shiftOffset("primary", -0.1),
     "]": () => shiftOffset("primary", 0.1),
@@ -1430,6 +1537,8 @@ function onKey(event) {
     S: () => cycleDisplay("second_display", "Second subtitles"), // This key is Shift + S.
     p: toggleAutoPause,
     P: toggleAutoPause,
+    m: toggleMute,
+    M: toggleMute,
     l: toggleList,
     L: toggleList,
     n: () => nextRecommended(cur),
@@ -1529,6 +1638,7 @@ async function init() {
   syncSettingsForm();
   wireLibrary();
   wireSettings();
+  wireControls();
   wireWatch();
   if (window.MiningCatMining) {
     MiningCatMining.attach($("watch-body"), {

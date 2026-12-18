@@ -1,6 +1,3 @@
-/* MiningCat Reader: the paginated book (CSS columns, see reader.js), and what the reader, the player and the comics
-   share. Everything else is Bootstrap. */
-
 :root {
   /* set from reader.js */
   --font-size: 20px;
@@ -9,12 +6,6 @@
   --page-w: 600px;
   --page-h: 800px;
 }
-
-/* ---------- shared by the reading screens (reader, player, comics) ---------- */
-
-/* Their top and bottom bars */
-.mc-bar { flex: none; min-height: 44px; user-select: none; }
-.mc-bar-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
 /* ---------- library folders ---------- */
 
@@ -28,7 +19,7 @@
 
 /* ---------- the page ---------- */
 
-.stage { position: relative; flex: 1; min-height: 0; display: flex; }
+.stage { display: flex; }
 
 /* The side margins turn the pages */
 .zone { flex: none; width: var(--margin); cursor: pointer; }
@@ -142,7 +133,7 @@
 .content pre { white-space: pre-wrap; font-size: .85em; }
 
 .content .flash { animation: flash 1.6s ease; border-radius: 3px; }
-@keyframes flash { 0%, 40% { background: var(--mc-hl-lookup); } 100% { background: transparent; } }
+@keyframes flash { 0%, 40% { background: var(--mc-hl-flash); } 100% { background: transparent; } }
 
 /* ---------- reading aloud ---------- */
 
@@ -153,4 +144,10 @@
 .mc-read-source { max-width: 14rem; }
 .mc-read-rate .form-range { width: 7rem; }
 .mc-read-rate output { min-width: 2.8rem; font-variant-numeric: tabular-nums; }
-@media (max-width: 600px) { .mc-read-source { max-width: 8rem; } }
+@media (max-width: 600px) {
+  #read-bar { gap: 3px; }
+  #read-bar > * { min-width: 0; }
+  #read-bar > #read-status { display: none; }
+  .mc-read-source { flex: 1; }
+  .mc-read-rate .form-range { width: 3.5rem; }
+}

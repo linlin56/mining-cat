@@ -6,8 +6,9 @@ window.MiningCatSidebar = (() => {
   const menu = document.getElementById("sidebar");
   const language = menu.dataset.study;
 
-  const opensThisPage = (link) =>
-    link.pathname === "/" ? location.pathname === "/" : location.pathname.startsWith(link.pathname);
+  // The page of a live game (/game/) belongs to Games (/games/).
+  const page = location.pathname === "/game/" ? "/games/" : location.pathname;
+  const opensThisPage = (link) => (link.pathname === "/" ? page === "/" : page.startsWith(link.pathname));
 
   function setCount(id, count, what) {
     const badge = document.getElementById(id);

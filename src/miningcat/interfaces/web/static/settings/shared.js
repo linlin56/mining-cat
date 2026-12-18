@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatSettings = (() => {
-  const { $, showError } = MiningCatPage;
+  const { $, el, icon, showError } = MiningCatPage;
 
   const EMPTY = "text-body-secondary small m-0"; // These are the classes of a list's note when it is empty.
   // These had a tab once, and are pages now.
@@ -13,6 +13,28 @@ window.MiningCatSettings = (() => {
   function tab(name, { init, show }) {
     tabs[name] = { init, show, ready: false };
   }
+
+  // This green badge says that something is ready.
+  const done = (text) => el("span", { class: "mc-done" }, icon("check2"), text);
+
+  // This button is only an icon, with its name for the screen readers.
+  const plain = (name, label, onclick, attrs = {}) =>
+    el(
+      "button",
+      { type: "button", class: "mc-plain", title: label, "aria-label": label, onclick, ...attrs },
+      icon(name),
+    );
+
+  // This is a line of a list, as the `row` of components/forms.html writes it.
+  const row = (title, hint, controls, ...more) =>
+    el(
+      "div",
+      { class: "mc-row" },
+      el("div", { class: "mc-row-text" }, el("strong", { text: title })),
+      el("p", { class: "mc-row-hint", text: hint }),
+      el("div", { class: "mc-row-control mc-row-controls" }, ...controls),
+      ...more,
+    );
 
   async function open() {
     const asked = location.hash.slice(1);
@@ -65,5 +87,5 @@ window.MiningCatSettings = (() => {
     open();
   });
 
-  return { EMPTY, showInstallLog, tab };
+  return { EMPTY, done, plain, row, showInstallLog, tab };
 })();

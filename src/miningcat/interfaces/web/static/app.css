@@ -13,9 +13,6 @@
 }
 .mc-text:lang(nan) { font-family: var(--mc-taigi-serif), "Noto Serif TC", "Songti TC", "PMingLiU", serif; }
 
-/* Room under the last line of a text, so that it can be read in the middle of the screen */
-.mc-feed { padding-bottom: 40vh; }
-
 /* A library (books, videos): files can be dropped anywhere on it */
 .mc-drop { min-height: 16rem; border: 2px dashed transparent; }
 
@@ -41,82 +38,9 @@
 
 /* These are the samples of the highlight colours (theme.css), in Settings › Preferences. */
 .mc-sample-new { background-color: var(--mc-hl-new); }
-.mc-sample-new-alt { background-color: var(--mc-hl-new-alt); }
 .mc-sample-learning { background-color: var(--mc-hl-learning); }
-.mc-sample-learning-alt { background-color: var(--mc-hl-learning-alt); }
 .mc-sample-i1 { text-decoration: underline 2px var(--mc-hl-i1); text-underline-offset: .28em; }
-.mc-sample-lookup { background-color: var(--mc-hl-lookup); }
-
-/* The samples of the heatmap's colours (theme.css): its 4 shades */
-.mc-sample-heatmap { display: inline-flex; gap: 3px; }
-.mc-sample-heatmap > span { width: 11px; height: 11px; border-radius: 2px; background-color: var(--mc-heatmap-cell); }
-.mc-sample-heatmap > span:nth-child(1) { opacity: .3; }
-.mc-sample-heatmap > span:nth-child(2) { opacity: .55; }
-.mc-sample-heatmap > span:nth-child(3) { opacity: .8; }
-/* the rainbow: its colours along the year rather than its shades */
-[data-mc-heatmap="rainbow"].mc-sample-heatmap > span { opacity: 1; }
-
-/* ---------- clipboard ---------- */
-
-textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
-/* Long texts: the browser only lays out the chunks near the screen */
-.mc-clip-chunk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
-.mc-clip-chunk p { white-space: pre-wrap; }
-
-/* ---------- video game captures ---------- */
-
-/* The capture's time is drawn by CSS: not text, so that it's neither coloured nor looked up */
-.mc-capture-meta::before { content: attr(data-meta); }
-/* A capture is a card: the line carries it, the screenshot is a thumbnail of the same size whatever its shape (a phone in
-   portrait, a console's 16:9), opened wide above the line by a click. */
-.mc-capture-body { display: flex; align-items: flex-start; gap: 1rem; }
-.mc-capture-body .mc-text { flex: 1; min-width: 0; }
-.mc-capture-thumb {
-  flex: none; width: 9rem; height: 6rem; padding: 0; border: 0; overflow: hidden;
-  background: #000; cursor: zoom-in;
-}
-.mc-capture-shot { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0.6; transition: opacity 0.2s; }
-.mc-capture:hover .mc-capture-shot, .mc-capture.open .mc-capture-shot { opacity: 1; }
-.mc-capture.open .mc-capture-body { flex-direction: column; }
-.mc-capture.open .mc-capture-thumb { width: 100%; height: auto; background: none; cursor: zoom-out; }
-.mc-capture.open .mc-capture-shot { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; }
-@media (max-width: 575.98px) {
-  .mc-capture-thumb { width: 5.5rem; height: 4rem; }
-}
-/* Recommended captures (i+1): every word known but one new word */
-.mc-capture.i1 { box-shadow: inset 3px 0 var(--bs-success), var(--bs-box-shadow-sm); }
-.mc-capture.i1 .mc-capture-meta::after { content: " · i+1"; color: var(--bs-success-text-emphasis); font-weight: 600; }
-
-/* Video game page: the game, live */
-.mc-live { background: #000; text-align: center; }
-.mc-live-message { color: #ddd; margin: 0; padding: 4rem 1rem; }
-.mc-live-message:empty { display: none; }
-.mc-live-message a { color: inherit; }
-.mc-live-screen:not([hidden]) { display: inline-block; position: relative; vertical-align: top; max-width: 100%; }
-.mc-live-screen canvas { display: block; max-width: 100%; max-height: calc(100vh - 60px); }
-/* The text read on the image: invisible over the game's own, until it's under the mouse */
-.mc-live-text { position: absolute; inset: 0; overflow: hidden; text-align: left; }
-.mc-live-text .cb { position: absolute; color: transparent; cursor: pointer; border-radius: 2px; }
-.mc-live-text .cl { position: absolute; white-space: nowrap; line-height: 1; }
-.mc-live-text .cb.vertical .cl { writing-mode: vertical-rl; text-orientation: upright; }
-.mc-live-text .cb .sep { display: none; }
-/* ...or written in other Chinese characters than the game's: over it, in its colours */
-.mc-live-text .cl.converted { border-radius: 2px; box-shadow: 0 0 0 2px var(--mc-live-bg); background: var(--mc-live-bg); color: var(--mc-live-fg); font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; }
-.mc-live-text :lang(zh-Hans) .cl.converted, .mc-live-text :lang(zh-Hans).cb .cl.converted { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
-.mc-live-text .cb.i1 { outline: 2px solid var(--bs-success); outline-offset: 2px; }
-.mc-live-text .cb:hover { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: 2px; }
-.mc-live-screen.frozen { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: -3px; }
-.mc-live-screen { cursor: pointer; }
-.mc-live-screen.reading, .mc-live-screen.reading .cb { cursor: progress; }
-.mc-live-notice { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); pointer-events: none; }
-.mc-live-only #feed { display: none; }
-/* Full screen: only the game, the header coming back with the mouse at the top */
-.mc-live-full { overflow: hidden; background: #000; }
-.mc-live-full #feed, .mc-live-full #live-history { display: none; }
-.mc-live-full .mc-live { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-.mc-live-full .mc-live-screen canvas { width: min(100vw, 100vh * var(--mc-live-ratio, 1.7778)); height: auto; max-height: none; }
-.mc-live-full > header { position: fixed; top: 0; left: 0; right: 0; transform: translateY(-100%); transition: transform .2s; }
-.mc-live-full.mc-live-header > header, .mc-live-full > header:has(:focus-visible) { transform: none; }
+.mc-sample-lookup { background-color: var(--mc-hl-lookup); color: var(--mc-hl-lookup-text); }
 
 /* The steps of the guided setup (home page, static/onboarding.js): done ones ticked, the current one in colour */
 .mc-steps { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; font-size: .875rem; }

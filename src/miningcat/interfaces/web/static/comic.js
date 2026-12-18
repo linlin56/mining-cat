@@ -172,9 +172,14 @@ function sizePages() {
   for (const box of boxes) fitLines(box);
 }
 
+function showPosition(pages) {
+  $("page-count").textContent = `${pages.length > 1 ? "Pages" : "Page"} ${pages.join(" and ")} of ${pageCount()}`;
+  $("percent-info").textContent = `${Math.round((pages.at(-1) / pageCount()) * 100)}%`;
+}
+
 function updateBar() {
   const pages = state.views[state.view];
-  $("page-count").textContent = `${pages.join("–")} / ${pageCount()}`;
+  showPosition(pages);
   const slider = $("page-slider");
   slider.max = String(pageCount());
   slider.value = String(pages[0]);
@@ -905,7 +910,7 @@ function wire() {
   $("turn-left").addEventListener("click", turnLeft);
   $("turn-right").addEventListener("click", turnRight);
   $("page-slider").addEventListener("input", (event) => {
-    $("page-count").textContent = `${event.target.value} / ${pageCount()}`;
+    showPosition([event.target.value]);
   });
   $("page-slider").addEventListener("change", (event) => go(viewOf(Number(event.target.value))));
   // A click on the page outside the text turns it toward the side clicked, unless the click closes a popup.

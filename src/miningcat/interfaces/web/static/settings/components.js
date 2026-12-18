@@ -3,7 +3,7 @@
 
 (() => {
   const { $, api, el, icon, showError, confirmBox } = MiningCatPage;
-  const { showInstallLog } = MiningCatSettings;
+  const { done, plain, row, showInstallLog } = MiningCatSettings;
 
   let catalog = null; // This is the last answer of /api/components.
   let busyInstalling = false;
@@ -30,51 +30,30 @@
   }
 
   function componentRow(component) {
-    const running = busyInstalling;
     const size = `${component.size_mb >= 1000 ? `${(component.size_mb / 1000).toFixed(1)} GB` : `${component.size_mb} MB`}${component.pytorch ? " + PyTorch" : ""}`;
-    return el(
-      "div",
-      { class: "d-flex flex-wrap align-items-center gap-2 border-bottom pb-2" },
+    const install = () =>
       el(
-        "div",
-        { class: "me-auto" },
-        el(
-          "div",
-          { class: "fw-medium" },
-          component.label,
-          component.online ? el("span", { class: "badge text-bg-warning ms-2", text: "online" }) : null,
-        ),
-        el("div", { class: "small text-body-secondary", text: component.description }),
-      ),
-      component.installed
-        ? el("span", { class: "badge text-bg-success" }, icon("check2"), " Installed")
-        : el("span", { class: "small text-body-secondary", text: size }),
-      component.installed
-        ? ["qwen", "taigi", "omnivoice"].includes(component.id)
-          ? null
-          : el(
-              "button",
-              {
-                type: "button",
-                class: "btn btn-sm btn-outline-danger",
-                disabled: running,
-                title: "Uninstall",
-                onclick: () => uninstallComponent(component),
-              },
-              icon("trash"),
-            )
-        : el(
-            "button",
-            {
-              type: "button",
-              class: "btn btn-sm btn-outline-primary",
-              disabled: running,
-              onclick: () => installComponent(component),
-            },
-            icon("download"),
-            " Install",
-          ),
-    );
+        "button",
+        {
+          type: "button",
+          class: "btn btn-outline-secondary",
+          disabled: busyInstalling,
+          onclick: () => installComponent(component),
+        },
+        icon("download"),
+        " Install",
+      );
+    const uninstall = () =>
+      ["qwen", "taigi", "omnivoice"].includes(component.id)
+        ? null
+        : plain("trash", `Uninstall ${component.label}`, () => uninstallComponent(component), {
+            disabled: busyInstalling,
+          });
+    return row(component.label, component.description, [
+      component.online ? el("span", { class: "badge text-bg-warning", text: "online" }) : null,
+      el("span", { class: "mc-size", text: size }),
+      ...(component.installed ? [done("Installed"), uninstall()] : [install()]),
+    ]);
   }
 
   // This asks for PyTorch's build when the component brings it, CUDA or CPU, with an NVIDIA GPU.
@@ -181,7 +160,7 @@
     const gvisionPackages = catalog.components.find((component) => component.id === "gvision");
     $("gvision-key").hidden = !(gvisionPackages && gvisionPackages.installed);
     $("gvision-remove").hidden = !ocr.google_vision_key;
-    $("gvision-state").textContent = ocr.google_vision_key ? "A key is saved." : "No key yet.";
+    $("gvision-state").replaceChildren(...(ocr.google_vision_key ? [done("Saved")] : []));
   }
 
   async function saveOcrEngine() {

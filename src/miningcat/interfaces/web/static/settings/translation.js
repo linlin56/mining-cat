@@ -1,21 +1,29 @@
 // Settings › Translation holds the language the sentences are translated to, and the models translating them on this computer.
+// Each choice is saved right away.
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, options, dialog, showError, confirmBox } = MiningCatPage;
+  const { $, study, api, el, icon, options, dialog, showError, confirmBox, chosen } = MiningCatPage;
+  const { done, plain, row } = MiningCatSettings;
+
+  const ABOUT = {
+    "nllb-600m": "Fast.",
+    "nllb-1.3b": "More accurate, slower.",
+    "qwen3-4b": "The best for spoken language.",
+  };
 
   const translationState = { models: [], model: null, job: "", cardsWithContext: undefined };
 
   // These are the translation model of the settings (NLLB-200 or Qwen3) and the language sentences are translated to.
   async function renderTranslation() {
     try {
-      const { languages, chosen } = await api("/api/translate/languages");
+      const { languages, chosen: target } = await api("/api/translate/languages");
       // Translating to the language studied is pointless: it's only listed if it was chosen before.
-      const targets = languages.filter((language) => language.id !== study.id || language.id === chosen);
+      const targets = languages.filter((language) => language.id !== study.id || language.id === target);
       options(
         $("translation-language"),
-        [["", "None: no translation"], ...targets.map((target) => [target.id, target.name])],
-        chosen,
+        [["", "None: no translation"], ...targets.map((language) => [language.id, language.name])],
+        target,
       );
       translationState.model = null;
       renderModels(await api("/api/translate/models"));
@@ -26,7 +34,7 @@
 
   const megabytes = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
   const chosenModel = () =>
-    translationState.models.find((translationModel) => translationModel.id === $("translation-model").value) ||
+    translationState.models.find((translationModel) => translationModel.id === translationState.model) ||
     translationState.models[0];
 
   let modelPoll = null;
@@ -35,72 +43,33 @@
     const running = job.state === "running";
     translationState.job = job.state;
     translationState.models = models;
-    // The model chosen in the list stays, saved or not.
+    // The model chosen stays, even before it is saved.
     translationState.model ??= model;
-    if ($("translation-model").value) translationState.model = $("translation-model").value;
-    options(
-      $("translation-model"),
-      models.map((model) => [
-        model.id,
-        `${model.label} (${megabytes(model.size)}${model.installed ? "" : ", not downloaded"})`,
-      ]),
-      translationState.model,
-    );
+    renderChoices();
     if (translationState.cardsWithContext === undefined)
       $("cards-context").checked = translationState.cardsWithContext = cards_with_context;
     renderCardsContext();
 
     $("model-list").replaceChildren(
-      el(
-        "table",
-        { class: "table table-sm align-middle mb-0" },
-        el(
-          "tbody",
-          {},
-          ...models.map((model) =>
-            el(
-              "tr",
-              {},
-              el("td", { text: model.label }),
-              el("td", {
-                class: "text-body-secondary",
-                text: model.installed ? megabytes(model.size) : "not downloaded",
-              }),
-              el(
-                "td",
-                { class: "text-end" },
-                model.installed
-                  ? el(
-                      "button",
-                      {
-                        type: "button",
-                        class: "btn btn-sm btn-outline-danger",
-                        title: "Remove",
-                        "aria-label": `Remove ${model.label}`,
-                        onclick: async () => {
-                          try {
-                            renderModels(await api(`/api/translate/models/${model.id}/delete`, {}));
-                          } catch (err) {
-                            showError(err);
-                          }
-                        },
-                      },
-                      icon("trash"),
-                    )
-                  : el(
-                      "button",
-                      {
-                        type: "button",
-                        class: "btn btn-sm btn-outline-secondary",
-                        disabled: running,
-                        onclick: () => installModel(model),
-                      },
-                      icon("download"),
-                      ` Download (${megabytes(model.size)})`,
-                    ),
-              ),
-            ),
-          ),
+      ...models.map((model) =>
+        row(
+          model.label,
+          megabytes(model.size),
+          model.installed
+            ? [done("Ready"), plain("trash", `Remove ${model.label}`, () => removeModel(model))]
+            : [
+                el(
+                  "button",
+                  {
+                    type: "button",
+                    class: "btn btn-outline-secondary",
+                    disabled: running,
+                    onclick: () => installModel(model),
+                  },
+                  icon("download"),
+                  " Download",
+                ),
+              ],
         ),
       ),
     );
@@ -132,9 +101,49 @@
     else if (wasRunning && job.state === "done") dialog("Downloaded", "The translation model is downloaded.");
   }
 
+  // Each model is a card to choose (components/forms.html has the same markup).
+  // They are drawn once, as the list is read again during a download and would take the focus away.
+  function renderChoices() {
+    const box = $("translation-models");
+    if (!box.children.length)
+      box.replaceChildren(
+        ...translationState.models.map((model) => {
+          const id = `translation-model-${model.id}`;
+          return el(
+            "div",
+            {},
+            el("input", {
+              type: "radio",
+              class: "btn-check",
+              name: "translation-model",
+              id,
+              value: model.id,
+              autocomplete: "off",
+              onchange: chooseModel,
+            }),
+            el(
+              "label",
+              { class: "mc-option", for: id },
+              el("strong", { text: model.label }),
+              el("small", { text: `${ABOUT[model.id] || ""} ${megabytes(model.size)}.`.trim() }),
+            ),
+          );
+        }),
+      );
+    for (const input of box.querySelectorAll("input")) input.checked = input.value === translationState.model;
+  }
+
   // Qwen3 translates the subtitles, and the cards' sentences only when asked since NLLB-200 is faster.
   function renderCardsContext() {
     $("cards-context-field").hidden = !chosenModel().context;
+  }
+
+  async function removeModel(model) {
+    try {
+      renderModels(await api(`/api/translate/models/${model.id}/delete`, {}));
+    } catch (err) {
+      showError(err);
+    }
   }
 
   // A model is downloaded once, in the background (with the packages of its engine, when they're missing).
@@ -159,38 +168,42 @@
     return true;
   }
 
+  // A model not downloaded yet is offered, and the choice is saved either way.
+  async function chooseModel() {
+    translationState.model = chosen("translation-model");
+    renderCardsContext();
+    const model = chosenModel();
+    if ($("translation-language").value && !model.installed && translationState.job !== "running")
+      await installModel(model);
+    await saveTranslation();
+  }
+
   async function saveTranslation() {
-    const chosen = chosenModel();
+    const model = chosenModel();
     const target = $("translation-language").value;
-    // A model not downloaded yet is offered first, and the choice is saved either way.
-    if (target && !chosen.installed && translationState.job !== "running") await installModel(chosen);
     try {
       await api("/api/anki/config", {
-        translation_model: chosen.id,
+        translation_model: model.id,
         translation_language: target,
         translation_cards_with_context: $("cards-context").checked,
       });
       translationState.cardsWithContext = $("cards-context").checked;
       // The cards' sentences need an NLLB model.
       const nllb = translationState.models.filter((model) => !model.context);
-      if (target && chosen.context && !$("cards-context").checked && !nllb.some((model) => model.installed)) {
+      if (target && model.context && !$("cards-context").checked && !nllb.some((model) => model.installed)) {
         dialog(
           "Cards",
-          `The cards' sentences are translated with ${nllb[0].label}, which isn't downloaded yet: download it under Models.`,
+          `The cards' sentences are translated with ${nllb[0].label}, which isn't downloaded yet: download it under On this computer.`,
         );
       }
-      $("translation-saved").textContent = "Saved.";
-      setTimeout(() => {
-        $("translation-saved").textContent = "";
-      }, 3000);
     } catch (err) {
       showError(err);
     }
   }
 
   function init() {
-    $("translation-save").addEventListener("click", saveTranslation);
-    $("translation-model").addEventListener("change", renderCardsContext);
+    $("translation-language").addEventListener("change", saveTranslation);
+    $("cards-context").addEventListener("change", saveTranslation);
   }
 
   MiningCatSettings.tab("translation", { init, show: renderTranslation });

@@ -1,7 +1,8 @@
-{% extends "base.html" %}
-{% block title %}MiningCat · Video game{% endblock %}
+{% extends "layouts/app.html" %}
+{% block title %}Games · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='game.css') }}">
 {% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
@@ -9,35 +10,46 @@
   <script src="{{ url_for('static', filename='live.js') }}" defer></script>
   <script src="{{ url_for('static', filename='game.js') }}" defer></script>
 {% endblock %}
-{% block body %}
-  <header class="navbar sticky-top bg-body-tertiary border-bottom px-3 gap-2">
-    <a class="navbar-brand d-flex align-items-center gap-2 fw-bold me-0" href="/games/">
-      <img src="{{ url_for('static', filename='logo.png') }}" alt="" width="26" height="26"> MiningCat
-    </a>
-    <span class="small text-body-secondary" id="status">connecting…</span>
-    <span class="small text-body-secondary" id="count"></span>
-    <span class="small text-body-secondary ms-auto" id="live-stats"></span>
-    <select class="form-select form-select-sm w-auto" id="live-convert" aria-label="Chinese characters" title="The Chinese characters of the live text" hidden>
-      <option value="">As in the game</option>
-      <option value="traditional">In traditional</option>
-      <option value="simplified">In simplified</option>
-    </select>
-    <div class="d-flex gap-2">
-      <button type="button" class="btn btn-link link-body-emphasis btn-sm" data-mc-theme-toggle title="Night mode" aria-label="Night mode">
-      <i class="bi bi-moon-stars" aria-hidden="true"></i>
-    </button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="live-toggle" aria-pressed="false" title="Show the game live"><i class="bi bi-broadcast" aria-hidden="true"></i> Live</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="live-freeze" aria-pressed="false" title="Freeze the image, to read it (Space)" aria-label="Freeze" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="live-history" aria-pressed="false" title="Show the history under the game" aria-label="History" hidden><i class="bi bi-clock-history" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="live-full" aria-pressed="false" title="Full screen (F)" aria-label="Full screen" hidden><i class="bi bi-arrows-fullscreen" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="capture" title="Capture now"><i class="bi bi-camera" aria-hidden="true"></i> Capture</button>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="clear" title="Clear the history, in every open tab"><i class="bi bi-trash" aria-hidden="true"></i> Clear</button>
+{% block heading %}Games{% endblock %}
+{% block status %}<span class="small text-body-secondary" id="status" role="status">connecting…</span>{% endblock %}
+{% block tools %}
+  <span class="small text-body-secondary" id="live-stats"></span>
+  <select class="form-select w-auto" id="live-convert" aria-label="Chinese characters" title="The Chinese characters of the live text" hidden>
+    <option value="">As in the game</option>
+    <option value="traditional">In traditional</option>
+    <option value="simplified">In simplified</option>
+  </select>
+  <button type="button" class="mc-round" id="live-freeze" aria-pressed="false" title="Freeze the image, to read it (Space)" aria-label="Freeze" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
+  <button type="button" class="mc-round" id="live-history" aria-pressed="false" title="Show the lines beside the game" aria-label="Lines" hidden><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+  <button type="button" class="mc-round" id="live-full" aria-pressed="false" title="Full screen (F)" aria-label="Full screen" hidden><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+  <button type="button" class="btn btn-outline-secondary" id="live-toggle" aria-pressed="false" title="Show the game live"><i class="bi bi-broadcast" aria-hidden="true"></i> Live</button>
+{% endblock %}
+{% block content %}
+  <div class="mc-game" id="game">
+    <div class="mc-game-main">
+      <section class="mc-live" id="live" hidden><span class="mc-live-pill" id="live-pill" hidden>Live</span><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="The game, live"></canvas><div class="mc-live-text" id="live-text"></div><span class="mc-live-notice badge text-bg-dark" id="live-notice" role="status" hidden></span></div></section>
+      <section class="mc-panel mc-game-panel" id="game-panel" aria-label="Capture">
+        <dl class="mc-game-facts" id="game-facts" hidden>
+          <div><i class="bi bi-window" aria-hidden="true"></i><dt>Window</dt><dd id="fact-window"></dd></div>
+          <div><i class="bi bi-keyboard" aria-hidden="true"></i><dt>Capture</dt><dd id="fact-trigger"></dd></div>
+          <div><i class="bi bi-fonts" aria-hidden="true"></i><dt>Text area</dt><dd id="fact-area"></dd></div>
+        </dl>
+        <div class="d-flex flex-wrap gap-2">
+          <button type="button" class="btn btn-primary" id="stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> Stop</button>
+          <button type="button" class="btn btn-outline-secondary" id="capture" title="Capture now"><i class="bi bi-camera" aria-hidden="true"></i> Capture now</button>
+          <a class="btn btn-outline-secondary ms-auto" href="/games/"><i class="bi bi-sliders" aria-hidden="true"></i> Change the capture</a>
+        </div>
+      </section>
     </div>
-  </header>
-  <div id="game">
-  <section class="mc-live" id="live" hidden><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="The game, live"></canvas><div class="mc-live-text" id="live-text"></div><span class="mc-live-notice badge text-bg-dark" id="live-notice" role="status" hidden></span></div></section>
-  <main class="container pt-3 pb-4 vstack gap-3 mc-feed" id="feed">
-    <p class="text-center text-body-secondary lh-lg mt-5" id="empty"></p>
-  </main>
+    <section class="mc-panel mc-panel-solid mc-lines" aria-labelledby="lines-title">
+      <header class="mc-panel-header">
+        <h2 class="mc-panel-title" id="lines-title">Lines</h2>
+        <span class="small text-body-secondary me-auto" id="count"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="clear" title="Clear the history, in every open tab">Clear</button>
+      </header>
+      <div class="mc-feed-lines" id="feed">
+        <p class="text-center text-body-secondary lh-lg p-4 m-0" id="empty"></p>
+      </div>
+    </section>
   </div>
 {% endblock %}

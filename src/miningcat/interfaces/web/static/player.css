@@ -1,29 +1,45 @@
-/* MiningCat video player (on top of reader.css): the video with its subtitles over it, and the subtitle list.
-   Everything else is Bootstrap. */
-
 :root {
   --sub-size: 34px;
 }
 
-.watch-body { flex: 1; min-height: 0; display: flex; }
+.watch-body { flex: 1; min-height: 0; display: flex; gap: var(--mc-gap); }
 
-.screen {
-  position: relative; flex: 1; min-width: 0; background: #000;
-  display: flex; align-items: center; justify-content: center;
-}
+/* The video keeps its black bars in both themes. */
+.screen, [data-bs-theme="sepia"] .screen { display: flex; align-items: center; justify-content: center; border: 0; background: #000; }
 .screen video { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
 
-/* ---------- subtitles over the video: above the native controls, clickable only on the text itself ---------- */
+/* The controls are in a pill of dark glass at the bottom of the video, and fold away with the mouse while it plays. */
+.mc-controls {
+  position: absolute; right: 14px; bottom: 14px; left: 14px; z-index: 2; display: flex; align-items: center; gap: 6px; height: 50px; padding: 0 14px;
+  border: 1px solid #ffffff3d; border-radius: 25px; background: linear-gradient(#6b6266d9, #3b3439d9 50%, #2d272cd9 50%, #453d42d9);
+  box-shadow: inset 0 1px 0 #ffffff47, 0 8px 20px -10px #000; color: #fff; font-size: .875rem; font-variant-numeric: tabular-nums; transition: opacity .2s;
+}
+.screen.playing .mc-controls { opacity: 0; pointer-events: none; }
+body.bar-shown .screen .mc-controls, .mc-controls:is(:hover, :has(:focus-visible), :has(.show)) { opacity: 1; pointer-events: auto; }
+.mc-controls button:not(.dropdown-item) {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 6px; border: 0; border-radius: 17px;
+  background: none; color: inherit; font-size: 1.15rem; line-height: 1;
+}
+.mc-controls button:not(.dropdown-item):hover { background: #ffffff2e; }
+.mc-controls button:focus-visible { outline: 3px solid var(--mc-focus-ring); }
+.mc-controls .mc-control-play { font-size: 1.7rem; }
+.mc-controls #control-speed { font-size: .875rem; font-weight: 600; }
+.mc-controls .off { opacity: .5; }
+
+.mc-controls .mc-track { --mc-track-rest: #ffffff4d; }
+.mc-track-volume { flex: 0 0 74px; }
+
+/* The subtitles are over the controls, and only their text can be clicked. */
 
 .subs {
-  position: absolute; left: 0; right: 0; bottom: 64px;
+  position: absolute; left: 0; right: 0; bottom: 84px;
   display: flex; flex-direction: column; align-items: center; gap: 6px;
   padding: 0 4%; pointer-events: none;
 }
 .subs .hidden { display: none; }
 .subs p {
-  pointer-events: auto; margin: 0; padding: .08em .45em; max-width: 100%;
-  background: rgba(0, 0, 0, .62); color: #fff; border-radius: 6px;
+  pointer-events: auto; margin: 0; padding: .22em .7em; max-width: 100%;
+  background: rgba(22, 14, 20, .72); color: #fff; border-radius: 14px;
   font-family: var(--bs-body-font-family); text-align: center; line-height: 1.4;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
 }
@@ -31,7 +47,7 @@
 .sub-primary p { font-size: var(--sub-size); cursor: pointer; }
 .sub-secondary p { font-size: calc(var(--sub-size) * .55); color: #e4e0dc; cursor: default; }
 .subs p.selected { box-shadow: 0 0 0 2px var(--bs-primary); }
-/* word colours (mining.css), stronger on the dark box over the video */
+/* The colours of the words are stronger on the dark box over the video. */
 .subs ::highlight(mc-new) { background-color: var(--mc-hl-new-strong); }
 .subs ::highlight(mc-new-alt) { background-color: var(--mc-hl-new-alt-strong); }
 .subs ::highlight(mc-learning) { background-color: var(--mc-hl-learning-strong); }
@@ -48,46 +64,51 @@
   font-family: var(--mc-taigi-sans), "Noto Sans TC", "Noto Sans CJK TC", "PingFang TC", "Microsoft JhengHei", sans-serif; }
 .subs :lang(ko), .cue-text:lang(ko) { font-family: "Noto Sans KR", "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; }
 
-/* ---------- subtitle list ---------- */
+/* This is the list of the subtitles, beside the video. */
 
-.cue-panel {
-  flex: none; width: min(400px, 34vw); overflow-y: auto; overscroll-behavior: contain;
-  border-left: var(--bs-border-width) solid var(--bs-border-color);
-}
-.cue.current { background: var(--bs-tertiary-bg); box-shadow: inset 3px 0 var(--bs-primary); }
+.cue-panel { flex: none; width: min(400px, 34vw); overflow-y: auto; overscroll-behavior: contain; }
+.cue-summary, .cue-selection { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--mc-divider); }
+.cue-summary .form-switch { display: flex; align-items: center; flex-direction: row-reverse; gap: 10px; margin: 0; padding: 0; }
+.cue-summary .form-check-input { float: none; margin: 0; }
+.cue-selection { position: sticky; top: 0; z-index: 1; background: var(--mc-selected), var(--bs-body-bg); font-size: .875rem; }
+.cue { display: flex; align-items: center; gap: 8px; min-height: 47px; padding: 8px 16px 8px 8px; border-bottom: 1px solid var(--mc-divider); }
+.cue-time { flex: none; padding: 4px 2px; border: 0; background: none; color: var(--bs-secondary-color); font-size: .875rem; font-variant-numeric: tabular-nums; }
+.cue-time:hover { color: var(--bs-link-color); }
+.cue-text { flex: 1; min-width: 0; margin: 0; font-size: 1.1875rem; line-height: 1.5; overflow-wrap: anywhere; }
+.cue.current { background: linear-gradient(90deg, #ff8c4252, #ff8c421f); }
 .cue.selected { background: var(--bs-primary-bg-subtle); }
-/* Recommended lines (i+1): every word known but one new word */
-.cue.i1 { box-shadow: inset 3px 0 var(--bs-success); }
-.cue.i1.current { box-shadow: inset 3px 0 var(--bs-primary); }
+/* The box that selects a line for a card shows with the mouse, or once a line is selected. */
+.cue .cue-select { flex: none; margin: 0; opacity: 0; transition: opacity .15s; }
+.cue:is(:hover, :focus-within) .cue-select, .cues:has(.selected) .cue-select { opacity: 1; }
+@media (hover: none) { .cue .cue-select { opacity: 1; } }
+/* A recommended line has only one new word. */
 .cue.i1::after {
-  content: "i+1"; flex: none; align-self: center; padding: 0 6px; border-radius: 99px;
-  font-size: .7rem; font-weight: 600; line-height: 18px;
+  content: "i+1"; flex: none; padding: 0 9px; border-radius: 99px; font-size: .75rem; font-weight: 600; line-height: 20px;
   color: var(--bs-success-text-emphasis); background: var(--bs-success-bg-subtle);
 }
-/* !important: the lines are .d-flex, whose display is !important too */
-.cues.i1-only .cue:not(.i1) { display: none !important; }
+.cues.i1-only .cue:not(.i1) { display: none; }
 
 body.no-list .cue-panel { display: none; }
-/* The top bar (windowed and fullscreen) unfolds over the top of the video (into the letterbox bars, so the picture doesn't move)
-   when the mouse moves, and folds away after a few seconds without moving (player.js adds .bar-shown).
-   It stays beside the subtitle list, never over it, and stays unfolded while the pointer is on it. */
-body .mc-watch-bar {
-  position: absolute; top: 0; left: 0; right: min(400px, 34vw); z-index: 10;
-  background: var(--bs-body-bg);
-  overflow: hidden; min-height: 0; max-height: 0; border-bottom-width: 0 !important;
-  transition: max-height .25s, border-bottom-width .25s;
+
+/* In full screen the video takes the whole screen, and the bar unfolds over its top with the mouse (player.js adds .bar-shown). */
+/* It stays beside the list, never over it. */
+body.fullscreen .mc-viewer, body.fullscreen .watch-body { gap: 0; padding: 0; }
+body.fullscreen .mc-viewer-page { border: 0; border-radius: 0; }
+body.fullscreen .mc-watch-bar {
+  position: absolute; top: var(--mc-gap); left: var(--mc-gap); right: calc(min(400px, 34vw) + var(--mc-gap)); z-index: 10;
+  background: var(--mc-float-bg); opacity: 0; transition: opacity .2s;
 }
-body.no-list .mc-watch-bar { right: 0; }
-body.bar-shown .mc-watch-bar, .mc-watch-bar:hover {
-  max-height: 64px; border-bottom-width: var(--bs-border-width) !important;
-}
-body.fullscreen .subs { bottom: 72px; }
+body.fullscreen.no-list .mc-watch-bar { right: var(--mc-gap); }
+body.fullscreen.bar-shown .mc-watch-bar, body.fullscreen .mc-watch-bar:is(:hover, :has(:focus-visible)) { opacity: 1; }
+body.fullscreen:not(.bar-shown) .screen.playing { cursor: none; }
 
 @media (max-width: 800px) {
   .watch-body { flex-direction: column; }
   .screen { flex: none; aspect-ratio: 16 / 9; max-height: 56vh; }
-  .cue-panel { flex: 1; width: auto; border-left: 0; border-top: var(--bs-border-width) solid var(--bs-border-color); }
-  .subs { bottom: 48px; }
-  body .mc-watch-bar { right: 0; }
+  .cue-panel { flex: 1; width: auto; }
+  .mc-controls { right: 8px; bottom: 8px; left: 8px; gap: 2px; height: 42px; padding: 0 8px; }
+  .mc-controls .mc-track-volume { display: none; }
+  .subs { bottom: 58px; }
+  body.fullscreen .mc-watch-bar { right: var(--mc-gap); }
   .sub-primary p { font-size: min(var(--sub-size), 6vw); }
 }

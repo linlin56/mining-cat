@@ -74,10 +74,10 @@ the end of the session.
 Open **E-reader** from MiningCat's side menu (it shows how many words are waiting). Each word is there with its
 sentence, the word you looked up underlined:
 
-1. Click a word to look it up in your [dictionaries](mining.md), like in the [Clipboard](clipboard.md): the word you
+1. Click **Make a card**, or click a word to look it up in your [dictionaries](mining.md), like in the [Clipboard](clipboard.md): the word you
    looked up on the e-reader, or any other of the sentence.
 2. Make its card in the card creator: the sentence is the one sent by the e-reader, the source is the book and its page.
-3. Once the card is made, the sentence leaves the list. **Dismiss** removes it without a card.
+3. Once the card is made, the sentence leaves the list. The cross removes it without a card.
 
 The words are listed by language: those of a book in another language wait on that language's page. A book that
 doesn't tell its language goes to the language you study.

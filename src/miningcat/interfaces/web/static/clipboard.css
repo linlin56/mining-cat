@@ -1,0 +1,9 @@
+/* The text fills the window, between its bar and what is known of it. */
+.mc-clip { display: flex; flex: 1; flex-direction: column; padding: 0; overflow: clip; }
+.mc-clip-bar { padding: 12px 18px; border-bottom: 1px solid var(--mc-divider); }
+.mc-clip-editor, .mc-clip-text { flex: 1; width: 100%; max-width: 900px; margin: 0 auto; padding: 36px clamp(18px, 6vw, 60px); font-size: 1.375rem; line-height: 2; }
+.mc-clip-editor { border: 0; outline: 0; background: none; color: inherit; resize: none; }
+.mc-clip-footer { display: flex; flex-wrap: wrap; gap: 0 14px; position: sticky; bottom: 0; min-height: 43px; padding: 10px 20px; border-top: 1px solid var(--mc-divider); background: var(--mc-glass-solid), var(--bs-body-bg); font-size: .875rem; }
+/* The browser only lays out the chunks of a long text that are near the screen. */
+.mc-clip-chunk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
+.mc-clip-chunk p { margin: 0 0 .7em; white-space: pre-wrap; }

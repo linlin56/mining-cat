@@ -21,6 +21,8 @@
 {% block scripts %}
   <script src="{{ url_for('static', filename='recommended.js') }}" defer></script>
   <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='components/format.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='components/waiting_cards.js') }}" defer></script>
   <script src="{{ url_for('static', filename='settings/shared.js') }}" defer></script>
   {% for name, icon, label in TABS %}
   <script src="{{ url_for('static', filename='settings/' ~ name ~ '.js') }}" defer></script>

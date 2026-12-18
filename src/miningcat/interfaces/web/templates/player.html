@@ -3,6 +3,7 @@
 {% block title %}MiningCat Player{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/library.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='reader.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='player.css') }}">
@@ -41,21 +42,42 @@
 {% block overlays %}
 
   <!-- ===================== Watching ===================== -->
-  <div id="watch" class="position-fixed top-0 bottom-0 start-0 end-0 d-flex flex-column bg-body" hidden>
-    <header class="d-flex align-items-center gap-1 px-2 border-bottom small mc-bar mc-watch-bar">
-      <a href="/player/" class="btn btn-link link-body-emphasis" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-      <div class="flex-grow-1 overflow-hidden"><span class="d-block fw-semibold text-truncate" id="video-title"></span></div>
-      <button type="button" class="btn btn-link link-body-emphasis" id="list-btn" title="Subtitle list (L)" aria-label="Subtitle list"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+  <div id="watch" class="mc-viewer" hidden>
+    <header class="mc-viewer-bar mc-watch-bar">
+      <a href="/player/" class="mc-round" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <div class="mc-viewer-title"><strong class="text-truncate" id="video-title"></strong></div>
+      <button type="button" class="mc-round" id="list-btn" title="Subtitle list (L)" aria-label="Subtitle list"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
     <div class="watch-body" id="watch-body">
-      <div class="screen" id="screen">
-        <video id="video" controls playsinline preload="auto" controlslist="nofullscreen"></video>
+      <div class="mc-viewer-page screen" id="screen">
+        <video id="video" playsinline preload="auto"></video>
         <div class="subs" id="subs">
           <div class="sub-primary" id="sub-primary"></div>
           <div class="sub-secondary" id="sub-secondary" data-mc-ignore></div>
+        </div>
+        <div class="mc-controls" id="controls" role="toolbar" aria-label="Video" data-mc-ignore>
+          <button type="button" id="control-previous" title="Previous subtitle (←)" aria-label="Previous subtitle"><i class="bi bi-skip-start" aria-hidden="true"></i></button>
+          <button type="button" class="mc-control-play" id="control-play" title="Play (Space)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+          <button type="button" id="control-next" title="Next subtitle (→)" aria-label="Next subtitle"><i class="bi bi-skip-end" aria-hidden="true"></i></button>
+          <span id="control-time">0:00</span>
+          <input type="range" class="mc-track" id="control-seek" min="0" max="0" step="any" value="0" aria-label="Position in the video">
+          <span id="control-duration">0:00</span>
+          <div class="dropup" id="control-more">
+            <button type="button" id="control-speed" data-bs-toggle="dropdown" aria-expanded="false" title="Speed (− +)" aria-label="Speed">1×</button>
+            <ul class="dropdown-menu dropdown-menu-end small">
+              {% for speed in [0.5, 0.75, 1, 1.25, 1.5, 2] %}
+              <li><button type="button" class="dropdown-item" data-speed="{{ speed }}">{{ speed }}×</button></li>
+              {% endfor %}
+              <li class="mc-picture"><hr class="dropdown-divider"></li>
+              <li class="mc-picture"><button type="button" class="dropdown-item" id="control-picture"><i class="bi bi-pip me-2" aria-hidden="true"></i>Picture in picture</button></li>
+            </ul>
+          </div>
+          <button type="button" id="control-mute" title="Mute (M)" aria-label="Mute"><i class="bi bi-volume-up" aria-hidden="true"></i></button>
+          <input type="range" class="mc-track mc-track-volume" id="control-volume" min="0" max="1" step="0.05" value="1" aria-label="Volume">
+          <button type="button" id="control-subtitles" title="Show, blur or hide the subtitles (S)" aria-label="Show, blur or hide the subtitles"><i class="bi bi-badge-cc" aria-hidden="true"></i></button>
         </div>
         <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex flex-column align-items-center justify-content-center gap-3 p-4 text-center text-white bg-black bg-opacity-75" id="screen-msg" hidden>
           <p class="mc-pre-line m-0" id="screen-text"></p>
@@ -63,15 +85,15 @@
         </div>
         <div class="position-absolute top-0 end-0 m-3 badge text-bg-dark fs-6 fw-normal pe-none fade" id="osd" aria-live="polite"></div>
       </div>
-      <aside class="cue-panel" id="cue-panel" aria-label="Subtitles">
-        <div class="d-flex align-items-center justify-content-between gap-2 px-3 py-2 border-bottom small text-body-secondary" id="cue-summary" hidden>
+      <aside class="mc-viewer-page cue-panel" id="cue-panel" aria-label="Subtitles">
+        <div class="cue-summary" id="cue-summary" hidden>
           <span id="comp-summary" title="Words of these subtitles you know (from your cards and word statuses)"></span>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="i1-only">
             <label class="form-check-label" for="i1-only">Only i+1</label>
           </div>
         </div>
-        <div class="sticky-top d-flex align-items-center gap-2 px-3 py-2 bg-body-tertiary border-bottom small" id="cue-selection" hidden>
+        <div class="cue-selection" id="cue-selection" hidden>
           <span class="flex-grow-1" id="cue-selection-text"></span>
           <button type="button" class="btn btn-sm btn-outline-secondary" id="cue-selection-clear" title="Clear the selection (Esc)">Clear</button>
         </div>
@@ -91,130 +113,137 @@
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
       </div>
       <div class="offcanvas-body pt-0">
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mb-3">This video</h3>
-        <div class="mb-3" id="language-setting">
-          <label class="form-label small" for="set-language">Characters of the subtitles</label>
-          <select class="form-select" id="set-language"></select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-primary">Subtitles</label>
-          <select class="form-select" id="set-primary"></select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-secondary">Second subtitles <span class="text-body-secondary">(e.g. a translation, not looked up)</span></label>
-          <select class="form-select" id="set-secondary"></select>
-        </div>
-        <div class="mb-3 vstack gap-2 border rounded p-2" id="second-generate">
+        <section class="mc-group">
+          <h3 class="mc-group-title">This video</h3>
+          <div id="language-setting">
+            <label class="form-label" for="set-language">Characters of the subtitles</label>
+            <select class="form-select" id="set-language"></select>
+          </div>
           <div>
-            <label class="form-label small" for="second-from">From track:</label>
-            <select class="form-select form-select-sm" id="second-from"></select>
+            <label class="form-label" for="set-primary">Subtitles</label>
+            <select class="form-select" id="set-primary"></select>
           </div>
-          <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" id="second-generate-btn">
-            <i class="bi bi-translate" aria-hidden="true"></i> Generate second subtitles
-          </button>
-          <p class="small text-body-secondary mc-pre-line m-0" id="second-generate-status" role="status"></p>
-        </div>
-        <div class="mb-3">
-          <span class="form-label small d-block">Subtitle timing</span>
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="timing-primary" role="group" aria-labelledby="timing-primary-label">
-            <span class="small flex-grow-1" id="timing-primary-label">Subtitles <output class="text-body-secondary" id="out-timing-primary"></output></span>
-            <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="-0.1" title="Earlier ([)">−0.1 s</button>
-              <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0.1" title="Later (])">+0.1 s</button>
-              <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0" title="Back to the file's timing">Reset</button>
+          <div>
+            <label class="form-label" for="set-secondary">Second subtitles <span class="text-body-secondary">(e.g. a translation, not looked up)</span></label>
+            <select class="form-select" id="set-secondary"></select>
+          </div>
+          <div class="mb-3 vstack gap-2 border rounded p-2" id="second-generate">
+            <div>
+              <label class="form-label" for="second-from">From track:</label>
+              <select class="form-select form-select-sm" id="second-from"></select>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-align="primary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" id="second-generate-btn">
+              <i class="bi bi-translate" aria-hidden="true"></i> Generate second subtitles
+            </button>
+            <p class="small text-body-secondary mc-pre-line m-0" id="second-generate-status" role="status"></p>
           </div>
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2" id="timing-secondary" role="group" aria-labelledby="timing-secondary-label">
-            <span class="small flex-grow-1" id="timing-secondary-label">Second subtitles <output class="text-body-secondary" id="out-timing-secondary"></output></span>
-            <div class="btn-group btn-group-sm">
-              <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="-0.1" title="Earlier ({)">−0.1 s</button>
-              <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0.1" title="Later (})">+0.1 s</button>
-              <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0" title="Back to the file's timing">Reset</button>
+          <div>
+            <span class="form-label d-block">Subtitle timing</span>
+            <div class="d-flex flex-wrap align-items-center gap-2" id="timing-primary" role="group" aria-labelledby="timing-primary-label">
+              <span class="small flex-grow-1" id="timing-primary-label">Subtitles <output class="text-body-secondary" id="out-timing-primary"></output></span>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="-0.1" title="Earlier ([)">−0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0.1" title="Later (])">+0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0" title="Back to the file's timing">Reset</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="primary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
             </div>
-            <button type="button" class="btn btn-sm btn-outline-secondary" data-align="secondary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
+            <div class="d-flex flex-wrap align-items-center gap-2" id="timing-secondary" role="group" aria-labelledby="timing-secondary-label">
+              <span class="small flex-grow-1" id="timing-secondary-label">Second subtitles <output class="text-body-secondary" id="out-timing-secondary"></output></span>
+              <div class="btn-group btn-group-sm">
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="-0.1" title="Earlier ({)">−0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0.1" title="Later (})">+0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0" title="Back to the file's timing">Reset</button>
+              </div>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="secondary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
+            </div>
+            <p class="small text-body-secondary mc-pre-line m-0" id="timing-status" role="status"></p>
           </div>
-          <p class="small text-body-secondary mc-pre-line m-0" id="timing-status" role="status"></p>
-        </div>
-        <div class="mb-3" id="audio-setting" hidden>
-          <label class="form-label small" for="set-audio">Audio track</label>
-          <select class="form-select" id="set-audio"></select>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="add-subs"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add subtitles…</button>
-          <button type="button" class="btn btn-sm btn-outline-danger" id="remove-subs"><i class="bi bi-trash" aria-hidden="true"></i> Remove these subtitles</button>
-        </div>
-        <input type="file" id="subs-input" accept=".srt,.vtt,.ass,.ssa" multiple hidden>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Subtitles</h3>
-        <div class="mb-3">
-          <label class="form-label small d-flex justify-content-between mb-0" for="set-sub-size">Size <output id="out-sub-size"></output></label>
-          <input type="range" class="form-range" id="set-sub-size" min="14" max="80" step="1">
-        </div>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-display-label">Subtitles (S)</span>
-          <div class="btn-group btn-group-sm w-100" id="set-display" role="group" aria-labelledby="set-display-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+          <div id="audio-setting" hidden>
+            <label class="form-label" for="set-audio">Audio track</label>
+            <select class="form-select" id="set-audio"></select>
           </div>
-        </div>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-second-display-label">Second subtitles (Shift + S)</span>
-          <div class="btn-group btn-group-sm w-100" id="set-second-display" role="group" aria-labelledby="set-second-display-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-subs"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add subtitles…</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="remove-subs"><i class="bi bi-trash" aria-hidden="true"></i> Remove these subtitles</button>
           </div>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-auto-pause">
-          <label class="form-check-label" for="set-auto-pause">Pause at the end of each subtitle (P)</label>
-        </div>
-        <div class="form-check mb-3" id="punctuation-setting">
-          <input class="form-check-input" type="checkbox" id="set-fullwidth-punctuation">
-          <label class="form-check-label" for="set-fullwidth-punctuation">Chinese / Japanese punctuation <span class="text-body-secondary small">(, → ，)</span></label>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-colors">Colour words</label>
-          <select class="form-select" id="set-colors">
-            <option value="status">By status (new, learning)</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Cards</h3>
-        <div class="mb-3">
-          <span class="form-label small d-block">Audio margin around the line (ms)</span>
-          <div class="row g-2">
-            <div class="col">
-              <div class="input-group input-group-sm">
-                <label class="input-group-text" for="set-audio-before">before</label>
-                <input type="number" class="form-control" id="set-audio-before" min="0" max="3000" step="50">
+          <input type="file" id="subs-input" accept=".srt,.vtt,.ass,.ssa" multiple hidden>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Subtitles</h3>
+          <div>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-sub-size">Size <output id="out-sub-size"></output></label>
+            <input type="range" class="form-range" id="set-sub-size" min="14" max="80" step="1">
+          </div>
+          <div>
+            <span class="form-label d-block" id="set-display-label">Subtitles (S)</span>
+            <div class="mc-segments mc-segments-fill" id="set-display" role="group" aria-labelledby="set-display-label">
+              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
+              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
+              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+            </div>
+          </div>
+          <div>
+            <span class="form-label d-block" id="set-second-display-label">Second subtitles (Shift + S)</span>
+            <div class="mc-segments mc-segments-fill" id="set-second-display" role="group" aria-labelledby="set-second-display-label">
+              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
+              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
+              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+            </div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-auto-pause">
+            <label class="form-check-label" for="set-auto-pause">Pause at the end of each subtitle (P)</label>
+          </div>
+          <div class="form-check form-switch m-0" id="punctuation-setting">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-fullwidth-punctuation">
+            <label class="form-check-label" for="set-fullwidth-punctuation">Chinese / Japanese punctuation <span class="text-body-secondary small">(, → ，)</span></label>
+          </div>
+          <div>
+            <label class="form-label" for="set-colors">Colour words</label>
+            <select class="form-select" id="set-colors">
+              <option value="status">By status (new, learning)</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Cards</h3>
+          <div>
+            <span class="form-label d-block">Audio margin around the line (ms)</span>
+            <div class="row g-2">
+              <div class="col">
+                <div class="input-group input-group-sm">
+                  <label class="input-group-text" for="set-audio-before">before</label>
+                  <input type="number" class="form-control" id="set-audio-before" min="0" max="3000" step="50">
+                </div>
+              </div>
+              <div class="col">
+                <div class="input-group input-group-sm">
+                  <label class="input-group-text" for="set-audio-after">after</label>
+                  <input type="number" class="form-control" id="set-audio-after" min="0" max="3000" step="50">
+                </div>
               </div>
             </div>
-            <div class="col">
-              <div class="input-group input-group-sm">
-                <label class="input-group-text" for="set-audio-after">after</label>
-                <input type="number" class="form-control" id="set-audio-after" min="0" max="3000" step="50">
-              </div>
-            </div>
           </div>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-secondary-translation">
-          <label class="form-check-label" for="set-secondary-translation">Use secondary subtitles as translation</label>
-        </div>
-        <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-secondary-translation">
+            <label class="form-check-label" for="set-secondary-translation">Use secondary subtitles as translation</label>
+          </div>
+          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+        </section>
 
-        <p class="small text-body-secondary mt-4 mb-0">
-          Space: play / pause · ← →: previous / next subtitle · ↓: replay the subtitle ·
-          Shift + ← →: 5 s back / forward · [ ]: subtitle timing · − +: speed ·
-          S: show / blur / hide subtitles · P: auto-pause · L: subtitle list · F: fullscreen ·
-          N: next recommended line (i+1: every word known but one new word).<br>
-          Click a word to look it up: the video pauses, and + Card takes the screenshot and the line's audio.
-          A sentence split across lines? Select its lines in the list (tick them), then click a word in one of them: the card takes them all.
-        </p>
+        <section class="mc-group">
+
+          <p class="small text-body-secondary m-0">
+            Space: play / pause · M: mute · ← →: previous / next subtitle · ↓: replay the subtitle ·
+            Shift + ← →: 5 s back / forward · [ ]: subtitle timing · − +: speed ·
+            S: show / blur / hide subtitles · P: auto-pause · L: subtitle list · F: fullscreen ·
+            N: next recommended line (i+1: every word known but one new word).<br>
+            Click a word to look it up: the video pauses, and + Card takes the screenshot and the line's audio.
+            A sentence split across lines? Select its lines in the list (tick them), then click a word in one of them: the card takes them all.
+          </p>
+        </section>
       </div>
     </aside>
   </div>

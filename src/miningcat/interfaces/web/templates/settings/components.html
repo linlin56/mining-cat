@@ -1,43 +1,34 @@
 {# Settings › Components holds MiningCat's large parts and the OCR engine (static/settings/components.js). #}
-<p class="small text-body-secondary m-0">MiningCat's large parts are installed when you need them, on this
-  computer. They stay installed through the updates. Also with <code>python -m miningcat install-component &lt;name&gt;</code>.</p>
-<div class="card">
-  <h2 class="card-header h6">Speech</h2>
-  <div class="card-body vstack gap-2">
-    <p class="small m-0" id="pytorch-state"></p>
-    <div class="vstack gap-2" id="components-speech"></div>
-  </div>
-</div>
-<div class="card">
-  <h2 class="card-header h6">Text recognition (OCR)</h2>
-  <div class="card-body vstack gap-3">
-    <p class="small text-body-secondary m-0">Comics, hardcoded subtitles and video games are read by OCR.
-      <em>Automatic</em> uses the best engine this computer has: the one of your system first (Apple Live Text,
-      Windows' OneOCR), then the light ones. Online engines are only used when you choose them.</p>
-    <div>
-      <label class="form-label" for="ocr-engine">Engine</label>
-      <select class="form-select w-auto" id="ocr-engine"></select>
-    </div>
-    <p class="small text-warning-emphasis m-0" id="ocr-online-warning" hidden><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-      This engine sends what it reads (the images) to <span id="ocr-online-company"></span>.</p>
-    <div class="vstack gap-2" id="components-ocr"></div>
-    <div class="vstack gap-2" id="gvision-key" hidden>
-      <p class="small text-body-secondary m-0">Google Cloud Vision needs the JSON key of a service account of your
-        Google Cloud project, with the Vision API enabled. It's kept in <code>~/.config/google_vision.json</code>,
-        where owocr reads it, readable by you alone.</p>
-      <div class="d-flex flex-wrap align-items-center gap-2">
-        <input type="file" class="d-none" id="gvision-file" accept=".json,application/json">
-        <button type="button" class="btn btn-sm btn-outline-primary" id="gvision-pick"><i class="bi bi-key" aria-hidden="true"></i> Choose the key…</button>
-        <button type="button" class="btn btn-sm btn-outline-danger" id="gvision-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove the key</button>
-        <span class="small text-body-secondary" id="gvision-state"></span>
+{% from "components/forms.html" import panel_top %}
+<section class="mc-panel">
+  {{ panel_top("Speech", "Install only what you use. It stays installed through the updates.") }}
+  <div class="mc-rows" id="components-speech"></div>
+  <p class="mc-panel-text mt-3" id="pytorch-state"></p>
+</section>
+
+<section class="mc-panel">
+  {% call panel_top("Text in images", "For comics, games and subtitles in the image. Automatic takes the best engine of this computer, never an online one.") %}
+    <select class="form-select" id="ocr-engine" aria-label="Engine"></select>
+  {% endcall %}
+  <p class="small text-warning-emphasis mt-2 mb-0" id="ocr-online-warning" hidden><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
+    This engine sends the images it reads to <span id="ocr-online-company"></span>.</p>
+  <div class="mc-rows" id="components-ocr"></div>
+  <div class="mc-rows" id="gvision-key" hidden>
+    <div class="mc-row">
+      <div class="mc-row-text"><strong>Key of Google Cloud Vision</strong></div>
+      <p class="mc-row-hint">The JSON key of a service account of your Google Cloud project, with the Vision API enabled. Only you can read it on this computer.</p>
+      <div class="mc-row-control mc-row-controls">
+        <input type="file" id="gvision-file" accept=".json,application/json" hidden>
+        <span id="gvision-state"></span>
+        <button type="button" class="btn btn-outline-secondary" id="gvision-pick"><i class="bi bi-key" aria-hidden="true"></i> Choose the key</button>
+        <button type="button" class="mc-plain" id="gvision-remove" title="Remove the key" aria-label="Remove the key" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
       </div>
     </div>
   </div>
-</div>
-<div class="card">
-  <h2 class="card-header h6">Video game / Screen share</h2>
-  <div class="card-body vstack gap-2">
-    <div class="vstack gap-2" id="components-capture"></div>
-  </div>
-</div>
-<pre class="bg-body-tertiary rounded p-2 m-0 small mc-log" id="components-log" aria-label="Install log" hidden></pre>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("Phones and tablets", "To play on your phone and make cards here.") }}
+  <div class="mc-rows" id="components-capture"></div>
+</section>
+<pre class="mc-log mc-install-log m-0" id="components-log" aria-label="Install log" hidden></pre>

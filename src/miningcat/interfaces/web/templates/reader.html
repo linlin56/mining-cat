@@ -3,6 +3,7 @@
 {% block title %}MiningCat Reader{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/library.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='reader.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
 {% endblock %}
@@ -103,39 +104,39 @@
 {% block overlays %}
 
   <!-- ===================== Reading ===================== -->
-  <div id="reading" class="position-fixed top-0 bottom-0 start-0 end-0 d-flex flex-column bg-body" hidden>
-    <header class="d-flex align-items-center gap-1 px-2 border-bottom small mc-bar">
-      <a href="/reader/" class="btn btn-link link-body-emphasis" id="back" title="Library (Esc)" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-      <div class="d-flex align-items-baseline gap-2 flex-grow-1 overflow-hidden">
-        <span class="fw-semibold text-truncate" id="book-title"></span>
-        <span class="text-body-secondary text-truncate flex-grow-1 d-none d-sm-inline" id="chapter-title"></span>
+  <div id="reading" class="mc-viewer" hidden>
+    <header class="mc-viewer-bar">
+      <a href="/reader/" class="mc-round" id="back" title="Library (Esc)" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <div class="mc-viewer-title">
+        <strong class="text-truncate" id="book-title"></strong>
+        <span class="text-truncate d-none d-sm-inline" id="chapter-title"></span>
       </div>
-      <button type="button" class="btn btn-link link-body-emphasis" id="read-btn" title="Read aloud (P)" aria-label="Read aloud" aria-pressed="false"><i class="bi bi-headphones" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis fw-bold text-decoration-none" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="toc-btn" title="Contents (T)" aria-label="Contents"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="settings-btn" title="Settings (S)" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
+      <button type="button" class="mc-round" id="read-btn" title="Read aloud (P)" aria-label="Read aloud" aria-pressed="false"><i class="bi bi-headphones" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="toc-btn" title="Contents (T)" aria-label="Contents"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="Settings (S)" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
-    <div class="stage" id="stage">
+    <div class="mc-viewer-page stage" id="stage">
       <div class="zone" id="zone-left" aria-hidden="true"></div>
       <div class="viewport" id="viewport">
         <article class="content" id="content"></article>
       </div>
       <div class="zone" id="zone-right" aria-hidden="true"></div>
-      <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center gap-2 bg-body text-body-secondary" id="loading" hidden>
+      <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center gap-2 bg-body text-body-secondary rounded-4" id="loading" hidden>
         <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading…
       </div>
     </div>
 
     <!-- Reading aloud (reader.js): the book's own audio or a voice, the sentence read highlighted -->
-    <div class="d-flex align-items-center gap-1 px-2 border-top small mc-bar" id="read-bar" role="toolbar" aria-label="Reading aloud" hidden>
-      <button type="button" class="btn btn-link link-body-emphasis px-2" id="read-prev" title="Previous sentence (Shift+←)" aria-label="Previous sentence"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis px-2 fs-5 lh-1" id="read-play" title="Play (P)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis px-2" id="read-next" title="Next sentence (Shift+→)" aria-label="Next sentence"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+    <div class="mc-viewer-bar" id="read-bar" role="toolbar" aria-label="Reading aloud" hidden>
+      <button type="button" class="mc-round" id="read-prev" title="Previous sentence (Shift+←)" aria-label="Previous sentence"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="read-play" title="Play (P)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="read-next" title="Next sentence (Shift+→)" aria-label="Next sentence"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
       <label class="mc-read-rate d-flex align-items-center gap-1 m-0" title="Speed (double-click: 1×)"><input type="range" class="form-range" id="read-rate" min="0.5" max="2" step="0.05" aria-label="Speed"><output id="read-rate-value" class="small text-body-secondary">1×</output></label>
       <select class="form-select form-select-sm w-auto mc-read-source" id="read-source" title="Who reads" aria-label="Who reads"></select>
       <div class="dropdown" id="read-ahead">
-        <button type="button" class="btn btn-link link-body-emphasis px-2" data-bs-toggle="dropdown" aria-expanded="false" title="Read ahead of time" aria-label="Read ahead of time"><i class="bi bi-cloud-download" aria-hidden="true"></i></button>
+        <button type="button" class="mc-round" data-bs-toggle="dropdown" aria-expanded="false" title="Read ahead of time" aria-label="Read ahead of time"><i class="bi bi-cloud-download" aria-hidden="true"></i></button>
         <ul class="dropdown-menu dropdown-menu-end small">
           <li><h3 class="dropdown-header">Read ahead of time, to listen without waiting</h3></li>
           <li><button type="button" class="dropdown-item" data-ahead="chapter"><i class="bi bi-file-earmark-music me-2" aria-hidden="true"></i>This chapter</button></li>
@@ -149,10 +150,10 @@
       <button type="button" class="btn-close ms-1" id="read-close" title="Stop reading aloud" aria-label="Stop reading aloud"></button>
     </div>
 
-    <footer class="d-flex align-items-center gap-3 px-3 border-top small text-body-secondary text-nowrap mc-bar mc-bar-bottom">
+    <footer class="mc-viewer-bar mc-viewer-status">
       <span id="page-info"></span>
-      <span id="comp-info" title="Words of this chapter you know (from your cards and word statuses)"></span>
-      <div class="progress flex-grow-1" style="height: 3px" aria-hidden="true"><div class="progress-bar" id="progress-fill" style="width: 0%"></div></div>
+      <span class="text-body-secondary" id="comp-info" title="Words of this chapter you know (from your cards and word statuses)"></span>
+      <div class="progress" aria-hidden="true"><div class="progress-bar" id="progress-fill" style="width: 0%"></div></div>
       <span id="percent-info"></span>
     </footer>
 
@@ -191,105 +192,113 @@
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
       </div>
       <div class="offcanvas-body pt-0">
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mb-3">This book</h3>
-        <div class="mb-3">
-          <label class="form-label small" for="set-writing">Text direction</label>
-          <select class="form-select" id="set-writing">
-            <option value="auto">Automatic</option>
-            <option value="horizontal">Horizontal</option>
-            <option value="vertical">Vertical (縦書き)</option>
-          </select>
-        </div>
-        <div class="mb-3" id="language-setting">
-          <label class="form-label small" for="set-language">Characters</label>
-          <select class="form-select" id="set-language"></select>
-        </div>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Audio</h3>
-        <p class="small text-body-secondary" id="audio-status"></p>
-        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-          <button type="button" class="btn btn-sm btn-primary" id="audiobook-add"><i class="bi bi-headphones" aria-hidden="true"></i> Add its audiobook…</button>
-          <select class="form-select form-select-sm w-auto" id="audiobook-precision" title="Precision of the alignment: more precise is slower" aria-label="Precision of the alignment"></select>
-          <button type="button" class="btn btn-sm btn-link px-1" id="audiobook-add-folder" title="A folder of audio files (in folders by CD too)">or a folder</button>
-          <input type="file" id="audiobook-files" accept="audio/*,.m4b,.opus" multiple hidden>
-          <input type="file" id="audiobook-folder" webkitdirectory hidden>
-        </div>
-        <p class="small text-body-secondary mb-2" id="audiobook-hint">Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.</p>
-        <div class="mb-3" id="audiobook-progress" hidden>
-          <div class="d-flex align-items-center gap-2">
-            <span class="small flex-grow-1" id="audiobook-status" role="status"></span>
-            <button type="button" class="btn btn-sm btn-link text-danger p-0" id="audiobook-stop">Stop</button>
+        <section class="mc-group">
+          <h3 class="mc-group-title">This book</h3>
+          <div>
+            <label class="form-label" for="set-writing">Text direction</label>
+            <select class="form-select" id="set-writing">
+              <option value="auto">Automatic</option>
+              <option value="horizontal">Horizontal</option>
+              <option value="vertical">Vertical (縦書き)</option>
+            </select>
           </div>
-          <div class="progress mt-1" style="height: 4px"><div class="progress-bar" id="audiobook-bar"></div></div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 mb-3">
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="audio-link"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span>Link the last conversion's audio</span></button>
-          <button type="button" class="btn btn-sm btn-outline-danger" id="audio-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove</button>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-read-pause">
-          <label class="form-check-label" for="set-read-pause">Pause the reading aloud when looking up a word</label>
-        </div>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Text</h3>
-        <div class="mb-2">
-          <label class="form-label small d-flex justify-content-between mb-0" for="set-font-size">Font size <output id="out-font-size"></output></label>
-          <input type="range" class="form-range" id="set-font-size" min="12" max="40" step="1">
-        </div>
-        <div class="mb-2">
-          <label class="form-label small d-flex justify-content-between mb-0" for="set-line-height">Line spacing <output id="out-line-height"></output></label>
-          <input type="range" class="form-range" id="set-line-height" min="1.2" max="2.6" step="0.1">
-        </div>
-        <div class="mb-3">
-          <label class="form-label small d-flex justify-content-between mb-0" for="set-margin">Margins <output id="out-margin"></output></label>
-          <input type="range" class="form-range" id="set-margin" min="8" max="120" step="4">
-        </div>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-font-label">Font</span>
-          <div class="btn-group btn-group-sm w-100" id="set-font" role="group" aria-labelledby="set-font-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="serif">Serif</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="sans">Sans</button>
+          <div id="language-setting">
+            <label class="form-label" for="set-language">Characters</label>
+            <select class="form-select" id="set-language"></select>
           </div>
-        </div>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-theme-label">Theme</span>
-          <div class="btn-group btn-group-sm w-100" id="set-theme" role="group" aria-labelledby="set-theme-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="light"><i class="bi bi-sun" aria-hidden="true"></i> Light</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="sepia"><i class="bi bi-cup-hot" aria-hidden="true"></i> Sepia</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="dark"><i class="bi bi-moon" aria-hidden="true"></i> Dark</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="auto"><i class="bi bi-circle-half" aria-hidden="true"></i> Auto</button>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Audio</h3>
+          <p class="small text-body-secondary" id="audio-status"></p>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-primary" id="audiobook-add"><i class="bi bi-headphones" aria-hidden="true"></i> Add its audiobook…</button>
+            <select class="form-select form-select-sm w-auto" id="audiobook-precision" title="Precision of the alignment: more precise is slower" aria-label="Precision of the alignment"></select>
+            <button type="button" class="btn btn-sm btn-link px-1" id="audiobook-add-folder" title="A folder of audio files (in folders by CD too)">or a folder</button>
+            <input type="file" id="audiobook-files" accept="audio/*,.m4b,.opus" multiple hidden>
+            <input type="file" id="audiobook-folder" webkitdirectory hidden>
           </div>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-furigana">
-          <label class="form-check-label" for="set-furigana">Show furigana / ruby</label>
-        </div>
+          <p class="small text-body-secondary" id="audiobook-hint">Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.</p>
+          <div id="audiobook-progress" hidden>
+            <div class="d-flex align-items-center gap-2">
+              <span class="small flex-grow-1" id="audiobook-status" role="status"></span>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="audiobook-stop">Stop</button>
+            </div>
+            <div class="progress mt-1" style="height: 4px"><div class="progress-bar" id="audiobook-bar"></div></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="audio-link"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span>Link the last conversion's audio</span></button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="audio-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove</button>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-read-pause">
+            <label class="form-check-label" for="set-read-pause">Pause the reading aloud when looking up a word</label>
+          </div>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Text</h3>
+          <div>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-font-size">Font size <output id="out-font-size"></output></label>
+            <input type="range" class="form-range" id="set-font-size" min="12" max="40" step="1">
+          </div>
+          <div>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-line-height">Line spacing <output id="out-line-height"></output></label>
+            <input type="range" class="form-range" id="set-line-height" min="1.2" max="2.6" step="0.1">
+          </div>
+          <div>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-margin">Margins <output id="out-margin"></output></label>
+            <input type="range" class="form-range" id="set-margin" min="8" max="120" step="4">
+          </div>
+          <div>
+            <span class="form-label d-block" id="set-font-label">Font</span>
+            <div class="mc-segments mc-segments-fill" id="set-font" role="group" aria-labelledby="set-font-label">
+              <button type="button" data-value="serif">Serif</button>
+              <button type="button" data-value="sans">Sans</button>
+            </div>
+          </div>
+          <div>
+            <span class="form-label d-block" id="set-theme-label">Theme</span>
+            <div class="mc-segments mc-segments-fill" id="set-theme" role="group" aria-labelledby="set-theme-label">
+              <button type="button" data-value="light"><i class="bi bi-sun" aria-hidden="true"></i> Light</button>
+              <button type="button" data-value="sepia"><i class="bi bi-cup-hot" aria-hidden="true"></i> Sepia</button>
+              <button type="button" data-value="dark"><i class="bi bi-moon" aria-hidden="true"></i> Dark</button>
+              <button type="button" data-value="auto"><i class="bi bi-circle-half" aria-hidden="true"></i> Auto</button>
+            </div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-furigana">
+            <label class="form-check-label" for="set-furigana">Show furigana / ruby</label>
+          </div>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Dictionary</h3>
+          <div>
+            <label class="form-label" for="set-lookup">Look up words</label>
+            <select class="form-select" id="set-lookup">
+              <option value="click">Click on a word</option>
+              <option value="shift">Shift + hover (like Yomitan)</option>
+              <option value="off">Off (use Yomitan instead)</option>
+            </select>
+          </div>
+          <div>
+            <label class="form-label" for="set-colors">Colour words</label>
+            <select class="form-select" id="set-colors">
+              <option value="status">By status (new, learning)</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-i1">
+            <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
+          </div>
+          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+        </section>
 
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Dictionary</h3>
-        <div class="mb-3">
-          <label class="form-label small" for="set-lookup">Look up words</label>
-          <select class="form-select" id="set-lookup">
-            <option value="click">Click on a word</option>
-            <option value="shift">Shift + hover (like Yomitan)</option>
-            <option value="off">Off (use Yomitan instead)</option>
-          </select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-colors">Colour words</label>
-          <select class="form-select" id="set-colors">
-            <option value="status">By status (new, learning)</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-i1">
-          <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
-        </div>
-        <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+        <section class="mc-group">
 
-        <p class="small text-body-secondary mt-4 mb-0">← →: turn pages · Space: turn pages, or pause the reading aloud · T: contents · R: recommended sentences · S: settings · Esc: library.<br>
-          P: read aloud, pause · Shift + ← →: previous, next sentence.<br>
-          Click the side margins or swipe to turn pages; clicks on the text are for the dictionary.</p>
+          <p class="small text-body-secondary m-0">← →: turn pages · Space: turn pages, or pause the reading aloud · T: contents · R: recommended sentences · S: settings · Esc: library.<br>
+            P: read aloud, pause · Shift + ← →: previous, next sentence.<br>
+            Click the side margins or swipe to turn pages; clicks on the text are for the dictionary.</p>
+        </section>
       </div>
     </aside>
   </div>

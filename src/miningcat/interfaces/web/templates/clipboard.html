@@ -1,7 +1,9 @@
 {% extends "layouts/app.html" %}
+{% from "components/forms.html" import segments %}
 {% block title %}MiningCat · Clipboard{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='clipboard.css') }}">
 {% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
@@ -9,26 +11,31 @@
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block heading %}Clipboard{% endblock %}
-{% block status %}<span class="small text-body-secondary" id="count"></span>{% endblock %}
 {% block tools %}
-  <select class="form-select w-auto" id="chinese-convert" title="The characters the text is read in (the text you typed stays as it is)" aria-label="Characters" hidden>
-    <option value="none">Don't convert</option>
-    <option value="traditional">Convert to traditional</option>
-    <option value="simplified">Convert to simplified</option>
-  </select>
-  <select class="form-select w-auto" id="taigi-convert" title="Write the text in another writing system" aria-label="Write in" hidden>
-    <option value="">Write in…</option>
-    <option value="hanji">Hanji (漢字)</option>
-    <option value="tailo">Tâi-lô</option>
-    <option value="poj">Pe̍h-ōe-jī (POJ)</option>
-  </select>
-  <button type="button" class="btn btn-outline-secondary" id="clear" title="Empty the clipboard"><i class="bi bi-trash" aria-hidden="true"></i> Clear</button>
-  <button type="button" class="btn btn-primary" id="toggle" title="Ctrl/⌘ + Enter"><i class="bi bi-book" aria-hidden="true"></i> <span>Read</span></button>
+  <button type="button" class="btn btn-primary" id="paste" title="Read the text you copied, instead of this one"><i class="bi bi-clipboard-plus" aria-hidden="true"></i> Paste a text</button>
 {% endblock %}
 {% block content %}
-  <section class="mc-panel mc-panel-solid mc-feed flex-grow-1">
-    <textarea class="form-control mc-text mc-clip-editor fs-4 lh-lg" id="editor" spellcheck="false"
+  <section class="mc-panel mc-panel-solid mc-clip">
+    <div class="mc-toolbar mc-clip-bar">
+      <div title="Ctrl/⌘ + Enter">{{ segments("clip-mode", "Show the text to", [("edit", "pencil", "Edit"), ("read", "book", "Read")]) }}</div>
+      <div class="mc-toolbar-end">
+        <select class="form-select" id="chinese-convert" title="The characters the text is read in (the text you typed stays as it is)" aria-label="Characters" hidden>
+          <option value="none">Keep the characters as they are</option>
+          <option value="traditional">Convert to traditional</option>
+          <option value="simplified">Convert to simplified</option>
+        </select>
+        <select class="form-select" id="taigi-convert" title="Write the text in another writing system" aria-label="Write in" hidden>
+          <option value="">Write in…</option>
+          <option value="hanji">Hanji (漢字)</option>
+          <option value="tailo">Tâi-lô</option>
+          <option value="poj">Pe̍h-ōe-jī (POJ)</option>
+        </select>
+        <button type="button" class="btn btn-outline-secondary" id="clear" title="Empty the clipboard">Clear</button>
+      </div>
+    </div>
+    <textarea class="mc-text mc-clip-editor" id="editor" spellcheck="false"
       placeholder="Type or paste a text here, then click Read to look its words up." aria-label="Text"></textarea>
-    <article class="mc-text fs-4 lh-lg" id="text" hidden></article>
+    <article class="mc-text mc-clip-text" id="text" hidden></article>
+    <footer class="mc-clip-footer"><strong id="known" hidden></strong> <span class="text-body-secondary" id="count"></span></footer>
   </section>
 {% endblock %}

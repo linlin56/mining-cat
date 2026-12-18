@@ -145,7 +145,9 @@
   --mc-hl-learning-alt: rgba(255, 176, 0, .46);
   --mc-hl-i1: rgba(40, 160, 90, .75);
   --mc-hl-i1-focus: rgba(40, 160, 90, .22);
-  --mc-hl-lookup: rgba(255, 140, 66, .35);
+  --mc-hl-lookup: #d9560f;
+  --mc-hl-lookup-text: #fff;
+  --mc-hl-flash: rgba(255, 140, 66, .35);
   --mc-hl-new-strong: rgba(110, 160, 255, .42);
   --mc-hl-new-alt-strong: rgba(110, 160, 255, .62);
   --mc-hl-learning-strong: rgba(255, 190, 60, .42);
@@ -168,6 +170,8 @@
   --mc-hl-i1: rgba(204, 121, 167, .95);
   --mc-hl-i1-focus: rgba(204, 121, 167, .28);
   --mc-hl-lookup: rgba(40, 40, 40, .32);
+  --mc-hl-lookup-text: currentColor;
+  --mc-hl-flash: rgba(40, 40, 40, .32);
   --mc-hl-new-strong: rgba(86, 180, 233, .48);
   --mc-hl-new-alt-strong: rgba(86, 180, 233, .68);
   --mc-hl-learning-strong: rgba(230, 159, 0, .48);
@@ -181,6 +185,8 @@
   --mc-hl-learning-alt: rgba(230, 159, 0, .48);
   --mc-hl-i1-focus: rgba(204, 121, 167, .30);
   --mc-hl-lookup: rgba(255, 255, 255, .32);
+  --mc-hl-lookup-text: currentColor;
+  --mc-hl-flash: rgba(255, 255, 255, .32);
 }
 
 /* Tritanopia (blue and green, yellow and pink look alike): cyan and red, a dark underline, a grey lookup */
@@ -192,6 +198,8 @@
   --mc-hl-i1: rgba(45, 45, 45, .85);
   --mc-hl-i1-focus: rgba(40, 40, 40, .18);
   --mc-hl-lookup: rgba(40, 40, 40, .32);
+  --mc-hl-lookup-text: currentColor;
+  --mc-hl-flash: rgba(40, 40, 40, .32);
   --mc-hl-new-strong: rgba(0, 190, 210, .48);
   --mc-hl-new-alt-strong: rgba(0, 190, 210, .68);
   --mc-hl-learning-strong: rgba(255, 80, 90, .48);
@@ -206,6 +214,8 @@
   --mc-hl-i1: rgba(235, 235, 235, .85);
   --mc-hl-i1-focus: rgba(255, 255, 255, .20);
   --mc-hl-lookup: rgba(255, 255, 255, .32);
+  --mc-hl-lookup-text: currentColor;
+  --mc-hl-flash: rgba(255, 255, 255, .32);
 }
 
 /* ---------- the colour of the heatmap of reviews (home.js) ----------
@@ -227,11 +237,9 @@
 [data-bs-theme="dark"] [data-mc-heatmap="purple"] { --mc-heatmap: #a371f7; }
 [data-bs-theme="dark"][data-mc-heatmap="pink"],
 [data-bs-theme="dark"] [data-mc-heatmap="pink"] { --mc-heatmap: #f778ba; }
-.mc-heatmap-cell, .mc-sample-heatmap > span { --mc-heatmap-cell: var(--mc-heatmap); }
-[data-mc-heatmap="rainbow"] .mc-heatmap-cell,
-[data-mc-heatmap="rainbow"].mc-sample-heatmap > span { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 80% 50%); }
-[data-bs-theme="dark"][data-mc-heatmap="rainbow"] .mc-heatmap-cell,
-[data-bs-theme="dark"] [data-mc-heatmap="rainbow"].mc-sample-heatmap > span { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 75% 62%); }
+.mc-heatmap-cell { --mc-heatmap-cell: var(--mc-heatmap); }
+[data-mc-heatmap="rainbow"] .mc-heatmap-cell { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 80% 50%); }
+[data-bs-theme="dark"][data-mc-heatmap="rainbow"] .mc-heatmap-cell { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 75% 62%); }
 
 /* The 4 levels of the heatmap are shades of its colour, and for the orange in the light mode, hues from peach to red. */
 .mc-heatmap-cell { fill: var(--mc-heatmap-cell); }
@@ -243,11 +251,6 @@
 :root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="2"] { fill: #ffa454; }
 :root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="3"] { fill: #f77a32; }
 :root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="4"] { fill: #dc3f3a; }
-:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span { opacity: 1; }
-:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(1) { background-color: #ffc98f; }
-:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(2) { background-color: #ffa454; }
-:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(3) { background-color: #f77a32; }
-:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(4) { background-color: #dc3f3a; }
 
 /* The gradient of the charts' lines and columns is a sunset for the orange and the rainbow, else the heatmap's colour. */
 :root {

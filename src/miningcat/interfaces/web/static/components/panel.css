@@ -11,6 +11,26 @@
 .mc-panel-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; }
 .mc-panel-title { margin: 0; font-size: .9375rem; font-weight: 600; }
 
+.mc-panel-text { margin: 0; color: var(--bs-secondary-color); font-size: .875rem; }
+.mc-panel-top { flex-wrap: nowrap; }
+.mc-panel-actions { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .5rem; }
+/* The last line of a panel has what was done, and the button that saves. */
+.mc-panel-end { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 14px; }
+.mc-panel-end .btn { flex: none; margin-left: auto; }
+@media (max-width: 575.98px) {
+  .mc-panel-top { flex-wrap: wrap; }
+  .mc-panel-actions { flex: 0 1 auto; justify-content: flex-start; min-width: 0; }
+  .mc-panel-actions .form-select { width: 100%; }
+}
+
+/* This is a number to see first, with the day it is for on its right. */
+.mc-figures { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: .5rem 2rem; }
+.mc-figure {
+  width: max-content; max-width: 100%; padding-right: 6px; background: linear-gradient(95deg, #2a1710 10%, #b43c08); background-clip: text;
+  color: transparent; font-size: 3.25rem; font-weight: 600; letter-spacing: -.035em; line-height: 1;
+}
+[data-bs-theme="dark"] .mc-figure { background-image: linear-gradient(95deg, #fff0e5 10%, #ffa264); }
+
 /* This block is set in a panel. */
 .mc-inset,
 .card .card {
@@ -26,9 +46,16 @@
 .dropdown-menu,
 .mc-popup {
   border: 1px solid var(--mc-glass-border); border-radius: 18px;
-  background: var(--mc-float-bg); box-shadow: var(--mc-float-shadow);
+  background: var(--mc-float-bg), var(--bs-body-bg); box-shadow: var(--mc-float-shadow);
 }
 .modal-header, .modal-footer { border-color: var(--mc-divider); }
+.modal-header { padding: 18px 22px; }
+.modal-body { padding: 20px 22px; }
+.modal-footer { padding: 12px 22px; }
+/* The page behind a modal is blurred, so the backdrop can stay light. */
+.modal-backdrop.show { opacity: 1; background: #4a2a1a40; backdrop-filter: blur(7px); }
+[data-bs-theme="dark"] .modal-backdrop.show { background: #0000008c; }
 .dropdown-menu { --bs-dropdown-border-radius: 14px; overflow: hidden; }
+.dropdown-item:is(.active, :active) { background: var(--mc-selected); color: var(--bs-body-color); font-weight: 600; }
 
 .list-group { --bs-list-group-bg: transparent; --bs-list-group-border-color: var(--mc-divider); }

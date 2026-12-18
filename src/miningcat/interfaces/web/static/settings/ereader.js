@@ -2,8 +2,11 @@
 "use strict";
 
 (() => {
-  const { $, api, el, icon, showError, confirmBox } = MiningCatPage;
-  const { EMPTY } = MiningCatSettings;
+  const { $, api, el, showError, confirmBox } = MiningCatPage;
+  const { EMPTY, plain } = MiningCatSettings;
+
+  let token = "";
+  let tokenShown = false; // The token is hidden at first, as it lets a device send words here.
 
   async function copyText(text) {
     try {
@@ -14,20 +17,12 @@
     }
   }
 
-  const copyButton = (text) =>
-    el(
-      "button",
-      { type: "button", class: "btn btn-sm btn-outline-secondary", onclick: () => copyText(text) },
-      icon("copy"),
-      " Copy",
-    );
-
   function renderEreader(ereader) {
     $("ereader-enabled").checked = ereader.enabled;
     $("ereader-port").value = ereader.port;
     $("ereader-firewall").hidden = !ereader.listening;
     const state = $("ereader-state");
-    state.className = `small m-0 ${ereader.error ? "text-danger" : ereader.listening ? "text-success" : "text-body-secondary"}`;
+    state.className = `small mt-3 mb-0 ${ereader.error ? "text-danger" : ereader.listening ? "text-success" : "text-body-secondary"}`;
     state.textContent = ereader.error
       ? ereader.error
       : ereader.listening
@@ -38,15 +33,25 @@
         ? ereader.addresses.map((address) =>
             el(
               "div",
-              { class: "d-flex flex-wrap align-items-center gap-2" },
-              el("code", { class: "fs-5 user-select-all", text: address }),
-              copyButton(address),
+              { class: "mc-copy" },
+              el("code", { text: address }),
+              plain("copy", `Copy ${address}`, () => copyText(address)),
             ),
           )
         : [el("p", { class: EMPTY, text: "This computer isn't on a local network." })]),
     );
-    $("ereader-token").textContent = ereader.token;
-    $("ereader-token-copy").onclick = () => copyText(ereader.token);
+    token = ereader.token;
+    showToken(tokenShown);
+  }
+
+  function showToken(shown) {
+    tokenShown = shown;
+    $("ereader-token").textContent = shown ? token : "•".repeat(token.length);
+    const button = $("ereader-token-show");
+    button.title = shown ? "Hide the token" : "Show the token";
+    button.setAttribute("aria-label", button.title);
+    button.setAttribute("aria-pressed", String(shown));
+    button.querySelector("i").className = `bi bi-eye${shown ? "-slash" : ""}`;
   }
 
   async function loadEreader() {
@@ -84,7 +89,9 @@
 
   function init() {
     $("ereader-enabled").addEventListener("change", () => saveEreader({ enabled: $("ereader-enabled").checked }));
-    $("ereader-port-save").addEventListener("click", () => saveEreader({ port: $("ereader-port").value }));
+    $("ereader-token-show").addEventListener("click", () => showToken(!tokenShown));
+    $("ereader-token-copy").addEventListener("click", () => copyText(token));
+    $("ereader-port").addEventListener("change", () => saveEreader({ port: $("ereader-port").value }));
     $("ereader-token-new").addEventListener("click", renewEreaderToken);
   }
 

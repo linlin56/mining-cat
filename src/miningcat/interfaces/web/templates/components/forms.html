@@ -31,3 +31,31 @@
   </div>
 </div>
 {% endmacro %}
+
+{# This is the top of a panel, with its title, what it is for, and its buttons on the right (written by the `call` block). #}
+{% macro panel_top(title, text="", id="") %}
+<header class="mc-panel-header mc-panel-top">
+  <div>
+    <h2 class="mc-panel-title"{% if id %} id="{{ id }}"{% endif %}>{{ title }}</h2>
+    {% if text %}<p class="mc-panel-text">{{ text }}</p>{% endif %}
+  </div>
+  {% if caller %}<div class="mc-panel-actions">{{ caller() }}</div>{% endif %}
+</header>
+{% endmacro %}
+
+{# This is a line of options, with the controls of the `call` block on the right. `control` names the field of the label. #}
+{% macro row(title, text="", control="", id="") %}
+<div class="mc-row"{% if id %} id="{{ id }}"{% endif %}>
+  {% if control %}<label class="mc-row-text" for="{{ control }}"><strong>{{ title }}</strong></label>{% else %}<div class="mc-row-text"><strong>{{ title }}</strong></div>{% endif %}
+  <p class="mc-row-hint">{{ text }}</p>
+  <div class="mc-row-control mc-row-controls">{{ caller() }}</div>
+</div>
+{% endmacro %}
+
+{# The scripts show the steps of a download or an import with `id`, `id`-bar and `id`-text. #}
+{% macro progress(id, label) %}
+<div class="mc-progress" id="{{ id }}" hidden>
+  <div class="progress" role="progressbar" aria-label="{{ label }}"><div class="progress-bar" id="{{ id }}-bar" style="width: 0%"></div></div>
+  <p class="mc-panel-text" id="{{ id }}-text"></p>
+</div>
+{% endmacro %}

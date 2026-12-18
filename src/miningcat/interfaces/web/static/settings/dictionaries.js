@@ -2,8 +2,8 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, showError, confirmBox } = MiningCatPage;
-  const { EMPTY } = MiningCatSettings;
+  const { $, study, api, el, showError, confirmBox } = MiningCatPage;
+  const { EMPTY, plain, row } = MiningCatSettings;
 
   // A dictionary that only has word frequencies is listed with the frequency lists, not with the dictionaries.
   const frequencyOnly = (dictionary, frequencyIds) =>
@@ -24,6 +24,38 @@
     }
   }
 
+  const entries = (count, what) => (count ? `${count.toLocaleString(UI_LOCALE)} ${what}` : "");
+
+  // This switch turns a dictionary or a frequency list on.
+  function listSwitch(title, checked, onchange, disabled = false) {
+    const input = el("input", {
+      type: "checkbox",
+      role: "switch",
+      class: "form-check-input",
+      autocomplete: "off",
+      checked,
+      disabled,
+      "aria-label": `Use ${title}`,
+      onchange,
+    });
+    return el("div", { class: "form-check form-switch mc-row-control" }, input);
+  }
+
+  async function change(request) {
+    try {
+      await request();
+    } catch (err) {
+      showError(err);
+    }
+    return Promise.all([loadDictionaries(), loadFrequency()]);
+  }
+
+  async function remove(dictionary, title, message) {
+    if (!(await confirmBox(title, `${message} You can import it again later.`, "Delete"))) return;
+    await change(() => api(`/api/dict/${dictionary.id}/delete`, {}));
+    refreshRecommended().catch(showError);
+  }
+
   async function loadDictionaries() {
     const [{ dictionaries }, { lists }] = await Promise.all([
       api("/api/dict"),
@@ -31,155 +63,100 @@
     ]);
     const frequencyIds = new Set(lists.map((list) => list.id));
     const box = $("dict-list");
-    const list = dictionaries.filter(
+    const shown = dictionaries.filter(
       (dictionary) => dictionary.language === study.id && !frequencyOnly(dictionary, frequencyIds),
     );
-    if (!list.length) {
-      box.replaceChildren(el("p", { class: EMPTY, text: "No dictionary yet." }));
-      return;
-    }
+    const shownIds = new Set(shown.map((dictionary) => dictionary.id));
+    // The order also covers the dictionaries of the other languages and the frequency lists.
+    const others = dictionaries.map((dictionary) => dictionary.id).filter((id) => !shownIds.has(id));
+    const saveOrder = () => {
+      const ids = [...box.querySelectorAll("[data-dictionary]")].map((line) => Number(line.dataset.dictionary));
+      return change(() => api("/api/dict/reorder", { ids: [...ids, ...others] }));
+    };
     box.replaceChildren(
-      el(
-        "div",
-        { class: "list-group" },
-        ...list.map((listed, index) => {
-          const enabled = el("input", {
-            type: "checkbox",
-            class: "form-check-input m-0",
-            checked: Boolean(listed.enabled),
-            "aria-label": `Use ${listed.title}`,
-          });
-          enabled.addEventListener("change", async () => {
-            try {
-              await api(`/api/dict/${listed.id}`, { enabled: enabled.checked });
-              loadDictionaries();
-              loadFrequency();
-            } catch (err) {
-              showError(err);
-            }
-          });
-          const move = async (delta) => {
-            const ids = list.map((dictionary) => dictionary.id);
-            const swapIndex = index + delta;
-            [ids[index], ids[swapIndex]] = [ids[swapIndex], ids[index]];
-            const others = dictionaries
-              .filter((dictionary) => !ids.includes(dictionary.id))
-              .map((dictionary) => dictionary.id); // These are other languages and frequency lists.
-            try {
-              await api("/api/dict/reorder", { ids: [...ids, ...others] });
-              loadDictionaries();
-              loadFrequency();
-            } catch (err) {
-              showError(err);
-            }
-          };
-          const counts = [
-            listed.term_count ? `${listed.term_count.toLocaleString(UI_LOCALE)} terms` : null,
-            listed.kanji_count ? `${listed.kanji_count.toLocaleString(UI_LOCALE)} characters` : null,
-            listed.stroke_count ? `${listed.stroke_count.toLocaleString(UI_LOCALE)} stroke orders` : null,
-            // The makers of a stroke order are credited as their licenses ask, such as the Ministry of Education for taiwan-strokes.
-            listed.stroke_count && listed.author ? `© ${listed.author}` : null,
-            listed.meta_count ? `${listed.meta_count.toLocaleString(UI_LOCALE)} frequency/pitch entries` : null,
-          ]
-            .filter(Boolean)
-            .join(" · ");
-          const panel = displayPanel(listed);
-          panel.hidden = !openDisplays.has(listed.id);
-          const shown = el(
-            "button",
-            {
-              class: "btn btn-sm btn-outline-secondary",
-              type: "button",
-              title: "What the popup and the cards show",
-              "aria-label": `What the popup and the cards show of ${listed.title}`,
-              "aria-expanded": String(!panel.hidden),
-              onclick: (event) => {
-                panel.hidden = !panel.hidden;
-                event.currentTarget.setAttribute("aria-expanded", String(!panel.hidden));
-                if (panel.hidden) openDisplays.delete(listed.id);
-                else openDisplays.add(listed.id);
-              },
-            },
-            icon("sliders"),
-          );
-          return el(
-            "div",
-            { class: "list-group-item d-flex flex-wrap align-items-center gap-2" },
-            enabled,
-            el(
-              "div",
-              {
-                style: "flex: 1 1 0; min-width: 9rem",
-                class: `fw-semibold${listed.enabled ? "" : " text-body-secondary text-decoration-line-through"}`,
-              },
-              listed.title,
-              el("small", {
-                class: "d-block fw-normal text-body-secondary",
-                text: [listed.revision, counts].filter(Boolean).join(" · "),
-              }),
-            ),
-            el(
-              "div",
-              { class: "btn-group btn-group-sm" },
-              el(
-                "button",
-                {
-                  class: "btn btn-outline-secondary",
-                  type: "button",
-                  title: "Move up",
-                  "aria-label": "Move up",
-                  disabled: index === 0,
-                  onclick: () => move(-1),
-                },
-                icon("arrow-up"),
-              ),
-              el(
-                "button",
-                {
-                  class: "btn btn-outline-secondary",
-                  type: "button",
-                  title: "Move down",
-                  "aria-label": "Move down",
-                  disabled: index === list.length - 1,
-                  onclick: () => move(1),
-                },
-                icon("arrow-down"),
-              ),
-            ),
-            shown,
-            el(
-              "button",
-              {
-                class: "btn btn-sm btn-outline-danger",
-                type: "button",
-                title: "Delete",
-                "aria-label": `Delete ${listed.title}`,
-                onclick: async () => {
-                  if (
-                    !(await confirmBox(
-                      "Delete dictionary",
-                      `Delete “${listed.title}”? You can import it again later.`,
-                      "Delete",
-                    ))
-                  )
-                    return;
-                  try {
-                    await api(`/api/dict/${listed.id}/delete`, {});
-                    loadDictionaries();
-                    loadFrequency();
-                    refreshRecommended().catch(showError);
-                  } catch (err) {
-                    showError(err);
-                  }
-                },
-              },
-              icon("trash"),
-            ),
-            panel,
-          );
-        }),
-      ),
+      ...(shown.length
+        ? shown.map((dictionary) => dictionaryRow(dictionary, saveOrder))
+        : [el("p", { class: `${EMPTY} py-3`, text: "No dictionary yet. Get some in one click, or import your own." })]),
     );
+  }
+
+  function dictionaryRow(dictionary, saveOrder) {
+    const details = [
+      dictionary.revision,
+      entries(dictionary.term_count, "terms"),
+      entries(dictionary.kanji_count, "characters"),
+      entries(dictionary.stroke_count, "stroke orders"),
+      // The makers of a stroke order are credited as their licenses ask, such as the Ministry of Education for taiwan-strokes.
+      dictionary.stroke_count && dictionary.author ? `© ${dictionary.author}` : "",
+      entries(dictionary.meta_count, "frequency/pitch entries"),
+    ];
+    const panel = displayPanel(dictionary);
+    panel.hidden = !openDisplays.has(dictionary.id);
+    const display = plain(
+      "sliders",
+      `What the popup and the cards show of ${dictionary.title}`,
+      () => {
+        panel.hidden = !panel.hidden;
+        display.setAttribute("aria-expanded", String(!panel.hidden));
+        if (panel.hidden) openDisplays.delete(dictionary.id);
+        else openDisplays.add(dictionary.id);
+      },
+      { "aria-expanded": String(!panel.hidden) },
+    );
+    const use = listSwitch(dictionary.title, Boolean(dictionary.enabled), (event) => {
+      const enabled = event.target.checked;
+      change(() => api(`/api/dict/${dictionary.id}`, { enabled }));
+    });
+    const bin = plain("trash", `Delete ${dictionary.title}`, () =>
+      remove(dictionary, "Delete dictionary", `Delete “${dictionary.title}”?`),
+    );
+    const line = row(dictionary.title, details.filter(Boolean).join(" · "), [display, use, bin], panel);
+    line.dataset.dictionary = dictionary.id;
+    line.classList.add("mc-row-sortable");
+    line.classList.toggle("mc-row-off", !dictionary.enabled);
+    line.prepend(grip(line, dictionary, saveOrder));
+    return line;
+  }
+
+  // The dots of a row move it, dragged or with the arrow keys.
+  // The other rows move around the dragged one, which stays in the page and so keeps the pointer.
+  function grip(line, dictionary, saveOrder) {
+    const handle = plain("grip-vertical", `Move ${dictionary.title}, with the arrow keys too`, null);
+    handle.classList.add("mc-grip");
+    let moved = false;
+    handle.addEventListener("pointerdown", (event) => {
+      handle.setPointerCapture(event.pointerId);
+      moved = false;
+      line.classList.add("dragged");
+    });
+    handle.addEventListener("pointermove", (event) => {
+      if (!handle.hasPointerCapture(event.pointerId)) return;
+      const middle = (neighbour) => {
+        const box = neighbour.getBoundingClientRect();
+        return box.top + box.height / 2;
+      };
+      const before = line.previousElementSibling;
+      const after = line.nextElementSibling;
+      if (after && event.clientY > middle(after)) line.before(after);
+      else if (before && event.clientY < middle(before)) line.after(before);
+      else return;
+      moved = true;
+    });
+    handle.addEventListener("lostpointercapture", () => {
+      line.classList.remove("dragged");
+      if (moved) saveOrder();
+    });
+    handle.addEventListener("keydown", async (event) => {
+      const neighbour = { ArrowUp: line.previousElementSibling, ArrowDown: line.nextElementSibling }[event.key];
+      if (!neighbour) return;
+      event.preventDefault();
+      if (event.key === "ArrowUp") line.after(neighbour);
+      else line.before(neighbour);
+      await saveOrder();
+      // The list was drawn again, so its new button takes the focus back.
+      $("dict-list").querySelector(`[data-dictionary="${dictionary.id}"] .mc-grip`)?.focus();
+    });
+    return handle;
   }
 
   // These are the parts of a dictionary's definitions (catalog.PARTS) that the popup shows and the card creator ticks at first.
@@ -195,7 +172,7 @@
   const openDisplays = new Set(); // These dictionaries keep their panel open when the list is drawn again.
 
   function displayPanel(display) {
-    const row = (where, label, chosen) => {
+    const choices = (where, label, chosen) => {
       const boxes = DEFINITION_PARTS.map(([key, text]) => {
         const box = el("input", { type: "checkbox", class: "form-check-input", checked: chosen.includes(key) });
         box.addEventListener("change", async () => {
@@ -230,9 +207,9 @@
     };
     return el(
       "div",
-      { class: "w-100 vstack gap-2 small border-top pt-2 mt-1" },
-      row("popup", "Popup", display.display.popup),
-      row("card", "Cards: ticked at first", display.display.card || ["translations"]),
+      { class: "mc-row-panel mc-inset vstack gap-2 small" },
+      choices("popup", "Popup", display.display.popup),
+      choices("card", "Cards: ticked at first", display.display.card || ["translations"]),
       el("p", {
         class: "text-body-secondary m-0",
         text: "The card creator ticks these parts at first; you can still tick or untick them for each card.",
@@ -251,102 +228,54 @@
       limit_per_known_word: perWord,
     } = await api(`/api/frequency/lists?language=${study.id}`);
     const box = $("freq-lists");
-    // The ticked lists are combined (see frequency.py).
+    // The lists turned on are combined (see frequency.py).
     box.replaceChildren(
       ...(lists.length
-        ? lists.map((list) => {
-            const id = `freq-list-${list.id}`;
-            const check = el("input", {
-              type: "checkbox",
-              class: "form-check-input",
-              id,
-              value: String(list.id),
-              checked: chosen.includes(list.id),
-              disabled: !list.enabled,
-            });
-            check.addEventListener("change", async () => {
-              const ids = [...box.querySelectorAll("input:checked")].map((checkbox) => Number(checkbox.value));
-              try {
-                await api("/api/frequency/list", { language: study.id, ids });
-                loadFrequency();
-              } catch (err) {
-                showError(err);
-              }
-            });
-            const remove = el(
-              "button",
-              {
-                class: "btn btn-sm btn-link text-danger p-0",
-                type: "button",
-                title: "Delete",
-                "aria-label": `Delete ${list.title}`,
-                onclick: async () => {
-                  const what = list.has_terms
-                    ? `“${list.title}” is a dictionary too: its definitions will be deleted as well.`
-                    : `Delete “${list.title}”?`;
-                  if (!(await confirmBox("Delete frequency list", `${what} You can import it again later.`, "Delete")))
-                    return;
-                  try {
-                    await api(`/api/dict/${list.id}/delete`, {});
-                    loadDictionaries();
-                    loadFrequency();
-                    refreshRecommended().catch(showError);
-                  } catch (err) {
-                    showError(err);
-                  }
-                },
-              },
-              icon("trash"),
-            );
-            // A disabled list that is a dictionary too is enabled again with the dictionaries, and the others are enabled here.
-            const enable =
-              !list.enabled && !list.has_terms
-                ? el("button", {
-                    class: "btn btn-sm btn-link p-0",
-                    type: "button",
-                    text: "Enable",
-                    onclick: async () => {
-                      try {
-                        await api(`/api/dict/${list.id}`, { enabled: true });
-                        loadFrequency();
-                      } catch (err) {
-                        showError(err);
-                      }
-                    },
-                  })
-                : null;
-            return el(
-              "div",
-              { class: "d-flex align-items-center gap-2" },
-              el(
-                "div",
-                { class: "form-check m-0" },
-                check,
-                el(
-                  "label",
-                  { class: "form-check-label", for: id },
-                  list.enabled ? list.title : `${list.title} (disabled)`,
-                  list.meta_count
-                    ? el("small", {
-                        class: "text-body-secondary ms-2",
-                        text: `${list.meta_count.toLocaleString(UI_LOCALE)} entries`,
-                      })
-                    : "",
-                ),
-              ),
-              ...(enable ? [enable] : []),
-              remove,
-            );
-          })
-        : [el("p", { class: EMPTY, text: "No frequency list yet." })]),
+        ? lists.map((list) => frequencyRow(list, chosen))
+        : [el("p", { class: `${EMPTY} py-3`, text: "No frequency list yet." })]),
     );
-    const several = frontier && frontier.dictionaries.length > 1;
-    $("freq-next").hidden = !frontier;
+    $("freq-next").hidden = $("freq-known").hidden = !frontier;
+    if (frontier) {
+      const share = frontier.words ? (100 * frontier.known) / frontier.words : 0;
+      const of = `${frontier.known.toLocaleString(UI_LOCALE)} of ${frontier.words.toLocaleString(UI_LOCALE)}`;
+      $("freq-known-count").textContent = of;
+      $("freq-known-bar").style.width = `${share}%`;
+      $("freq-known-progress").setAttribute("aria-valuenow", Math.round(share));
+    }
     $("freq-frontier").textContent = frontier
-      ? `You know ${frontier.known.toLocaleString(UI_LOCALE)} of the ${frontier.words.toLocaleString(UI_LOCALE)} words of ${several ? "these lists" : "this list"}: ` +
-        "sentences are recommended " +
-        `for words up to #${frontier.limit.toLocaleString(UI_LOCALE)} (${base.toLocaleString(UI_LOCALE)} + ${perWord} per word you know).`
-      : "No frequency list used: every sentence with one new word is recommended, frequent or not.";
+      ? `Sentences are recommended for words up to number ${frontier.limit.toLocaleString(UI_LOCALE)}: ${base.toLocaleString(UI_LOCALE)}, and ${perWord} more per word you know.`
+      : "Without a frequency list, every sentence with one new word is recommended.";
+  }
+
+  function frequencyRow(list, chosen) {
+    const use = listSwitch(
+      list.title,
+      chosen.includes(list.id),
+      () => {
+        const ids = [...$("freq-lists").querySelectorAll("input:checked")].map((input) => Number(input.value));
+        change(() => api("/api/frequency/list", { language: study.id, ids }));
+      },
+      !list.enabled,
+    );
+    use.querySelector("input").value = list.id;
+    // A disabled list that is a dictionary too is enabled again with the dictionaries, and the others are enabled here.
+    const enable =
+      !list.enabled && !list.has_terms
+        ? el("button", {
+            class: "btn btn-sm btn-outline-secondary",
+            type: "button",
+            text: "Enable",
+            onclick: () => change(() => api(`/api/dict/${list.id}`, { enabled: true })),
+          })
+        : null;
+    const what = list.has_terms
+      ? `“${list.title}” is a dictionary too: its definitions will be deleted as well.`
+      : `Delete “${list.title}”?`;
+    const bin = plain("trash", `Delete ${list.title}`, () => remove(list, "Delete frequency list", what));
+    const hint = [entries(list.meta_count, "entries"), list.enabled ? "" : "Disabled"].filter(Boolean).join(" · ");
+    const line = row(list.title, hint, [enable, use, bin]);
+    line.classList.toggle("mc-row-off", !list.enabled);
+    return line;
   }
 
   // `kind` is "dict" or "freq", and names the card whose button and progress bar show the import.

@@ -20,7 +20,7 @@ Whisper doesn't know Taigi and Edge has no Taigi voice, so Taigi uses other open
 | Aligning a book on its audiobook (*Standard*) | Meta's [MMS aligner](https://pytorch.org/audio/stable/tutorials/forced_alignment_for_multilingual_data_tutorial.html), on the book's text read as Tâi-lô |
 | Speech synthesis (books read aloud, sentence audio of cards) | Meta's [MMS-TTS Taigi voice](https://huggingface.co/facebook/mms-tts-nan), or [OmniVoice](audiobook-ebook.md) (optional, see [below](#voice)) |
 
-Install them once from the pop-up **Subtitles** and **Audiobooks** offer when you study Taigi, from **Settings › Voice** (*Install Taigi's voice (MMS)*), or with:
+Install them once from the pop-up **Subtitles** and **Audiobooks** offer when you study Taigi, from **Settings › Voice** (**Install** next to MMS), or with:
 
 ```bash
 make install-taigi
@@ -32,14 +32,14 @@ Their models are downloaded the first time they're used: about 1.6 GB for Qwen3-
 
 ## Voice
 
-Edge has no Taigi voice, so **the edge-tts option of Settings › Voice doesn't apply to Taigi**: it isn't shown. Two local voices read the sentences of your cards and the books you generate:
+Edge has no Taigi voice, so **the Edge option of Settings › Voice doesn't apply to Taigi**: it isn't shown. Two local voices read the sentences of your cards and the books you generate:
 
 | Voice | |
 | ----- | - |
 | **MMS** (default) | Meta's voice, installed with the engines above. Generally faster, and light (140 MB). |
 | **OmniVoice** | Optional, large (about 4 GB, in its own environment): the same voice engine as the other languages, and a voice made up for Taigi. Slower, especially the first time (the model is put in the cache and the voice is made up once). |
 
-Once OmniVoice is installed (**Install OmniVoice** in the same tab, or `make install-omnivoice`), *Taigi voice* lets you pick one or the other: it's saved right away, and it's the same choice as *Voice reading sentences without audio* in **Settings › Anki**. OmniVoice's quality (8, 16 or 32 steps) and *Try another Taigi voice* also appear then.
+Once OmniVoice is installed (in the same tab, or with `make install-omnivoice`), click **Use** next to the voice you want: it's saved right away, and it's the same choice as *Voice of the sentences without audio* in **Settings › Anki**. OmniVoice's quality (8, 16 or 32 steps) and *Try another voice* also appear then.
 
 ![Settings › Voice while studying Taigi: MMS reads it, OmniVoice is optional](../assets/screenshots/taigi-voice.png)
 

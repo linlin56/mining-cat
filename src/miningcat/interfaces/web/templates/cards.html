@@ -3,6 +3,7 @@
 {% block title %}Cards · MiningCat{% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='components/waiting_cards.js') }}" defer></script>
   <script src="{{ url_for('static', filename='cards.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}

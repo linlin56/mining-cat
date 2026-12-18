@@ -1,6 +1,7 @@
 import threading
 import time
 import uuid
+from dataclasses import dataclass, field
 from datetime import datetime
 
 from miningcat.application.anki.cards import _search_text, send_pending
@@ -22,7 +23,6 @@ NOTES_PER_REQUEST = 500
 # NotesModTime and getIntervals answer quickly since they render no field or card, so this many ids are sent at a time.
 LIGHT_PER_REQUEST = 5000
 
-
 # The words whose Anki note was deleted, their status removed by a sync: the home page asks which ones the user knows.
 DELETED_SETTING = "anki_deleted_words"
 # The Anki profile of the last sync: in another one, the notes aren't deleted, they just aren't there.
@@ -40,6 +40,24 @@ def _nid_queries(note_ids: list[int]):
         yield "nid:" + ",".join(str(note_id) for note_id in note_ids[start : start + NOTES_PER_REQUEST])
 
 
+@dataclass
+class _SyncState:
+    """The mutable state of one sync, shared by the steps that run it."""
+
+    # The notes this sync took the word of, as {(language, note id)}.
+    notes: set[tuple[str, int]] = field(default_factory=set)
+    # The ids of the word rows this sync updated (a note counts once).
+    kept: set[int] = field(default_factory=set)
+    # The notes read from the synced decks, kept in anki_notes.
+    read: set[int] = field(default_factory=set)
+    # The notes Anki gave this sync, from the synced decks and the cards sent.
+    found: set[int] = field(default_factory=set)
+    # The cards with an interval of Anki's own, read once a sync (None until read).
+    scheduled: set[int] | None = None
+    # The open Anki profile, or None with an AnkiConnect too old to tell. Empty until read.
+    profile_read: list[str | None] = field(default_factory=list)
+
+
 class AnkiSync:
     """Sends the cards waiting for Anki (unless told not to), then updates word statuses from the intervals of the
     user's Anki cards: the cards of the decks chosen in the settings, and the cards sent from MiningCat. Anki is the
@@ -50,17 +68,7 @@ class AnkiSync:
         self.client = client
         self.config = config
         self.known_interval = config["known_interval"]
-        # These are the notes this sync took the word of, as {(language, note id)}, and the rows of their words.
-        self._notes: set[tuple[str, int]] = set()
-        self._kept: set[int] = set()
-        # The notes read from the synced decks are kept in anki_notes.
-        self._read: set[int] = set()
-        # The notes Anki gave this sync, from the synced decks and the cards sent, are known to exist.
-        self._found: set[int] = set()
-        # The cards with an interval of Anki's own are read once a sync, see _card_intervals().
-        self._scheduled: set[int] | None = None
-        # The open Anki profile is its name, or None with an AnkiConnect too old to tell.
-        self._profile_read: list[str | None] = []
+        self._state = _SyncState()
 
     def run(self, send_cards: bool = True) -> dict:
         self.client.invoke("version", timeout=3)  # This raises AnkiUnavailable when Anki is closed.
@@ -73,7 +81,7 @@ class AnkiSync:
         for language, language_sources in sources.items():
             report["languages"][language] = self._sync_decks(language, language_sources, deck_notes, intervals)
         with database.session() as conn:
-            AnkiNoteRepository(conn).keep_only(self._read)
+            AnkiNoteRepository(conn).keep_only(self._state.read)
         self._sync_sent_cards()
         with database.session() as conn:
             linked = WordRepository(conn).anki_linked_words()
@@ -84,6 +92,8 @@ class AnkiSync:
             words.record_known(language, today)
         settings.set("anki_last_sync", time.time())
         return report
+
+    # Reading from Anki
 
     def _read_decks(self, decks: list[str]) -> tuple[dict[str, list[dict]], dict[int, int]]:
         """({deck: its notes ({noteId, mod, fields: {name: value}, cards})}, {note id: longest interval of its cards
@@ -96,17 +106,95 @@ class AnkiSync:
         for result in results:
             if isinstance(result, AnkiError):
                 raise result
-        self._profile_read = [None if isinstance(profile, AnkiError) else profile]
+        self._state.profile_read = [None if isinstance(profile, AnkiError) else profile]
         deck_note_ids = dict(zip(decks, results[: len(decks)]))
         deck_cards = dict(zip(decks, results[len(decks) : 2 * len(decks)]))
-        suspended, self._scheduled = set(results[-2]), set(results[-1])
+        suspended, self._state.scheduled = set(results[-2]), set(results[-1])
         notes = self._notes_info(deck_note_ids, deck_cards)
-        self._read.update(notes)
-        self._found.update(notes)
+        self._state.read.update(notes)
+        self._state.found.update(notes)
         intervals = self._intervals(list(notes.values()), suspended)
         return {
             deck: [notes[note_id] for note_id in ids if note_id in notes] for deck, ids in deck_note_ids.items()
         }, intervals
+
+    def _notes_info(self, deck_note_ids: dict[str, list[int]], deck_cards: dict[str, list[int]]) -> dict[int, dict]:
+        """The notes of the decks ({note id: {noteId, mod, fields: {name: value}, cards}}): the ones Anki changed since
+        they were last read, read again, the others from anki_notes. A card added or deleted doesn't change its note's
+        mod time (a new card type, Tools › Empty Cards): the notes of a deck holding a card none of them has are read
+        again, and so are the ones with a card out of the synced decks (deleted, or in another deck). All of them are
+        read with an AnkiConnect too old to tell the mod times."""
+        note_ids = list(dict.fromkeys(note_id for ids in deck_note_ids.values() for note_id in ids))
+        mods = self._note_mod_times(note_ids)
+        saved = self._saved_notes(note_ids) if mods else {}
+        notes = self._unchanged_notes(saved, mods, deck_cards)
+        unchanged = set(notes)
+        notes.update(self._read_notes([note_id for note_id in note_ids if note_id not in notes], mods))
+        again = self._notes_with_new_cards(notes, unchanged, deck_note_ids, deck_cards)
+        notes.update(self._read_notes(again, mods))
+        return notes
+
+    def _note_mod_times(self, note_ids: list[int]) -> dict[int, int]:
+        """{note id: its mod time}, or {} with an AnkiConnect too old to tell them."""
+        try:
+            return {
+                modification["noteId"]: modification["mod"]
+                for modification in self.client.in_batches("notesModTime", "notes", note_ids, LIGHT_PER_REQUEST)
+            }
+        except AnkiUnavailable:
+            raise
+        except AnkiError:
+            return {}
+
+    def _saved_notes(self, note_ids: list[int]) -> dict[int, dict]:
+        """The notes kept in anki_notes from a previous sync."""
+        with database.session() as conn:
+            return AnkiNoteRepository(conn).get_many(note_ids)
+
+    def _unchanged_notes(
+        self, saved: dict[int, dict], mods: dict[int, int], deck_cards: dict[str, list[int]]
+    ) -> dict[int, dict]:
+        """The saved notes Anki didn't change (same mod time, and their cards still in the synced decks)."""
+        deck_card_ids = {card for cards in deck_cards.values() for card in cards}
+        return {
+            note_id: note
+            for note_id, note in saved.items()
+            if note["mod"] == mods.get(note_id) and deck_card_ids.issuperset(note["cards"])
+        }
+
+    def _notes_with_new_cards(
+        self,
+        notes: dict[int, dict],
+        unchanged: set[int],
+        deck_note_ids: dict[str, list[int]],
+        deck_cards: dict[str, list[int]],
+    ) -> list[int]:
+        """The ids of the unchanged notes of a deck holding a card none of its notes has: a card was added or deleted
+        without editing the note, so the saved note is stale."""
+        again: dict[int, None] = {}
+        for deck, ids in deck_note_ids.items():
+            saved_ids = [note_id for note_id in ids if note_id in unchanged]
+            known_cards = {card for note_id in ids if note_id in notes for card in notes[note_id]["cards"]}
+            if saved_ids and not known_cards.issuperset(deck_cards[deck]):
+                again.update(dict.fromkeys(saved_ids))
+        return list(again)
+
+    def _read_notes(self, note_ids: list[int], mods: dict[int, int]) -> dict[int, dict]:
+        """The notes read from Anki ({noteId, mod, fields: {name: value}, cards}), kept in anki_notes."""
+        read = [
+            {
+                "noteId": note["noteId"],
+                "mod": note.get("mod", mods.get(note["noteId"], 0)),
+                "fields": {name: field.get("value", "") for name, field in note.get("fields", {}).items()},
+                "cards": note.get("cards", []),
+            }
+            for note in self.client.in_batches("notesInfo", "notes", note_ids, NOTES_PER_REQUEST)
+            if note.get("noteId")
+        ]
+        if read:
+            with database.session() as conn:
+                AnkiNoteRepository(conn).save_many(read)
+        return {note["noteId"]: note for note in read}
 
     def _intervals(self, notes: list[dict], suspended: set[int]) -> dict[int, int]:
         """{note id: longest interval of its cards}, the `suspended` ones left out."""
@@ -135,72 +223,22 @@ class AnkiSync:
                 refused += chunk
             else:
                 intervals.update(zip(chunk, result))
-        if self._scheduled is None:
-            self._scheduled = set(self.client.invoke("findCards", query="prop:ivl>0"))
+        if self._state.scheduled is None:
+            self._state.scheduled = set(self.client.invoke("findCards", query="prop:ivl>0"))
         for card, interval in intervals.items():
-            if interval > 0 and card not in self._scheduled:
+            if interval > 0 and card not in self._state.scheduled:
                 intervals[card] = 0
         unsure = refused + [
-            card for card, interval in intervals.items() if interval < 0 or (interval == 0 and card in self._scheduled)
+            card
+            for card, interval in intervals.items()
+            if interval < 0 or (interval == 0 and card in self._state.scheduled)
         ]
         for info in self.client.in_batches("cardsInfo", "cards", unsure, CARDS_PER_REQUEST):
             if info.get("cardId"):
                 intervals[info["cardId"]] = int(info.get("interval") or 0)
         return {card: max(0, int(interval)) for card, interval in intervals.items()}
 
-    def _notes_info(self, deck_note_ids: dict[str, list[int]], deck_cards: dict[str, list[int]]) -> dict[int, dict]:
-        """The notes of the decks ({note id: {noteId, mod, fields: {name: value}, cards}}): the ones Anki changed since
-        they were last read, read again, the others from anki_notes. A card added or deleted doesn't change its note's
-        mod time (a new card type, Tools › Empty Cards): the notes of a deck holding a card none of them has are read
-        again, and so are the ones with a card out of the synced decks (deleted, or in another deck). All of them are
-        read with an AnkiConnect too old to tell the mod times."""
-        note_ids = list(dict.fromkeys(note_id for ids in deck_note_ids.values() for note_id in ids))
-        try:
-            mods = {
-                modification["noteId"]: modification["mod"]
-                for modification in self.client.in_batches("notesModTime", "notes", note_ids, LIGHT_PER_REQUEST)
-            }
-        except AnkiUnavailable:
-            raise
-        except AnkiError:
-            mods = {}
-        saved = {}
-        if mods:
-            with database.session() as conn:
-                saved = AnkiNoteRepository(conn).get_many(note_ids)
-        deck_card_ids = {card for cards in deck_cards.values() for card in cards}
-        notes = {
-            note_id: note
-            for note_id, note in saved.items()
-            if note["mod"] == mods.get(note_id) and deck_card_ids.issuperset(note["cards"])
-        }
-        unchanged = set(notes)
-        notes.update(self._read_notes([note_id for note_id in note_ids if note_id not in notes], mods))
-        again: dict[int, None] = {}
-        for deck, ids in deck_note_ids.items():
-            saved_ids = [note_id for note_id in ids if note_id in unchanged]
-            known_cards = {card for note_id in ids if note_id in notes for card in notes[note_id]["cards"]}
-            if saved_ids and not known_cards.issuperset(deck_cards[deck]):
-                again.update(dict.fromkeys(saved_ids))
-        notes.update(self._read_notes(list(again), mods))
-        return notes
-
-    def _read_notes(self, note_ids: list[int], mods: dict[int, int]) -> dict[int, dict]:
-        """The notes read from Anki ({noteId, mod, fields: {name: value}, cards}), kept in anki_notes."""
-        read = [
-            {
-                "noteId": note["noteId"],
-                "mod": note.get("mod", mods.get(note["noteId"], 0)),
-                "fields": {name: field.get("value", "") for name, field in note.get("fields", {}).items()},
-                "cards": note.get("cards", []),
-            }
-            for note in self.client.in_batches("notesInfo", "notes", note_ids, NOTES_PER_REQUEST)
-            if note.get("noteId")
-        ]
-        if read:
-            with database.session() as conn:
-                AnkiNoteRepository(conn).save_many(read)
-        return {note["noteId"]: note for note in read}
+    # Updating word statuses
 
     def _sync_decks(
         self, language: str, sources: list[dict], deck_notes: dict[str, list[dict]], intervals: dict[int, int]
@@ -209,21 +247,7 @@ class AnkiSync:
         intervals read by _read_decks(). A word with several notes takes the longest interval of them all (whatever
         their order); it is counted once."""
         updated = {"learning": 0, "known": 0, "kept": 0, "notes": 0}
-        # Each word maps to its note with the longest interval, as {(expression, reading): (note id, interval)}.
-        longest: dict[tuple[str, str], tuple[int, int]] = {}
-        for source in sources:
-            for note in deck_notes[source["deck"]]:
-                fields = note["fields"]
-                expression = plain_field_text(fields.get(source["field"], ""))
-                if not expression:
-                    if source["field"] in fields:  # The field was emptied in Anki, so the note has no word any more.
-                        self._notes.add((language, note["noteId"]))
-                    continue
-                reading = plain_field_text(fields.get(source["reading_field"], "")) if source["reading_field"] else ""
-                updated["notes"] += 1
-                key, interval = (expression, normalize_reading(reading, language)), intervals.get(note["noteId"], 0)
-                if key not in longest or interval > longest[key][1]:
-                    longest[key] = (note["noteId"], interval)
+        longest = self._longest_intervals(language, sources, deck_notes, intervals, updated)
         with database.session() as conn:
             repository = WordRepository(conn)
             for (expression, reading), (note_id, interval) in longest.items():
@@ -231,6 +255,32 @@ class AnkiSync:
                 status = self._apply(language, expression, reading, note_id, interval, repository)
                 updated[status if status in ("learning", "known") else "kept"] += 1
         return updated
+
+    def _longest_intervals(
+        self,
+        language: str,
+        sources: list[dict],
+        deck_notes: dict[str, list[dict]],
+        intervals: dict[int, int],
+        updated: dict,
+    ) -> dict[tuple[str, str], tuple[int, int]]:
+        """{(expression, normalized reading): (note id, longest interval)} of the words of the sources' notes."""
+        longest: dict[tuple[str, str], tuple[int, int]] = {}
+        for source in sources:
+            for note in deck_notes[source["deck"]]:
+                fields = note["fields"]
+                expression = plain_field_text(fields.get(source["field"], ""))
+                if not expression:
+                    if source["field"] in fields:  # The field was emptied in Anki, so the note has no word any more.
+                        self._state.notes.add((language, note["noteId"]))
+                    continue
+                reading = plain_field_text(fields.get(source["reading_field"], "")) if source["reading_field"] else ""
+                updated["notes"] += 1
+                key = (expression, normalize_reading(reading, language))
+                interval = intervals.get(note["noteId"], 0)
+                if key not in longest or interval > longest[key][1]:
+                    longest[key] = (note["noteId"], interval)
+        return longest
 
     def _sync_sent_cards(self) -> None:
         """The words of the cards sent from MiningCat, whatever their deck."""
@@ -241,7 +291,7 @@ class AnkiSync:
         intervals: dict[int, int] = {}
         for query in _nid_queries([row["anki_note_id"] for row in rows]):
             notes = self.client.invoke("notesInfo", notes=self.client.invoke("findNotes", query=query))
-            self._found.update(note["noteId"] for note in notes if note.get("noteId"))
+            self._state.found.update(note["noteId"] for note in notes if note.get("noteId"))
             intervals.update(self._intervals([note for note in notes if note.get("noteId")], suspended=set()))
         with database.session() as conn:
             repository = WordRepository(conn)
@@ -260,7 +310,7 @@ class AnkiSync:
         self, language: str, expression: str, reading: str, note_id: int, interval: int, repository: WordRepository
     ) -> str:
         """`reading`: normalized (a word's key, or a saved word's)."""
-        self._notes.add((language, note_id))
+        self._state.notes.add((language, note_id))
         return words.apply_anki_state(
             language,
             expression,
@@ -268,10 +318,12 @@ class AnkiSync:
             note_id,
             interval,
             self.known_interval,
-            self._kept,
+            self._state.kept,
             normalized=True,
             repository=repository,
         )
+
+    # Forgetting the words of deleted or edited notes
 
     def _forget_edited_notes(self, linked: list[dict]) -> tuple[set[int], int]:
         """Removes the other words of the notes this sync took the word of (of `linked`, the words linked to a note):
@@ -279,10 +331,9 @@ class AnkiSync:
         whose expression no word has any more (not only their reading changed) are kept for the home page's question,
         as for a deleted note. Returns the ids of the words removed, and the number of them kept for the question."""
         edited = [
-            edited_word
-            for edited_word in linked
-            if (edited_word["language"], edited_word["anki_note_id"]) in self._notes
-            and edited_word["id"] not in self._kept
+            word
+            for word in linked
+            if (word["language"], word["anki_note_id"]) in self._state.notes and word["id"] not in self._state.kept
         ]
         if not edited:
             return set(), 0
@@ -292,16 +343,16 @@ class AnkiSync:
                 repository.delete(word["id"])
             left = {
                 language: set(repository.tracked_expressions(language))
-                for language in {edited_word["language"] for edited_word in edited}
+                for language in {word["language"] for word in edited}
             }
-        gone = [edited_word for edited_word in edited if edited_word["expression"] not in left[edited_word["language"]]]
+        gone = [word for word in edited if word["expression"] not in left[word["language"]]]
         _remember_deleted(gone)
-        return {edited_word["id"] for edited_word in edited}, len(gone)
+        return {word["id"] for word in edited}, len(gone)
 
     def _profile(self) -> str | None:
         """The Anki profile open, or None with an AnkiConnect too old to tell."""
-        if self._profile_read:
-            return self._profile_read[0]
+        if self._state.profile_read:
+            return self._state.profile_read[0]
         try:
             return self.client.invoke("getActiveProfile")
         except AnkiError:
@@ -315,16 +366,11 @@ class AnkiSync:
         profile, last_profile = self._profile(), settings.get(PROFILE_SETTING)
         if profile is not None:
             settings.set(PROFILE_SETTING, profile)
-        note_ids = {linked_word["anki_note_id"] for linked_word in linked}
-        existing = note_ids & self._found  # Notes given by Anki this sync exist, so only the others are looked for.
-        for found in self.client.multi(
-            [("findNotes", {"query": query}) for query in _nid_queries(list(note_ids - existing))]
-        ):
-            existing.update(found)
+        existing = self._existing_notes(linked)
         same_profile = profile is not None and last_profile in (None, profile) and (last_profile or existing)
         if not (same_profile or (profile is None and existing)):
             return 0
-        deleted = [linked_word for linked_word in linked if linked_word["anki_note_id"] not in existing]
+        deleted = [word for word in linked if word["anki_note_id"] not in existing]
         if not deleted:
             return 0
         with database.session() as conn:
@@ -333,6 +379,19 @@ class AnkiSync:
                 repository.delete(word["id"])
         _remember_deleted(deleted)
         return len(deleted)
+
+    def _existing_notes(self, linked: list[dict]) -> set[int]:
+        """The ids of the linked words' notes that still exist in Anki: the ones this sync saw, plus the others found
+        by asking Anki."""
+        note_ids = {word["anki_note_id"] for word in linked}
+        existing = (
+            note_ids & self._state.found
+        )  # Notes given by Anki this sync exist, so only the others are looked for.
+        for found in self.client.multi(
+            [("findNotes", {"query": query}) for query in _nid_queries(list(note_ids - existing))]
+        ):
+            existing.update(found)
+        return existing
 
 
 def _remember_deleted(deleted: list[dict]) -> None:

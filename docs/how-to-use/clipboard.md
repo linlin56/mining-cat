@@ -2,7 +2,7 @@
 
 The **Clipboard** reads any text without making a file of it: an article, a chat message, song lyrics...
 
-1. Open **Clipboard** from the home page (or go to `/clipboard/`).
+1. Open **Clipboard** from the side menu (or go to `/clipboard/`).
 2. Type or paste your text in the page.
 3. Click **Read** (or press `Ctrl` / `⌘` + `Enter`).
 

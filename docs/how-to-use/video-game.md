@@ -1,6 +1,6 @@
 # Video games & screen share
 
-Select **Video game / Screen share** as the **Source** at the top of the GUI to mine sentences from anything displayed in a window: a video game, a visual novel, a video call, a website... or from a **webcam / capture card**: a console or another computer plugged into an HDMI capture box, from an **iPhone or iPad** mirroring its screen to MiningCat with AirPlay, or from an **Android phone or tablet**, through USB or the Wi-Fi.
+Open **Games** in the side menu to mine sentences from anything displayed in a window: a video game, a visual novel, a video call, a website... or from a **webcam / capture card**: a console or another computer plugged into an HDMI capture box, from an **iPhone or iPad** mirroring its screen to MiningCat with AirPlay, or from an **Android phone or tablet**, through USB or the Wi-Fi.
 
 MiningCat watches a window (or a camera, or a phone), reads its text with OCR, and pushes the **screenshot + text** to a web page. Open that page next to your game, click a word to look it up in your [dictionaries](mining.md), and make an Anki card: the screenshot goes on the card, and the **voice of the line** too (see [The line's audio](#the-lines-audio)). Yomitan or any other browser extension works on the page too.
 
@@ -8,7 +8,7 @@ Nothing is recorded in `my-data/output/`: everything lives in the page, while th
 
 ## Supported systems
 
-Window capture works very differently from one OS to another, so MiningCat picks the right implementation for yours automatically: it's the **Window** choice of the panel's **Capture** list. The other choices, **Webcam / capture card**, **iPhone / iPad (AirPlay)** and **Android (via USB or Wi-Fi)**, work the same on every OS (see [Webcam or capture card](#webcam-or-capture-card), [iPhone or iPad](#iphone-or-ipad-airplay) and [Android phone or tablet](#android-phone-or-tablet)).
+Window capture works very differently from one OS to another, so MiningCat picks the right implementation for yours automatically: it's the **Window** choice of **Where the game runs**. The other choices, **Webcam / capture card**, **iPhone / iPad (AirPlay)** and **Android (via USB or Wi-Fi)**, work the same on every OS (see [Webcam or capture card](#webcam-or-capture-card), [iPhone or iPad](#iphone-or-ipad-airplay) and [Android phone or tablet](#android-phone-or-tablet)).
 
 | System | Capture | Status |
 | ------ | ------- | ------ |
@@ -41,7 +41,7 @@ make install
 
 The app you launch MiningCat from (Terminal, iTerm2, VS Code...) needs the **Screen Recording** permission:
 
-1. The first time you click **Select window…**, macOS asks for the permission.
+1. The first time you click **Choose window…**, macOS asks for the permission.
 2. Open **System Settings > Privacy & Security > Screen & System Audio Recording** and enable that app.
 3. Quit and reopen that app (the permission only applies after a restart), then launch MiningCat again.
 
@@ -55,15 +55,15 @@ A handful of games using exclusive fullscreen DirectX, or protected by an anti-c
 
 ## Webcam or capture card
 
-Pick **Webcam / capture card** in the **Capture** list to read a webcam, or a **capture card** (an HDMI capture box such as Elgato, MiraBox...): the way to mine a Switch, a PlayStation, or a game running on another computer.
+Pick **Webcam / capture card** in **Where the game runs** to read a webcam, or a **capture card** (an HDMI capture box such as Elgato, MiraBox...): the way to mine a Switch, a PlayStation, or a game running on another computer.
 
-- **macOS**: the app you launch MiningCat from (Terminal, iTerm2, VS Code...) needs the **Camera** permission. macOS asks for it the first time you click **Select camera…**; otherwise enable it in **System Settings > Privacy & Security > Camera**, then restart that app.
+- **macOS**: the app you launch MiningCat from (Terminal, iTerm2, VS Code...) needs the **Camera** permission. macOS asks for it the first time you click **Choose camera…**; otherwise enable it in **System Settings > Privacy & Security > Camera**, then restart that app.
 - **Linux**: nothing to install. Capture cards show up like webcams (`/dev/video*`).
 - **Windows**: nothing to install. Cameras are listed by name when ffmpeg is installed, as "Camera 1", "Camera 2"... otherwise.
 
 ### The capture card's sound
 
-A capture card is two devices for your computer: a camera, and an audio input that brings the console's sound. When you pick the camera in **Select camera…**, MiningCat picks its audio input in the **Sound** list below it: on Linux the one of the same USB device, elsewhere the one named like the camera (Elgato's *Game Capture HD60 S+* and *Game Capture HD60 S+ Audio*, for instance). When it can't tell (a webcam, or a card named *USB Video* whose sound is *Digital Audio Interface*), it picks **No sound**: choose the input yourself. Any audio input works, a microphone too.
+A capture card is two devices for your computer: a camera, and an audio input that brings the console's sound. When you pick the camera in **Choose camera…**, MiningCat picks its audio input in the **Sound** list below it: on Linux the one of the same USB device, elsewhere the one named like the camera (Elgato's *Game Capture HD60 S+* and *Game Capture HD60 S+ Audio*, for instance). When it can't tell (a webcam, or a card named *USB Video* whose sound is *Digital Audio Interface*), it picks **No sound**: choose the input yourself. Any audio input works, a microphone too.
 
 The sound is recorded with FFmpeg (included in the downloaded MiningCat):
 
@@ -74,14 +74,14 @@ The sound is recorded with FFmpeg (included in the downloaded MiningCat):
 The camera is remembered by its name, so it's found again even if you plug other devices in. A camera can only be used by one app at a time: close OBS, or the capture card's own app, before starting the capture. MiningCat asks for full HD on Linux and Windows (drivers often default to a small size, too small for in-game text), and keeps the camera's own format on macOS.
 
 !!! tip "Capture key"
-    The capture key is listened to on the computer running MiningCat, not on the console: press it on that computer's keyboard, use the page's **Capture** button (from a phone or tablet too), or check **Continuous capture**.
+    The capture key is listened to on the computer running MiningCat, not on the console: press it on that computer's keyboard, use the page's **Capture** button (from a phone or tablet too), or turn on **Capture when the text changes**.
 
 ## iPhone or iPad (AirPlay)
 
-Pick **iPhone / iPad (AirPlay)** in the **Capture** list to mine a game or an app on your phone or tablet: it mirrors its screen and sound to MiningCat, the way it would to an Apple TV.
+Pick **iPhone / iPad (AirPlay)** in **Where the game runs** to mine a game or an app on your phone or tablet: it mirrors its screen and sound to MiningCat, the way it would to an Apple TV.
 
-1. Install the **AirPlay receiver**: MiningCat offers it the first time you click **Select device…** (about 45 MB), or install it from **Settings › Components** (`make install-airplay` from the sources).
-2. Click **Select device…**: MiningCat appears on your network as an AirPlay receiver named **MiningCat**.
+1. Install the **AirPlay receiver**: MiningCat offers it the first time you click **Choose device…** (about 45 MB), or install it from **Settings › Components** (`make install-airplay` from the sources).
+2. Click **Choose device…**: MiningCat appears on your network as an AirPlay receiver named **MiningCat**.
 3. On the phone or tablet, on the **same Wi-Fi** as the computer: **Control Center › Screen Mirroring › MiningCat**.
 4. In the dialog, **Refresh**, and pick the device. Then select the areas as for a window, and **Start**.
 
@@ -103,7 +103,7 @@ The receiver keeps running while MiningCat does, so that the phone stays connect
 
 ## Android phone or tablet
 
-Pick **Android (via USB or Wi-Fi)** in the **Capture** list to mine a game or an app on an Android phone or tablet.
+Pick **Android (via USB or Wi-Fi)** in **Where the game runs** to mine a game or an app on an Android phone or tablet.
 MiningCat shows its screen and records its sound, through the USB cable or the Wi-Fi.
 
 !!! info "Why the Developer options?"
@@ -116,12 +116,12 @@ MiningCat shows its screen and records its sound, through the USB cable or the W
 
 1. Turn on the **Developer options**: **Settings › About phone** (or tablet), and tap **Build number** 7 times.
    On Xiaomi (HyperOS), it's **OS version**.
-2. Install **Android mirroring**: MiningCat offers it the first time you click **Select device…** (about 60 MB: Google's adb and scrcpy's server), or install it from **Settings › Components** (`make install-android` from the sources).
+2. Install **Android mirroring**: MiningCat offers it the first time you click **Choose device…** (about 60 MB: Google's adb and scrcpy's server), or install it from **Settings › Components** (`make install-android` from the sources).
 3. Then connect the device in one of these two ways:
     - **USB**: in **Settings › Additional settings › Developer options** (the place varies by brand), turn on **USB debugging**, and plug the device in.
       Answer **Allow** to “Allow USB debugging?” on the device, with **Always allow from this computer** checked.
     - **Wi-Fi** (Android 11 or later): in the Developer options, turn on **Wireless debugging**, then tap **Pair device with pairing code**.
-      In MiningCat, click **Select device…**, open **Pair a phone or tablet over the Wi-Fi…**, and enter the IP address and port and the 6-digit code the device shows.
+      In MiningCat, click **Choose device…**, open **Pair a phone or tablet over the Wi-Fi…**, and enter the IP address and port and the 6-digit code the device shows.
       The device and the computer must be on the same Wi-Fi.
 
 Once paired, the device is found again whenever **Wireless debugging** is on: there's nothing more to do.
@@ -129,7 +129,7 @@ Android turns Wireless debugging off when the device leaves the Wi-Fi, or restar
 
 ### Playing
 
-Click **Select device…**, **Refresh** if the device isn't listed, pick it, and choose where its sound plays while it's mirrored:
+Click **Choose device…**, **Refresh** if the device isn't listed, pick it, and choose where its sound plays while it's mirrored:
 
 - **On the phone or tablet** (the default): you hear the game as usual, and MiningCat records the sound for the cards.
 - **On this computer**: the device is silent, and its sound plays on the computer.
@@ -153,10 +153,10 @@ On the Wi-Fi, a 5 GHz network gives a steadier image than 2.4 GHz, especially wh
 
 ## Folder of screenshots
 
-Pick **Folder of screenshots** in the **Capture** list to mine from screenshots instead of a live image: those of a console without a capture card, for example.
+Pick **Folder of screenshots** in **Where the game runs** to mine from screenshots instead of a live image: those of a console without a capture card, for example.
 It suits games whose text waits for you, like visual novels: take a screenshot of each line you want to mine, put them in a folder of the computer, and mine them all at once.
 
-**Select folder…** opens your system's folder picker: pick the folder of your screenshots.
+**Choose folder…** opens your system's folder picker: pick the folder of your screenshots.
 Pick a folder that holds only them: each image in it is read.
 
 When you click **Start**, every screenshot of the folder is read, in the order they were taken, and the page shows them all, each with its text, ready to be mined.
@@ -173,36 +173,36 @@ On Linux, the folder picker is zenity's (GNOME) or kdialog's (KDE).
 
 ## In the GUI
 
-![The converter's Video game / Screen share screen](../assets/screenshots/converter-game.png)
+![The Games screen](../assets/screenshots/games.png)
 
-1. The game is in the language you study: pick its **Variant** if there are several (and **Convert to**, for Chinese).
-2. Pick what to capture in the **Capture** list: the game's **Window**, a **Webcam / capture card**, an **iPhone / iPad (AirPlay)**, an **Android (via USB or Wi-Fi)** device, or a **Folder of screenshots**.
-3. Click **Select window…** and pick the game window:
+1. The game is in the language you study: pick its **Language** variant if there are several (and **Convert the text to**, for Chinese).
+2. Pick what to capture in **Where the game runs**: the game's **Window**, a **Webcam / capture card**, an **iPhone / iPad (AirPlay)**, an **Android (via USB or Wi-Fi)** device, or a **Folder of screenshots**.
+3. Click **Choose window…** and pick the game window:
     - **Linux**: GNOME's sharing dialog opens, pick the window there.
     - **macOS** and **Windows**: MiningCat lists the open windows in a dialog (**Refresh** if the game isn't there yet). The game must be open and not minimized.
-    - **Webcam / capture card**: the button is **Select camera…**, and lists the cameras plugged in, with the [sound](#the-capture-cards-sound) to record.
-    - **iPhone / iPad (AirPlay)**: the button is **Select device…**, and lists the device mirroring to MiningCat (see [iPhone or iPad](#iphone-or-ipad-airplay)).
-    - **Android (via USB or Wi-Fi)**: the button is **Select device…**, and lists the devices plugged in or paired, with where their sound plays (see [Android phone or tablet](#android-phone-or-tablet)).
-    - **Folder of screenshots**: the button is **Select folder…**, and opens your system's folder picker (see [Folder of screenshots](#folder-of-screenshots)).
-4. Click **Select window's full size (for screenshot)…** and draw a box around the part of the window you want to see in the page. It's pre-selected on the whole capture.
+    - **Webcam / capture card**: the button is **Choose camera…**, and lists the cameras plugged in, with the [sound](#the-capture-cards-sound) to record.
+    - **iPhone / iPad (AirPlay)**: the button is **Choose device…**, and lists the device mirroring to MiningCat (see [iPhone or iPad](#iphone-or-ipad-airplay)).
+    - **Android (via USB or Wi-Fi)**: the button is **Choose device…**, and lists the devices plugged in or paired, with where their sound plays (see [Android phone or tablet](#android-phone-or-tablet)).
+    - **Folder of screenshots**: the button is **Choose folder…**, and opens your system's folder picker (see [Folder of screenshots](#folder-of-screenshots)).
+4. In **Screenshot area**, click **Choose area…** and draw a box around the part of the window you want to see in the page. It's pre-selected on the whole capture.
     - On **Linux**, the portal captures a screen-sized image with the window pasted on a black background: draw the box around the window's edges.
     - On **macOS** and **Windows**, the capture already is the window: keep it as is, or leave out the title bar or black borders.
     - With a **capture card**, the capture is the console's whole screen: keep it as is.
     - With an **iPhone or iPad**, or an **Android** device, the capture is the device's screen: leave out black borders, if any.
-5. Click **Select text area (for OCR)…** and draw a box around the game's dialog box, where the text appears. It's pre-selected on the whole screenshot area, and **Reset to bottom third** is a good start for most games. Only this part is read by OCR, which makes it faster and avoids reading menus or the HUD.
-6. Pick the **Capture key** (`F9` by default), or check **Continuous capture** (see [below](#capture-key-or-continuous-capture)).
-    - **Record the sound** (checked by default) gives the cards the [line's audio](#the-lines-audio): the window's on macOS, the capture card's, or the phone's.
+5. In **Text area, read by OCR**, click **Choose area…** and draw a box around the game's dialog box, where the text appears. It's pre-selected on the whole screenshot area, and **Reset to bottom third** is a good start for most games. Only this part is read by OCR, which makes it faster and avoids reading menus or the HUD.
+6. Pick the **Capture key** (`F9` by default), or turn on **Capture when the text changes** (see [below](#capture-key-or-continuous-capture)).
+    - **Record the sound** (on by default) gives the cards the [line's audio](#the-lines-audio): the window's on macOS, the capture card's, or the phone's.
     - Optionally, fill in **Source name** (e.g. the game and its console): the card creator's **Source** field starts with it, instead of `Video game`. It can be changed while capturing.
-7. Click **Start**. The page opens in a new tab of your browser (or click **Open page**).
+7. Click **Start**. The page opens in a new tab of your browser (or click **Open the live page**).
 8. Play, and press the capture key on each line you want to mine! Click **Stop** when you're done.
 
-While the capture runs, the selection is locked and its log shows in the GUI's **Log** panel. Stopping MiningCat (`Ctrl+C` in its terminal) also stops the capture.
+While the capture runs, the selection is locked and its log shows under **Details**, in **Progress**. Stopping MiningCat (`Ctrl+C` in its terminal) also stops the capture.
 
 The window (or camera), the areas, the capture mode and the source name are remembered for next time, in `my-data/sources/game_ocr.json`. Selecting a new window resets the areas, and selecting a new screenshot area resets the text area (it's relative to the screenshot area).
 
 ### Profiles
 
-**New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Profile** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `my-data/sources/game_profiles.json`.
+**New profile…** keeps what's selected under the name of the game: the window (or camera, phone), the areas, continuous capture, the sound, the source name, and the language variant and conversion of its last capture. Pick it in **Game** to play the game again. The profile in use follows the changes you make; the keys are the same in every game. The Live view's Chinese characters are each profile's too. With an iPhone or iPad, which stops mirroring when MiningCat closes, MiningCat asks to connect it again when you pick the profile or click **Start**. Profiles are kept in `my-data/sources/game_profiles.json`.
 
 ### Names replaced in the lines
 
@@ -212,7 +212,7 @@ Click **Add a name**, write the name as the game writes it, and pick what replac
 Names are replaced in the captures and in the Live view.
 A name in Chinese characters or kana is replaced wherever it is; a name in letters only as a whole word (`Ann` isn't replaced in `Anna`).
 A pronoun replacing a name at the start of a sentence gets a capital letter.
-With **Convert to**, write the names in the game's characters or in the converted ones: both are replaced.
+With **Convert the text to**, write the names in the game's characters or in the converted ones: both are replaced.
 The names belong to the profile in use, so each game has its own, and they stay on your computer, in `my-data/` with your other settings.
 They can't be changed while capturing: **Stop**, change them, then **Start** again.
 
@@ -227,7 +227,7 @@ By default, MiningCat captures when you press the **capture key** (`F9`, or any 
 - **Linux (GNOME)**: on Wayland, apps can't listen to the keyboard globally. While the capture runs, MiningCat registers a GNOME custom shortcut (named "MiningCat capture", visible in Settings > Keyboard) that sends the capture request, and removes it when you click **Stop**. Pick a key that isn't already used by another shortcut.
 - **Windows**: MiningCat listens to the key itself, with a low-level keyboard hook (no extra permission needed).
 
-Check **Continuous capture** to capture without pressing anything (the capture key is then greyed out): MiningCat looks at the text area twice per second, and runs OCR when it changed. Games often draw text letter by letter, so it waits until the text area stops changing before reading it, to avoid half sentences. It works best when nothing moves behind the text.
+Turn on **Capture when the text changes** to capture without pressing anything (the capture key is then greyed out): MiningCat looks at the text area twice per second, and runs OCR when it changed. Games often draw text letter by letter, so it waits until the text area stops changing before reading it, to avoid half sentences. It works best when nothing moves behind the text.
 
 A capture is only pushed to the page when its text contains characters of the selected language (e.g. at least a Chinese character for Mandarin), and differs from the previous capture:
 
@@ -291,7 +291,7 @@ Uncheck **Record the sound** (or use `--no-audio` in the terminal) if you don't 
 
 OCR is the same as for [burned-in subtitles](video.md#burned-in-subtitles-ocr): Apple Vision on macOS, EasyOCR elsewhere, in the selected language.
 
-The lines of the dialog box are joined back together, since games wrap long sentences: without spaces for Chinese, Japanese and Cantonese, with spaces for other languages. **Convert to** converts Chinese characters, like for subtitles.
+The lines of the dialog box are joined back together, since games wrap long sentences: without spaces for Chinese, Japanese and Cantonese, with spaces for other languages. **Convert the text to** converts Chinese characters, like for subtitles.
 
 ## From the terminal
 
@@ -318,17 +318,17 @@ See the [CLI reference](cli.md#game) for all options.
 ## Troubleshooting
 
 - **"MiningCat needs the Screen Recording permission"** (macOS): see [macOS setup](#macos-setup). If you already enabled it, make sure you restarted the app you launch MiningCat from, and that it's the right one (e.g. VS Code, if you run `make gui` from its terminal).
-- **"Window not found"** (macOS, Windows): the game was closed or minimized. Open it again: MiningCat finds it back by its app name and title. If its title changed, click **Select window…** again.
+- **"Window not found"** (macOS, Windows): the game was closed or minimized. Open it again: MiningCat finds it back by its app name and title. If its title changed, click **Choose window…** again.
 - **A captured frame is black** (Windows): some games using exclusive fullscreen DirectX, or protected by an anti-cheat, can't be captured this way. Switch them to windowed or borderless fullscreen mode.
-- **"The permission may have been revoked"** (Linux): GNOME forgot the window you shared (e.g. after restarting the game). Click **Select window…** again.
+- **"The permission may have been revoked"** (Linux): GNOME forgot the window you shared (e.g. after restarting the game). Click **Choose window…** again.
 - **Nothing shows up in the page**: check the log in the GUI. "no text detected" usually means the text area is wrong (select it again, a bit larger), or the selected **Language** doesn't match the game.
 - **The capture key does nothing**: check the log. On macOS, grant the Input Monitoring permission and restart the app you launch MiningCat from, and press **fn** with the key. On GNOME, make sure no other shortcut uses the same key. The page's camera button always works.
 - **"MiningCat needs the Camera permission"** (macOS, webcam / capture card): see [Webcam or capture card](#webcam-or-capture-card).
-- **"Camera not found"**, **"Could not open"**, **"didn't send any image in time"** (webcam / capture card): check that it's plugged in and that no other app (OBS, the capture card's app, a video call...) is using it. If you renamed or replaced the device, click **Select camera…** again.
+- **"Camera not found"**, **"Could not open"**, **"didn't send any image in time"** (webcam / capture card): check that it's plugged in and that no other app (OBS, the capture card's app, a video call...) is using it. If you renamed or replaced the device, click **Choose camera…** again.
 - **The capture card image is black or "no signal"**: check that the console is on and the HDMI cable connected. Some consoles (PlayStation) turn on HDCP, which capture cards can't record: turn it off in the console's settings.
-- **No audio on the cards**, no **▶**: check that **Record the sound** is checked, and look at the log: `Sound: not recorded (…)` says why. With a capture card, check its input in **Select camera…** › **Sound**, and that no other app (OBS...) records it. The sound of a capture is kept until 20 newer captures: an older capture's card gets no audio.
+- **No audio on the cards**, no **▶**: check that **Record the sound** is checked, and look at the log: `Sound: not recorded (…)` says why. With a capture card, check its input in **Choose camera…** › **Sound**, and that no other app (OBS...) records it. The sound of a capture is kept until 20 newer captures: an older capture's card gets no audio.
 - **"No sound: the line's recording is silent"**: the sound is recorded, but nothing comes in. Usually the input is muted in the system's sound settings (a microphone muted from GNOME's top bar, for instance): unmute it, then stop and start the capture.
-- **MiningCat isn't in the phone's Screen Mirroring list** (AirPlay): the phone and the computer must be on the same Wi-Fi (not a guest network, which keeps devices apart), and the receiver must run: click **Select device…**. Check the [firewall](#iphone-or-ipad-airplay) and `my-data/output/airplay.log`.
+- **MiningCat isn't in the phone's Screen Mirroring list** (AirPlay): the phone and the computer must be on the same Wi-Fi (not a guest network, which keeps devices apart), and the receiver must run: click **Choose device…**. Check the [firewall](#iphone-or-ipad-airplay) and `my-data/output/airplay.log`.
 - **The phone says it can't connect** (AirPlay): another device is mirroring to MiningCat. Stop it there, or wait 10 seconds after it left the Wi-Fi.
 - **"Nothing is mirrored to MiningCat"** (AirPlay): the phone stopped mirroring. Mirror it again from its Control Center.
 - **No sound on the computer while the phone mirrors** (Linux): install PortAudio (`sudo apt install libportaudio2`). The cards still get the sound.

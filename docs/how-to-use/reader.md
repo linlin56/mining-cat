@@ -6,7 +6,7 @@ MiningCat includes a reader for your books. Words are coloured by status (new, l
 make reader
 ```
 
-The reader opens at <http://127.0.0.1:5050/reader/>. It's also reachable from the **Reader** link at the top of the converter page (`make gui`).
+The reader opens at <http://127.0.0.1:5050/reader/>. It's also in the side menu, under **Reader**.
 
 ## Library
 
@@ -25,6 +25,8 @@ Books are copied into the `my-data/library/` folder of the project, with their r
 ## Folders
 
 Sort books, comics and images into folders, and folders into folders: **New folder** creates one in the folder you're in. Drag a cover (or a folder) onto a folder to put it in; to take it out, drag it onto a folder of the path above the books (**Library** / …). On a touch screen, use the folder button on the cover instead. What you import (or paste) while a folder is open goes into it. Deleting a folder doesn't delete what it holds: it goes up one level. Folders belong to the language you study.
+
+**Books** and **Comics** above the covers show only one or the other (images and PDFs are with the comics). Folders always show.
 
 The library shows the last book read first; choose **Title** above the covers to sort by title instead (chapter 2 before chapter 10), and click the arrow next to it to reverse the order. Folders come first, by name.
 
@@ -115,7 +117,7 @@ The audio and subtitles are copied next to the book in `my-data/library/`, so yo
 
 Then, click a word: **▶ Sentence** in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
 
-The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (*Generate subtitles* mode), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
+The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (**Audio only**), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
 
 ## Reading aloud
 

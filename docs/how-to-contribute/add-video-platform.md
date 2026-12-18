@@ -15,9 +15,9 @@ Local files don't need a handler: the video pipeline (`application/converter/vid
 
 ## 1. Write the handler
 
-Create `src/miningcat/infrastructure/downloads/your_site.py`. A handler says how it is shown in the converter and which URLs it takes, and downloads:
+Create `src/miningcat/infrastructure/downloads/your_site.py`. A handler says how it is shown in Subtitles and which URLs it takes, and downloads:
 
-- `website`: its name in the converter's list of websites;
+- `website`: its name under the link field of Subtitles;
 - `domains`: the domains it handles, without `www.`;
 - `url_hint`: an example URL, shown as a placeholder;
 - `download(url, output_dir, **_ignored) -> Path`: downloads the video and returns the downloaded file.
@@ -59,13 +59,13 @@ If the platform has no subtitles, skip this step.
 
 ## 3. Register the handler
 
-In `src/miningcat/infrastructure/downloads/registry.py`, add an instance of your handler to the registry, in the order of the converter's list:
+In `src/miningcat/infrastructure/downloads/registry.py`, add an instance of your handler to the registry, in the order they are shown:
 
 ```python
 video_handlers = VideoHandlerRegistry([InstagramHandler(), YouTubeHandler(), BilibiliHandler(), YourSiteHandler()])
 ```
 
-That's all: `get_handler()` dispatches URLs of your domains to it, and the converter lists it with its example URL.
+That's all: `get_handler()` dispatches URLs of your domains to it, and the Subtitles screen names it.
 
 ## 4. Tests
 
@@ -78,7 +78,7 @@ That's all: `get_handler()` dispatches URLs of your domains to it, and the conve
 
 ## 5. Documentation
 
-Add the platform to the [supported platforms table](../how-to-use/video.md#from-the-web) and to the README.
+Add the platform to the [supported platforms table](../how-to-use/video.md#from-a-link) and to the README.
 
 ## Checklist
 

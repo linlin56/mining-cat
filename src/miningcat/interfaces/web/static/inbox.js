@@ -104,6 +104,7 @@ function showCount() {
   const count = state.items.size;
   $("count").textContent = count ? `${count} word${count > 1 ? "s" : ""} waiting` : "";
   $("empty").hidden = count > 0;
+  MiningCatSidebar.setInboxCount(count);
 }
 
 function render() {

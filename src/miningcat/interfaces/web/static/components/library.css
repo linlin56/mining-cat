@@ -1,0 +1,70 @@
+/* This styles a library (books, comics, videos), with its grid of covers and what is written under each (static/components/library.js). */
+
+.mc-library { display: flex; flex: 1; flex-direction: column; padding: 24px 26px 16px; }
+.mc-library .mc-drop { flex: 1; margin: -8px; padding: 8px; border-radius: 14px; }
+.mc-library-notes { margin: 1.5rem 0 0; color: var(--bs-secondary-color); font-size: .8125rem; }
+
+.mc-library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(150px, 42%), 1fr)); gap: 28px clamp(16px, 3vw, 40px); }
+.mc-library-grid[data-shape="wide"] { grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr)); gap: 24px clamp(16px, 2.5vw, 34px); }
+
+.mc-cover { position: relative; display: block; min-width: 0; border-radius: 10px; color: inherit; text-decoration: none; }
+.mc-cover:focus-visible { outline: 3px solid var(--mc-focus-ring); outline-offset: 5px; }
+
+/* The picture is a book with its spine, or a wide thumbnail. */
+.mc-cover-art {
+  position: relative; display: grid; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 6px 10px 10px 6px;
+  background: var(--mc-track); box-shadow: var(--mc-cover-shadow); transition: transform .15s;
+}
+a.mc-cover:hover .mc-cover-art { transform: translateY(-2px); }
+.mc-cover-art > * { grid-area: 1 / 1; min-width: 0; min-height: 0; }
+.mc-cover-art > img { width: 100%; height: 100%; object-fit: cover; }
+/* The light on the cover and the shade of its spine go over the picture. */
+.mc-cover-art::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  box-shadow: inset 0 1px 0 #ffffff80, inset 7px 0 8px -6px #0000004d;
+}
+[data-shape="wide"] .mc-cover-art { aspect-ratio: 16 / 9; border-radius: 12px; }
+[data-shape="wide"] .mc-cover-art::after { box-shadow: inset 0 1px 0 #ffffff59; }
+
+/* A book without a picture has its title on a colour, from top to bottom in Chinese characters. */
+.mc-cover-title {
+  padding: 16px; overflow: hidden; background: linear-gradient(115deg, #ffffff4d, #ffffff0d 38%, #fff0 38.5%), var(--mc-cover-color, #8b6a5a);
+  color: #fff; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere;
+}
+.mc-cover-title[data-vertical] {
+  font-family: "Noto Serif TC", "Songti TC", "Noto Serif JP", "Hiragino Mincho ProN", serif;
+  font-size: 1.375rem; letter-spacing: .08em; line-height: 1.35; writing-mode: vertical-rl;
+}
+.mc-cover-title[data-vertical]:lang(zh-Hans) { font-family: "Noto Serif SC", "Songti SC", serif; }
+.mc-cover-title[data-vertical]:lang(ja) { font-family: "Noto Serif JP", "Hiragino Mincho ProN", serif; }
+.mc-cover-title[data-vertical]:lang(nan) { font-family: var(--mc-taigi-serif), "Noto Serif TC", "Songti TC", serif; }
+
+.mc-cover-folder { display: grid; place-items: center; background: var(--mc-folder); color: var(--mc-selected-icon); font-size: 4rem; }
+
+/* The length of the video, or what is being done with it, goes over its thumbnail. */
+.mc-cover-length {
+  place-self: end; margin: 8px; padding: 2px 8px; border-radius: 7px; background: #000000a6;
+  color: #fff; font-size: .78rem; font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.mc-cover-state { display: grid; place-items: center; padding: .5rem; background: #00000080; color: #fff; font-size: .875rem; font-weight: 600; text-align: center; }
+.mc-cover-state[data-error] { background: #a32020cc; }
+
+.mc-cover-name { margin-top: 10px; overflow: hidden; font-size: .9375rem; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mc-cover-line { display: flex; justify-content: space-between; gap: .5rem; min-height: 1.2rem; color: var(--bs-secondary-color); font-size: .8125rem; }
+.mc-cover-line > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-cover-line > :last-child { flex: none; }
+.mc-cover .progress { height: 5px; margin: 5px 0; }
+.mc-cover-i1 { color: var(--bs-success-text-emphasis); }
+
+/* The round buttons on a cover show on hover, and always on touch screens. */
+.mc-cover-button {
+  position: absolute; z-index: 1; top: 7px; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 50%;
+  background: #1a1210b3; color: #fff; font-size: .85rem; opacity: 0; transition: opacity .12s;
+}
+.mc-cover-button:hover { background: #1a1210; }
+.mc-cover-button[data-side="start"] { left: 7px; }
+.mc-cover-button[data-side="end"] { right: 7px; }
+.mc-cover:is(:hover, :focus-within) .mc-cover-button, .mc-cover-button:focus-visible { opacity: 1; }
+.mc-cover-button:focus-visible { outline: 3px solid var(--mc-focus-ring); }
+@media (hover: none) { .mc-cover-button { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) { .mc-cover-art { transition: none; } }

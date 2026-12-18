@@ -71,3 +71,6 @@ def test_validate_video_url():
     assert "doesn't match" in options.validate_video_url("https://youtu.be/x", "Bilibili")
     assert "supported" in options.validate_video_url("https://example.com/x", "YouTube")
     assert options.validate_video_url("", "YouTube") is None
+    # Without a website chosen, a link of any supported one is fine.
+    assert options.validate_video_url("https://youtu.be/x") is None
+    assert "YouTube" in options.validate_video_url("https://example.com/x")

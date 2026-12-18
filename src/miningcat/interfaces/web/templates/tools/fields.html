@@ -1,0 +1,21 @@
+{# Several tools share these options, filled by static/tools/shared.js. A field with nothing to choose stays hidden. #}
+{% macro language_field() %}
+<div id="language-field" hidden>
+  <label class="form-label" for="language">Language</label>
+  <select class="form-select" id="language"></select>
+</div>
+{% endmacro %}
+
+{% macro convert_field() %}
+<div id="convert-field" hidden>
+  <label class="form-label" for="convert">Convert the text to</label>
+  <select class="form-select" id="convert"></select>
+</div>
+{% endmacro %}
+
+{% macro precision_field() %}
+<div id="precision-field">
+  <label class="form-label" for="precision">Precision</label>
+  <select class="form-select" id="precision"></select>
+</div>
+{% endmacro %}

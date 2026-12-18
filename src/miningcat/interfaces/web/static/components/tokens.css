@@ -1,0 +1,87 @@
+/* Every component reads these design values, so the app is restyled here and not in the components. */
+
+:root,
+[data-bs-theme="light"],
+[data-bs-theme="sepia"] {
+  /* This is the window behind the panels. */
+  --mc-page-bg: linear-gradient(#ffd5b4, #fff1e4 46%, #ffd8bb);
+
+  /* The panels are made of glass, nearly opaque for those holding text to read. */
+  --mc-glass: linear-gradient(#ffffffe0, #ffffffa6 54px, #ffffffb8);
+  --mc-glass-solid: linear-gradient(#fffffff7, #fffffff0);
+  --mc-glass-inset: #ffffff99;
+  --mc-glass-border: #ffffffe6;
+  --mc-glass-shadow: inset 0 1px 0 #fff, inset 0 0 14px #ffffff66, 0 0 0 .5px #3c4a5238, 0 8px 22px -12px #3c4a5238;
+  --mc-float-bg: linear-gradient(#fffffffa, #fffffff0);
+  --mc-float-shadow: 0 0 0 .5px #3c4a5240, 0 24px 50px -16px #26323a8c;
+  --mc-divider: #3c4a521f;
+
+  /* The main buttons and the badges are in orange gel. */
+  --mc-gel: linear-gradient(#f28236, #e0601a 50%, #d4500d 50%, #e2641d);
+  --mc-gel-hover: linear-gradient(#f58f48, #e66c28 50%, #db5a17 50%, #e87029);
+  --mc-gel-shadow: inset 0 1px 0 #ffffff99, 0 0 0 .5px #a83c06, 0 3px 8px -3px #a83c0699;
+
+  /* The other buttons are in white gel. */
+  --mc-chrome: linear-gradient(#fff, #ffffffa6 50%, #f1f3f4b3 50%, #ffffffd9);
+  --mc-chrome-hover: linear-gradient(#fff, #fff4eb 50%, #ffeadb 50%, #fff6ef);
+  --mc-chrome-shadow: inset 0 1px 0 #fff, 0 0 0 .5px #3c4a5259, 0 2px 5px -3px #3c4a5280;
+
+  /* This marks the selected entry of a menu. */
+  --mc-selected: linear-gradient(#fffaf6, #ffe9d8 50%, #ffdcc0 50%, #ffead9);
+  --mc-selected-shadow: inset 0 1px 0 #fff, 0 0 0 .5px #c2561a40, 0 2px 5px -2px #c2561a40;
+  --mc-selected-icon: #e2560f;
+  --mc-hover: #ffffff80;
+  --mc-folder: linear-gradient(#fffaf6, #ffdcc0);
+
+  /* The fields, the switches and the tracks are hollowed in the glass. */
+  --mc-field: #ffffffd9;
+  --mc-field-shadow: inset 0 1px 3px #3c4a5226, 0 0 0 .5px #3c4a5259;
+  --mc-track: #3c4a521c;
+  --mc-track-shadow: inset 0 1px 2px #3c4a5226;
+
+  /* This shine is drawn over a coloured shape. */
+  --mc-gloss: linear-gradient(#ffffff8c, #ffffff1f);
+  --mc-cover-shadow: 0 0 0 .5px #0003, 0 10px 18px -9px #26323a99;
+}
+
+[data-bs-theme="dark"] {
+  --mc-page-bg: linear-gradient(#38241a, #1c1614 46%, #33211a);
+
+  --mc-glass: linear-gradient(#ffffff17, #ffffff0d 54px, #ffffff0f);
+  --mc-glass-solid: linear-gradient(#282120, #231d1b);
+  --mc-glass-inset: #ffffff0a;
+  --mc-glass-border: #ffffff14;
+  --mc-glass-shadow: inset 0 1px 0 #ffffff1a, 0 0 0 .5px #00000080, 0 8px 22px -12px #000000b3;
+  --mc-float-bg: linear-gradient(#322926, #2a2220);
+  --mc-float-shadow: 0 0 0 .5px #000000b3, 0 24px 50px -16px #000000d9;
+  --mc-divider: #ffffff1a;
+
+  --mc-gel-shadow: inset 0 1px 0 #ffffff59, 0 0 0 .5px #6b2604, 0 3px 8px -3px #00000099;
+
+  --mc-chrome: linear-gradient(#ffffff2b, #ffffff1a 50%, #ffffff12 50%, #ffffff1f);
+  --mc-chrome-hover: linear-gradient(#ffffff3d, #ffffff29 50%, #ffffff1f 50%, #ffffff2e);
+  --mc-chrome-shadow: inset 0 1px 0 #ffffff26, 0 0 0 .5px #000000a6, 0 2px 5px -3px #000000cc;
+
+  --mc-selected: linear-gradient(#ff9d5238, #ff8c422e 50%, #ff7a2638 50%, #ff8c422e);
+  --mc-selected-shadow: inset 0 1px 0 #ffffff1f, 0 0 0 .5px #ff8c4247;
+  --mc-selected-icon: #ffa264;
+  --mc-hover: #ffffff12;
+  --mc-folder: linear-gradient(#ff9d5238, #ff8c4224);
+
+  --mc-field: #00000040;
+  --mc-field-shadow: inset 0 1px 3px #00000066, 0 0 0 .5px #ffffff2e;
+  --mc-track: #ffffff1f;
+  --mc-track-shadow: inset 0 1px 2px #00000066;
+
+  --mc-gloss: linear-gradient(#ffffff59, #ffffff0f);
+  --mc-cover-shadow: 0 0 0 .5px #000000a6, 0 10px 18px -9px #000000e6;
+}
+
+:root {
+  --mc-gap: 12px;
+  --mc-radius: 16px;
+  --mc-radius-small: 10px;
+  --mc-radius-pill: 20px;
+  --mc-sidebar-width: 224px;
+  --mc-header-height: 58px;
+}

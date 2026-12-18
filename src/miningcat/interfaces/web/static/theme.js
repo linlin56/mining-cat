@@ -1,4 +1,4 @@
-// The server writes the user's colour preferences (Settings › User preferences, my-data/user/user-config.json) on <html> (base.html).
+// The server writes the user's colour preferences (Settings › Preferences, my-data/user/user-config.json) on <html> (base.html).
 // This script, loaded in <head>, applies them before the page is drawn, so it never flashes in the wrong colours.
 // The colour mode (Bootstrap's data-bs-theme) is light, dark or the system's, and a page like the reader can choose its own.
 // The text highlight colours (data-mc-highlights, see theme.css) are the default or a palette for colour blindness.

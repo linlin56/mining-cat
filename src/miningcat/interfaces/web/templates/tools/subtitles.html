@@ -1,0 +1,58 @@
+{% extends "layouts/tool.html" %}
+{% from "components/forms.html" import file_drop, segments, switch_row %}
+{% from "tools/fields.html" import convert_field, language_field, precision_field %}
+{% from "tools/job.html" import job %}
+{% block title %}Subtitles · MiningCat{% endblock %}
+{% block heading %}Subtitles{% endblock %}
+{% block tool_scripts %}
+  <script src="{{ url_for('static', filename='tools/region.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='tools/subtitles.js') }}" defer></script>
+{% endblock %}
+{% block form %}
+  <h2 class="mc-tool-title">Make the subtitles of a video</h2>
+  <div>{{ segments("video-mode", "Where the video is", [("From web", "link-45deg", "From a link"), ("Local file", "file-earmark-play", "From a file")]) }}</div>
+
+  <div id="video-web">
+    <label class="form-label" for="video-url">Link</label>
+    <input type="url" class="form-control" id="video-url" placeholder="https://www.youtube.com/watch?v=…" autocomplete="off" spellcheck="false" aria-describedby="video-sites">
+    <div class="form-text" id="video-sites"></div>
+  </div>
+  <div class="vstack gap-3" id="video-local" hidden>
+    {{ file_drop("video", "Video", "No video yet", label="video-file-label") }}
+    <div id="audio-track-field" hidden>
+      <label class="form-label" for="audio-track">Audio track</label>
+      <select class="form-select" id="audio-track"></select>
+    </div>
+  </div>
+
+  <div class="mc-fields">{{ language_field() }}{{ precision_field() }}{{ convert_field() }}</div>
+
+  <div class="mc-rows">
+    {{ switch_row("use-ocr", "The subtitles are in the image", "They are read with OCR instead of listening to the video.") }}
+    <div class="mc-row-more" id="ocr-options" hidden>
+      <div class="d-flex flex-wrap align-items-center gap-3">
+        <button type="button" class="btn btn-outline-secondary" id="ocr-region-btn" disabled><i class="bi bi-bounding-box" aria-hidden="true"></i> Show where they are…</button>
+        <span class="small text-body-secondary" id="ocr-region-summary"></span>
+      </div>
+      <div>
+        <label class="form-label" for="ocr-fps">Images read per second: <strong id="ocr-fps-value"></strong></label>
+        <input type="range" class="form-range" id="ocr-fps" step="1">
+      </div>
+    </div>
+    {{ switch_row("second-subs", "Add a translation") }}
+    <div class="mc-row-more" id="second-subs-from-field" hidden>
+      <div>
+        <label class="form-label" for="second-subs-from">Translated from</label>
+        <select class="form-select" id="second-subs-from"></select>
+      </div>
+    </div>
+  </div>
+
+  <div><button type="button" class="btn btn-primary btn-lg" id="start"><i class="bi bi-badge-cc" aria-hidden="true"></i> Make the subtitles</button></div>
+{% endblock %}
+{% block side %}
+  {% call job() %}
+  <button type="button" class="btn btn-primary" id="watch"><i class="bi bi-play-circle" aria-hidden="true"></i> Watch in the Player</button>
+  {% endcall %}
+{% endblock %}
+{% block overlays %}{% include "tools/region.html" %}{% endblock %}

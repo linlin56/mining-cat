@@ -1,0 +1,107 @@
+{# Settings › Anki holds the connection, the note type, the audio of the cards and the decks followed (static/settings/anki.js). #}
+<div class="card">
+  <h2 class="card-header h6">Connection</h2>
+  <div class="card-body vstack gap-3">
+    <p class="small text-body-secondary m-0">MiningCat talks to Anki through the <strong class="text-body">AnkiConnect</strong> add-on: in Anki, open
+      Tools › Add-ons › Get Add-ons… and enter the code <code>2055492159</code>, then restart Anki.
+      When Anki is closed, your cards wait here and are sent at the next sync.</p>
+    <div class="row g-2 align-items-end">
+      <div class="col-md">
+        <label class="form-label" for="anki-url">AnkiConnect address</label>
+        <input type="url" class="form-control" id="anki-url">
+      </div>
+      <div class="col-md-auto">
+        <button type="button" class="btn btn-outline-secondary" id="anki-test"><i class="bi bi-plug" aria-hidden="true"></i> Test the connection</button>
+      </div>
+    </div>
+    <p class="small m-0" id="anki-state"></p>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-header h6">New cards</h2>
+  <div class="card-body vstack gap-3">
+    <p class="small text-body-secondary m-0">Choose where your {{ study.name }} cards go and what each field of your note type receives.</p>
+    <div class="d-flex flex-wrap gap-3">
+      <div>
+        <label class="form-label" for="note-deck">Deck</label>
+        <div class="input-group">
+          <select class="form-select" id="note-deck"></select>
+          <button type="button" class="btn btn-outline-secondary" id="deck-create" title="Create a deck for your {{ study.name }} cards in Anki"><i class="bi bi-plus-lg" aria-hidden="true"></i> Create a deck</button>
+        </div>
+      </div>
+      <div>
+        <label class="form-label" for="note-model">Note type</label>
+        <select class="form-select" id="note-model"></select>
+      </div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <button type="button" class="btn btn-sm btn-outline-secondary" id="note-type-install"><i class="bi bi-magic" aria-hidden="true"></i> <span id="note-type-install-label">Create MiningCat's note type in Anki</span></button>
+      <p class="small text-body-secondary m-0 flex-grow-1" id="note-type-help">No note type of your own? MiningCat's works for every language: the
+        sentence on the front, the word, its definition and audio on the back, and the readings written in brackets
+        (字[zi4], 日本[にほん]) shown above their words.</p>
+    </div>
+    <div id="field-mapping"></div>
+    <div class="row g-2 align-items-end">
+      <div class="col-md">
+        <label class="form-label" for="note-tags">Tags added to every card</label>
+        <input type="text" class="form-control" id="note-tags" placeholder="mining-cat">
+      </div>
+      <div class="col-md">
+        <label class="form-label" for="note-voice">Voice reading sentences without audio</label>
+        <select class="form-select" id="note-voice"></select>
+      </div>
+      <div class="col-md-auto">
+        <button type="button" class="btn btn-primary" id="note-save">Save</button>
+      </div>
+    </div>
+    <p class="small text-success m-0" id="note-saved"></p>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-header h6">Sentence audio</h2>
+  <div class="card-body vstack gap-3">
+    <p class="small text-body-secondary m-0">The sentence cut from a video, an audiobook or a game for a card.
+      MP3 plays everywhere; AAC and Opus sound better at the same size.
+      Check that Opus plays in every Anki app you use (AnkiMobile especially) before choosing it.</p>
+    <div class="row g-2 align-items-end">
+      <div class="col-md-auto">
+        <label class="form-label" for="audio-format">Format</label>
+        <select class="form-select" id="audio-format">
+          <option value="mp3">MP3 (.mp3)</option>
+          <option value="m4a">AAC (.m4a)</option>
+          <option value="opus">Opus (.opus)</option>
+        </select>
+      </div>
+      <div class="col-md-auto">
+        <label class="form-label" for="audio-bitrate">Quality</label>
+        <select class="form-select" id="audio-bitrate"></select>
+      </div>
+    </div>
+    <div class="form-check">
+      <input class="form-check-input" type="checkbox" id="audio-voice-filter">
+      <label class="form-check-label" for="audio-voice-filter">Bring the voices forward: mono, the center channel of films first, the rumble removed, and the volume brought to the loudness of speech</label>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <h2 class="card-header h6">Word statuses from Anki</h2>
+  <div class="card-body vstack gap-3">
+    <p class="small text-body-secondary m-0">At each sync, MiningCat reads the cards of these {{ study.name }} decks: a word is <em>learning</em> while its
+      card is young, and <em>known</em> once its interval reaches the number of days below. Words you marked
+      known or ignored yourself are never changed. Cards made in MiningCat are always followed.</p>
+    <div id="sync-sources"></div>
+    <div class="d-flex flex-wrap align-items-end gap-2">
+      <button type="button" class="btn btn-outline-secondary" id="sync-add"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a deck</button>
+      <div>
+        <label class="form-label" for="known-interval">Known after (days)</label>
+        <input type="number" class="form-control" id="known-interval" min="1" max="3650">
+      </div>
+      <button type="button" class="btn btn-primary" id="sync-save">Save</button>
+      <button type="button" class="btn btn-outline-secondary" id="sync-now"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sync now</button>
+    </div>
+    <p class="small text-body-secondary m-0" id="sync-report"></p>
+  </div>
+</div>

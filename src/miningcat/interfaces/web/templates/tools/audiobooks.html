@@ -1,0 +1,41 @@
+{% extends "layouts/tool.html" %}
+{% from "components/forms.html" import file_drop, segments %}
+{% from "tools/fields.html" import convert_field, language_field, precision_field %}
+{% from "tools/job.html" import job %}
+{% block title %}Audiobooks · MiningCat{% endblock %}
+{% block heading %}Audiobooks{% endblock %}
+{% block tool_scripts %}
+  <script src="{{ url_for('static', filename='tools/book.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='tools/audiobooks.js') }}" defer></script>
+{% endblock %}
+{% block form %}
+  <h2 class="mc-tool-title">Read and listen to a book</h2>
+  <div>
+    {{ segments("mode", "What you have", [("Standard", "", "Book and audio"), ("Generate subtitles", "", "Audio only"), ("Generate audio", "", "Book only")]) }}
+    <p class="form-text mb-0" id="mode-help"></p>
+  </div>
+
+  <div id="book-field">{{ file_drop("ebook", "Book (EPUB, or TXT)", "No book yet", multiple=true) }}</div>
+  <div id="audio-field">
+    {{ file_drop("audio", "Audio files", "No audio yet", select="audio-add", button="Add…", multiple=true) }}
+    <ul class="mc-file-list" id="audio-list"></ul>
+  </div>
+
+  <div class="mc-fields">
+    {{ language_field() }}
+    <div id="voice-field" hidden>
+      <label class="form-label" for="voice">Voice</label>
+      <select class="form-select" id="voice"></select>
+    </div>
+    {{ precision_field() }}
+    {{ convert_field() }}
+  </div>
+
+  <div><button type="button" class="btn btn-primary btn-lg" id="start"><i class="bi bi-headphones" aria-hidden="true"></i> <span>Start</span></button></div>
+{% endblock %}
+{% block side %}
+  {% call job() %}
+  <button type="button" class="btn btn-primary" id="read-book"><i class="bi bi-book" aria-hidden="true"></i> Read with audio</button>
+  {% endcall %}
+  {% include "tools/chapters.html" %}
+{% endblock %}

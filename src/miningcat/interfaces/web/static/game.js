@@ -338,7 +338,7 @@ async function audioSpan(start, end, format = "card") {
   return { data: data.data, name: data.name };
 }
 
-// The source name can be changed in the converter while capturing.
+// The source name can be changed in the Games page while capturing.
 async function refreshSourceName() {
   try {
     gameState.sourceName = (await MiningCatMining.api("/api/game/state")).settings.source_name;

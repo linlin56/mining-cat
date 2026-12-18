@@ -1,0 +1,31 @@
+{# Settings › Characters holds the script, the readings and the stroke order of the Chinese languages (static/settings/characters.js). #}
+{% from "components/forms.html" import switch_row %}
+{# The choices of this setting are cards, made from (value, name, example, language of the example). An example without a language is a sentence. #}
+{% macro options(name, title, text, choices) %}
+<section class="mc-panel">
+  <h2 class="mc-panel-title" id="{{ name }}-title">{{ title }}</h2>
+  <p class="text-body-secondary small mb-3">{{ text }}</p>
+  <div class="mc-options" role="radiogroup" aria-labelledby="{{ name }}-title">
+    {% for value, label, example, tag in choices %}
+    <div>
+      <input type="radio" class="btn-check" name="{{ name }}" id="{{ name }}-{{ value }}" value="{{ value }}" autocomplete="off">
+      <label class="mc-option" for="{{ name }}-{{ value }}"><strong>{{ label }}</strong>{% if tag %}<span class="mc-option-example" lang="{{ tag }}">{{ example }}</span>{% else %}<small>{{ example }}</small>{% endif %}</label>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endmacro %}
+{{ options("script", "Characters", "Your words are saved in the script you learn. A word written the same in both counts for both.", [
+  ("traditional", "Traditional", "臺灣的書店", "zh-Hant"), ("simplified", "Simplified", "台湾的书店", "zh-Hans"), ("both", "Both", "書 · 书", "zh-Hant")]) }}
+{% if study.id == "zh" %}
+{{ options("reading", "Readings", "In the dictionary and on your cards.", [
+  ("pinyin", "Pinyin", "shū diàn", "zh-Latn"), ("zhuyin", "Zhuyin", "ㄕㄨ ㄉㄧㄢˋ", "zh-Hant")]) }}
+{{ options("strokes", "Stroke order", "Taiwan and China write some characters in a different order. The stroke orders are installed in Settings › Dictionaries.", [
+  ("taiwan", "Taiwan", "The order taught in Taiwan.", none), ("china", "China", "The order taught in China.", none)]) }}
+<section class="mc-panel mc-rows-panel">
+  {{ switch_row("taiwan-readings", "Taiwanese pronunciation", "Common words are read as in Taiwan, in the dictionary and on your cards: 時候 shí hòu, 垃圾 lè sè, 星期 xīng qí…") }}
+</section>
+{% elif study.id == "nan" %}
+{{ options("reading", "Readings", "In the dictionary and on your cards. A dictionary in either one works, and the {tailo} and {poj} card fields always give both.", [
+  ("tailo", "Tâi-lô", "Tâi-uân", "nan-Latn"), ("poj", "Pe̍h-ōe-jī", "Tâi-oân", "nan-Latn")]) }}
+{% endif %}

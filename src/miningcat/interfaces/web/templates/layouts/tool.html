@@ -1,0 +1,31 @@
+{# This is the frame of a tool, with its form on the left, and beside it what goes with it (chapters, preview) and its progress.
+   Its blocks are form (the options, disabled while a job runs), actions (the buttons staying usable), side and tool_scripts.
+   A tool of every language sets `any_language`, while the others need a language the converter supports. #}
+{% extends "layouts/app.html" %}
+{% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/tool.css') }}">
+{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='tools/shared.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='tools/job.js') }}" defer></script>
+  {% if any_language or study.converter %}{% block tool_scripts %}{% endblock %}{% endif %}
+{% endblock %}
+{% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
+{% block content %}
+  {% if any_language or study.converter %}
+  <div class="mc-tool">
+    <section class="mc-panel mc-tool-main">
+      <fieldset class="mc-tool-form" id="controls">{% block form %}{% endblock %}</fieldset>
+      {% block actions %}{% endblock %}
+    </section>
+    <div class="mc-tool-side">{% block side %}{% endblock %}</div>
+  </div>
+  {% else %}
+  <section class="mc-panel">
+    <h2 class="mc-panel-title mb-2">Not available yet</h2>
+    <p class="mb-0">This screen doesn't work with {{ study.name }} yet. The <a href="/reader/">Reader</a>
+      and the <a href="/player/">Player</a> do: add books, or videos with their subtitles.</p>
+  </section>
+  {% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+/* This is the frame of the app's pages (templates/layouts/app.html), with the side menu, then the page and its header. */
+
+body { background: var(--mc-page-bg) fixed; }
+
+.mc-app { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mc-gap); min-height: 100vh; padding: 0 var(--mc-gap) var(--mc-gap); }
+
+.mc-page { display: flex; flex-direction: column; gap: var(--mc-gap); min-width: 0; }
+
+/* The header stays in view: it repeats the window's background so that the page passes under it unseen. */
+.mc-page-header {
+  position: sticky; top: 0; z-index: 1020;
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
+  min-height: var(--mc-header-height); margin: 0 calc(-1 * var(--mc-gap)) calc(-1 * var(--mc-gap)); padding: 8px var(--mc-gap) var(--mc-gap);
+  background: var(--mc-page-bg) fixed;
+}
+.mc-page-title { margin: 0; padding-left: .5rem; font-size: 1.0625rem; font-weight: 650; }
+.mc-page-tools { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-left: auto; }
+
+@media (min-width: 992px) {
+  .mc-app:has(> .mc-sidebar) { grid-template-columns: var(--mc-sidebar-width) minmax(0, 1fr); }
+  .mc-page-title { padding-left: 1.25rem; }
+}

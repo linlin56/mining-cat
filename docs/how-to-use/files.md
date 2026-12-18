@@ -13,7 +13,7 @@ my-data/
 │   ├── ebook/               #   the .epub or .txt file(s)
 │   ├── audiobook/           #   the audio file(s)
 │   └── game_ocr.json        #   the video game window and areas you selected
-├── output/                  # everything the converter generates
+├── output/                  # everything the tools generate (Subtitles, Audiobooks, Word lists)
 │   ├── chapters_audio/      #   one audio file per chapter
 │   ├── chapters_text/       #   one text file per chapter (chapter_001.txt...)
 │   ├── srt/                 #   generated subtitles (.srt)
@@ -26,7 +26,7 @@ my-data/
 │   ├── videos/              #   one folder per video: the file, its subtitles, your position
 │   └── miningcat.db         #   dictionaries, word statuses and cards
 └── user/                    # your own settings
-    ├── user-config.json     #   Settings › User preferences: theme, highlight colors, heatmap color, Discord status
+    ├── user-config.json     #   Settings › Preferences: theme, highlight colors, heatmap color, Discord status
     └── secret.key           #   encrypts the API keys kept in the database (ElevenLabs'): keep it with library/
 ```
 

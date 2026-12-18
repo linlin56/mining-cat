@@ -1,0 +1,15 @@
+/* The tabs of the settings are in a panel of their own, beside the one shown. */
+
+.mc-settings { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--mc-gap); }
+.mc-settings-tabs { display: flex; flex-wrap: wrap; gap: 1px; margin: 0; padding: 12px 10px; list-style: none; }
+.mc-settings-tabs .mc-nav-link { min-height: 38px; }
+.mc-settings-page { min-width: 0; }
+
+@media (min-width: 768px) {
+  .mc-settings { grid-template-columns: 210px minmax(0, 1fr); }
+  .mc-settings-tabs { position: sticky; top: var(--mc-header-height); flex-direction: column; }
+}
+.mc-settings-page > .tab-panel { gap: var(--mc-gap); }
+/* This panel is made of lines of options only. */
+.mc-rows-panel { padding-block: 6px; }
+.mc-rows-panel > .mc-row:last-child { border-bottom: 0; }

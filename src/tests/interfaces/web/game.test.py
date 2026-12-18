@@ -96,10 +96,6 @@ def ready_settings() -> GameOcrSettings:
     return settings
 
 
-def test_game_is_a_source(client):
-    assert "Video game / Screen share" in client.get("/api/options").get_json()["sources"]
-
-
 def test_state_describes_the_saved_selection(client, backend):
     ready_settings()
     data = client.get("/api/game/state").get_json()

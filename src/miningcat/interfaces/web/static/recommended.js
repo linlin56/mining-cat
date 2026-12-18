@@ -1,6 +1,6 @@
 // These are the dictionaries and frequency lists MiningCat installs in one click (/api/dict/recommended).
 // Ticked ones are downloaded from their makers' sites and imported one after the other.
-// The guided setup (onboarding.js) and Settings › Dictionaries (settings.js) show them.
+// The guided setup (onboarding.js) and Settings › Dictionaries (settings/dictionaries.js) show them.
 "use strict";
 
 window.MiningCatRecommended = (() => {

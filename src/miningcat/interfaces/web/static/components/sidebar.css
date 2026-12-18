@@ -1,0 +1,46 @@
+/* The side menu (templates/components/sidebar.html) is fixed beside the page, and becomes a drawer on narrow windows. */
+
+.mc-sidebar { --bs-offcanvas-width: 264px; }
+.mc-sidebar-body { display: flex; flex-direction: column; gap: 1px; padding: 14px 10px 12px; overflow-y: auto; }
+
+/* The language studied is a link to change it. */
+.mc-sidebar-study {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 8px;
+  border-radius: var(--mc-radius-small); color: inherit; text-decoration: none; line-height: 1.2;
+}
+.mc-sidebar-study:hover { background: var(--mc-hover); }
+.mc-sidebar-study img { width: 36px; height: 36px; padding: 2px; border-radius: 9px; background: var(--mc-field); }
+.mc-sidebar-study strong { display: block; font-size: .9375rem; font-weight: 600; }
+.mc-sidebar-study small { color: var(--bs-secondary-color); }
+.mc-sidebar-study .bi { margin-left: auto; color: var(--bs-secondary-color); }
+
+.mc-sidebar-group { margin: 0; padding: 14px 9px 5px; color: var(--bs-secondary-color); font-size: .8125rem; font-weight: 500; }
+.mc-sidebar-footer { display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 12px; }
+.mc-sidebar-footer a { flex: 1; }
+
+/* The side menu and the settings share these entries. */
+.mc-nav-link {
+  display: flex; align-items: center; gap: 10px; min-height: 34px; padding: 5px 9px; border: 0; border-radius: 9px;
+  background: none; color: var(--bs-body-color); font-size: .9rem; text-decoration: none;
+}
+.mc-nav-link .bi { font-size: 1.05rem; line-height: 1; }
+.mc-nav-link:hover { background: var(--mc-hover); }
+.mc-nav-link:focus-visible, .mc-sidebar-study:focus-visible { outline: 3px solid var(--mc-focus-ring); }
+.mc-nav-link[aria-current="page"],
+.mc-nav-link[aria-selected="true"] { background: var(--mc-selected); box-shadow: var(--mc-selected-shadow); font-weight: 600; }
+.mc-nav-link[aria-current="page"] .bi,
+.mc-nav-link[aria-selected="true"] .bi { color: var(--mc-selected-icon); }
+.mc-nav-link .badge { margin-left: auto; }
+.mc-nav-link.mc-nav-unavailable { opacity: .5; }
+
+@media (min-width: 992px) {
+  .mc-sidebar {
+    position: sticky; top: var(--mc-gap); display: flex; height: calc(100vh - 2 * var(--mc-gap)); margin-top: var(--mc-gap);
+    border: 1px solid var(--mc-glass-border); border-radius: var(--mc-radius);
+    background: var(--mc-glass) !important; box-shadow: var(--mc-glass-shadow);
+  }
+  .mc-sidebar-body { flex: 1; }
+}
+@media (max-width: 991.98px) {
+  .mc-sidebar { background: var(--mc-page-bg); }
+}

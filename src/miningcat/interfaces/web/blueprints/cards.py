@@ -29,7 +29,7 @@ def api_anki_reviews():
     return jsonify(summary)
 
 
-# The vocabulary goals of a language (Settings › User preferences), and what it takes to reach them (the home page).
+# This gives the vocabulary goals of a language (Settings › Goals), and what it takes to reach them (the home page).
 @bp.get("/api/goals")
 def api_goals():
     return jsonify(goals=goals.get_goals(study_language(request.args.get("language"))))

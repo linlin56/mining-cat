@@ -1,40 +1,44 @@
-{% extends "base.html" %}
-{% from "_macros.html" import navbar with context %}
+{% extends "layouts/app.html" %}
 {% block viewport %}, viewport-fit=cover{% endblock %}
 {% block title %}MiningCat Player{% endblock %}
 {% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/library.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='reader.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='player.css') }}">
 {% endblock %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='components/library.js') }}" defer></script>
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='player.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
-{% block body %}
-  <!-- ===================== Library ===================== -->
-  <main id="library" class="container pb-4" hidden>
-    {% call navbar("Player") %}
-      <button type="button" class="btn btn-primary" id="add-videos"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add videos</button>
-    {% endcall %}
-    <p class="small text-body-secondary" id="lib-formats"></p>
-    <form class="input-group mb-3" id="url-form">
-      <input type="url" class="form-control" id="url-input" placeholder="https://www.youtube.com/watch?v=…" aria-label="Video URL" required>
-      <select class="form-select flex-grow-0 w-auto" id="url-language" aria-label="Language of the video (for YouTube captions)"></select>
-      <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-download" aria-hidden="true"></i> Download</button>
-    </form>
-    <div class="rounded-3 p-2 mc-drop" id="lib-drop">
-      <div class="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-xl-4 g-3" id="video-grid"></div>
+{% block app_attrs %}id="library" hidden{% endblock %}
+{% block heading %}Player{% endblock %}
+{% block tools %}
+  <button type="button" class="btn btn-primary" id="add-videos"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add videos</button>
+{% endblock %}
+{% block content %}
+  <form class="mc-toolbar" id="url-form">
+    <input type="url" class="form-control flex-grow-1 w-auto" id="url-input" placeholder="Paste a link: YouTube, Instagram, Bilibili" aria-label="Video URL" required>
+    <select class="form-select" id="url-language" aria-label="Language of the video (for YouTube captions)"></select>
+    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-download" aria-hidden="true"></i> Download</button>
+  </form>
+  <section class="mc-panel mc-library">
+    <div class="mc-drop" id="lib-drop">
+      <div class="mc-library-grid" data-shape="wide" id="video-grid"></div>
       <div class="text-center py-5" id="lib-empty" hidden>
         <i class="bi bi-film display-4 text-body-secondary" aria-hidden="true"></i>
         <p class="fs-5 fw-semibold mt-2 mb-1">No videos yet</p>
         <p class="text-body-secondary">Drop a video here with its subtitles (.srt, .vtt, .ass), or paste a YouTube link above.</p>
       </div>
     </div>
-    <p class="small text-body-secondary mc-pre-line mt-2" id="lib-status" role="status"></p>
+    <p class="small text-body-secondary mc-pre-line mt-3 mb-0" id="lib-status" role="status"></p>
+    <p class="mc-library-notes" id="lib-formats"></p>
     <input type="file" id="video-input" multiple hidden>
-  </main>
+  </section>
+{% endblock %}
+{% block overlays %}
 
   <!-- ===================== Watching ===================== -->
   <div id="watch" class="position-fixed top-0 bottom-0 start-0 end-0 d-flex flex-column bg-body" hidden>
@@ -75,7 +79,7 @@
         <div class="p-3" id="cues-empty" hidden>
           <p>This video has no subtitles yet.</p>
           <p class="text-body-secondary">Drop a subtitle file (.srt, .vtt, .ass) on the page, or add one in the settings (<i class="bi bi-sliders" aria-label="Settings"></i>).
-            To make some, generate them in the <a href="/converter/">converter</a> (Video, Whisper or OCR), then open the result here.</p>
+            To make some, use <a href="/subtitles/">Subtitles</a>, then watch the result here.</p>
         </div>
       </aside>
     </div>

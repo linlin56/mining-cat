@@ -1,0 +1,22 @@
+{# This is the frame of the app's pages, with the side menu (once a language is chosen), the page's header and its content.
+   Its blocks are heading (the title), status (a note next to it), tools (its buttons), content, and overlays (what covers the page: the modals, the reading views). #}
+{% extends "base.html" %}
+{% block body %}
+  <div class="mc-app" {% block app_attrs %}{% endblock %}>
+    {% if study %}{% include "components/sidebar.html" %}{% endif %}
+    <main class="mc-page">
+      <header class="mc-page-header">
+        {% if study %}
+        <button type="button" class="btn btn-sm btn-outline-secondary d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Menu">
+          <i class="bi bi-list" aria-hidden="true"></i>
+        </button>
+        {% endif %}
+        <h1 class="mc-page-title">{% block heading %}{% endblock %}</h1>
+        {% block status %}{% endblock %}
+        <div class="mc-page-tools">{% block tools %}{% endblock %}</div>
+      </header>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% block overlays %}{% endblock %}
+{% endblock %}

@@ -30,10 +30,6 @@ class ConversionMode(Enum):
     def steps(self) -> list[Step]:
         return _STEPS[self]
 
-    @classmethod
-    def labels(cls) -> list[str]:
-        return [mode.value for mode in cls]
-
 
 _STEPS = {
     ConversionMode.STANDARD: [

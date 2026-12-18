@@ -195,7 +195,7 @@ window.MiningCatOnboarding = (() => {
       message.className = "small text-danger-emphasis m-0";
       message.textContent =
         "Anki doesn't answer. Is it open, with AnkiConnect installed and Anki restarted since? " +
-        "You can also skip this step: your cards then wait in MiningCat (Settings › Cards exports them as .apkg).";
+        "You can also skip this step: your cards then wait in MiningCat (Cards, in the menu, exports them as .apkg).";
     }
   }
 

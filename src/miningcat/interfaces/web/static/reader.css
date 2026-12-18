@@ -16,17 +16,10 @@
 .mc-bar { flex: none; min-height: 44px; user-select: none; }
 .mc-bar-bottom { padding-bottom: env(safe-area-inset-bottom); }
 
-/* A book's or a video's remove button, on its cover: shown on hover (always on touch screens) */
-.mc-delete { opacity: 0; transition: opacity .12s; }
-.mc-cover:hover .mc-delete, .mc-delete:focus-visible { opacity: 1; }
-@media (hover: none) { .mc-delete { opacity: .8; } }
-
 /* ---------- library folders ---------- */
 
-/* A folder of the library: its cover, and where books are dropped (reader.js) */
-.mc-folder-cover { font-size: 4rem; }
+/* Books are dropped here (reader.js), on a folder of the library or of the path above the covers. */
 .mc-folder-target.mc-drop-over { outline: 3px solid var(--bs-primary); outline-offset: 2px; background-color: var(--bs-primary-bg-subtle); }
-.mc-folder-target.mc-drop-over .ratio { background-color: var(--bs-primary-bg-subtle) !important; }
 /* The book dragged */
 .mc-dragging { opacity: .4; }
 /* A picture dropped on a picture: an album */

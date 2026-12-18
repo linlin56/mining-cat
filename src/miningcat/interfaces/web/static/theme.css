@@ -22,12 +22,12 @@
   --bs-code-color: #a64b0c;
   --bs-focus-ring-color: var(--mc-focus-ring);
 
-  --bs-body-bg: #fdfbf7;
-  --bs-body-bg-rgb: 253, 251, 247;
-  --bs-body-color: #2d2d2d;
-  --bs-body-color-rgb: 45, 45, 45;
-  --bs-emphasis-color: #1a1a1a;
-  --bs-secondary-color: #6f6a65;
+  --bs-body-bg: #fffdfa;
+  --bs-body-bg-rgb: 255, 253, 250;
+  --bs-body-color: #211713;
+  --bs-body-color-rgb: 33, 23, 19;
+  --bs-emphasis-color: #1a1210;
+  --bs-secondary-color: #5c5652;
   --bs-secondary-bg: #ebe4df;
   --bs-tertiary-bg: #f5ede8;
   --bs-tertiary-bg-rgb: 245, 237, 232;
@@ -232,6 +232,34 @@
 [data-mc-heatmap="rainbow"].mc-sample-heatmap > span { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 80% 50%); }
 [data-bs-theme="dark"][data-mc-heatmap="rainbow"] .mc-heatmap-cell,
 [data-bs-theme="dark"] [data-mc-heatmap="rainbow"].mc-sample-heatmap > span { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 75% 62%); }
+
+/* The 4 levels of the heatmap are shades of its colour, and for the orange in the light mode, hues from peach to red. */
+.mc-heatmap-cell { fill: var(--mc-heatmap-cell); }
+.mc-heatmap-cell[data-level="1"] { fill-opacity: .3; }
+.mc-heatmap-cell[data-level="2"] { fill-opacity: .55; }
+.mc-heatmap-cell[data-level="3"] { fill-opacity: .8; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell { fill-opacity: 1; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="1"] { fill: #ffc98f; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="2"] { fill: #ffa454; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="3"] { fill: #f77a32; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="4"] { fill: #dc3f3a; }
+:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span { opacity: 1; }
+:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(1) { background-color: #ffc98f; }
+:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(2) { background-color: #ffa454; }
+:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(3) { background-color: #f77a32; }
+:root:not([data-bs-theme="dark"]) [data-mc-heatmap="orange"].mc-sample-heatmap > span:nth-child(4) { background-color: #dc3f3a; }
+
+/* The gradient of the charts' lines and columns is a sunset for the orange and the rainbow, else the heatmap's colour. */
+:root {
+  --mc-chart-from: #f7a233;
+  --mc-chart-through: #f5701f;
+  --mc-chart-to: #e0355f;
+}
+:root:is([data-mc-heatmap="green"], [data-mc-heatmap="blue"], [data-mc-heatmap="purple"], [data-mc-heatmap="pink"]) {
+  --mc-chart-from: var(--mc-heatmap);
+  --mc-chart-through: var(--mc-heatmap);
+  --mc-chart-to: var(--mc-heatmap);
+}
 
 /* The goal chart's other line (the decks' suspended cards, home.js), set apart from the heatmap's colour (the chart's line) for every colour vision.
    It's the colour farthest from it under deuteranopia, protanopia and tritanopia: an Okabe-Ito colour, or a dark blue for the pink. */

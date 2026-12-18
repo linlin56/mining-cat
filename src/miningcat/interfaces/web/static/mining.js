@@ -963,7 +963,7 @@
   function ensurePopup() {
     if (popup) return popup;
     popup = el("div", {
-      class: "mc-popup bg-body border rounded-3 shadow-lg p-3",
+      class: "mc-popup p-3",
       id: "mc-popup",
       role: "dialog",
       "aria-label": "Dictionary",

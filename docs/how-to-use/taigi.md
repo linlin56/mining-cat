@@ -16,11 +16,11 @@ Whisper doesn't know Taigi and Edge has no Taigi voice, so Taigi uses other open
 
 | Task | Engine |
 | ---- | ------ |
-| Transcription (*Generate subtitles*, videos) | [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) (Alibaba, Apache 2.0), which knows Minnan among its Chinese dialects |
+| Transcription (audiobooks, videos) | [Qwen3-ASR](https://github.com/QwenLM/Qwen3-ASR) (Alibaba, Apache 2.0), which knows Minnan among its Chinese dialects |
 | Aligning a book on its audiobook (*Standard*) | Meta's [MMS aligner](https://pytorch.org/audio/stable/tutorials/forced_alignment_for_multilingual_data_tutorial.html), on the book's text read as Tâi-lô |
-| Speech synthesis (*Generate audio*, sentence audio of cards) | Meta's [MMS-TTS Taigi voice](https://huggingface.co/facebook/mms-tts-nan), or [OmniVoice](audiobook-ebook.md) (optional, see [below](#voice)) |
+| Speech synthesis (books read aloud, sentence audio of cards) | Meta's [MMS-TTS Taigi voice](https://huggingface.co/facebook/mms-tts-nan), or [OmniVoice](audiobook-ebook.md) (optional, see [below](#voice)) |
 
-Install them once from the pop-up the converter offers when you choose Taigi, from **Settings › Voice** (*Install Taigi's voice (MMS)*), or with:
+Install them once from the pop-up **Subtitles** and **Audiobooks** offer when you study Taigi, from **Settings › Voice** (*Install Taigi's voice (MMS)*), or with:
 
 ```bash
 make install-taigi
@@ -48,16 +48,16 @@ Once OmniVoice is installed (**Install OmniVoice** in the same tab, or `make ins
     - The MMS voice was trained on Bible recordings in POJ: the text is read in POJ, whatever it's written in. Its licence (CC BY-NC 4.0) only allows non-commercial use.
     - OmniVoice barely knows Hanji (it was trained on little Taigi) and reads them in Mandarin: here too, the text is converted to POJ before it's read. Its model has a non-commercial licence as well (CC BY-NC 4.0).
 
-In the converter, *Precision* picks Qwen3-ASR's size: **0.6B** (default) or **1.7B** (more accurate, slower). On the command line, `--model qwen3-0.6b` or `qwen3-1.7b` (Whisper sizes work too: `medium`, `large` and `turbo` use 1.7B).
+In **Subtitles** and **Audiobooks**, *Precision* picks Qwen3-ASR's size: **0.6B** (default) or **1.7B** (more accurate, slower). On the command line, `--model qwen3-0.6b` or `qwen3-1.7b` (Whisper sizes work too: `medium`, `large` and `turbo` use 1.7B).
 
 ## Converting between Hanji, Tâi-lô and POJ
 
-- **Converter**: *Convert subtitles to* writes the subtitles of a book, an audiobook or a video in Hanji, Tâi-lô or POJ. On the command line: `--convert-to hanji|tailo|poj`, or `python -m miningcat convert --source nan --target poj` for the files of `my-data/output/srt/`.
+- **Subtitles** and **Audiobooks**: *Convert the text to* writes the subtitles of a book, an audiobook or a video in Hanji, Tâi-lô or POJ. On the command line: `--convert-to hanji|tailo|poj`, or `python -m miningcat convert --source nan --target poj` for the files of `my-data/output/srt/`.
 - **Clipboard**: *Write in…* rewrites the pasted text in the system you pick.
 
     ![The clipboard: a Hanji text rewritten in Pe̍h-ōe-jī with Write in…](../assets/screenshots/taigi-convert.png)
 
-- **Video game / Screen share**: the OCR'd text can be converted the same way.
+- **Games**: the OCR'd text can be converted the same way.
 
 Between the two romanizations, the conversion is exact, syllable by syllable (tone marks or tone numbers, o͘ / oo, ⁿ / nn, ch / ts...). Hanji are read with [taibun](https://github.com/andreihar/taibun) (the Ministry of Education's dictionary). Writing romanized text in Hanji is a best guess: a pronunciation often has several Hanji, the most common one is chosen, and a syllable without Hanji stays romanized.
 
@@ -67,11 +67,11 @@ Between the two romanizations, the conversion is exact, syllable by syllable (to
 - Taigi dictionaries in Yomitan format are recognized at import from their readings (Tâi-lô or POJ).
 - The popup works on Hanji and on romanized text: *chia̍h-pn̄g* or *tsia̍h-pn̄g* finds 食飯 in a Hanji dictionary from its reading, and romanized words are coloured by status like Hanji.
 - An entry without a reading gets taibun's.
-- In **Settings › Languages & words**, choose the romanization of the popup and of the cards' *Reading* field: **Tâi-lô** or **Pe̍h-ōe-jī**. A word saved in one is the same word in the other.
+- In **Settings › Characters**, choose the romanization of the popup and of the cards' *Reading* field: **Tâi-lô** or **Pe̍h-ōe-jī**. A word saved in one is the same word in the other.
 - Card fields: `{tailo}` and `{poj}` give the reading in each romanization, `{word_readings}` gives 食飯[tsia̍h-pn̄g], and `{sentence_readings}` gives the reading of every Hanji word of the sentence.
 
 ![The popup on 食飯 in a Hanji text: its Tâi-lô reading, tsia̍h-pn̄g](../assets/screenshots/taigi-lookup.png)
 
 ![The popup on chia̍h-pn̄g, written in Pe̍h-ōe-jī: it finds 食飯 from its reading](../assets/screenshots/taigi-lookup-romanized.png)
 
-![Settings › Words while studying Taigi: the romanization of the popup and of the cards, Tâi-lô or Pe̍h-ōe-jī](../assets/screenshots/taigi-settings.png)
+![Settings › Characters while studying Taigi: the romanization of the popup and of the cards, Tâi-lô or Pe̍h-ōe-jī](../assets/screenshots/taigi-settings.png)

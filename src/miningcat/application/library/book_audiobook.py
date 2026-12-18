@@ -101,7 +101,7 @@ def precisions(book_id: str) -> dict:
     whisper = lang.profile.aligner is not SpeechEngine.MMS
     missing = speech_engines.MISSING_SPEECH if whisper and not components.installed(components.SPEECH) else ""
     if not missing and options.engines_to_install(lang):
-        missing = f"The speech engines of {lang.profile.label} aren't installed: install them in the converter first."
+        missing = f"The speech engines of {lang.profile.label} aren't installed: install them in Settings › Components first."
     return {"values": values, "default": default, "missing": missing}
 
 

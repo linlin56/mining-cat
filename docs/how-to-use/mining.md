@@ -1,6 +1,6 @@
 # Dictionaries & Anki cards
 
-MiningCat has its own dictionary popup and card creator, so you don't need to install Yomitan. Everything is set up in **Settings** (link at the top of the converter and the library, or <http://127.0.0.1:5050/settings/>).
+MiningCat has its own dictionary popup and card creator, so you don't need to install Yomitan. Everything is set up in **Settings** (at the bottom of the side menu, or <http://127.0.0.1:5050/settings/>).
 
 ## 1. Import dictionaries
 
@@ -83,9 +83,9 @@ The text is split into words with your dictionaries, like the popup does: the lo
 
 In the reader's settings (Aa), *Colour words* can be turned *Off*. The colours don't change the page itself, so Yomitan or other tools work on it as usual.
 
-Your words and their statuses are listed in Settings › **Words**:
+Your words and their statuses are listed in **My words**, in the side menu. **Next words to learn** shows the most frequent words you don't have yet:
 
-![Settings › Words](../assets/screenshots/settings-languages.png)
+![My words: the words known, in learning and ignored](../assets/screenshots/words.png)
 
 ## Comprehension and recommended sentences
 
@@ -182,7 +182,7 @@ Settings › **Anki**
 
 1. In Anki, install the AnkiConnect add-on: *Tools › Add-ons › Get Add-ons…*, code `2055492159`, then restart Anki.
 2. Click *Test the connection*.
-3. Under **New cards**, choose the deck and the note type of the language you study. No deck for it yet? **Create a deck** adds one to Anki, named after the language: *Mandarin (traditional) - MiningCat*, *Japanese - MiningCat*… (for Mandarin, the characters chosen in Settings › **Words**). MiningCat proposes what goes in each field of your note type from the field names (Hanzi → Word, Pinyin → Reading, Meaning → Definition…); change anything that doesn't fit, then *Save*.
+3. Under **New cards**, choose the deck and the note type of the language you study. No deck for it yet? **Create a deck** adds one to Anki, named after the language: *Mandarin (traditional) - MiningCat*, *Japanese - MiningCat*… (for Mandarin, the characters chosen in Settings › **Characters**). MiningCat proposes what goes in each field of your note type from the field names (Hanzi → Word, Pinyin → Reading, Meaning → Definition…); change anything that doesn't fit, then *Save*.
 
 ![Settings › Anki: connection, deck, note type and fields](../assets/screenshots/settings-anki.png)
 
@@ -193,7 +193,7 @@ Click **Create MiningCat's note type in Anki**: MiningCat adds a note type calle
 - **front**: the sentence, the card's word in bold (or the word alone when the card has no sentence). The readings are hidden: hover a word, or tap it on a phone, to see its own;
 - **back**: the image, the sentence with its readings, its audio and translation, then the word with its reading, its audio and its definition, your notes and the source;
 - **readings in brackets**: a reading written in brackets after its word is shown above it, for example `字[zi4]`, `日本[にほん]` (with Anki's space before the word: `今日は 日本[にほん]`), `台語[Tâi-gí]`, `peut-être[pø.tɛtʁ]`. A word in Chinese characters is the run of characters before the bracket; another word goes back to the last space or punctuation mark. Brackets with only a number (`[1]`) are left alone;
-- **Mandarin**: readings with tone numbers are shown in pinyin with tone marks or in zhuyin, as chosen in Settings › **Words**, and colored by tone. MiningCat fills the sentence and the word with their readings (see below). Cantonese readings in jyutping are colored by tone too;
+- **Mandarin**: readings with tone numbers are shown in pinyin with tone marks or in zhuyin, as chosen in Settings › **Characters**, and colored by tone. MiningCat fills the sentence and the word with their readings (see below). Cantonese readings in jyutping are colored by tone too;
 - **Japanese pitch accent**: with a pitch accent dictionary, the word is colored by the pattern of its accent, with the tone colors: **heiban** (flat, blue), **atamadaka** (drop after the first mora, red), **nakadaka** (drop inside the word, orange), **odaka** (drop after the last mora, green) and **kifuku** (a verb or an i-adjective with a drop, purple, since its drop moves as it conjugates). The back shows the reading's graph after the word: たべꜜる, high morae overlined. The accent is written in the word's brackets after a `;`, as its downstep position: `日本[にほん;2]`, a `k` before it for kifuku (`食[た;k2]べる`), and brackets of its own for a word in kana (`ここ[ここ;0]`). Only MiningCat's note type gets the accent in the brackets: other note types' *Word with its reading* stays `食[た]べる`. In the card creator, **Pitch accent** shows the accents your dictionaries give, drawn as in the popup: the first is chosen, pick another one or **None**;
 - **fonts**: the *Language* field (filled by MiningCat) picks the fonts of the language, so that the same character is drawn the Japanese, the traditional Chinese or the simplified Chinese way;
 
@@ -210,9 +210,9 @@ Once it is in Anki, the same button **updates** it: after a new MiningCat versio
 
 ### When Anki is closed
 
-Cards wait in MiningCat (Settings › **Cards**, with a counter) and are sent at the next sync. You can also export them as an `.apkg` file and open it in Anki, AnkiDroid or AnkiMobile. Exported cards use the “MiningCat” note type described above.
+Cards wait in **Cards**, in the side menu (with a counter), and are sent at the next sync, or with **Send to Anki**. You can also export them as an `.apkg` file and open it in Anki, AnkiDroid or AnkiMobile. Exported cards use the “MiningCat” note type described above.
 
-![Settings › Cards: a card waiting for Anki](../assets/screenshots/settings-cards.png)
+![Cards: a card waiting for Anki](../assets/screenshots/cards.png)
 
 ## 5. Word statuses from Anki
 
@@ -226,7 +226,7 @@ Words you marked *known* or *ignored* yourself are never changed by a sync.
 
 ## Languages and Chinese characters
 
-Each language has its own words: knowing 說 in Mandarin says nothing about Cantonese. Settings › **Languages & words** lists them.
+Each language has its own words: knowing 說 in Mandarin says nothing about Cantonese. **My words** lists them.
 
 When you study a Chinese language, choose the characters you learn: **Traditional**, **Simplified** or **Both**.
 

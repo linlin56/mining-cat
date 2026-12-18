@@ -101,110 +101,56 @@ function node(tag, className, text) {
   return element;
 }
 
-// A video's thumbnail (16:9), with what's written over it.
-function thumbnail(...overlays) {
-  const box = node("div", "ratio ratio-16x9 rounded overflow-hidden shadow-sm bg-body-tertiary mb-2");
-  const inner = node("div");
-  inner.append(...overlays);
-  box.append(inner);
-  return box;
-}
-
 // Over a thumbnail: the video being prepared or downloaded, or its error.
 function thumbnailState(text, error) {
-  return node(
-    "div",
-    `position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center p-2 text-center text-white fw-semibold small ${error ? "bg-danger bg-opacity-75" : "bg-black bg-opacity-50"}`,
-    text,
+  const overlay = node("div", "mc-cover-state", text);
+  overlay.toggleAttribute("data-error", error);
+  return overlay;
+}
+
+async function removeVideo(video) {
+  const ok = await showDialog(
+    "Remove video",
+    `Remove “${video.title}” from the library? Your original file isn't touched.`,
+    [
+      { label: "Cancel", value: false },
+      { label: "Remove", value: true, primary: true },
+    ],
   );
+  if (!ok) return;
+  try {
+    await api(`/player/api/videos/${video.id}/delete`, {});
+    showLibrary();
+  } catch (err) {
+    showError(err);
+  }
 }
 
-function removeButton(label, onClick) {
-  const del = node("button", "btn btn-sm btn-dark rounded-circle position-absolute top-0 end-0 m-1 mc-delete");
-  del.type = "button";
-  del.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-  del.title = "Remove from the library";
-  del.setAttribute("aria-label", label);
-  del.addEventListener("click", onClick);
-  return del;
-}
-
-function inColumn(card) {
-  const col = node("div", "col");
-  col.append(card);
-  return col;
+function unreadyText(video) {
+  if (video.status === "error") return "Error";
+  return video.step === "encoding" ? `Converting… ${Math.round(video.progress || 0)}%` : "Preparing…";
 }
 
 function videoCard(video) {
-  const card = node(
-    video.status === "ready" || video.status === "error" ? "a" : "div",
-    "mc-cover d-block position-relative text-reset text-decoration-none",
-  );
-  if (card.tagName === "A") card.href = `/player/${video.id}`;
-  const overlays = [];
-  if (video.thumb) {
-    const img = node("img", "w-100 h-100 object-fit-cover");
-    img.src = `/player/api/videos/${video.id}/thumb?v=${video.added}`;
-    img.alt = "";
-    img.loading = "lazy";
-    overlays.push(img);
-  }
-  if (video.duration)
-    overlays.push(
-      node(
-        "span",
-        "badge text-bg-dark position-absolute bottom-0 end-0 m-1 font-monospace fw-normal",
-        formatTime(video.duration),
-      ),
-    );
+  const opens = video.status === "ready" || video.status === "error";
+  const card = node(opens ? "a" : "div", "mc-cover");
+  if (opens) card.href = `/player/${video.id}`;
+  card.dataset.video = video.id;
+  const layers = [];
+  if (video.thumb) layers.push(MiningCatLibrary.picture(`/player/api/videos/${video.id}/thumb?v=${video.added}`));
   if (video.status !== "ready") {
-    const state = thumbnailState(
-      video.status === "error"
-        ? "Error"
-        : video.step === "encoding"
-          ? `Converting… ${Math.round(video.progress || 0)}%`
-          : "Preparing…",
-      video.status === "error",
-    );
-    if (video.error) state.title = video.error;
-    overlays.push(state);
+    const overlay = thumbnailState(unreadyText(video), video.status === "error");
+    if (video.error) overlay.title = video.error;
+    layers.push(overlay);
   }
-  const title = node("div", "fw-semibold small text-truncate", video.title);
-  title.title = video.title;
-  const meta = node(
-    "div",
-    "small text-body-secondary",
-    video.tracks ? `${video.tracks} subtitle track${video.tracks > 1 ? "s" : ""}` : "No subtitles",
+  if (video.duration) layers.push(node("span", "mc-cover-length", formatTime(video.duration)));
+  const tracks = video.tracks ? `${video.tracks} subtitle track${video.tracks > 1 ? "s" : ""}` : "No subtitles";
+  card.append(
+    MiningCatLibrary.art(...layers),
+    ...MiningCatLibrary.details({ title: video.title, percent: video.percent, verb: "watched", about: tracks }),
+    MiningCatLibrary.button("x-lg", `Remove ${video.title} from the library`, "end", () => removeVideo(video)),
   );
-  const progress = node("div", "progress my-1");
-  progress.style.height = "3px";
-  progress.setAttribute("aria-hidden", "true");
-  const fill = node("div", "progress-bar");
-  fill.style.width = `${video.percent || 0}%`;
-  progress.append(fill);
-  const del = removeButton(`Remove ${video.title}`, async (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const ok = await showDialog(
-      "Remove video",
-      `Remove “${video.title}” from the library? Your original file isn't touched.`,
-      [
-        { label: "Cancel", value: false },
-        { label: "Remove", value: true, primary: true },
-      ],
-    );
-    if (!ok) return;
-    try {
-      await api(`/player/api/videos/${video.id}/delete`, {});
-      showLibrary();
-    } catch (err) {
-      showError(err);
-    }
-  });
-  const comp = node("div", "small text-body-secondary");
-  comp.dataset.video = video.id;
-  card.append(thumbnail(...overlays), title, meta, progress, comp, del);
-  return inColumn(card);
+  return card;
 }
 
 // Each video's comprehension is fetched one after the other, since subtitles never analysed take a moment.
@@ -215,10 +161,10 @@ async function loadComprehension(list) {
   const token = ++comprehensionToken;
   for (const video of list) {
     if (token !== comprehensionToken) return;
-    const box = document.querySelector(`[data-video="${video.id}"]`);
-    if (!box || video.status !== "ready" || !video.tracks) continue;
+    const cover = document.querySelector(`[data-video="${video.id}"]`);
+    if (!cover || video.status !== "ready" || !video.tracks) continue;
     if (!comprehensionCache.has(video.id)) {
-      box.textContent = "…";
+      MiningCatLibrary.setKnown(cover, "…");
       try {
         comprehensionCache.set(video.id, (await api(`/player/api/videos/${video.id}/comprehension`)).comprehension);
       } catch {
@@ -226,34 +172,25 @@ async function loadComprehension(list) {
       }
       if (token !== comprehensionToken) return;
     }
-    const comprehension = comprehensionCache.get(video.id);
-    box.textContent =
-      comprehension && comprehension.total
-        ? `${percentText(comprehension.percent)}${comprehension.recommended ? ` · ${comprehension.recommended} i+1` : ""}`
-        : "";
-    if (comprehension && comprehension.total)
-      box.title =
-        `${comprehension.known} known, ${comprehension.learning} learning and ${comprehension.new} new words (${comprehension.unique_new} different new words). ` +
-        `${comprehension.i1} of ${comprehension.sentences} subtitle lines have only one new word` +
-        (comprehension.frequency
-          ? `, ${comprehension.recommended} of them a frequent one (up to #${comprehension.frequency.limit.toLocaleString(UI_LOCALE)}).`
-          : ".");
+    MiningCatLibrary.showComprehension(cover, comprehensionCache.get(video.id), "subtitle lines");
   }
 }
 
 function downloadCard(job) {
-  const card = node("div", "mc-cover position-relative");
+  const card = node("div", "mc-cover");
   const failed = job.status === "error";
-  const title = node("div", "fw-semibold small text-break", job.url);
-  card.append(thumbnail(thumbnailState(failed ? "Download failed" : "Downloading…", failed)), title);
+  card.append(
+    MiningCatLibrary.art(thumbnailState(failed ? "Download failed" : "Downloading…", failed)),
+    MiningCatLibrary.name(job.url),
+  );
   if (job.error) {
-    const dismiss = removeButton("Dismiss", async () => {
+    const dismiss = MiningCatLibrary.button("x-lg", "Dismiss", "end", async () => {
       await api(`/player/api/downloads/${job.id}/dismiss`, {}).catch(() => {});
       showLibrary();
     });
     card.append(node("div", "small text-danger text-break", job.error), dismiss);
   }
-  return inColumn(card);
+  return card;
 }
 
 async function showLibrary(refresh = false) {

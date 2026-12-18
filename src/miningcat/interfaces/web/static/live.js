@@ -41,13 +41,10 @@ const MiningCatLive = (() => {
 
   function notRunning() {
     const link = document.createElement("a");
-    link.href = "/converter/";
-    link.textContent = "Open MiningCat";
+    link.href = "/games/";
+    link.textContent = "Open Games";
     $("live-screen").hidden = true;
-    $("live-message").replaceChildren(
-      "The capture isn't running: choose Video game / Screen share and press Start. ",
-      link,
-    );
+    $("live-message").replaceChildren("The capture isn't running: press Start in Games. ", link);
   }
 
   function stats(at) {

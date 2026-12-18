@@ -1,0 +1,29 @@
+{% extends "layouts/tool.html" %}
+{% from "components/forms.html" import file_drop, segments %}
+{% from "tools/fields.html" import language_field %}
+{% block title %}Word lists · MiningCat{% endblock %}
+{% block heading %}Word lists{% endblock %}
+{% block tool_scripts %}
+  <script src="{{ url_for('static', filename='tools/book.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='tools/word_lists.js') }}" defer></script>
+{% endblock %}
+{% block form %}
+  <h2 class="mc-tool-title">List the words of a book or a video</h2>
+  <p class="text-body-secondary m-0">The words, from the most frequent, in a file you can open in a spreadsheet.</p>
+  <div>{{ segments("list-source", "Where the words are", [("book", "book", "From a book"), ("video", "badge-cc", "From your last video")]) }}</div>
+
+  <div id="book-field">{{ file_drop("ebook", "Book (EPUB, or TXT)", "No book yet", multiple=true) }}</div>
+  <div id="video-field" hidden>
+    <span class="form-label d-block">Subtitles</span>
+    <div class="mc-file"><span class="text-truncate text-body-secondary" id="video-label">No video yet</span></div>
+    <p class="form-text mb-0">The last subtitles made in <a href="/subtitles/">Subtitles</a> since MiningCat started.</p>
+  </div>
+
+  <div class="mc-fields">{{ language_field() }}</div>
+
+  <div class="d-flex flex-wrap gap-2">
+    <button type="button" class="btn btn-primary btn-lg" id="word-list" disabled><i class="bi bi-list-ol" aria-hidden="true"></i> Make the word list</button>
+    <button type="button" class="btn btn-outline-secondary btn-lg" id="character-list" disabled hidden>List the characters</button>
+  </div>
+{% endblock %}
+{% block side %}{% include "tools/chapters.html" %}{% endblock %}

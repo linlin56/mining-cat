@@ -110,7 +110,7 @@ Runs `audio`, `epub`, `align` and `export --all` in sequence with default option
 
 ### `clean`
 
-Deletes everything the converter made, in `my-data/output/`, before converting another book.
+Deletes everything the tools made, in `my-data/output/`, before converting another book.
 Move the videos you want to keep out of `my-data/output/final/` first.
 
 ## `video`

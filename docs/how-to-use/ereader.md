@@ -71,7 +71,7 @@ the end of the session.
 
 ## Making the cards
 
-Open **E-reader** from MiningCat's home page (its tile shows how many words are waiting). Each word is there with its
+Open **E-reader** from MiningCat's side menu (it shows how many words are waiting). Each word is there with its
 sentence, the word you looked up underlined:
 
 1. Click a word to look it up in your [dictionaries](mining.md), like in the [Clipboard](clipboard.md): the word you

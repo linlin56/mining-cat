@@ -1,0 +1,33 @@
+{# This is the dialog where a region is drawn on a picture (static/tools/region.js). #}
+<div class="modal" id="ocr-dialog" tabindex="-1" aria-labelledby="ocr-title">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-fullscreen-md-down">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="ocr-title">Select subtitle region</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="text-body-secondary" id="ocr-help">Drag a rectangle around the subtitles. Browse frames to find one with dialogue on screen.</p>
+        <p class="d-flex align-items-center gap-2" id="ocr-loading">
+          <span class="spinner-border spinner-border-sm text-primary" aria-hidden="true"></span>
+          <span id="ocr-loading-text">Loading preview frames…</span>
+        </p>
+        <div class="mc-region-stage mx-auto mb-3" id="ocr-stage" hidden>
+          <img class="rounded" id="ocr-frame" alt="Frame preview" draggable="false">
+          <div class="mc-region-rect" id="ocr-rect"></div>
+        </div>
+        <div class="d-flex justify-content-center align-items-center gap-2" id="ocr-nav" hidden>
+          <button type="button" class="btn btn-outline-secondary" id="ocr-prev"><i class="bi bi-chevron-left" aria-hidden="true"></i> Previous</button>
+          <span id="ocr-nav-label"></span>
+          <button type="button" class="btn btn-outline-secondary" id="ocr-next">Next <i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" id="ocr-bottom">Reset to bottom third</button>
+        <button type="button" class="btn btn-outline-secondary me-auto" id="ocr-full">Full frame</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="ocr-ok">OK</button>
+      </div>
+    </div>
+  </div>
+</div>

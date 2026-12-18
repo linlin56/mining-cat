@@ -1,0 +1,94 @@
+// The My words page lists the words of the language studied, with their status.
+"use strict";
+
+(() => {
+  const { $, study, api, el, icon, showError, chosen } = MiningCatPage;
+
+  const PAGE = 500;
+  const MOST = 5000; // The server gives no more words at once.
+  const SOURCES = { manual: "You", card: "Card", anki: "Anki" };
+  const STATUSES = {
+    learning: ["Learning", "bg-warning-subtle text-warning-emphasis"],
+    known: ["Known", "bg-success-subtle text-success-emphasis"],
+    ignored: ["Ignored", "bg-secondary-subtle text-secondary-emphasis"],
+  };
+
+  let limit = PAGE;
+  let loads = 0; // Each load gets a number, so an older one that answers later is ignored.
+
+  async function forget(word) {
+    try {
+      const { language, expression, reading } = word;
+      await api("/api/words/status", { language, expression, reading, status: "new" });
+      await load();
+    } catch (err) {
+      showError(err);
+    }
+  }
+
+  function row(word) {
+    const [label, color] = STATUSES[word.status] || [word.status, "bg-secondary-subtle text-secondary-emphasis"];
+    const added = new Date(word.added * 1000);
+    return el(
+      "tr",
+      {},
+      el("td", { class: "fs-5 fw-semibold", lang: word.language, text: word.expression }),
+      el("td", { class: "text-body-secondary", text: word.reading }),
+      el("td", {}, el("span", { class: `badge rounded-pill ${color}`, text: label })),
+      el("td", { text: SOURCES[word.source] || word.source }),
+      el("td", {
+        class: "text-body-secondary text-nowrap",
+        title: added.toLocaleString(UI_LOCALE),
+        text: added.toLocaleDateString(UI_LOCALE, { dateStyle: "medium" }),
+      }),
+      el(
+        "td",
+        { class: "text-end" },
+        el(
+          "button",
+          {
+            class: "btn btn-sm btn-link link-secondary",
+            type: "button",
+            title: "Forget this word",
+            "aria-label": `Forget ${word.expression}`,
+            onclick: () => forget(word),
+          },
+          icon("x-lg"),
+        ),
+      ),
+    );
+  }
+
+  function message(text) {
+    return el("tr", {}, el("td", { colspan: "6", class: "text-body-secondary text-center py-5", text }));
+  }
+
+  async function load() {
+    const current = ++loads;
+    const status = chosen("status");
+    const params = new URLSearchParams({ language: study.id, order: $("order").value, limit: String(limit) });
+    if (status) params.set("status", status);
+    const [{ counts }, { words }] = await Promise.all([api("/api/mining/languages"), api(`/api/words?${params}`)]);
+    if (current !== loads) return;
+    for (const key of Object.keys(STATUSES))
+      $(`count-${key}`).textContent = (counts[study.id]?.[key] || 0).toLocaleString(UI_LOCALE);
+    const none = status
+      ? "No words here."
+      : "No words yet. Look words up in the Reader or the Player, mark them or make cards.";
+    $("words").replaceChildren(...(words.length ? words.map(row) : [message(none)]));
+    $("more").hidden = words.length < limit || limit >= MOST;
+  }
+
+  const reload = () => load().catch(showError);
+
+  for (const control of [...document.querySelectorAll('input[name="status"]'), $("order")])
+    control.addEventListener("change", () => {
+      limit = PAGE;
+      reload();
+    });
+  $("more").addEventListener("click", () => {
+    limit = Math.min(MOST, limit * 2);
+    reload();
+  });
+  reload();
+})();

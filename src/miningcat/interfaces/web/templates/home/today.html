@@ -1,0 +1,12 @@
+{# This shows today's Anki reviews in the language's decks, and the streak (static/home/reviews.js). #}
+<section class="mc-panel" id="reviews" aria-labelledby="reviews-title">
+  <h2 class="mc-panel-title mb-3" id="reviews-title">Today in Anki</h2>
+  <p class="small text-body-secondary m-0" id="reviews-loading">
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">Loading your Anki reviews…</span>
+  </p>
+  <p class="text-body-secondary m-0" id="reviews-notice" hidden></p>
+  <div class="mc-today" id="reviews-today" hidden>
+    <div id="reviews-ring"></div>
+    <p class="m-0" id="reviews-state"></p>
+  </div>
+</section>

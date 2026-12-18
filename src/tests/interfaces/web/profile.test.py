@@ -30,14 +30,61 @@ def choose(client, language):
 
 def test_pages_ask_for_a_language_first(client):
     assert client.get("/").status_code == 200
-    for page in ("/converter/", "/reader/", "/player/", "/settings/"):
+    for page in ("/subtitles/", "/words/", "/cards/", "/reader/", "/player/", "/settings/"):
         res = client.get(page)
         assert res.status_code == 302 and res.headers["Location"] == f"/?next={page}"
     assert client.get("/api/profile").get_json()["current"] is None
 
     assert choose(client, "zh").get_json()["current"]["name"] == "Mandarin"
-    page = client.get("/converter/")
+    page = client.get("/subtitles/")
     assert page.status_code == 200 and b"Mandarin" in page.data
+
+
+def test_the_side_menu_shows_once_a_language_is_chosen(client):
+    assert b'id="sidebar"' not in client.get("/").data
+    choose(client, "zh")
+    for page in (
+        "/",
+        "/words/",
+        "/words/next/",
+        "/cards/",
+        "/achievements/",
+        "/reader/",
+        "/player/",
+        "/games/",
+        "/clipboard/",
+        "/inbox/",
+        "/subtitles/",
+        "/audiobooks/",
+        "/word-lists/",
+        "/csv-to-cards/",
+        "/settings/",
+    ):
+        html = client.get(page).get_data(as_text=True)
+        assert 'id="sidebar" tabindex="-1" aria-label="Menu" data-study="zh"' in html, page
+        assert 'href="/subtitles/"' in html and "mc-nav-unavailable" not in html, page
+
+
+def test_the_side_menu_tells_what_a_language_does_not_have(client, monkeypatch):
+    monkeypatch.setattr(profile, "converter_languages", lambda language: [])
+    choose(client, "zh")
+    assert 'title="Not available for Mandarin yet"' in client.get("/").get_data(as_text=True)
+    assert "Not available yet" in client.get("/audiobooks/").get_data(as_text=True)
+    # Making cards from a CSV file only needs dictionaries.
+    assert 'id="csv-drop"' in client.get("/csv-to-cards/").get_data(as_text=True)
+
+
+def test_the_old_addresses_open_the_new_screens(client):
+    choose(client, "zh")
+    assert client.get("/converter/").headers["Location"] == "/subtitles/"
+    assert client.get("/settings/next-words/").headers["Location"] == "/words/next/"
+
+
+def test_only_the_chinese_languages_have_the_characters_tab(client):
+    choose(client, "ja")
+    assert 'data-tab="characters"' not in client.get("/settings/").get_data(as_text=True)
+    choose(client, "zh")
+    assert 'data-tab="characters"' in client.get("/settings/").get_data(as_text=True)
 
 
 def test_unknown_language_is_refused(client):

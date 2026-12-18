@@ -1,0 +1,30 @@
+{% extends "layouts/app.html" %}
+{% from "components/forms.html" import segments %}
+{% block title %}Cards · MiningCat{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='cards.js') }}" defer></script>
+{% endblock %}
+{% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
+{% block heading %}Cards{% endblock %}
+{% block tools %}
+  <button type="button" class="btn btn-outline-secondary" id="export" title="For Anki on another computer, AnkiDroid or AnkiMobile"><i class="bi bi-box-arrow-down" aria-hidden="true"></i> Export (.apkg)</button>
+  <button type="button" class="btn btn-primary" id="send"><i class="bi bi-send" aria-hidden="true"></i> Send to Anki</button>
+{% endblock %}
+{% block content %}
+  <section class="mc-panel mc-panel-solid flex-grow-1">
+    <div class="mc-toolbar mb-3">
+      {{ segments("status", "Cards shown", [("pending", "", "Waiting"), ("failed", "", "Refused"), ("sent", "", "In Anki"), ("exported", "", "Exported"), ("", "", "All")]) }}
+    </div>
+    <p class="small text-body-secondary px-1">The cards waiting are sent the next time Anki is open. Without AnkiConnect, export them and open the file with Anki.</p>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 mc-table">
+        <thead><tr>
+          <th scope="col">Word</th><th scope="col">Sentence</th><th scope="col">Status</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr></thead>
+        <tbody id="cards"></tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

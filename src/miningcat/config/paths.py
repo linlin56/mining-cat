@@ -164,7 +164,7 @@ class ProjectPaths:
 
     @property
     def user_config(self) -> Path:
-        """The preferences of every page (Settings › User preferences): theme, highlight colours."""
+        """The preferences of every page (Settings › Preferences): theme, highlight colours."""
         return self.user / "user-config.json"
 
     @property

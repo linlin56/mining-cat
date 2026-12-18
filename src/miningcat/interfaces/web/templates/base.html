@@ -9,6 +9,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='theme.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  {% for component in ["tokens", "layout", "sidebar", "panel", "controls", "media", "charts", "achievements"] %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/' ~ component ~ '.css') }}">
+  {% endfor %}
   {% block styles %}{% endblock %}
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>

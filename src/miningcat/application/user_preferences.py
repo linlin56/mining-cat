@@ -1,4 +1,4 @@
-"""The user's preferences for every page (Settings › User preferences), kept in user/user-config.json."""
+"""The user's preferences for every page (Settings › Preferences), kept in user/user-config.json."""
 
 from miningcat.config.paths import paths
 from miningcat.infrastructure.files.json_files import read_json, write_json

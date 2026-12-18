@@ -1,0 +1,93 @@
+{# The dialogs of the Games page (static/tools/games.js) ask for a profile's name, the phone to connect and the window to capture. #}
+<div class="modal" id="profile-dialog" tabindex="-1" aria-labelledby="profile-title">
+  <div class="modal-dialog modal-dialog-centered">
+    <form class="modal-content" id="profile-form">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="profile-title">New profile</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label text-body-secondary" for="profile-name">Name of the game:</label>
+        <input type="text" class="form-control" id="profile-name" maxlength="80" autocomplete="off" required>
+        <div class="form-text text-danger" id="profile-error" role="alert"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary">OK</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- This shows while the phone isn't mirroring, and closes once it does. -->
+<div class="modal" id="phone-dialog" tabindex="-1" aria-labelledby="phone-title">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="phone-title">Connect your iPhone or iPad</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p>On <b id="phone-name"></b>, on the same Wi-Fi as this computer:</p>
+        <ol>
+          <li>Unlock it, and open <b>Control Center</b>.</li>
+          <li>Tap <b>Screen Mirroring</b>, then <b id="phone-receiver"></b>.</li>
+        </ol>
+        <p class="form-text m-0" id="phone-status" role="status"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="phone-start">Start</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="window-dialog" tabindex="-1" aria-labelledby="window-title">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title fs-5" id="window-title">Select the game window</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <label class="form-label text-body-secondary" for="window-list" id="window-hint">Pick the window to capture (it must be open, and not minimized):</label>
+        <select class="form-select" id="window-list" size="12"></select>
+        <div class="form-text text-danger" id="window-error" role="alert" hidden></div>
+        <div class="mt-3" id="window-audio-row" hidden>
+          <label class="form-label text-body-secondary" for="window-audio">Sound, for the lines' voice on the cards (a capture card's own input is picked for you):</label>
+          <select class="form-select" id="window-audio"></select>
+        </div>
+        <!-- This sets where the sound of an Android device plays, and its pairing over the Wi-Fi. -->
+        <div class="mt-3" id="window-sound-row" hidden>
+          <label class="form-label text-body-secondary" for="window-sound">While it's mirrored, its sound plays (it's recorded for the cards either way):</label>
+          <select class="form-select" id="window-sound">
+            <option value="device">On the phone or tablet</option>
+            <option value="computer">On this computer</option>
+          </select>
+          <div class="form-text">Android 11 and 12 can only play it on this computer.</div>
+        </div>
+        <details class="mt-3" id="window-pair" hidden>
+          <summary>Pair a phone or tablet over the Wi-Fi…</summary>
+          <ol class="small mt-2 mb-2">
+            <li>Turn on its <b>Developer options</b>: <b>Settings › About phone</b> (or tablet), tap <b>Build number</b> 7 times (on Xiaomi: <b>OS version</b>).</li>
+            <li>In <b>Developer options › Wireless debugging</b>: turn it on, then tap <b>Pair device with pairing code</b>.</li>
+            <li>Enter what it shows (it must be on the same Wi-Fi as this computer):</li>
+          </ol>
+          <div class="row g-2 align-items-center">
+            <div class="col-7"><input type="text" class="form-control" id="pair-address" placeholder="192.168.1.20:37123" aria-label="IP address and port" autocomplete="off"></div>
+            <div class="col-3"><input type="text" class="form-control" id="pair-code" placeholder="123456" aria-label="Pairing code" inputmode="numeric" maxlength="6" autocomplete="off"></div>
+            <div class="col-2"><button type="button" class="btn btn-outline-primary w-100" id="pair-ok">Pair</button></div>
+          </div>
+          <div class="form-text" id="pair-status" role="status"></div>
+          <p class="form-text mb-0">Paired once, it's found again while Wireless debugging is on. Or plug it in with USB, with <b>USB debugging</b> on (Developer options).</p>
+        </details>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary me-auto" id="window-refresh"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="window-ok">OK</button>
+      </div>
+    </div>
+  </div>
+</div>

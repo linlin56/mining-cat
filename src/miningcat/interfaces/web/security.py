@@ -13,7 +13,21 @@ from miningcat.interfaces.web.lan import LAN_REQUEST
 CSRF_HEADER = "X-MiningCat"
 LOCAL_HOSTNAMES = {"localhost", "127.0.0.1", "::1"}
 # Pages that need a language: without one, they send the user to the home page to choose it.
-LANGUAGE_PAGES = ("/converter/", "/reader/", "/clipboard/", "/inbox/", "/player/", "/settings/")
+LANGUAGE_PAGES = (
+    "/words/",
+    "/cards/",
+    "/achievements/",
+    "/reader/",
+    "/player/",
+    "/games/",
+    "/clipboard/",
+    "/inbox/",
+    "/subtitles/",
+    "/audiobooks/",
+    "/word-lists/",
+    "/csv-to-cards/",
+    "/settings/",
+)
 # What the e-reader may do through its door: look a word up, send it, and check that it reaches MiningCat.
 LAN_ROUTES = {("POST", "/api/inbox"), ("POST", "/api/inbox/lookup"), ("GET", "/api/inbox/ping")}
 

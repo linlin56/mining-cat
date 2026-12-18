@@ -88,7 +88,8 @@ function shouldReplace(root, bundled) {
 // This returns the Python of the runtime shipped in the app, which scripts/dist.sh writes in package.json.
 function bundledPython() {
   try {
-    return require("./package.json").miningcatPython ?? null;
+    // The value is written as "python3.14" so that it stays a string, as scripts/dist.sh explains.
+    return String(require("./package.json").miningcatPython ?? "").replace(/^python/, "") || null;
   } catch {
     // Without a readable package.json, the shipped Python is unknown and the runtime is not replaced.
     return null;

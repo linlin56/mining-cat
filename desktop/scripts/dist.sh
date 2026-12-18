@@ -32,5 +32,6 @@ if ! [[ "$PYTHON" =~ ^3\.[0-9]+$ ]]; then
   echo "The Python of the runtime wasn't found (got '$PYTHON')." >&2; exit 1
 fi
 echo "MiningCat $VERSION, Python $PYTHON"
+# The Python is written as "python3.14" because the command line turns a bare 3.14 into a number, and 3.10 into 3.1.
 npx electron-builder "$TARGET" --publish never \
-  -c.extraMetadata.version="$VERSION" -c.extraMetadata.miningcatPython="$PYTHON"
+  -c.extraMetadata.version="$VERSION" -c.extraMetadata.miningcatPython="python$PYTHON"

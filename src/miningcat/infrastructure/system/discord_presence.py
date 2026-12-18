@@ -30,8 +30,10 @@ class Activity:
 
 
 class DiscordPresence:
-    def __init__(self, client_id: str, connect=None, interval: float = UPDATE_INTERVAL):
+    # `on_connect` runs each time Discord is reached (the status then shows).
+    def __init__(self, client_id: str, connect=None, interval: float = UPDATE_INTERVAL, on_connect=lambda: None):
         self.client_id = client_id
+        self._on_connect = on_connect
         self._connect = connect or (self._pypresence_client if Presence is not None else None)
         self._interval = interval
         self._started_at = int(time.time())
@@ -98,6 +100,7 @@ class DiscordPresence:
             except PyPresenceException, OSError, RuntimeError:
                 return  # Discord isn't running, so this is tried again later.
             self._shown = None
+            self._on_connect()
         if wanted == self._shown:
             return
         try:

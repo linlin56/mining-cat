@@ -18,6 +18,8 @@ CHOICES = {
     ),  # This is the colour of the home page's heatmap of reviews.
     "discord": ("on", "off"),  # The Discord status shows what the user does in MiningCat.
     "updates": ("ask", "launch"),  # Updates are offered by the home page, or done at launch.
+    # The achievements (application/achievements.py) are off until the user turns them on; "ask": the home page offers them.
+    "achievements": ("ask", "on", "off"),
     "ocr_engine": (
         AUTO,
         *ENGINES,

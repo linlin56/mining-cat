@@ -5,6 +5,7 @@ from pathlib import Path
 
 from flask import Blueprint, jsonify, request, send_file
 
+from miningcat.application import activity
 from miningcat.application import study_language as studied
 from miningcat.application.mining import dictionaries, frequency, lookup, next_words, words
 from miningcat.application.mining.dictionaries import recommended
@@ -25,6 +26,8 @@ def api_lookup():
     wanted = str(body.get("reading") or "").strip()[:100]
     # An exact lookup takes the text selected in the page, giving an entry even when no dictionary has it.
     result = lookup.lookup_selection(language, text) if body.get("exact") else lookup.lookup(language, text)
+    if result["entries"]:
+        activity.record("lookup", language)
     ranker = frequency.Ranker(language)
     for entry in result["entries"]:
         entry["display_reading"] = words.display_reading(language, entry["expression"], entry.get("reading") or "")

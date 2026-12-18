@@ -7,11 +7,12 @@ import webbrowser
 from flask import Flask
 from werkzeug.serving import make_server
 
-from miningcat.application import ereader_link, study_language, user_preferences
+from miningcat.application import activity, ereader_link, study_language, user_preferences
 from miningcat.infrastructure.system.discord_presence import DiscordPresence
 from miningcat.infrastructure.system.updates import UpdateCheck
 from miningcat.interfaces.web import discord_status, errors, security, uploads
 from miningcat.interfaces.web.blueprints import (
+    achievements,
     book_audio,
     books,
     cards,
@@ -38,6 +39,7 @@ from miningcat.interfaces.web.process import ServerEnd, port_taken, watch_parent
 
 BLUEPRINTS = [
     pages.bp,
+    achievements.bp,
     preferences.bp,
     profile.bp,
     converter.bp,
@@ -97,7 +99,7 @@ def main(
     """Runs the server until Ctrl+C, or until an update stops it. `update_check`: the look for an update made at
     launch, not made again by the home page. `with_parent`: it also stops with the process that started it (see
     process.watch_parent)."""
-    presence = DiscordPresence(discord_status.client_id())
+    presence = DiscordPresence(discord_status.client_id(), on_connect=lambda: activity.record("discord", once=True))
     app = create_app(AppState(discord=discord_status.DiscordStatus(presence)))
     state = app.extensions["miningcat"]
     if update_check is not None:

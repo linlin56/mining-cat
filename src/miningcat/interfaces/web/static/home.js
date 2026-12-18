@@ -1433,6 +1433,7 @@ async function runUpdate() {
 async function init() {
   $("update-button").addEventListener("click", runUpdate);
   loadUpdate();
+  setupAchievementsOffer();
   $("deleted-save").addEventListener("click", saveDeletedWords);
   $("deleted-all").addEventListener("change", (event) => {
     for (const box of $("deleted-list").querySelectorAll("input")) box.checked = event.target.checked;
@@ -1456,6 +1457,25 @@ async function init() {
     );
   } catch (err) {
     showError(err);
+  }
+}
+
+// The home page asks once whether the user wants achievements (application/achievements.py), off until then.
+function setupAchievementsOffer() {
+  for (const button of document.querySelectorAll("[data-mc-achievements-offer]")) {
+    button.addEventListener("click", async () => {
+      const choice = button.getAttribute("data-mc-achievements-offer");
+      try {
+        await api("/api/preferences", { achievements: choice });
+      } catch (err) {
+        showError(err);
+        return;
+      }
+      $("achievements-offer").remove();
+      document.documentElement.dataset.mcAchievements = choice;
+      $("open-achievements").hidden = choice !== "on";
+      if (choice === "on") MiningCatUI.checkAchievements();
+    });
   }
 }
 

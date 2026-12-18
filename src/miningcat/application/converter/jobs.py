@@ -3,6 +3,7 @@
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from miningcat.application import activity
 from miningcat.application.converter.audiobook_request import AudiobookRequest
 from miningcat.application.converter.cli_command import CliCommand
 from miningcat.application.converter.errors import ConverterError
@@ -26,6 +27,9 @@ class Job(ABC):
     def run(self, listener: ProgressListener):
         """Runs the job to its end, reporting to the listener. Raises when a step fails."""
 
+    def record(self) -> None:  # noqa: B027 (optional: only conversions count)
+        """Counts the finished job for the achievements (application/activity.py)."""
+
     @staticmethod
     def _run_command(command: list[str], name: str, listener: ProgressListener) -> None:
         returncode = processes.run(command, listener.log)
@@ -36,11 +40,13 @@ class Job(ABC):
 def run_job(job: Job, listener: ProgressListener) -> tuple[bool, object]:
     """Runs a job, its failure written in the log. Returns whether it succeeded, and what it returned."""
     try:
-        return True, job.run(listener)
+        result = job.run(listener)
     except Exception as exc:
         listener.log(f"\n[ERROR] {exc}\n")
         listener.status("Error - check the log.", 0)
         return False, None
+    job.record()
+    return True, result
 
 
 class AudiobookJob(Job):
@@ -63,6 +69,10 @@ class AudiobookJob(Job):
         elif step.command == "tts":
             command.option("--voice", request.voice_id).option("--language", request.language.id)
         return command.build()
+
+    def record(self) -> None:
+        mode = self.request.mode.name.lower()  # This is standard, generate_subtitles or generate_audio.
+        activity.record("conversion", self.request.language.profile.key, mode)
 
     def run(self, listener: ProgressListener) -> None:
         request = self.request
@@ -160,6 +170,9 @@ class VideoJob(Job):
             if request.ocr_region is not None:
                 command.option("--ocr-region", ",".join(str(coordinate) for coordinate in request.ocr_region))
         return command.build()
+
+    def record(self) -> None:
+        activity.record("conversion", self.request.language.profile.key, "video")
 
     def run(self, listener: ProgressListener) -> Path | None:
         if self.request.video_path is not None:

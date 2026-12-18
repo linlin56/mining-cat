@@ -1,6 +1,7 @@
 import argparse
 import sys
 
+from miningcat.application import activity
 from miningcat.application.converter.errors import ConverterError
 from miningcat.interfaces.cli.airplay_command import AirPlayCommand
 from miningcat.interfaces.cli.android_command import AndroidCommand
@@ -35,6 +36,9 @@ def build_parser(commands: list[Command] = COMMANDS) -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None, commands: list[Command] = COMMANDS) -> None:
     args = build_parser(commands).parse_args(argv)
     command = next(candidate for candidate in commands if candidate.name == args.command)
+    # The GUIs run these commands too, their output in a log: only a terminal's count for the achievements.
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        activity.record("cli", detail=command.name, once=True)
     try:
         command.run(args)
     except ConverterError as exc:

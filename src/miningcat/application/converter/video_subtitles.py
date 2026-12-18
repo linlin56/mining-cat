@@ -5,6 +5,7 @@ import shutil
 from abc import ABC, abstractmethod
 from pathlib import Path
 
+from miningcat.application import activity
 from miningcat.application.converter import speech_engines, transcription
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.ocr_subtitles import generate_segments
@@ -43,6 +44,8 @@ class OcrSubtitles(SubtitleMaker):
         srt_file = paths.srt / f"{video_file.stem}_ocr.srt"
         segs = generate_segments(video_file, language=request.language, region=request.ocr_region, fps=request.ocr_fps)
         save_srt(segs, srt_file)
+        if segs:
+            activity.record("subtitles_ocr", request.language.profile.key)
         print(f"Subtitles: {srt_file}  ({len(segs)} segments)")
         if not segs:
             print("  No subtitles read: check the subtitle region and the language.")

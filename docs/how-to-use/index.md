@@ -305,7 +305,23 @@ hollow point on its date, above the number of words you knew that day, and the h
 there at your current pace. Either way, the goal stays in the list of **Settings › User preferences**, as the history
 of your goals (delete it there), and the nearest goal still to come takes over.
 
-The **Settings** have a tab per topic: **Dictionaries** (import a dictionary or a frequency list), **Words**, **Anki**, **Translation**, **Cards** (the cards waiting for Anki) and **User preferences**: the theme (light, dark, or your system's), the highlight colours (with palettes for colour blindness), the colour of the heatmap of reviews (orange, green, blue, purple, pink, or a rainbow along the year), the vocabulary goals and the Discord status. The moon button in the header of every page also switches between light and dark.
+### Achievements
+
+Achievements are off until you turn them on: the home page offers them, and **Settings › User preferences ›
+Achievements** turns them on or off. They reward what you do in MiningCat: cards made, words known, books, comics and
+videos finished, Anki reviews, game lines captured, conversions, your setup... Most have up to five tiers, from Bronze
+to Diamond; a few are secret until you unlock them.
+
+When you unlock one, a popup tells you, in a corner of any page. Several pile up: the one in front closes after a few
+seconds, or with its cross, then the next comes forward. Each tier gives points, and your points make your rank, from
+**Curious cat** to **Legend**. The **Achievements** page, from the home page or Settings › User preferences, shows your rank, every
+achievement with its count and the goal of its next tier, and filters them (all, unlocked, to do).
+
+When you turn them on, your cards, words, books and reviews so far count at once. What only the achievements keep
+(words looked up, conversions, game lines...) counts from then on. A tier once unlocked stays, even if you delete
+the cards or books that unlocked it.
+
+The **Settings** have a tab per topic: **Dictionaries** (import a dictionary or a frequency list), **Words**, **Anki**, **Translation**, **Cards** (the cards waiting for Anki) and **User preferences**: the theme (light, dark, or your system's), the highlight colours (with palettes for colour blindness), the colour of the heatmap of reviews (orange, green, blue, purple, pink, or a rainbow along the year), the vocabulary goals, the achievements and the Discord status. The moon button in the header of every page also switches between light and dark.
 
 ![Settings › User preferences: theme, highlight colours and Discord status](../assets/screenshots/settings-preferences.png)
 

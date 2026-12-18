@@ -167,6 +167,27 @@ CREATE TABLE IF NOT EXISTS anki_notes (
     cards   TEXT NOT NULL             -- JSON [card id]
 );
 
+-- What the user did that no other table keeps, for the achievements (application/achievements.py), recorded only
+-- while they're on: a card made (kept when the card is deleted), a word looked up, a line of a game, a conversion...
+-- `detail`: what tells them apart (the card's origin, the voice, the OCR engine...).
+CREATE TABLE IF NOT EXISTS activity (
+    id       INTEGER PRIMARY KEY,
+    kind     TEXT NOT NULL,
+    language TEXT NOT NULL DEFAULT '',
+    detail   TEXT NOT NULL DEFAULT '',
+    created  REAL NOT NULL
+);
+CREATE INDEX IF NOT EXISTS activity_kind ON activity(kind, detail);
+
+-- The tiers of achievements unlocked (domain/achievements), from 1. `seen`: the user saw its popup.
+CREATE TABLE IF NOT EXISTS achievements (
+    key      TEXT NOT NULL,
+    tier     INTEGER NOT NULL,
+    unlocked REAL NOT NULL,
+    seen     INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (key, tier)
+);
+
 CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL

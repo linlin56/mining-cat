@@ -55,6 +55,8 @@ def test_the_local_engines_of_taigi(monkeypatch):
 
 def test_chapters_of_taigi(tmp_path):
     class Transcriber:
+        name = "Qwen3-ASR"
+
         def transcribe(self, audio, lang):
             return [Segment(0, 0, 1, "我欲"), Segment(0, 1, 2, "。食飯")]
 

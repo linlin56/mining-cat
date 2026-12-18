@@ -22,6 +22,7 @@ def test_preferences_api(client):
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     res = client.post("/api/preferences", json={"theme": "dark", "highlights": "deutan"}, headers=HEADERS)
@@ -31,6 +32,7 @@ def test_preferences_api(client):
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
     assert client.get("/api/preferences").get_json() == {
@@ -39,6 +41,7 @@ def test_preferences_api(client):
         "heatmap": "orange",
         "discord": "on",
         "updates": "ask",
+        "achievements": "ask",
         "ocr_engine": "auto",
     }
 
@@ -51,4 +54,7 @@ def test_saving_needs_the_header(client):
 def test_pages_get_the_preferences_before_they_are_drawn(client):
     client.post("/api/preferences", json={"theme": "light", "highlights": "tritan"}, headers=HEADERS)
     page = client.get("/").get_data(as_text=True)
-    assert '<html lang="en" data-mc-theme="light" data-mc-highlights="tritan" data-mc-heatmap="orange">' in page
+    assert (
+        '<html lang="en" data-mc-theme="light" data-mc-highlights="tritan" data-mc-heatmap="orange" data-mc-achievements="ask">'
+        in page
+    )

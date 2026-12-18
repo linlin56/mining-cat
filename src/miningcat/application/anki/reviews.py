@@ -6,6 +6,7 @@ import threading
 from collections import Counter
 from datetime import datetime
 
+from miningcat.application import activity
 from miningcat.application.anki.config import anki, get_config
 from miningcat.domain.cards import reviews
 from miningcat.domain.cards.errors import AnkiError
@@ -164,6 +165,7 @@ def summary(language: str, now: datetime | None = None) -> dict:
     reviewed = by_day[today]
     due = sum(deck["review_count"] + deck["learn_count"] for deck in stats)
     current, longest = reviews.streaks(by_day, today)
+    activity.note_reviews(language, by_day, today, reviewed, due)
     return {
         "linked": True,
         "connected": True,

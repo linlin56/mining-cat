@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 
+from miningcat.application import activity
 from miningcat.infrastructure.system import updates
 
 
@@ -90,4 +91,5 @@ def update_now(
         say(install_failed(check))
         return UpdateOutcome(Outcome.INSTALL_FAILED, check, install_failed(check))
     say(f"MiningCat is updated to {check.short(check.target)}.")
+    activity.record("update", detail=check.short(check.target))
     return UpdateOutcome(Outcome.UPDATED, check)

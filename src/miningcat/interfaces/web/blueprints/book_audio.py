@@ -5,7 +5,7 @@ from pathlib import Path
 
 from flask import Blueprint, Response, jsonify, request, send_file
 
-from miningcat.application import anki
+from miningcat.application import activity, anki
 from miningcat.application.library import book_audio, book_audiobook, book_speech, books
 from miningcat.domain.languages import language_key
 from miningcat.interfaces.web.audio_clips import clip_json
@@ -84,6 +84,7 @@ def api_audio_delete(book_id: str):
 
 @bp.get("/api/books/<book_id>/audio/<int:track>")
 def api_audio_track(book_id: str, track: int):
+    activity.record("book_audio", _book_language(book_id), book_id, once=True)
     return send_file(book_audio.track_path(book_id, track), conditional=True, max_age=3600)
 
 
@@ -140,9 +141,9 @@ def api_speech_info(book_id: str):
 @bp.post("/api/books/<book_id>/speech/sentence")
 def api_speech_sentence(book_id: str):
     body = json_body()
-    speech = book_speech.sentence(
-        book_id, _book_language(book_id), str(body.get("voice") or ""), str(body.get("text") or "")
-    )
+    language = _book_language(book_id)
+    speech = book_speech.sentence(book_id, language, str(body.get("voice") or ""), str(body.get("text") or ""))
+    activity.record("book_audio", language, book_id, once=True)
     response = Response(speech.audio, mimetype="audio/mpeg")
     if speech.notice:
         response.headers["X-MiningCat-Notice"] = speech.notice

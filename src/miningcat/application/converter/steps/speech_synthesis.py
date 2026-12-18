@@ -6,7 +6,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
-from miningcat.application import elevenlabs
+from miningcat.application import activity, elevenlabs
 from miningcat.application.anki.config import get_config
 from miningcat.application.converter.errors import ConverterError
 from miningcat.config.paths import paths
@@ -107,6 +107,7 @@ def run(voice: str, lang: Language = Language.MANDARIN_TW) -> None:
     if not text_files:
         raise ConverterError(f"no chapter_*.txt files found in {paths.chapters_text}")
 
+    activity.record("voice", lang.profile.key, voice, once=True)
     paths.chapters_audio.mkdir(parents=True, exist_ok=True)
     paths.srt.mkdir(parents=True, exist_ok=True)
     config = get_config()

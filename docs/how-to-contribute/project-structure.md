@@ -161,7 +161,8 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
 
 ## Mining (dictionaries, words, Anki)
 
-- `infrastructure/persistence/`: the SQLite database `my-data/library/miningcat.db` (dictionaries, words, cards, settings).
+- `infrastructure/persistence/`: the SQLite database `my-data/library/miningcat.db` (dictionaries, words, cards, settings,
+  the activity and achievements).
   The SQL lives in the repositories and in `DictionaryQueries`, never in the use cases.
 - `application/mining/dictionaries/`: imports Yomitan-format dictionaries and frequency lists (a `DictionaryImporter`
   per kind of file), in the background. `recommended.py` installs the open dictionaries and lists listed in

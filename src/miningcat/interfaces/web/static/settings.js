@@ -1676,7 +1676,7 @@ async function renewEreaderToken() {
   }
 }
 
-// This section handles user preferences: Discord and the updates (the colours: theme.js).
+// This section handles user preferences: the achievements, Discord and the updates (the colours: theme.js).
 // The buttons of a preference (data-mc-<key>-choice), the chosen one pressed.
 function markChoice(key, choice) {
   for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
@@ -1688,13 +1688,18 @@ function markChoice(key, choice) {
 
 async function loadChoices() {
   const preferences = await api("/api/preferences");
-  for (const key of ["discord", "updates"]) {
+  for (const key of ["achievements", "discord", "updates"]) {
     markChoice(key, preferences[key]);
     for (const button of document.querySelectorAll(`[data-mc-${key}-choice]`)) {
       button.addEventListener("click", async () => {
         const value = button.getAttribute(`data-mc-${key}-choice`);
         try {
-          markChoice(key, (await api("/api/preferences", { [key]: value }))[key]);
+          const chosen = (await api("/api/preferences", { [key]: value }))[key];
+          markChoice(key, chosen);
+          if (key === "achievements") {
+            document.documentElement.dataset.mcAchievements = chosen;
+            MiningCatUI.checkAchievements();
+          }
         } catch (err) {
           showError(err);
         }

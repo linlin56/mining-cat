@@ -145,3 +145,38 @@ textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
 .mc-steps li.done .mc-step-dot { background: var(--bs-success-bg-subtle); border-color: var(--bs-success-border-subtle); color: var(--bs-success-text-emphasis); }
 .mc-steps li[aria-current="step"] { color: var(--bs-emphasis-color); font-weight: 600; }
 .mc-steps li[aria-current="step"] .mc-step-dot { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
+
+/* The achievements (achievements.html) and their popups (ui.js): each tier has its metal. */
+/* The popups pile up in one cell, each a little lower and narrower than the one in front (ui.js sets --mc-depth). */
+.mc-achievements { z-index: 1090; display: grid; }
+.mc-achievements > .mc-achievement {
+  grid-area: 1 / 1; align-self: start; margin: 0 !important;
+  --bs-toast-bg: var(--bs-tertiary-bg); --bs-toast-border-color: var(--bs-border-color);
+  transform: translateY(calc(var(--mc-depth, 0) * 0.7rem)) scale(calc(1 - var(--mc-depth, 0) * 0.05));
+  transform-origin: bottom center;
+  transition: transform 0.2s ease, opacity 0.15s linear;
+}
+.mc-achievement.mc-behind > * { display: none !important; }
+/* Behind: as tall as the front (ui.js), its content and tier hidden. */
+.mc-achievement.mc-behind { --mc-metal: var(--bs-border-color); }
+.mc-achievement.mc-buried { opacity: 0; }
+.mc-achievement.mc-promoted.showing { opacity: 1; }
+.mc-achievement, .mc-achievement-card { --mc-metal: var(--bs-primary); }
+[data-mc-tier="Bronze"] { --mc-metal: #b0703c; }
+[data-mc-tier="Silver"] { --mc-metal: #8c96a3; }
+[data-mc-tier="Gold"] { --mc-metal: #d4a017; }
+[data-mc-tier="Platinum"] { --mc-metal: #4aa3a8; }
+[data-mc-tier="Diamond"] { --mc-metal: #6f6cf0; }
+.mc-achievement { border-inline-start: 0.35rem solid var(--mc-metal) !important; max-width: calc(100vw - 2rem); }
+.mc-achievement-badge { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; white-space: nowrap; }
+.mc-achievement-text { min-width: 0; overflow-wrap: anywhere; }
+.mc-medal {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 2.75rem; height: 2.75rem; border-radius: 50%;
+  font-size: 1.35rem; color: #fff; background: var(--mc-metal);
+}
+.mc-achievement-card.mc-locked .mc-medal { background: var(--bs-secondary-bg); color: var(--bs-secondary-color); }
+.mc-achievement-card .progress { height: 0.4rem; }
+.mc-achievement-card .progress-bar { background: var(--mc-metal); }
+.mc-tier-pips span { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--bs-secondary-bg); }
+.mc-tier-pips span.mc-on { background: var(--mc-metal); }

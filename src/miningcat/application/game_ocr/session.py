@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from PIL import Image
 
+from miningcat.application import activity
 from miningcat.application.game_ocr.settings import GameOcrSettings
 from miningcat.domain.languages import Language, is_no_space
 from miningcat.domain.ocr import layout, segment_builder
@@ -302,6 +303,12 @@ class GameOcrSession:
             text = replace_names(text, self._settings.replacements)
             text = convert_text(text, self._convert_source, self._convert_target)
         return replace_names(text, self._settings.replacements).strip()
+
+    def record_line(self) -> None:
+        """Counts a new line of the game for the achievements: its OCR engine, and the capture used."""
+        language = self._language.profile.key
+        activity.record("game_line", language, self._engine.engine_name)
+        activity.record("capture", language, self._settings.backend, once=True)
 
     # `force` (manual trigger) skips the change detection.
     # Returns (result, "") or (None, reason it was skipped).

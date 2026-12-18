@@ -1,0 +1,30 @@
+/* A tool (templates/layouts/tool.html) has its form, and beside it what goes with it and its progress. */
+
+.mc-tool { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--mc-gap); }
+.mc-tool-main { padding: 24px 26px; }
+.mc-tool-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; min-width: 0; }
+.mc-tool-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mc-gap); }
+.mc-tool-title { margin: 0; font-size: 1.1875rem; font-weight: 600; }
+.mc-tool-subtitle { margin: 0 0 .75rem; font-size: .9375rem; font-weight: 600; }
+.mc-tool-actions { margin-top: 22px; }
+
+/* A long form keeps its buttons in view. */
+.mc-tool-actions-sticky {
+  position: sticky; bottom: 0; margin: 22px -26px -24px; padding: 14px 26px; border-top: 1px solid var(--mc-divider);
+  border-radius: 0 0 var(--mc-radius) var(--mc-radius); background: var(--mc-float-bg), var(--bs-body-bg);
+}
+
+@media (min-width: 1200px) {
+  .mc-tool { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+  .mc-tool-side { position: sticky; top: var(--mc-header-height); max-height: calc(100vh - var(--mc-header-height) - var(--mc-gap)); overflow-y: auto; }
+}
+
+/* These lists hold the files added one by one, and the chapters of a book. */
+.mc-file-list { display: grid; gap: 2px; max-height: 12rem; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+.mc-file-list li { display: flex; align-items: center; gap: .5rem; padding: 3px 12px; font-size: .9rem; }
+.mc-chapters { max-height: 46vh; margin: 0 -8px; overflow-y: auto; }
+.mc-chapter { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 9px; cursor: pointer; }
+.mc-chapter:hover { background: var(--mc-hover); }
+
+.mc-job-bar { height: 9px; margin-bottom: 10px; }
+.mc-job-footer { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--mc-divider); }

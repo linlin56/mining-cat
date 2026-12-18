@@ -1,4 +1,4 @@
-"""The Discord status of the user (Settings › User preferences): the page they're on, the language they study, and
+"""The Discord status of the user (Settings › Preferences): the page they're on, the language they study, and
 their Anki streak (known once the home page asked Anki for it).
 
 It needs a Discord application (https://discord.com/developers/applications): its name is the one Discord shows
@@ -24,8 +24,16 @@ MAX_DETAILS = 128
 # The pages (Flask endpoints) and what the user does there; (without, with) an id in the URL for the libraries.
 PAGES = {
     "pages.home": "In the menu",
-    "pages.converter": "Making mineable videos",
+    "pages.words_page": "Looking at their words",
+    "pages.next_words_page": "Looking at their words",
+    "pages.cards_page": "Looking at their cards",
+    "achievements.achievements_page": "Looking at their achievements",
+    "pages.games_page": "Choosing a game",
     GAME_PAGE: "Playing a game",
+    "pages.subtitles_page": "Making the subtitles of a video",
+    "pages.audiobooks_page": "Making an audiobook",
+    "pages.word_lists_page": "Making a word list",
+    "pages.csv_page": "Making cards",
     "pages.clipboard_page": "Reading a text",
     "pages.settings_page": "In the settings",
     "comics.comic_page": "Reading a comic",
@@ -59,7 +67,7 @@ def studying(language: str | None, streak: int) -> str:
     return " · ".join(part for part in parts if part)
 
 
-# The game page shows the source name of the converter ("Playing <name>"), when there is one.
+# The game page shows the source name of the game ("Playing <name>"), when there is one.
 def game_activity(source_name: str) -> str:
     if not source_name:
         return PAGES[GAME_PAGE]
@@ -83,7 +91,7 @@ class DiscordStatus:
             self.refresh()
 
     def game_renamed(self, source_name: str) -> None:
-        """The source name was changed in the converter: shown right away if the game page is the last one opened."""
+        """The source name was changed in the Games page: shown right away if the game page is the last one opened."""
         if self.on_game_page:
             self.doing = game_activity(source_name)
             self.refresh()

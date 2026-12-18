@@ -1,0 +1,57 @@
+/* These are the screens that fill the window to read, watch or play: a bar, the content, and sometimes a second bar. */
+
+.mc-viewer {
+  --mc-viewer-bar: 48px;
+  position: fixed; inset: 0; display: flex; flex-direction: column; gap: var(--mc-gap);
+  padding: var(--mc-gap) var(--mc-gap) max(var(--mc-gap), env(safe-area-inset-bottom)); background: var(--mc-page-bg);
+}
+/* The paper of the sepia theme goes on to the window. */
+[data-bs-theme="sepia"] .mc-viewer { background: linear-gradient(#e6cfa6, #f1e3c4 46%, #e6cfa6); }
+
+.mc-viewer-bar {
+  flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--mc-viewer-bar); padding: 5px 9px;
+  border: 1px solid var(--mc-glass-border); border-radius: calc(var(--mc-viewer-bar) / 2);
+  background: var(--mc-glass); box-shadow: var(--mc-glass-shadow); user-select: none;
+}
+.mc-viewer-title { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; padding-left: 4px; }
+.mc-viewer-title strong { min-width: 0; font-weight: 650; }
+.mc-viewer-title span { flex: 1; min-width: 0; color: var(--bs-secondary-color); font-size: .875rem; }
+.mc-viewer-status { gap: 16px; min-height: 36px; padding: 4px 18px; font-size: .875rem; white-space: nowrap; }
+.mc-viewer-status > .text-body-secondary { color: var(--bs-secondary-color); }
+.mc-viewer-status .progress { flex: 1; height: 6px; }
+
+.mc-viewer-page {
+  position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden;
+  border: 1px solid var(--mc-glass-border); border-radius: var(--mc-radius);
+  background: var(--mc-glass-solid); box-shadow: var(--mc-glass-shadow);
+}
+[data-bs-theme="sepia"] .mc-viewer-page { border-color: var(--bs-border-color); background: var(--bs-body-bg); }
+
+/* The side panels float over the content, between the two bars. */
+.mc-viewer .offcanvas {
+  --bs-offcanvas-width: min(400px, calc(100vw - 2 * var(--mc-gap)));
+  top: calc(var(--mc-viewer-bar) + 2 * var(--mc-gap)); bottom: var(--mc-gap); height: auto; margin: 0 var(--mc-gap);
+  border: 1px solid var(--mc-glass-border); border-radius: 18px; background: var(--mc-float-bg), var(--bs-body-bg); box-shadow: var(--mc-float-shadow);
+}
+[data-bs-theme="sepia"] .mc-viewer .offcanvas { background: var(--bs-body-bg); }
+/* The margin would leave the edge of a closed panel in view. */
+.mc-viewer .offcanvas-start:is(.hiding, :not(.show, .showing)) { transform: translateX(calc(-100% - 2 * var(--mc-gap))); }
+.mc-viewer .offcanvas-end:is(.hiding, :not(.show, .showing)) { transform: translateX(calc(100% + 2 * var(--mc-gap))); }
+.mc-viewer .offcanvas-title { font-size: 1.0625rem; font-weight: 650; }
+.mc-viewer .nav-link { border-radius: 9px; color: var(--bs-body-color); }
+.mc-viewer .nav-link:hover { background: var(--mc-track); }
+.mc-viewer .nav-link.active { background: var(--mc-selected); box-shadow: var(--mc-selected-shadow); color: var(--bs-body-color); font-weight: 600; }
+
+/* The options of a side panel are in groups, one under the other. */
+.mc-group + .mc-group { margin-top: 20px; padding-top: 18px; border-top: 1px solid var(--mc-divider); }
+.mc-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.mc-group-title { margin: 0; font-size: .9375rem; font-weight: 650; }
+.mc-group .form-label { margin-bottom: 5px; }
+.mc-group .form-switch { display: flex; flex-direction: row-reverse; align-items: center; justify-content: space-between; gap: 14px; padding: 0; }
+.mc-group .form-switch .form-check-input { flex: none; float: none; margin: 0; }
+
+@media (max-width: 600px) {
+  .mc-viewer { --mc-gap: 8px; }
+  .mc-viewer-bar { gap: 5px; padding-inline: 6px; }
+  .mc-viewer-status { gap: 10px; padding-inline: 14px; }
+}

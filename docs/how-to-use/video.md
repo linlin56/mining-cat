@@ -1,14 +1,14 @@
 # Videos
 
-Select **Video** in the **Source** dropdown. You get an `.mp4` with embedded subtitles in `my-data/output/final/`, from an online video or a video already on your computer.
+Open **Subtitles** in the side menu. You get an `.mp4` with embedded subtitles in `my-data/output/final/`, from an online video or a video already on your computer.
 
 ## Input source
 
-![The converter's Video screen](../assets/screenshots/converter-video.png)
+![The Subtitles screen](../assets/screenshots/subtitles.png)
 
-### From the web
+### From a link
 
-Pick **From web** and paste the video **URL**. The platform is detected from the URL (the **Target website** dropdown is informational).
+Pick **From a link** and paste the link of the video.
 
 | Platform  | Supported content          | Existing subtitles reused       |
 | --------- | -------------------------- | ------------------------------- |
@@ -18,15 +18,15 @@ Pick **From web** and paste the video **URL**. The platform is detected from the
 
 More platforms to come (or [add one yourself](../how-to-contribute/add-video-platform.md)!). Downloaded videos are kept in `my-data/output/videos/`, so processing the same URL again doesn't download it twice.
 
-### Local file
+### From a file
 
-Pick **Local file** and select a video file, just like you'd provide an ebook.
+Pick **From a file** and choose a video file, or drop it there.
 
 If the file has several audio tracks (e.g. several dubs), an **Audio track** dropdown appears: pick the one matching the selected language.
 
 ## How it works
 
-1. Provide the video and click **Generate From Source**.
+1. Provide the video and click **Make the subtitles**.
 2. The audio is transcribed with Whisper, or [Qwen3-ASR](audiobook-ebook.md#qwen3-asr-optional) when it's installed and selected in Precision (using the selected Language, Precision and audio track), into a `_whisper.srt` subtitle file (`_qwen.srt` with Qwen3-ASR).
 3. If the video already has subtitles, they're kept as a `_source.srt` file:
     - **YouTube**: captions in the target language are downloaded alongside the video.
@@ -34,18 +34,18 @@ If the file has several audio tracks (e.g. several dubs), an **Audio track** dro
     - Instagram and Bilibili don't provide usable subtitles, so their videos only get the Whisper track.
 4. The final video contains one subtitle track per source, labelled **Source**, **Whisper** (or **OCR**) in players like VLC.
 
-When it's done, **Watch in the player** opens the video in MiningCat's [video player](player.md): click a word in the subtitles to look it up, and make Anki cards with a screenshot and the line's audio.
+When it's done, **Watch in the Player** opens the video in MiningCat's [video player](player.md): click a word in the subtitles to look it up, and make Anki cards with a screenshot and the line's audio.
 
-Subtitle files are saved in `my-data/output/srt/`, so **Convert to** and the [frequency lists](frequency-lists.md) work just like for audiobooks (computed from the Whisper transcript).
+Subtitle files are saved in `my-data/output/srt/`, so **Convert the text to** and the [frequency lists](frequency-lists.md) work just like for audiobooks (computed from the Whisper transcript).
 
 ## Burned-in subtitles (OCR)
 
 Many videos have subtitles drawn directly on the image ("hardsubs"). They're often better than a Whisper transcription, and MiningCat can read them with OCR instead of transcribing the audio.
 
-1. Check **Use OCR for hardsubs (will not rely on audio track)**.
-2. Click **Select subtitle region…** and draw a box around the area where the subtitles appear. If you skip this step, the bottom third of the video is used.
-3. Adjust **OCR frames per second** (2 to 12, default 4). Higher values catch short subtitles better but take longer.
-4. Click **Generate From Source**.
+1. Turn on **The subtitles are in the image**.
+2. Click **Show where they are…** and draw a box around the area where the subtitles appear. If you skip this step, the bottom third of the video is used.
+3. Adjust **Images read per second** (2 to 12, default 4). Higher values catch short subtitles better but take longer.
+4. Click **Make the subtitles**.
 
 MiningCat extracts frames from the region, reads their text, merges identical consecutive frames and builds an `_ocr.srt` subtitle track. Whisper isn't used in this mode, so the precision setting is hidden.
 
@@ -54,9 +54,9 @@ MiningCat extracts frames from the region, reads their text, merges identical co
 
 ## Second subtitles (translation)
 
-Learners often want the subtitles in their own language too. Check **Generate second subtitles**: a subtitle track is translated, offline, to the language chosen in **Settings › Translation**: "Second subtitles will be generated in … with …" names the language and the model (NLLB-200 or Qwen3 4B, chosen in the same place).
+Learners often want the subtitles in their own language too. Turn on **Add a translation**: a subtitle track is translated, offline, to the language chosen in **Settings › Translation**. The language and the model (NLLB-200 or Qwen3 4B, chosen in the same place) are written under the switch.
 
-- **From track:** the subtitles translated: one of the subtitle tracks of the local file, or **Use generated main subtitles** (the Whisper or OCR ones, always offered, and the only choice for a URL).
+- **Translated from**: the subtitles translated: one of the subtitle tracks of the local file, or **The subtitles made here** (the Whisper or OCR ones, always offered, and the only choice for a URL).
 - The translation keeps the numbers, timestamps, line breaks and formatting of the original, line by line. It's saved as `_translated_<language>.srt` and added to the video as a track labelled e.g. **English (translated)**, with its own language.
 - The translation model must be downloaded first (see [Translation](mining.md#translation)). If the translation fails, the video still gets its other subtitles.
 

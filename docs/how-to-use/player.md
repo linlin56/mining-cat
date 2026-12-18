@@ -6,7 +6,7 @@ MiningCat has a video player made for mining: the subtitles are shown over the v
 make player
 ```
 
-The player opens at <http://127.0.0.1:5050/player/>. It's also reachable from the **Player** link at the top of the converter, the reader and the settings.
+The player opens at <http://127.0.0.1:5050/player/>. It's also in the side menu, under **Player**.
 
 ## Adding videos
 
@@ -15,10 +15,10 @@ The player opens at <http://127.0.0.1:5050/player/>. It's also reachable from th
 | How | What you get |
 | --- | ------------ |
 | **+ Add videos**, or drop files on the page | A video from your computer. Drop its subtitles (`.srt`, `.vtt`, `.ass`) with it: `movie.mkv` takes `movie.srt`, `movie.ja.srt`… (with a single video, it takes every subtitle file dropped with it). |
-| Paste a link and click **Download** | A video from YouTube, Instagram (Reels) or Bilibili, downloaded like in the [converter](video.md). YouTube captions in the language you study come with it (for Mandarin and English, pick the variant first). |
+| Paste a link and click **Download** | A video from YouTube, Instagram (Reels) or Bilibili, downloaded like in [Subtitles](video.md). YouTube captions in the language you study come with it (for Mandarin and English, pick the variant first). |
 | After a [video conversion](video.md) | Click **Watch in the player** in the *Done* dialog: the converted video opens with the subtitles MiningCat made (Whisper or OCR) and the ones it came with. |
 
-Subtitle tracks inside the video file (MKV, MP4) are added by themselves. Image-based subtitles (PGS, VobSub) can't be read: make text ones with the [converter's OCR](video.md#burned-in-subtitles-ocr).
+Subtitle tracks inside the video file (MKV, MP4) are added by themselves. Image-based subtitles (PGS, VobSub) can't be read: make text ones with the [OCR of Subtitles](video.md#burned-in-subtitles-ocr).
 
 Videos are kept in the `my-data/library/` folder of the project, with your position in each one. A video copied from `my-data/output/` doesn't take extra space (it's a hard link), and removing a video from the player never touches your original file.
 
@@ -44,12 +44,18 @@ Click a word in the subtitles, over the video or in the list: the video pauses a
 
 - the whole subtitle line as the sentence, the word in bold;
 - a **screenshot** of the video at that line, without the subtitles drawn on it: the picture on screen when the line is the one shown, else the middle of the line you clicked (also with several lines selected);
-- the line's **audio**, cut from the video (the audio track you're listening to), from the start to the end of the line, with a margin of 200 ms before and after (set in **Aa** › *Cards*). When the subtitles' timing isn't right, adjust it on the **waveform** under *Sentence audio*: drag either edge (the edge you moved is played), drag across the waveform for a new span, or click it to listen from there. A focused edge moves by 50 ms with ← → (250 ms with Shift), and Space plays the span. The dotted lines are the subtitles' own timing, **More context** shows 2.5 s more on each side, and **Reset** goes back to the subtitles with their margins. The card gets exactly the span you chose;
+- the line's **audio**, cut from the video (the audio track you're listening to), from the start to the end of the line, with a margin of 200 ms before and after (set in **Settings** › *Cards*). When the subtitles' timing isn't right, adjust it on the **waveform** under *Sentence audio*: drag either edge (the edge you moved is played), drag across the waveform for a new span, or click it to listen from there. A focused edge moves by 50 ms with ← → (250 ms with Shift), and Space plays the span. The dotted lines are the subtitles' own timing, **More context** shows 2.5 s more on each side, and **Reset** goes back to the subtitles with their margins. The card gets exactly the span you chose;
 - the video's title and the line's time as the source, e.g. `My video (0:12:34)`.
 
 Subtitle lines are often only part of a sentence. Before looking the word up, select the sentence's lines in the list with the ○ in front of them (the lines in between come along; click the first or last one again to remove it). Then click a word in one of them, in the list or over the video: the card gets all the lines as its sentence, and one piece of audio from the first line to the last. The selection is shown above the list (and around the subtitle over the video); it's cleared once the card is made, or with **Clear** / `Esc`.
 
 Click a line's time in the list to jump to it. The list follows the video; scroll it freely, it catches up a few seconds later.
+
+### Controls
+
+The bar under the video has the previous subtitle, play and the next subtitle, the time (click or drag to move), the speed, the volume, and the button that shows, blurs or hides the subtitles. The speed menu also has **Picture in picture**. A click on the video plays or pauses it.
+
+**Only i+1**, above the list, keeps only the recommended lines.
 
 ### Keyboard
 
@@ -62,6 +68,7 @@ Click a line's time in the list to jump to it. The list follows the video; scrol
 | `[` `]` | Subtitles 0.1 s earlier / later |
 | `{` `}` (`Shift` + `[` `]`) | Second subtitles 0.1 s earlier / later |
 | `-` `+` | Slower / faster |
+| `M` | Mute |
 | `S` | Subtitles shown, blurred (hover to read) or hidden |
 | `Shift` + `S` | The same for the second subtitles |
 | `P` | Pause at the end of each subtitle |
@@ -72,9 +79,9 @@ Click a line's time in the list to jump to it. The list follows the video; scrol
 
 ## Settings
 
-Click **Aa**. For this video:
+Click the sliders button. For this video:
 
-- **Characters of the subtitles** (Mandarin only): Traditional or Simplified, detected from the subtitles, or set by the converter or the download. It picks the fonts.
+- **Characters of the subtitles** (Mandarin only): Traditional or Simplified, detected from the subtitles, or set by Subtitles or the download. It picks the fonts.
 
 The library only shows the videos of the language you study: the videos you add are filed under it.
 - **Subtitles** and **Second subtitles**: the second track (a translation, for example) is shown smaller, under the first one, and isn't looked up. With **Use secondary subtitles as translation** (on by default), a card's sentence translation is the second track's lines at the same time; off, or without a second track, the sentence is translated offline.
@@ -89,6 +96,6 @@ For every video: subtitle size, shown / blurred / hidden (the subtitles and the 
 
 ## Current limits
 
-- No subtitles yet? Generate them in the converter (*Video*, with Whisper or OCR), then **Watch in the player**.
+- No subtitles yet? Make them in [Subtitles](video.md), then **Watch in the Player**.
 - Only the first audio track of a file can be played by a browser: another track needs a copy of the video (made by MiningCat when you choose it).
 - Streaming sites can't be played in the player directly: their videos are downloaded first.

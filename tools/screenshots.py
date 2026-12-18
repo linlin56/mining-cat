@@ -35,7 +35,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "docs" / "assets" / "screenshots"
 # The "goal" group comes last because its Anki deck adds words that the other screenshots don't show.
-GROUPS = ["home", "reader", "card", "player", "settings", "converter", "taigi", "goal"]
+GROUPS = ["home", "reader", "card", "player", "words", "tools", "settings", "taigi", "goal", "achievements"]
 
 # This section holds the demo data.
 
@@ -344,9 +344,15 @@ class FakeAnki(BaseHTTPRequestHandler):
                 return (
                     [card for card, (_, _, new) in deck["cards"].items() if new] if "Mining::Chinese" in query else []
                 )
+            if "prop:ivl>0" in query:
+                return [card for card, (_, interval, _) in deck["cards"].items() if interval]
             if query.startswith("nid:"):
                 return [deck["notes"][int(note)][1] for note in query[4:].split(",") if int(note) in deck["notes"]]
-            return []
+            return list(deck["cards"]) if "Mining::Chinese" in query else []
+        if action == "getIntervals":
+            return [deck["cards"][card][1] if card in deck["cards"] else 0 for card in params.get("cards", [])]
+        if action == "notesModTime":
+            return [{"noteId": note, "mod": 1} for note in params.get("notes", []) if note in deck["notes"]]
         if action == "notesInfo":
             return [
                 {
@@ -374,16 +380,19 @@ class FakeAnki(BaseHTTPRequestHandler):
             return "User 1"
         return None
 
-    def do_POST(self):
-        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-        action, params = request.get("action"), request.get("params") or {}
+    def answer(self, action, params):
+        if action == "multi":
+            return [
+                {"result": self.answer(call["action"], call.get("params") or {}), "error": None}
+                for call in params["actions"]
+            ]
         answer = self.deck(action, params) if self.DECK else None
         if answer is not None:
-            result = answer
-        elif action == "modelFieldNames":
-            result = self.MODELS.get(params.get("modelName"), [])
-        elif action == "getDeckStats":  # The home page shows some reviews left today.
-            result = {
+            return answer
+        if action == "modelFieldNames":
+            return self.MODELS.get(params.get("modelName"), [])
+        if action == "getDeckStats":  # The home page shows some reviews left today.
+            return {
                 str(index): {
                     "deck_id": index,
                     "name": name,
@@ -393,14 +402,17 @@ class FakeAnki(BaseHTTPRequestHandler):
                 }
                 for index, name in enumerate(params.get("decks") or [])
             }
-        elif action == "cardReviews":
-            result = (
+        if action == "cardReviews":
+            return (
                 [row for row in self.REVIEWS if row[0] > params["startID"]]
                 if params.get("deck") == "Mining::Chinese"
                 else []
             )
-        else:
-            result = self.ANSWERS.get(action)
+        return self.ANSWERS.get(action)
+
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        result = self.answer(request.get("action"), request.get("params") or {})
         body = json.dumps({"result": result, "error": None}).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json")
@@ -516,6 +528,7 @@ class Demo:
         self.import_dictionary(self.data / "demo-taigi.zip")
         self.statuses("nan", TAIGI_KNOWN, TAIGI_LEARNING)
 
+        self.call("/api/preferences", {"achievements": "off"})  # The home page would offer them otherwise.
         self.study("zh")
         self.call("/api/mining/script", {"language": "zh", "script": "both"})
         self.import_dictionary(self.data / "demo-mandarin.zip")
@@ -622,7 +635,14 @@ class Shooter:
         if down_to:
             box = self.page.locator(down_to).bounding_box()
             clip = {"x": 0, "y": 0, "width": self.page.viewport_size["width"], "height": box["y"] + box["height"] + 16}
-        self.page.screenshot(path=str(OUT / f"{name}.png"), full_page=full or bool(clip), clip=clip)
+        window = self.page.viewport_size
+        if full:
+            # The background and the button bar follow the window, so the window grows to hold the whole page.
+            height = self.page.evaluate("document.documentElement.scrollHeight")
+            self.page.set_viewport_size({"width": window["width"], "height": max(height, window["height"])})
+            self.page.wait_for_timeout(300)
+        self.page.screenshot(path=str(OUT / f"{name}.png"), full_page=bool(clip), clip=clip)
+        self.page.set_viewport_size(window)
         print(f"  {name}.png")
 
     def click_text(self, root, text, nth=0, wait=1500):
@@ -634,19 +654,30 @@ class Shooter:
 
     def home(self):
         self.go("/")
-        self.shot("home-hub", down_to="#reviews")  # The goal has its own screenshot.
+        self.shot("home-hub")
+
+    def achievements(self):
+        self.demo.call("/api/preferences", {"achievements": "on"})
+        self.go("/achievements/")
+        self.page.evaluate("document.querySelector('.mc-achievements')?.remove()")  # The popups cover the page.
+        self.shot("achievements")
 
     def goal(self):
         """The vocabulary goal, on the home page, its counts unfolded."""
         self.demo.goal()
         self.go("/", wait=1500)
-        self.page.wait_for_selector("#goal-stats .col", timeout=60_000)
+        self.page.wait_for_selector("#goal-details", timeout=60_000)
         self.page.wait_for_selector(
             "#goal-updating", state="hidden", timeout=60_000
         )  # This asks for the new plan, not the cached one.
         self.page.click("#goal-details")
         self.page.wait_for_timeout(600)
+        viewport = self.page.viewport_size
+        height = self.page.evaluate("document.documentElement.scrollHeight")
+        self.page.set_viewport_size({"width": viewport["width"], "height": max(height, viewport["height"])})
+        self.page.wait_for_timeout(300)
         self.page.locator("#goal").screenshot(path=str(OUT / "home-goal.png"))
+        self.page.set_viewport_size(viewport)
         print("  home-goal.png")
 
     def reader(self):
@@ -659,8 +690,10 @@ class Shooter:
         self.page.keyboard.press("Escape")
         self.page.click("#settings-btn")
         self.shot("reader-settings")
-        self.page.keyboard.press("Escape")
+        self.page.locator("#settings-panel [data-bs-dismiss='offcanvas']").click()
+        self.page.locator("#settings-panel").wait_for(state="hidden")
         self.click_text("#content", WORD)
+        self.page.wait_for_selector("#mc-popup:not([hidden])", timeout=10_000)
         self.shot("reader-lookup")
 
     def card(self):
@@ -698,11 +731,10 @@ class Shooter:
         self.demo.ensure_card()
         for tab, name, full in [
             ("dictionaries", "settings-dictionaries", True),
-            ("languages", "settings-languages", True),
+            ("characters", "settings-characters", True),
             ("anki", "settings-anki", True),
             ("translation", "settings-translation", False),
             ("voice", "settings-voice", False),
-            ("cards", "settings-cards", False),
             ("preferences", "settings-preferences", True),
         ]:
             self.go("/settings/")
@@ -710,25 +742,28 @@ class Shooter:
             self.page.wait_for_timeout(2000)
             self.shot(name, full)
 
-    def converter(self):
-        self.go("/converter/")
-        source = self.page.locator("#source")
-        source.get_by_text("Audiobook / Ebook").click()
+    def words(self):
+        self.demo.ensure_card()
+        self.go("/words/")
+        self.shot("words")
+        self.go("/cards/")
+        self.shot("cards")
+
+    def tools(self):
+        self.go("/audiobooks/")
         self.page.set_input_files("#ebook-input", str(self.demo.data / f"{TITLE}.epub"))
         self.page.wait_for_timeout(3000)
-        self.shot("converter-audiobook", True)
-        source.get_by_text("Video", exact=True).click()
-        self.page.wait_for_timeout(800)
-        self.shot("converter-video", True)
-        source.get_by_text("Video game / Screen share").click()
-        self.page.wait_for_timeout(1200)
-        self.shot("converter-game", True)
+        self.shot("audiobooks", True)
+        self.go("/subtitles/")
+        self.shot("subtitles", True)
+        self.go("/games/", 1200)
+        self.shot("games", True)
 
     def taigi(self):
         self.demo.study("nan")
         self.go("/clipboard/")
         self.page.fill("#editor", TAIGI_TEXT)
-        self.page.click("#toggle")
+        self.page.click("label[for=clip-mode-2]")
         self.page.wait_for_timeout(1500)
         self.click_text("#text", "食飯")
         self.shot("taigi-lookup")
@@ -736,13 +771,13 @@ class Shooter:
         self.click_text("#text", "chia̍h")
         self.shot("taigi-lookup-romanized")
         self.page.evaluate("() => MiningCatMining.hide()")
-        self.page.click("#toggle")  # This clicks Edit.
+        self.page.click("label[for=clip-mode-1]")  # This clicks Edit.
         self.page.select_option("#taigi-convert", "poj")
         self.page.wait_for_function("() => document.querySelector('#editor').value.startsWith('Kin')")
         self.page.evaluate("() => document.activeElement && document.activeElement.blur()")
         self.shot("taigi-convert")
         self.go("/settings/")
-        self.page.click('[data-tab="languages"]')
+        self.page.click('[data-tab="characters"]')
         self.page.wait_for_timeout(2000)
         self.shot("taigi-settings")
         self.page.click('[data-tab="voice"]')
@@ -773,7 +808,7 @@ def main():
                 OUT.mkdir(parents=True, exist_ok=True)
                 if args.only in (None, "home"):  # The home page is taken before a language is chosen.
                     shooter.go("/")
-                    shooter.shot("home-language-picker")
+                    shooter.shot("home-language-picker", True)
                 print("Demo data...")
                 demo.seed(frequency)
                 for group in GROUPS:

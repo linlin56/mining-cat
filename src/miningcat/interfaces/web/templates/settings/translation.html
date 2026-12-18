@@ -1,0 +1,25 @@
+{# Settings › Translation holds the translation of the sentences (static/settings/translation.js). Each choice is saved right away. #}
+{% from "components/forms.html" import panel_top, progress, row, switch_row %}
+<section class="mc-panel">
+  {{ panel_top("Sentence translation", "Made on this computer, without internet.") }}
+  <div class="mc-rows">
+    {% call row("Translate to", "For your cards and the second subtitles.", control="translation-language") %}
+      <select class="form-select" id="translation-language"></select>
+    {% endcall %}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("Model", "Each one is downloaded once, and translates every language.", id="model-title") }}
+  <div class="mc-options mt-3" id="translation-models" role="radiogroup" aria-labelledby="model-title"></div>
+  <p class="mc-panel-text mt-3">NLLB is for non-commercial use only. Qwen3 needs an NVIDIA graphics card, or a Mac with an Apple chip and 16 GB of memory.</p>
+  <div class="mc-rows" id="cards-context-field" hidden>
+    {{ switch_row("cards-context", "Use Qwen3 for the cards too", "The first card takes about 15 seconds, and MiningCat keeps 8 GB of memory while it runs. Without it, NLLB translates the cards.") }}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("On this computer") }}
+  {{ progress("model-progress", "Download") }}
+  <div class="mc-rows" id="model-list"></div>
+</section>

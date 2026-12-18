@@ -126,11 +126,14 @@ the browser can't drive it) and the error handlers of `errors.py` (each error of
 
 - `jobs.py` and `event_bus.py`: the running job (one at a time) and the events the page follows (`/api/events`).
 - `uploads.py`: files picked in the browser are uploaded to `my-data/sources/.staging/`, then the pipeline copies them where it needs them.
-- `blueprints/converter*.py`: the converter's options, jobs, files and results; `words.py`, `dictionaries.py`,
+- `blueprints/pages.py`: the address of each screen. `blueprints/converter*.py`: the tools' options, jobs, files and results; `words.py`, `dictionaries.py`,
   `cards.py`, `sentence_tools.py`: the dictionary popup and the card creator; `books.py`, `book_audio.py`, `comics.py`:
   the reader; `videos.py`: the player; `game.py`: the video game capture.
-- `static/csv_cards.js`: the converter's *CSV to cards* source, which makes a card per row with the card creator's
-  own parts (`MiningCatMining.cardParts` of `static/mining.js`).
+- `templates/tools/` and `static/tools/`: one template and one script per tool (Games, Subtitles, Audiobooks, Word lists, CSV to cards), in the frame of `layouts/tool.html`.
+  They share `shared.js` (options, language, uploads, installs), `job.js` (the progress panel), `book.js` (the book and its chapters) and `region.js` (the area drawn on a picture).
+  *CSV to cards* makes its cards with the card creator's own parts (`MiningCatMining.cardParts` of `static/mining.js`).
+- `templates/settings/` and `static/settings/`: one template and one script per tab of the settings. A tab is set up and loaded when it is opened. To add one, add a line to `TABS` in `settings.html`.
+- `static/components/page.js`: what the scripts of the pages share (the API, elements, errors).
 
 ### Pages: Bootstrap
 
@@ -140,7 +143,12 @@ The pages are built with [Bootstrap 5.3](https://getbootstrap.com/docs/5.3/) and
 the markup with Bootstrap's components and utility classes (`card`, `btn`, `form-select`, `modal`, `offcanvas`,
 `d-flex gap-2`...) and its icons (`<i class="bi bi-trash"></i>`), in the templates as in the scripts that build HTML.
 
-- `templates/base.html`: what every page loads (Bootstrap, the theme, `ui.js`); `_macros.html`: the header (`navbar()`).
+- `templates/base.html`: what every page loads (Bootstrap, the theme, the components' styles, `ui.js`).
+- `templates/layouts/app.html`: the frame of the pages, with the side menu. A page extends it and fills its blocks: `heading`, `status`, `tools` (the buttons of the header), `content` and `overlays` (the modals and the reading views).
+- `templates/components/sidebar.html`: the side menu. Its entries are the `MENU` list at the top of the file.
+- `static/components/`: one file per reusable block. `tokens.css` holds the design values (background, glass, gel, radius, gaps), for the light and dark modes: change the look there, not in the components.
+  Then `layout.css`, `sidebar.css`, `panel.css` (`mc-panel`, `mc-inset`, and Bootstrap's cards and modals), `controls.css` (buttons, fields, switches, lines of options, choices, badges), `tool.css` (the frame of the tools), `media.css` (a list of links with gel icons), `charts.css` with `charts.js` (ring, columns, heatmap, legends, tooltips), `library.css` with `library.js` (the covers of the Reader and the Player), `settings.css` and `format.js` (dates and numbers).
+- `templates/home/` and `static/home/`: the home page, one template and one script per block (goal, today, week, continue, reviews...). `home.html` puts them in order, `home.js` loads them.
 - `static/theme.css`: MiningCat's colours, as Bootstrap variables (the orange primary, light, dark and the reader's
   sepia mode), the highlight colours of the text (`--mc-hl-*`: the default palette and two for colour blindness) and
   the colour of the heatmap of reviews (`--mc-heatmap`).
@@ -153,7 +161,7 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
   of a Discord application (`DISCORD_CLIENT_ID`, or the `MININGCAT_DISCORD_CLIENT_ID` environment variable), whose
   name is the one Discord shows and whose Rich Presence art asset `logo` is the image (`docs/assets/logo/miningcat.png`).
 - `static/ui.js`: the message dialogs (`MiningCatUI.dialog()`, a Bootstrap modal) and the toasts (`MiningCatUI.toast()`).
-- Custom CSS only for what Bootstrap has no class for, its classes starting with `mc-`: `static/app.css` (shared by
+- Custom CSS only for what Bootstrap and `static/components/` have no class for, its classes starting with `mc-`: `static/app.css` (shared by
   the pages), and the engines of the screens: `reader.css` (the paginated book), `player.css` (the subtitles over the
   video), `comic.css` (the text over the pages), `mining.css` (the words highlighted in the text, the definitions,
   the waveform).

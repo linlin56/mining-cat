@@ -1,0 +1,27 @@
+{# Settings › Goals tells how many words to know, and by when (static/settings/goals.js). #}
+{% from "components/forms.html" import panel_top %}
+<section class="mc-panel" id="goal-next" hidden>
+  <p class="mc-panel-text m-0">Next goal</p>
+  <div class="mc-figures">
+    <strong class="mc-figure" id="goal-next-words"></strong>
+    <div class="text-end"><strong class="d-block" id="goal-next-day"></strong><span class="mc-panel-text" id="goal-next-by"></span></div>
+  </div>
+  <div class="progress mc-progress-large" role="progressbar" aria-label="Words known" aria-valuemin="0" aria-valuemax="100" id="goal-next-progress"><div class="progress-bar" id="goal-next-bar"></div></div>
+  <div class="d-flex justify-content-between gap-3 mt-2"><span id="goal-next-known"></span><span class="text-body-secondary" id="goal-next-left"></span></div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("Your goals", "The nearest one is shown on the home page.") }}
+  <div class="mc-rows" id="goal-list"></div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("Add a goal") }}
+  <form class="mc-goal-form" id="goal-form">
+    <label for="goal-words">I want to know</label>
+    <input type="number" class="form-control" id="goal-words" min="1" max="1000000" step="1" required placeholder="3000">
+    <label for="goal-by">words by</label>
+    <input type="date" class="form-control" id="goal-by" required>
+    <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add the goal</button>
+  </form>
+</section>

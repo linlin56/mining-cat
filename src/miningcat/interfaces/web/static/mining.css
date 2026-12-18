@@ -1,8 +1,6 @@
-/* MiningCat dictionary popup and card creator (mining.js): what Bootstrap has no class for. */
-
 /* ---------- words highlighted in the text (CSS Custom Highlight API), in the colours of theme.css ---------- */
 
-::highlight(mc-lookup) { background-color: var(--mc-hl-lookup); }
+::highlight(mc-lookup) { background-color: var(--mc-hl-lookup); color: var(--mc-hl-lookup-text); }
 
 /* Recommended sentences (i+1): every word known but one new word. */
 ::highlight(mc-i1) { text-decoration: underline 2px var(--mc-hl-i1); text-underline-offset: .28em; }
@@ -21,12 +19,32 @@
 .mc-popup {
   position: fixed;
   z-index: 1070;
-  width: min(420px, calc(100vw - 20px));
+  width: min(400px, calc(100vw - 20px));
   max-height: min(70vh, 560px);
+  padding: 18px 20px;
   overflow-y: auto;
-  font-size: .9rem;
+  font-size: .9375rem;
   writing-mode: horizontal-tb;
 }
+.mc-popup-head { display: flex; align-items: flex-start; gap: 8px; }
+.mc-popup-head > p { flex: 1; margin: 0; align-self: center; }
+.mc-headword { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-width: 0; font-size: 1.0625rem; }
+.mc-word { font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
+.mc-popup-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: .875rem; }
+.mc-popup-badges .mc-play { margin-left: auto; }
+.mc-popup .badge { padding: .4em .8em; font-size: .8125rem; }
+.mc-entry + .mc-entry { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--mc-divider); }
+
+/* The status chosen takes its colour, the one its words have in the texts. */
+.mc-status { display: flex; margin: 12px 0 14px; }
+.mc-status > .mc-status-new.active { background: linear-gradient(#e4f2fb, #bfdcf2); color: #123a5c; }
+.mc-status > .mc-status-learning.active { background: linear-gradient(#ffeaa9, #ffd05e); color: #4a2f00; }
+.mc-status > .mc-status-known.active { background: linear-gradient(#dcf5e2, #a9dfb8); color: #0f4a26; }
+
+.mc-definitions > section { padding: 12px 0; border-top: 1px solid var(--mc-divider); }
+.mc-definitions > section:last-child { padding-bottom: 0; }
+.mc-dictionary-name { margin: 3px 0 0; color: var(--bs-secondary-color); font-size: .8125rem; }
+.mc-dictionary-name:empty { display: none; }
 /* A reading forced to the Taiwan one ("Force Taiwanese pronunciation"): coloured, the dictionaries' one struck
    through after it, and a "TW reading" badge whose "?" explains it on hover. */
 .mc-tw-reading { color: var(--bs-info-text-emphasis); font-weight: 600; }
@@ -52,7 +70,7 @@
   text-underline-offset: .2em; }
 .mc-char:hover, .mc-char:focus-visible { background-color: var(--bs-secondary-bg);
   text-decoration-color: var(--bs-primary); outline: none; }
-.mc-hanja { font-weight: 400; }
+.mc-word.mc-hanja { font-weight: 400; }
 .mc-sheet-char { font-size: 4.5rem; line-height: 1; }
 /* The character drawn stroke by stroke: KanjiVG's strokes over their light outline (Hanzi Writer draws its own) */
 .mc-strokes { width: 96px; height: 96px; display: flex; align-items: center; justify-content: center; }
@@ -111,13 +129,36 @@ a[data-query] { text-decoration-style: dotted; }
 .mc-gloss table { font-size: .9em; }
 .mc-gloss td, .mc-gloss th { border: 1px solid var(--bs-border-color); padding: 1px 4px; }
 
-/* ---------- card creator ---------- */
+/* This is the window of a new card, with its fields on the left, and its image and its sound on the right. */
 
+.mc-creator .modal-dialog { --bs-modal-width: 1020px; }
+.mc-creator .modal-title { font-size: 1.1875rem; font-weight: 650; }
+.mc-creator-label { display: flex; align-items: baseline; gap: 8px; margin-bottom: 5px; font-size: .875rem; font-weight: 500; color: var(--bs-secondary-color); }
+.mc-creator-label small { font-weight: 400; }
+.mc-creator .modal-footer { gap: 8px; }
+.mc-creator .modal-footer > * { margin: 0; }
+.mc-creator .modal-footer > [role="status"]:empty { display: none; }
+.mc-creator-choice { display: flex; flex-wrap: wrap; gap: 2px 18px; margin-top: 8px; font-size: .875rem; }
+.mc-creator-choice .form-check { margin: 0; }
+.mc-creator .form-control[lang]:not(.mc-readings) { font-size: 1.0625rem; }
 .mc-editable { min-height: 2.5rem; max-height: 14rem; overflow-y: auto; }
 .mc-editable ul, .mc-editable ol { margin: 0; padding-left: 1.2rem; }
-.mc-editable b, .mc-readings b { color: var(--bs-primary-text-emphasis); }
+.mc-editable b, .mc-readings b { color: var(--mc-selected-icon); }
+
+.mc-creator-media { display: flex; flex-direction: column; gap: 10px; }
+.mc-creator-media.mc-drag-over { border-color: var(--mc-selected-icon); background: var(--bs-primary-bg-subtle); }
+.mc-media-empty {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 104px; border: 1.5px dashed var(--bs-secondary-color);
+  border-radius: 10px; background: none; color: var(--bs-secondary-color); font-size: .9rem;
+}
+.mc-media-empty .bi { font-size: 1.35rem; line-height: 1; }
+.mc-media-empty:hover { border-color: var(--mc-selected-icon); color: var(--bs-body-color); }
+.mc-media-preview { display: flex; flex-direction: column; gap: 8px; }
 .mc-media-preview:empty { display: none; }
-.mc-media-preview img { max-height: 180px; }
+.mc-media-preview img { align-self: center; max-height: 180px; border-radius: 10px; }
+.mc-audio { display: flex; align-items: center; gap: 4px; }
+.mc-audio-play { color: var(--mc-selected-icon); font-size: 1.25rem; }
+.mc-audio-length { color: var(--bs-secondary-color); font-size: .875rem; font-variant-numeric: tabular-nums; }
 
 /* The reading of every word of the sentence (Mandarin): a dotted word has other readings */
 .mc-readings { min-height: 2.5rem; font-size: 1.15rem; line-height: 2.4; }
@@ -150,6 +191,3 @@ a[data-query] { text-decoration-style: dotted; }
 }
 .mc-wave-handle:hover::after, .mc-wave-handle:focus-visible::after { transform: scaleX(1.25); }
 .mc-wave-handle:focus-visible { outline: 2px solid var(--bs-primary); outline-offset: 1px; border-radius: 3px; }
-
-/* The word looked up on the e-reader, in its sentence (inbox.js) */
-.mc-inbox-word { text-decoration: underline 2px var(--bs-primary); text-underline-offset: .3em; }

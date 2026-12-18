@@ -1,4 +1,4 @@
-"""The vocabulary goals of a language (Settings › User preferences: "I want to know N words by a date") and where the
+"""The vocabulary goals of a language (Settings › Goals: "I want to know N words by a date") and where the
 user stands, for the home page: the history of their known words and of their goals, reached or missed, their pace,
 and what it takes to reach the nearest goal.
 

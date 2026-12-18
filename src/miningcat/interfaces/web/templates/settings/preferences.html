@@ -1,0 +1,51 @@
+{# Settings › Preferences holds the colours, the achievements, Discord and the updates (static/theme.js, static/settings/preferences.js). #}
+{% from "components/forms.html" import row, segments, switch_row %}
+<section class="mc-panel">
+  <h2 class="mc-panel-title mb-3" id="theme-title">Theme</h2>
+  <div class="mc-options" role="radiogroup" aria-labelledby="theme-title">
+    {% for value, label in [("light", "Light"), ("dark", "Dark"), ("system", "Same as the system")] %}
+    <div>
+      <input type="radio" class="btn-check" name="theme" id="theme-{{ value }}" data-mc-theme-choice="{{ value }}" autocomplete="off">
+      <label class="mc-option" for="theme-{{ value }}"><strong>{{ label }}</strong><span class="mc-theme-drawing mc-theme-{{ value }}" aria-hidden="true"></span></label>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mc-panel">
+  <h2 class="mc-panel-title mb-3" id="highlights-title">Colours of the words</h2>
+  <div class="mc-options" role="radiogroup" aria-labelledby="highlights-title">
+    {% for value, label in [("default", "Default"), ("deutan", "Red and green look alike"), ("tritan", "Blue and green look alike")] %}
+    <div>
+      <input type="radio" class="btn-check" name="highlights" id="highlights-{{ value }}" data-mc-highlights-choice="{{ value }}" autocomplete="off">
+      <label class="mc-option" for="highlights-{{ value }}"><strong>{{ label }}</strong>
+        <span class="mc-samples" data-mc-highlights="{{ value }}" aria-hidden="true"><span class="mc-sample-new">new</span><span class="mc-sample-learning">learning</span><span class="mc-sample-lookup">looked up</span><span class="mc-sample-i1">i+1</span></span></label>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mc-panel">
+  <h2 class="mc-panel-title mb-3" id="heatmap-title">Colour of your reviews</h2>
+  <div class="mc-swatches" role="radiogroup" aria-labelledby="heatmap-title">
+    {% for value in ["orange", "green", "blue", "purple", "pink", "rainbow"] %}
+    <input type="radio" class="btn-check" name="heatmap" id="heatmap-{{ value }}" data-mc-heatmap-choice="{{ value }}" autocomplete="off">
+    <label class="mc-swatch" for="heatmap-{{ value }}"><span data-mc-heatmap="{{ value }}" aria-hidden="true"></span>{{ value|capitalize }}</label>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="mc-panel mc-rows-panel">
+  {{ switch_row("discord", "Show on Discord", "What you read or watch, and the language you study.") }}
+  {{ switch_row("achievements", "Achievements", "A message tells you when you reach one. What you did before counts too.") }}
+  {% call row("Your achievements", "From Bronze to Diamond, and a rank for all of them.") %}
+    <a class="btn btn-outline-secondary" href="/achievements/"><i class="bi bi-trophy" aria-hidden="true"></i> See them</a>
+  {% endcall %}
+  {% call row("Updates", "MiningCat looks for a new version when it starts. Your library and the components stay.") %}
+    {{ segments("updates", "Updates", [("ask", "", "Ask me on the home page"), ("launch", "", "Update at launch")]) }}
+  {% endcall %}
+  {% call row("Community", "Ask a question or share an idea.") %}
+    <a class="btn btn-outline-secondary" href="{{ github_url }}" target="_blank" rel="noopener"><i class="bi bi-github" aria-hidden="true"></i> GitHub</a>
+    <a class="btn btn-outline-secondary" href="https://discord.com/invite/w7kRrq6BVS" target="_blank" rel="noopener"><i class="bi bi-discord" aria-hidden="true"></i> Join the Discord server</a>
+  {% endcall %}
+</section>

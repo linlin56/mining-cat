@@ -6,7 +6,7 @@ MiningCat includes a reader for your books. Words are coloured by status (new, l
 make reader
 ```
 
-The reader opens at <http://127.0.0.1:5050/reader/>. It's also reachable from the **Reader** link at the top of the converter page (`make gui`).
+The reader opens at <http://127.0.0.1:5050/reader/>. It's also in the side menu, under **Reader**.
 
 ## Library
 
@@ -25,6 +25,8 @@ Books are copied into the `my-data/library/` folder of the project, with their r
 ## Folders
 
 Sort books, comics and images into folders, and folders into folders: **New folder** creates one in the folder you're in. Drag a cover (or a folder) onto a folder to put it in; to take it out, drag it onto a folder of the path above the books (**Library** / …). On a touch screen, use the folder button on the cover instead. What you import (or paste) while a folder is open goes into it. Deleting a folder doesn't delete what it holds: it goes up one level. Folders belong to the language you study.
+
+**Books** and **Comics** above the covers show only one or the other (images and PDFs are with the comics). Folders always show.
 
 The library shows the last book read first; choose **Title** above the covers to sort by title instead (chapter 2 before chapter 10), and click the arrow next to it to reverse the order. Folders come first, by name.
 
@@ -46,13 +48,13 @@ The text of each page is read by OCR the first time the page is shown (and the n
 - **A sentence split across bubbles** (or paragraphs): select them with the ⊕ at the corner of each bubble (shown on hover), on this page or the next ones, then click a word in one of them. The card's sentence is then the text of all of them, one after the other. `Esc` (or **Clear**, at the bottom) clears the selection; making a card does too.
 - **Text** (`T`, or 文): shown on hover (default), outlined, or always shown.
 - **Pages**: one, two (side by side), or automatic (two when the window is wide); the cover can stand alone so that facing pages match the printed book. A double page scanned as one image always stands alone.
-- **Reading direction**: right to left for Japanese and Chinese, left to right otherwise; change it per comic in **Aa**.
+- **Reading direction**: right to left for Japanese and Chinese, left to right otherwise; change it per comic in **Settings**.
 - **Characters of the text** (Mandarin): Traditional or Simplified, for the OCR.
 - **Read these pages again**: when the text read is wrong (after changing the script, for example).
 
 Keys: `←` `→` turn the page in the reading direction, `Space` / `Shift+Space` next / previous, `Home` `End`, `F` fullscreen. Clicking the page outside the text, or scrolling, turns it too.
 
-**Zoom**: pinch (trackpad or touch screen), `Ctrl`/`⌘` + the wheel, `+` `-` (or the 🔍 buttons), `0` to fit the screen again. Zoomed in, the wheel scrolls the page and dragging moves it; turning the page shows the next one from its top, zoom kept.
+**Zoom**: pinch (trackpad or touch screen), `Ctrl`/`⌘` + the wheel, `+` `-` (or the magnifying glass buttons), `0` to fit the screen again. Zoomed in, the wheel scrolls the page and dragging moves it; turning the page shows the next one from its top, zoom kept.
 
 Limits: the OCR reads text over busy backgrounds or sound effects poorly.
 
@@ -65,7 +67,7 @@ Limits: the OCR reads text over busy backgrounds or sound effects poorly.
 | Turn pages             | `←` `→`, `Space`, `Page Up/Down`, the mouse wheel, a click in the side margins, or a swipe |
 | Contents               | `T` or ☰                                                                                |
 | Recommended sentences  | `R` or *i+1* (see [comprehension and recommended sentences](mining.md#comprehension-and-recommended-sentences)) |
-| Settings               | `S` or Aa                                                                               |
+| Settings               | `S` or the sliders button                                                                               |
 | Read aloud, pause      | `P` or 🎧 (see [reading aloud](#reading-aloud)), then `Space` while the bar is open     |
 | Previous, next sentence read aloud | `Shift` + `←` `→`                                                           |
 | Back to the library    | `Esc` or ←                                                                              |
@@ -78,7 +80,7 @@ Clicks on the text itself don't turn pages: they look words up (this can be chan
 
 ## Settings
 
-![The reader's settings panel (Aa)](../assets/screenshots/reader-settings.png)
+![The reader's settings panel](../assets/screenshots/reader-settings.png)
 
 Per book:
 
@@ -93,7 +95,7 @@ For all books: font size, line spacing, margins, serif or sans-serif font, theme
 
 ### Its audiobook
 
-Open **Aa** › *Audio* › **Add its audiobook…** and pick its audio files, as they are: one per chapter, one per CD track, a single `.m4b`, or the whole book in one file.
+Open **Settings** › *Audio* › **Add its audiobook…** and pick its audio files, as they are: one per chapter, one per CD track, a single `.m4b`, or the whole book in one file.
 With **or a folder**, pick the folder that holds them instead, in a folder per CD too (`CD1/01.mp3`, `CD2/01.mp3`...): its other files (a cover...) are left out.
 MiningCat finds what each file reads in the book by itself (a transcription of its first and last minute and a half), then aligns the book's text on it with Whisper, in the background: the files don't have to match the book's chapters, and their order is that of their names.
 **Precision** is the Whisper model: *Base* is quick and enough for a clear narration; a larger one is slower.
@@ -107,7 +109,7 @@ A new audiobook replaces the audio the book had.
 When you convert a book with its audiobook (or generate its audio with a voice), MiningCat can bring the audio to the reader:
 
 - after the conversion, click **Read with audio** in the *Done* dialog: the book opens in the reader, with its audio;
-- or, for a book already in the library, open **Aa** › *Audio* › **Link the last conversion's audio** (the conversion's files must still be in `my-data/output/`).
+- or, for a book already in the library, open **Settings** › *Audio* › **Link the last conversion's audio** (the conversion's files must still be in `my-data/output/`).
 
 The audio and subtitles are copied next to the book in `my-data/library/`, so you can clear `my-data/output/` or convert another book afterwards.
 
@@ -115,7 +117,7 @@ The audio and subtitles are copied next to the book in `my-data/library/`, so yo
 
 Then, click a word: **▶ Sentence** in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
 
-The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (*Generate subtitles* mode), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
+The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (**Audio only**), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
 
 ## Reading aloud
 

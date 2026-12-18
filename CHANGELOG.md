@@ -5,11 +5,28 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
-- **Achievements.** Unlock achievements by mining, reading, watching, playing and reviewing, each from Bronze to Diamond, and climb from Curious cat to Legend. A popup tells you when you reach one, and the Achievements page shows them all with the way to the next tier. Off by default: the home page offers them, and Settings › User preferences turns them on or off. Turned on, your cards, words, books and reviews so far count too; the rest counts from then on.
+- **Achievements.** Unlock achievements by mining, reading, watching, playing and reviewing, each from Bronze to Diamond, and climb from Curious cat to Legend. A popup tells you when you reach one, and the Achievements page shows them all with the way to the next tier. Off by default: the home page offers them, and Settings › Preferences turns them on or off. Turned on, your cards, words, books and reviews so far count too; the rest counts from then on.
+- **Continue on the home page.** The books, comics and videos you opened last are on the home page, with how far you are.
+- **This week on the home page.** See how many words you learned each of the last 7 days.
 
 ### Changed
+- **MiningCat has a new look.** A side menu opens every screen from everywhere, and the home page shows your progress first: your known words, your goal, your reviews and your week.
+- **New look for the books and the videos.** Each cover shows how far you are and how many words you know. In the Reader, you can show only the books or only the comics.
+- **Change language from the side menu.** Click the language at the top of the menu.
+- **One screen for each thing.** Games, Subtitles, Audiobooks, Word lists and CSV to cards each have their own screen. They replace the Converter.
+- **Your words and your cards have their own screens.** They are in the side menu, and no longer in the settings. The menu shows how many cards are waiting for Anki.
+- **The settings have their own menu**, on the left. The characters and the goals have their own page there.
+- **Simpler settings.** Each page says less and shows more. Drag your dictionaries to change their order, and get new ones with one button. See how far you are from each goal. Choose your main voice in Voice.
+- **New look for the pages where you read and watch.** The books, the comics and the videos leave more room for what you read, and have the same buttons. The video player has its own controls, with the speed, the volume and picture in picture.
+- **New look for the dictionary popup and the new card.** The word comes first, then its status and its definitions.
+- **Games show everything on one screen.** The game is on the left, and the lines read are on the right.
+- **Paste a text in one click** in the Clipboard.
+- **The E-reader page shows how each word is read**, and has a button to make its card.
+- **A job goes on when you change screen.** The other screens tell you what is running, and MiningCat tells you when it is done.
 
 ### Fixed
+- **CSV to cards works again.** Choosing a file did nothing since 0.10.0.
+- **Fix a bug with audiobook creation.** MiningCat deleted the files of `sources/audiobook` when you added others to them, and the job failed.
 
 ## 0.11.0 (2026-12-17)
 

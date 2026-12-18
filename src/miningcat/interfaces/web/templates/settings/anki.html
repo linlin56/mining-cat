@@ -1,0 +1,86 @@
+{# Settings › Anki holds the connection, the note type, the audio of the cards and the decks followed (static/settings/anki.js). #}
+{% from "components/forms.html" import panel_top, row, segments, switch_row %}
+<section class="mc-panel">
+  {% call panel_top("Connection", "With the AnkiConnect add-on, code 2055492159. In Anki, open Tools, Add-ons, Get Add-ons, then restart Anki.") %}
+    <span id="anki-badge" role="status"></span>
+    <button type="button" class="btn btn-outline-secondary" id="anki-test">Test</button>
+  {% endcall %}
+  <p class="small text-danger-emphasis mt-2 mb-0" id="anki-state" role="status"></p>
+  <div class="mc-rows">
+    {% call row("", "Sent at the next sync.", id="cards-waiting") %}
+      <button type="button" class="btn btn-outline-secondary" id="cards-export" title="For Anki on another computer, AnkiDroid or AnkiMobile">Export as .apkg</button>
+      <button type="button" class="btn btn-outline-secondary" id="cards-send">Send now</button>
+    {% endcall %}
+    {% call row("Address of AnkiConnect", "Change it only if you changed it in Anki.", control="anki-url") %}
+      <input type="url" class="form-control mc-control-wide" id="anki-url">
+    {% endcall %}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {% call panel_top("New cards", "Where your " ~ study.name ~ " cards go.") %}
+    <button type="button" class="btn btn-outline-secondary" id="note-fields-toggle" aria-expanded="false" aria-controls="note-fields">Fields of the card</button>
+  {% endcall %}
+  <div class="mc-fields mc-fields-two mt-3">
+    <div>
+      <div class="mc-label-line">
+        <label class="form-label" for="note-deck">Deck</label>
+        <button type="button" class="btn btn-link btn-sm" id="deck-create" title="Create a deck for your {{ study.name }} cards in Anki">Create a deck</button>
+      </div>
+      <select class="form-select" id="note-deck"></select>
+    </div>
+    <div>
+      <div class="mc-label-line">
+        <label class="form-label" for="note-model">Note type</label>
+        <button type="button" class="btn btn-link btn-sm" id="note-type-install"><span id="note-type-install-label">Create MiningCat's</span></button>
+      </div>
+      <select class="form-select" id="note-model"></select>
+    </div>
+    <div>
+      <label class="form-label" for="note-tags">Tags</label>
+      <input type="text" class="form-control" id="note-tags" placeholder="mining-cat">
+    </div>
+    <div>
+      <label class="form-label" for="note-voice">Voice of the sentences without audio</label>
+      <select class="form-select" id="note-voice"></select>
+    </div>
+  </div>
+  <div class="mc-inset mt-3" id="note-fields" hidden>
+    <p class="mc-panel-text mb-2" id="note-type-help"></p>
+    <div id="field-mapping"></div>
+  </div>
+  <div class="mc-panel-end">
+    <p class="small text-success-emphasis m-0" id="note-saved" role="status"></p>
+    <button type="button" class="btn btn-primary" id="note-save">Save</button>
+  </div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top("Sentence audio", "Cut from a video, an audiobook or a game.") }}
+  <div class="mc-rows">
+    {% call row("Format", "MP3 plays everywhere. AAC and Opus sound better at the same size, but check that Opus plays in every Anki app you use.") %}
+      {{ segments("audio-format", "Format", [("mp3", "", "MP3"), ("m4a", "", "AAC"), ("opus", "", "Opus")]) }}
+    {% endcall %}
+    {% call row("Quality", "Higher makes larger files.", control="audio-bitrate") %}
+      <select class="form-select" id="audio-bitrate"></select>
+    {% endcall %}
+    {{ switch_row("audio-voice-filter", "Bring the voices forward", "Less noise, and the same volume on every card.") }}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {% call panel_top("Words you know", "Read from your " ~ study.name ~ " decks at each sync. Words you marked yourself never change.") %}
+    <button type="button" class="btn btn-outline-secondary" id="sync-add">Add a deck</button>
+    <button type="button" class="btn btn-primary" id="sync-now"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sync now</button>
+  {% endcall %}
+  <div class="mc-rows">
+    <div id="sync-sources"></div>
+    {% call row("Known after", "Until its interval in Anki reaches this number of days, a word is learning.", control="known-interval") %}
+      <input type="number" class="form-control mc-control-number" id="known-interval" min="1" max="3650"> days
+    {% endcall %}
+  </div>
+  <div class="mc-panel-end">
+    <p class="mc-panel-text" id="sync-report" role="status"></p>
+    <button type="button" class="btn btn-outline-secondary" id="sync-save">Save</button>
+  </div>
+</section>

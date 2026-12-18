@@ -1,4 +1,4 @@
-"""The user's achievements (domain/achievements), when they turn them on in Settings › User preferences (the home page
+"""The user's achievements (domain/achievements), when they turn them on in Settings › Preferences (the home page
 offers it). Their counts come from what MiningCat keeps anyway (words, cards, books, goals...) and from the activity
 recorded here while they're on (a word looked up, a line of a game, a conversion...). An achievement's tier, once
 unlocked, stays: deleting cards or books doesn't take it back.
@@ -37,12 +37,18 @@ from miningcat.infrastructure.system import components
 # The pages of MiningCat, by the endpoint that shows them (for "Open every page").
 PAGES = (
     "pages.home",
-    "pages.converter",
+    "pages.words_page",
+    "pages.next_words_page",
+    "pages.cards_page",
+    "pages.games_page",
     "pages.game_page",
+    "pages.subtitles_page",
+    "pages.audiobooks_page",
+    "pages.word_lists_page",
+    "pages.csv_page",
     "pages.clipboard_page",
     "pages.inbox_page",
     "pages.settings_page",
-    "pages.next_words_page",
     "achievements.achievements_page",
     "books.page",
     "comics.comic_page",

@@ -10,7 +10,7 @@ CATEGORIES = (
     "Goals",
     "Where you mine",
     "Library",
-    "Converter",
+    "Tools",
     "Video games",
     "Dictionaries",
     "Languages",
@@ -357,7 +357,7 @@ def _converter() -> list[Achievement]:
     return [
         Achievement(
             "conversions",
-            "Converter",
+            "Tools",
             "Factory",
             "Convert {n} audiobook{|s}, ebook{|s} or video{|s}",
             "conversions",
@@ -366,7 +366,7 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "transcriptions",
-            "Converter",
+            "Tools",
             "Whisperer",
             "Make subtitles from speech {n} time{|s}",
             "transcriptions",
@@ -375,7 +375,7 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "alignments",
-            "Converter",
+            "Tools",
             "In sync",
             "Align {n} ebook{|s} on {its|their} audiobook",
             "alignments",
@@ -384,7 +384,7 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "narrations",
-            "Converter",
+            "Tools",
             "Narrator",
             "Make the audio of {n} book{|s} with a voice",
             "narrations",
@@ -393,7 +393,7 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "burned_subtitles",
-            "Converter",
+            "Tools",
             "Burned-in",
             "Read the subtitles of {n} video{|s} with OCR",
             "subtitles_ocr",
@@ -402,7 +402,7 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "platforms",
-            "Converter",
+            "Tools",
             "Streamer",
             "Download videos from {n} platform{|s} (YouTube, Bilibili, Instagram)",
             "platforms",
@@ -411,9 +411,9 @@ def _converter() -> list[Achievement]:
         ),
         Achievement(
             "frequency_list",
-            "Converter",
+            "Tools",
             "Statistician",
-            "Make a frequency list with the converter",
+            "Make a word list",
             "frequency_lists",
             icon="sort-numeric-down",
         ),

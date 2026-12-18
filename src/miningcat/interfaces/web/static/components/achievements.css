@@ -1,0 +1,49 @@
+/* This styles the achievements' page (achievements.html) and their popups on every page (ui.js), where each tier has its metal. */
+
+[data-mc-tier="Bronze"] { --mc-metal: #b0703c; }
+[data-mc-tier="Silver"] { --mc-metal: #8c96a3; }
+[data-mc-tier="Gold"] { --mc-metal: #d4a017; }
+[data-mc-tier="Platinum"] { --mc-metal: #4aa3a8; }
+[data-mc-tier="Diamond"] { --mc-metal: #6f6cf0; }
+
+.mc-medal {
+  position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%;
+  background: linear-gradient(#ffffff40, #00000026), var(--mc-metal, #e8530f);
+  box-shadow: inset 0 1px 0 #ffffffb3, 0 2px 5px -2px #0005; color: #fff; font-size: 1.3rem;
+}
+.mc-medal::after { content: ""; position: absolute; inset: 2px 5px auto; height: 42%; border-radius: 50% 50% 45% 45%; background: var(--mc-gloss); opacity: .6; }
+.mc-medal-large { width: 72px; height: 72px; font-size: 2.1rem; }
+.mc-locked .mc-medal { background: var(--mc-track); box-shadow: var(--mc-track-shadow); color: var(--bs-secondary-color); }
+.mc-locked .mc-medal::after { content: none; }
+
+.mc-achievements-page { display: flex; flex-direction: column; gap: var(--mc-gap); }
+.mc-rank { display: flex; align-items: center; gap: 22px; }
+.mc-rank-name { margin: 0; font-size: 1.6rem; font-weight: 650; }
+.mc-rank-points { color: var(--bs-body-color); font-size: 1.9rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+
+.mc-achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.mc-achievement-card { display: flex; gap: 14px; }
+.mc-achievement-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.mc-achievement-card strong { font-weight: 600; }
+.mc-achievement-card p { margin: 0; color: var(--bs-secondary-color); font-size: .875rem; }
+.mc-achievement-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.mc-achievement-card .progress { height: 7px; margin: 8px 0 4px; }
+.mc-achievement-card[data-mc-tier] .progress-bar { background: linear-gradient(#ffffff80, #ffffff00 55%), var(--mc-metal); }
+.mc-tier-pips { display: inline-flex; flex: none; gap: 4px; }
+.mc-tier-pips span { width: 9px; height: 9px; border-radius: 50%; background: var(--mc-track); box-shadow: var(--mc-track-shadow); }
+.mc-tier-pips .mc-on { background: var(--mc-metal); box-shadow: inset 0 1px 0 #ffffff80; }
+
+/* The popups pile up in one cell, and each is a little lower and narrower than the one in front (ui.js sets --mc-depth). */
+.mc-achievements { z-index: 1090; display: grid; }
+.mc-achievements > .mc-achievement {
+  grid-area: 1 / 1; align-self: start; max-width: calc(100vw - 2rem); margin: 0 !important;
+  border: 1px solid var(--mc-glass-border); border-radius: 18px; background: var(--mc-float-bg); box-shadow: var(--mc-float-shadow) !important;
+  transform: translateY(calc(var(--mc-depth, 0) * .7rem)) scale(calc(1 - var(--mc-depth, 0) * .05));
+  transform-origin: bottom center; transition: transform .2s ease, opacity .15s linear;
+}
+.mc-achievement-badge { display: flex; flex-direction: column; align-items: center; gap: .2rem; white-space: nowrap; }
+/* A popup behind is as tall as the front one (ui.js), without its content, nor its shadow since the shadows would add up. */
+.mc-achievement.mc-behind > * { display: none !important; }
+.mc-achievements > .mc-behind { box-shadow: 0 0 0 .5px #3c4a5240 !important; }
+.mc-achievement.mc-buried { opacity: 0; }
+.mc-achievement.mc-promoted.showing { opacity: 1; }

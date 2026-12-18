@@ -240,6 +240,14 @@ window.MiningCatUI = (() => {
     }
   }
 
+  // The side menu shows the achievements' page only while the user has them on.
+  function achievementsChosen(choice) {
+    document.documentElement.dataset.mcAchievements = choice;
+    const entry = document.getElementById("menu-achievements");
+    if (entry) entry.hidden = choice !== "on";
+    checkAchievements();
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     if (document.documentElement.dataset.mcAchievements === "on") {
       for (const item of JSON.parse(sessionStorage.getItem(ACHIEVEMENT_QUEUE) || "[]")) achievementPopup(item);
@@ -250,5 +258,5 @@ window.MiningCatUI = (() => {
   });
   document.addEventListener("visibilitychange", checkAchievements);
 
-  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon, checkAchievements };
+  return { dialog, showModal, hideModal, isModalOpen, toast, followImport, importedCount, icon, achievementsChosen };
 })();

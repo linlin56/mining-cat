@@ -13,15 +13,9 @@
 }
 .mc-text:lang(nan) { font-family: var(--mc-taigi-serif), "Noto Serif TC", "Songti TC", "PMingLiU", serif; }
 
-/* Room under the last line of a text, so that it can be read in the middle of the screen */
-.mc-feed { padding-bottom: 40vh; }
-
 /* A library (books, videos): files can be dropped anywhere on it */
 .mc-drop { min-height: 16rem; border: 2px dashed transparent; }
 
-/* ---------- converter ---------- */
-
-.mc-list { max-height: 11rem; }
 .mc-log { height: 16rem; overflow-y: auto; white-space: pre-wrap; word-break: break-word; }
 
 /* The region drawn on a frame (subtitles, video game areas) */
@@ -42,98 +36,11 @@
   pointer-events: none;
 }
 
-/* ---------- settings ---------- */
-
-.mc-scroll { max-height: 26rem; overflow-y: auto; }
-
-/* The samples of the highlight colours (theme.css), in Settings › User preferences */
+/* These are the samples of the highlight colours (theme.css), in Settings › Preferences. */
 .mc-sample-new { background-color: var(--mc-hl-new); }
-.mc-sample-new-alt { background-color: var(--mc-hl-new-alt); }
 .mc-sample-learning { background-color: var(--mc-hl-learning); }
-.mc-sample-learning-alt { background-color: var(--mc-hl-learning-alt); }
 .mc-sample-i1 { text-decoration: underline 2px var(--mc-hl-i1); text-underline-offset: .28em; }
-.mc-sample-lookup { background-color: var(--mc-hl-lookup); }
-
-/* The samples of the heatmap's colours (theme.css): its 4 shades */
-.mc-sample-heatmap { display: inline-flex; gap: 3px; }
-.mc-sample-heatmap > span { width: 11px; height: 11px; border-radius: 2px; background-color: var(--mc-heatmap-cell); }
-.mc-sample-heatmap > span:nth-child(1) { opacity: .3; }
-.mc-sample-heatmap > span:nth-child(2) { opacity: .55; }
-.mc-sample-heatmap > span:nth-child(3) { opacity: .8; }
-/* the rainbow: its colours along the year rather than its shades */
-[data-mc-heatmap="rainbow"].mc-sample-heatmap > span { opacity: 1; }
-
-/* ---------- clipboard ---------- */
-
-textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
-/* Long texts: the browser only lays out the chunks near the screen */
-.mc-clip-chunk { content-visibility: auto; contain-intrinsic-size: auto 1200px; }
-.mc-clip-chunk p { white-space: pre-wrap; }
-
-/* ---------- video game captures ---------- */
-
-/* The capture's time is drawn by CSS: not text, so that it's neither coloured nor looked up */
-.mc-capture-meta::before { content: attr(data-meta); }
-/* A capture is a card: the line carries it, the screenshot is a thumbnail of the same size whatever its shape (a phone in
-   portrait, a console's 16:9), opened wide above the line by a click. */
-.mc-capture-body { display: flex; align-items: flex-start; gap: 1rem; }
-.mc-capture-body .mc-text { flex: 1; min-width: 0; }
-.mc-capture-thumb {
-  flex: none; width: 9rem; height: 6rem; padding: 0; border: 0; overflow: hidden;
-  background: #000; cursor: zoom-in;
-}
-.mc-capture-shot { display: block; width: 100%; height: 100%; object-fit: contain; opacity: 0.6; transition: opacity 0.2s; }
-.mc-capture:hover .mc-capture-shot, .mc-capture.open .mc-capture-shot { opacity: 1; }
-.mc-capture.open .mc-capture-body { flex-direction: column; }
-.mc-capture.open .mc-capture-thumb { width: 100%; height: auto; background: none; cursor: zoom-out; }
-.mc-capture.open .mc-capture-shot { width: auto; height: auto; max-width: 100%; max-height: 60vh; margin: 0 auto; }
-@media (max-width: 575.98px) {
-  .mc-capture-thumb { width: 5.5rem; height: 4rem; }
-}
-/* Recommended captures (i+1): every word known but one new word */
-.mc-capture.i1 { box-shadow: inset 3px 0 var(--bs-success), var(--bs-box-shadow-sm); }
-.mc-capture.i1 .mc-capture-meta::after { content: " · i+1"; color: var(--bs-success-text-emphasis); font-weight: 600; }
-
-/* The vocabulary goal on the home page (home.js): its bar, its charts and their tooltip. */
-.mc-goal-bar { background-color: var(--mc-heatmap); }
-/* its counts: the figures they come from, folded by default */
-.mc-goal-folded dl { display: none; }
-.mc-chart-tip {
-  position: absolute; top: 0; pointer-events: none; z-index: 2; white-space: nowrap;
-  padding: .25rem .5rem; border-radius: var(--bs-border-radius); font-size: .8rem;
-  background: var(--bs-body-bg); color: var(--bs-body-color); border: 1px solid var(--bs-border-color); box-shadow: var(--bs-box-shadow-sm);
-}
-
-/* Video game page: the game, live */
-.mc-live { background: #000; text-align: center; }
-.mc-live-message { color: #ddd; margin: 0; padding: 4rem 1rem; }
-.mc-live-message:empty { display: none; }
-.mc-live-message a { color: inherit; }
-.mc-live-screen:not([hidden]) { display: inline-block; position: relative; vertical-align: top; max-width: 100%; }
-.mc-live-screen canvas { display: block; max-width: 100%; max-height: calc(100vh - 60px); }
-/* The text read on the image: invisible over the game's own, until it's under the mouse */
-.mc-live-text { position: absolute; inset: 0; overflow: hidden; text-align: left; }
-.mc-live-text .cb { position: absolute; color: transparent; cursor: pointer; border-radius: 2px; }
-.mc-live-text .cl { position: absolute; white-space: nowrap; line-height: 1; }
-.mc-live-text .cb.vertical .cl { writing-mode: vertical-rl; text-orientation: upright; }
-.mc-live-text .cb .sep { display: none; }
-/* ...or written in other Chinese characters than the game's: over it, in its colours */
-.mc-live-text .cl.converted { border-radius: 2px; box-shadow: 0 0 0 2px var(--mc-live-bg); background: var(--mc-live-bg); color: var(--mc-live-fg); font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; }
-.mc-live-text :lang(zh-Hans) .cl.converted, .mc-live-text :lang(zh-Hans).cb .cl.converted { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
-.mc-live-text .cb.i1 { outline: 2px solid var(--bs-success); outline-offset: 2px; }
-.mc-live-text .cb:hover { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: 2px; }
-.mc-live-screen.frozen { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: -3px; }
-.mc-live-screen { cursor: pointer; }
-.mc-live-screen.reading, .mc-live-screen.reading .cb { cursor: progress; }
-.mc-live-notice { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); pointer-events: none; }
-.mc-live-only #feed { display: none; }
-/* Full screen: only the game, the header coming back with the mouse at the top */
-.mc-live-full { overflow: hidden; background: #000; }
-.mc-live-full #feed, .mc-live-full #live-history { display: none; }
-.mc-live-full .mc-live { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
-.mc-live-full .mc-live-screen canvas { width: min(100vw, 100vh * var(--mc-live-ratio, 1.7778)); height: auto; max-height: none; }
-.mc-live-full > header { position: fixed; top: 0; left: 0; right: 0; transform: translateY(-100%); transition: transform .2s; }
-.mc-live-full.mc-live-header > header, .mc-live-full > header:has(:focus-visible) { transform: none; }
+.mc-sample-lookup { background-color: var(--mc-hl-lookup); color: var(--mc-hl-lookup-text); }
 
 /* The steps of the guided setup (home page, static/onboarding.js): done ones ticked, the current one in colour */
 .mc-steps { display: flex; flex-wrap: wrap; gap: .25rem 1rem; list-style: none; font-size: .875rem; }
@@ -145,38 +52,3 @@ textarea.mc-clip-editor { min-height: calc(100vh - 8rem); }
 .mc-steps li.done .mc-step-dot { background: var(--bs-success-bg-subtle); border-color: var(--bs-success-border-subtle); color: var(--bs-success-text-emphasis); }
 .mc-steps li[aria-current="step"] { color: var(--bs-emphasis-color); font-weight: 600; }
 .mc-steps li[aria-current="step"] .mc-step-dot { background: var(--bs-primary); border-color: var(--bs-primary); color: #fff; }
-
-/* The achievements (achievements.html) and their popups (ui.js): each tier has its metal. */
-/* The popups pile up in one cell, each a little lower and narrower than the one in front (ui.js sets --mc-depth). */
-.mc-achievements { z-index: 1090; display: grid; }
-.mc-achievements > .mc-achievement {
-  grid-area: 1 / 1; align-self: start; margin: 0 !important;
-  --bs-toast-bg: var(--bs-tertiary-bg); --bs-toast-border-color: var(--bs-border-color);
-  transform: translateY(calc(var(--mc-depth, 0) * 0.7rem)) scale(calc(1 - var(--mc-depth, 0) * 0.05));
-  transform-origin: bottom center;
-  transition: transform 0.2s ease, opacity 0.15s linear;
-}
-.mc-achievement.mc-behind > * { display: none !important; }
-/* Behind: as tall as the front (ui.js), its content and tier hidden. */
-.mc-achievement.mc-behind { --mc-metal: var(--bs-border-color); }
-.mc-achievement.mc-buried { opacity: 0; }
-.mc-achievement.mc-promoted.showing { opacity: 1; }
-.mc-achievement, .mc-achievement-card { --mc-metal: var(--bs-primary); }
-[data-mc-tier="Bronze"] { --mc-metal: #b0703c; }
-[data-mc-tier="Silver"] { --mc-metal: #8c96a3; }
-[data-mc-tier="Gold"] { --mc-metal: #d4a017; }
-[data-mc-tier="Platinum"] { --mc-metal: #4aa3a8; }
-[data-mc-tier="Diamond"] { --mc-metal: #6f6cf0; }
-.mc-achievement { border-inline-start: 0.35rem solid var(--mc-metal) !important; max-width: calc(100vw - 2rem); }
-.mc-achievement-badge { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; white-space: nowrap; }
-.mc-achievement-text { min-width: 0; overflow-wrap: anywhere; }
-.mc-medal {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 2.75rem; height: 2.75rem; border-radius: 50%;
-  font-size: 1.35rem; color: #fff; background: var(--mc-metal);
-}
-.mc-achievement-card.mc-locked .mc-medal { background: var(--bs-secondary-bg); color: var(--bs-secondary-color); }
-.mc-achievement-card .progress { height: 0.4rem; }
-.mc-achievement-card .progress-bar { background: var(--mc-metal); }
-.mc-tier-pips span { display: inline-block; width: 0.55rem; height: 0.55rem; border-radius: 50%; background: var(--bs-secondary-bg); }
-.mc-tier-pips span.mc-on { background: var(--mc-metal); }

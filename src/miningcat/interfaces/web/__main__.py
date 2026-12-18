@@ -48,7 +48,7 @@ def port_free(port: int) -> bool:
 
 
 def update_at_launch() -> tuple[bool, bool]:
-    """Updates MiningCat before the server starts, when the user chose it (Settings › User preferences). Returns
+    """Updates MiningCat before the server starts, when the user chose it (Settings › Preferences). Returns
     whether the code moved, and whether it's up to date (the home page then doesn't look again). Stops when the code
     moved without its packages: the server wouldn't run right."""
     if os.environ.get(UPDATED_ENV) or user_preferences.get_preferences()["updates"] != "launch":
@@ -142,8 +142,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="MiningCat web GUI")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT, help=f"local port (default {DEFAULT_PORT})")
     parser.add_argument("--no-browser", action="store_true", help="don't open the browser automatically")
-    parser.add_argument("--reader", action="store_true", help="open the ebook reader instead of the converter")
-    parser.add_argument("--player", action="store_true", help="open the video player instead of the converter")
+    parser.add_argument("--reader", action="store_true", help="open the ebook reader instead of the home page")
+    parser.add_argument("--player", action="store_true", help="open the video player instead of the home page")
     parser.add_argument("--up-to-date", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(WATCH_PARENT, action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)

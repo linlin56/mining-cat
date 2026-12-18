@@ -1,0 +1,85 @@
+/* The tabs of the settings are in a panel of their own, beside the one shown. */
+
+.mc-settings { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: var(--mc-gap); }
+.mc-settings-tabs { display: flex; flex-wrap: wrap; gap: 1px; margin: 0; padding: 12px 10px; list-style: none; }
+.mc-settings-tabs .mc-nav-link { min-height: 38px; }
+.mc-settings-page { min-width: 0; }
+
+@media (min-width: 768px) {
+  .mc-settings { grid-template-columns: 210px minmax(0, 1fr); }
+  .mc-settings-tabs { position: sticky; top: var(--mc-header-height); flex-direction: column; }
+}
+.mc-settings-page > .tab-panel { gap: var(--mc-gap); }
+/* This panel is made of lines of options only. */
+.mc-rows-panel { padding-block: 6px; }
+.mc-rows-panel > .mc-row:last-child { border-bottom: 0; }
+
+/* The rows of a panel start under its title, and the last one has no line under it. */
+.mc-settings-page .mc-rows { margin-top: 14px; }
+.mc-settings-page .mc-rows:empty { display: none; }
+.mc-settings-page .mc-panel > .mc-rows:not(:has(~ :not([hidden]))) { margin-bottom: -10px; }
+.mc-settings-page .mc-panel > .mc-rows:not(:has(~ :not([hidden]))) > .mc-row:not(:has(~ :not([hidden]))),
+.mc-settings-page .mc-panel > .mc-rows:not(:has(~ :not([hidden]))) > :last-child > .mc-row:last-child { border-bottom: 0; }
+/* The rows of a second list go on from those of the first one. */
+.mc-settings-page .mc-rows + .mc-rows { margin-top: 0; border-top: 0; }
+.mc-row > .mc-progress-row { grid-column: 1 / -1; margin-top: 10px; }
+.mc-row > .mc-row-panel { grid-column: 1 / -1; margin-top: 12px; }
+.mc-row.mc-row-off :is(.mc-row-text, .mc-row-hint) { opacity: .6; }
+.mc-size { color: var(--bs-secondary-color); font-size: .875rem; }
+.mc-control-number { width: 6.5rem; }
+.mc-control-wide { width: 16rem; max-width: 100%; }
+.mc-settings-page .progress { height: 8px; }
+.mc-settings-page .mc-progress-large { height: 11px; margin-top: 14px; }
+.mc-progress, .mc-known { margin-top: 14px; }
+.mc-known { display: grid; gap: 8px; }
+.mc-install-log { margin: 14px 0 0; padding: 12px 14px; border-radius: 12px; background: var(--mc-field); box-shadow: var(--mc-field-shadow); font-size: .8125rem; }
+
+/* A row is dragged by its dots, or moved with the arrow keys. */
+.mc-row-sortable { position: relative; padding-left: 30px; }
+.mc-row-sortable.dragged { border-radius: var(--mc-radius-small); background: var(--mc-selected); }
+.mc-grip { position: absolute; top: 14px; left: -4px; cursor: grab; touch-action: none; }
+.mc-row-sortable.dragged .mc-grip { cursor: grabbing; }
+
+.mc-fields-two { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); }
+.mc-label-line { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.mc-label-line .btn { padding: 0; }
+.mc-field-map { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); align-items: center; gap: 8px 16px; }
+.sync-source { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; align-items: end; gap: 8px 12px; padding: 12px 0; border-bottom: 1px solid var(--mc-divider); }
+.sync-empty { padding: 12px 0; border-bottom: 1px solid var(--mc-divider); }
+@media (max-width: 767.98px) {
+  .sync-source { grid-template-columns: minmax(0, 1fr) auto; }
+  .sync-source > label { grid-column: 1; }
+  .sync-source > button { grid-row: 1; grid-column: 2; }
+}
+
+/* This text is copied with its button. */
+.mc-copy { display: flex; align-items: center; gap: 4px; min-height: 38px; padding: 4px 8px 4px 14px; border-radius: var(--mc-radius-small); background: var(--mc-field); box-shadow: var(--mc-field-shadow); }
+.mc-copy code { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--bs-body-color); font-size: .9375rem; user-select: all; }
+
+.mc-goal-form { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem; margin-top: 12px; }
+.mc-goal-form .form-control { width: auto; max-width: 11rem; }
+.mc-goal-form #goal-words { width: 7rem; }
+.mc-goal-form .btn { margin-left: auto; }
+
+/* Each theme is drawn as a small window. */
+.mc-theme-drawing { position: relative; display: block; overflow: hidden; height: 56px; margin-top: 10px; border-radius: 9px; box-shadow: 0 0 0 .5px #3c4a5238; }
+.mc-theme-drawing, .mc-theme-system::after {
+  --mc-window: #ffd9bd; --mc-menu: #fffaf6; --mc-sheet: #fff; --mc-line: #b9aea7;
+  background:
+    linear-gradient(#e8651d, #e8651d) 34% 62% / 24% 4px no-repeat, linear-gradient(var(--mc-line), var(--mc-line)) 42% 34% / 42% 4px no-repeat,
+    linear-gradient(var(--mc-sheet), var(--mc-sheet)) 74% 50% / 72% 74% no-repeat, linear-gradient(var(--mc-menu), var(--mc-menu)) 6% 50% / 13% 74% no-repeat, var(--mc-window);
+}
+.mc-theme-dark, .mc-theme-system::after { --mc-window: #211917; --mc-menu: #4a3a33; --mc-sheet: #3b302c; --mc-line: #8d8078; }
+/* The system's theme is half light, half dark. */
+.mc-theme-system::after { content: ""; position: absolute; inset: 0; clip-path: inset(0 0 0 50%); }
+
+.mc-samples { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; font-size: .875rem; }
+.mc-samples > span { padding: 0 6px; border-radius: 5px; }
+
+.mc-swatches { display: flex; flex-wrap: wrap; gap: 10px 24px; }
+.mc-swatch { display: flex; align-items: center; gap: 9px; cursor: pointer; }
+.mc-swatch span { width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(#ffffff59, #ffffff00 60%), var(--mc-heatmap); box-shadow: var(--mc-cover-shadow); }
+.mc-swatch [data-mc-heatmap="rainbow"] { background: linear-gradient(#ffffff40, #ffffff00 60%), conic-gradient(#e5484d, #f7a233, #3fb950, #4493f8, #a371f7, #e5484d); }
+.btn-check:checked + .mc-swatch { font-weight: 600; }
+.btn-check:checked + .mc-swatch span { outline: 2px solid var(--mc-selected-icon); outline-offset: 2px; }
+.btn-check:focus-visible + .mc-swatch { outline: 3px solid var(--mc-focus-ring); outline-offset: 5px; border-radius: 12px; }

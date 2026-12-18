@@ -1,0 +1,75 @@
+/* The game has its live image and the controls of the capture on the left, and the lines read on the right. */
+.mc-game { display: grid; flex: 1; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--mc-gap); }
+.mc-game-main { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--mc-gap); }
+.mc-lines { display: flex; flex-direction: column; min-height: 50vh; max-height: calc(100vh - var(--mc-header-height) - var(--mc-gap)); padding: 0; overflow: hidden; }
+.mc-lines .mc-panel-header { padding: 13px 18px; border-bottom: 1px solid var(--mc-divider); }
+.mc-feed-lines { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+
+@media (min-width: 1100px) {
+  .mc-game { grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr); align-items: start; }
+  .mc-lines { position: sticky; top: var(--mc-header-height); height: calc(100vh - var(--mc-header-height) - var(--mc-gap)); }
+  .mc-live-only .mc-game { grid-template-columns: minmax(0, 1fr); }
+}
+.mc-live-only .mc-lines { display: none; }
+/* Without a live image, the lines go under the controls and take the whole width. */
+.mc-game:has(#live[hidden]) { grid-template-columns: minmax(0, 1fr); }
+.mc-game:has(#live[hidden]) .mc-lines { position: static; height: auto; max-height: none; }
+
+.mc-game-panel { display: grid; gap: 18px; }
+.mc-game-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 0; }
+.mc-game-facts > div { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 12px; line-height: 1.3; }
+.mc-game-facts .bi { grid-row: 1 / span 2; color: var(--mc-selected-icon); font-size: 1.15rem; }
+.mc-game-facts dt { color: var(--bs-secondary-color); font-size: .875rem; font-weight: 400; }
+.mc-game-facts dd { grid-column: 2; overflow: hidden; margin: 0; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Each capture is a line, and the last one stands out. */
+.mc-capture { padding: 12px 18px 10px; border-bottom: 1px solid var(--mc-divider); }
+.mc-capture:last-child { background: linear-gradient(90deg, #ff8c4252, #ff8c421f); }
+.mc-capture .mc-text { margin: 0; font-size: 1.3125rem; line-height: 1.65; white-space: pre-line; }
+.mc-capture-meta { display: flex; align-items: center; gap: 10px; color: var(--bs-secondary-color); font-size: .875rem; }
+/* CSS writes the time, so it is neither coloured nor looked up. */
+.mc-capture-meta::before { content: attr(data-meta); margin-right: auto; }
+.mc-capture-meta button { padding: 3px; border: 0; background: none; color: inherit; font-size: 1.05rem; line-height: 1; }
+.mc-capture-meta button:hover, .mc-capture.open .mc-capture-image { color: var(--mc-selected-icon); }
+.mc-capture-meta button:focus-visible { outline: 3px solid var(--mc-focus-ring); border-radius: 6px; }
+.mc-capture-shot { display: none; max-width: 100%; max-height: 60vh; margin: 8px auto 4px; border-radius: 10px; }
+.mc-capture.open .mc-capture-shot { display: block; }
+/* A recommended capture has only one new word. */
+.mc-capture.i1 .mc-capture-meta::after {
+  content: "i+1"; order: -1; padding: 0 9px; border-radius: 99px; font-size: .75rem; font-weight: 600; line-height: 20px;
+  color: var(--bs-success-text-emphasis); background: var(--bs-success-bg-subtle);
+}
+.mc-capture.i1 .mc-capture-meta::before { order: -2; margin-right: 0; }
+.mc-capture.i1 .mc-capture-meta > button:first-of-type { margin-left: auto; }
+
+.mc-live { position: relative; overflow: hidden; border-radius: var(--mc-radius); background: #000; box-shadow: var(--mc-glass-shadow); text-align: center; }
+.mc-live-pill { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; align-items: center; gap: 8px; padding: 3px 12px; border-radius: 14px; background: #000000a6; color: #fff; font-size: .875rem; font-weight: 600; pointer-events: none; }
+.mc-live-pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #ff6a4d; }
+.mc-live-message { margin: 0; padding: 4rem 1rem; color: #ddd; }
+.mc-live-message:empty { display: none; }
+.mc-live-message a { color: inherit; }
+.mc-live-screen:not([hidden]) { display: inline-block; position: relative; vertical-align: top; max-width: 100%; }
+.mc-live-screen canvas { display: block; max-width: 100%; max-height: calc(100vh - 2 * var(--mc-header-height)); }
+/* The text read on the image is invisible over the game's own. */
+.mc-live-text { position: absolute; inset: 0; overflow: hidden; text-align: left; }
+.mc-live-text .cb { position: absolute; color: transparent; cursor: pointer; border-radius: 2px; }
+.mc-live-text .cl { position: absolute; white-space: nowrap; line-height: 1; }
+.mc-live-text .cb.vertical .cl { writing-mode: vertical-rl; text-orientation: upright; }
+.mc-live-text .cb .sep { display: none; }
+/* A line in other Chinese characters than the game's is written over it, in its colours. */
+.mc-live-text .cl.converted { border-radius: 2px; box-shadow: 0 0 0 2px var(--mc-live-bg); background: var(--mc-live-bg); color: var(--mc-live-fg); font-family: "PingFang TC", "Noto Sans CJK TC", "Microsoft JhengHei", system-ui, sans-serif; }
+.mc-live-text :lang(zh-Hans) .cl.converted, .mc-live-text :lang(zh-Hans).cb .cl.converted { font-family: "PingFang SC", "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif; }
+.mc-live-text .cb.i1 { outline: 2px solid var(--bs-success); outline-offset: 2px; }
+.mc-live-text .cb:hover { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: 2px; }
+.mc-live-screen.frozen { outline: 3px solid rgba(var(--bs-primary-rgb), .8); outline-offset: -3px; }
+.mc-live-screen { cursor: pointer; }
+.mc-live-screen.reading, .mc-live-screen.reading .cb { cursor: progress; }
+.mc-live-notice { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); pointer-events: none; }
+
+/* In full screen there is only the game, and the header comes back with the mouse at the top. */
+.mc-live-full { overflow: hidden; background: #000; }
+.mc-live-full :is(.mc-sidebar, .mc-lines, .mc-game-panel, #live-history) { display: none; }
+.mc-live-full .mc-live { position: fixed; inset: 0; z-index: 1010; display: flex; align-items: center; justify-content: center; border-radius: 0; }
+.mc-live-full .mc-live-screen canvas { width: min(100vw, 100vh * var(--mc-live-ratio, 1.7778)); height: auto; max-height: none; }
+.mc-live-full .mc-page-header { position: fixed; top: 0; right: 0; left: 0; margin: 0; padding: 8px var(--mc-gap); transform: translateY(-100%); transition: transform .2s; }
+.mc-live-full.mc-live-header .mc-page-header, .mc-live-full .mc-page-header:has(:focus-visible) { transform: none; }

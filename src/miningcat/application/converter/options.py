@@ -1,9 +1,7 @@
 """What the converter offers for a language: the dropdowns of the GUIs, and the checks of their values."""
 
-from miningcat.application.converter.modes import ConversionMode
 from miningcat.application.mining import translation
 from miningcat.application.voices import default_voice, language_voices
-from miningcat.config.app_info import GITHUB_URL
 from miningcat.domain.languages import Language, SpeechEngine
 from miningcat.domain.ocr.sampling import DEFAULT_REGION, OCR_FPS_DEFAULT, OCR_FPS_MAX, OCR_FPS_MIN
 from miningcat.domain.text.script_conversion import CONVERSION_TARGETS
@@ -12,14 +10,12 @@ from miningcat.infrastructure.media.audio_files import AUDIO_EXTENSIONS
 from miningcat.infrastructure.speech import engine_install, qwen3_asr
 from miningcat.infrastructure.system import components
 
-SOURCES = ["Audiobook / Ebook", "Video", "Video game / Screen share", "CSV to cards"]
 PRECISION_VALUES = ["Tiny", "Base (default)", "Small", "Medium", "Large", "Turbo (fast, large-v3)"]
 DEFAULT_PRECISION = "Base (default)"
 # Precision of the languages transcribed by Qwen3-ASR instead of Whisper (Taigi).
 QWEN3_PRECISION_VALUES = ["Qwen3-ASR 0.6B (default)", "Qwen3-ASR 1.7B (more accurate, slower)"]
 # Offered after Whisper's for the other languages Qwen3-ASR knows, when it's installed (`make install-qwen`).
 OPTIONAL_QWEN3_VALUES = ["Qwen3-ASR 0.6B", "Qwen3-ASR 1.7B (more accurate, slower)"]
-INPUT_MODES = ["From web", "Local file"]
 NO_CONVERSION = "No conversion"
 
 VIDEO_EXTENSIONS = ("mp4", "mkv", "mov", "avi", "webm", "m4v")
@@ -107,26 +103,21 @@ def language_options(lang: Language) -> dict:
 
 
 def all_options(languages: list[Language]) -> dict:
-    """Everything the converter page needs, for some language variants (those of the language studied)."""
+    """Everything the tools' pages need, for some language variants (those of the language studied)."""
     return {
         "languages": [language_options(lang) for lang in languages],
         "default_language": languages[0].id if languages else None,
-        "sources": SOURCES,
-        "modes": ConversionMode.labels(),
         "default_precision": DEFAULT_PRECISION,
         "audio_extensions": list(AUDIO_EXTENSIONS),
         "ebook_extensions": list(EBOOK_EXTENSIONS),
         "video_extensions": list(VIDEO_EXTENSIONS),
         "websites": video_handlers.websites,
-        "input_modes": INPUT_MODES,
-        "url_hints": video_handlers.url_hints,
         "ocr": {
             "fps_min": OCR_FPS_MIN,
             "fps_max": OCR_FPS_MAX,
             "fps_default": OCR_FPS_DEFAULT,
             "default_region": list(DEFAULT_REGION),
         },
-        "github_url": GITHUB_URL,
         "translation_target": translation_target(),
         # Whisper (transcription & alignment): the page offers its install before a run that needs it.
         "speech_installed": components.installed(components.SPEECH),
@@ -140,14 +131,16 @@ def translation_target() -> dict | None:
     return {"id": target, "name": translation.LANGUAGES[target], "model": translation.model_label()} if target else None
 
 
-def validate_video_url(url: str, website: str) -> str | None:
-    """An error message when the URL isn't one of the selected website (or of any supported one), else None."""
+def validate_video_url(url: str, website: str | None = None) -> str | None:
+    """An error message when the URL isn't one of a supported website (of `website` only when given), else None."""
     if not url:
         return None
     hint = video_handlers.url_hints.get(website, "")
     try:
         handler = video_handlers.for_url(url)
     except ValueError:
+        if not website:
+            return f"This link isn't a video of {', '.join(video_handlers.websites[:-1])} or {video_handlers.websites[-1]}."
         return f"This doesn't look like a supported video URL.\nExpected {website} format: {hint}"
     expected = video_handlers.for_website(website)
     if expected is not None and handler is not expected:

@@ -963,7 +963,7 @@
   function ensurePopup() {
     if (popup) return popup;
     popup = el("div", {
-      class: "mc-popup bg-body border rounded-3 shadow-lg p-3",
+      class: "mc-popup p-3",
       id: "mc-popup",
       role: "dialog",
       "aria-label": "Dictionary",
@@ -1010,11 +1010,9 @@
     popup.style.top = `${Math.max(pad, top)}px`;
   }
 
-  const STATUS_COLOURS = { new: "secondary", learning: "warning", known: "success", ignored: "secondary" };
-
   function statusControl(entry, language) {
     const group = el("div", {
-      class: "btn-group btn-group-sm d-flex my-2",
+      class: "mc-segments mc-status",
       role: "radiogroup",
       "aria-label": "Word status",
     });
@@ -1030,7 +1028,7 @@
           type: "button",
           role: "radio",
           "data-value": value,
-          class: `btn btn-outline-${STATUS_COLOURS[value]} mc-status-${value}`,
+          class: `mc-status-${value}`,
           text,
           onclick: async () => {
             try {
@@ -1093,7 +1091,7 @@
 
   function headword(entry, language) {
     const lang = displayLang(language);
-    const word = el("span", { class: "mc-word fs-3 fw-semibold lh-sm", lang });
+    const word = el("span", { class: "mc-word", lang });
     const sheets = new Map((entry.characters || []).map((character) => [character.character, character]));
     const link = (text) => characterLinks(text, sheets, language);
     if (language === "ja" && entry.reading && entry.reading !== entry.expression) {
@@ -1104,7 +1102,7 @@
     const parts = [word];
     // A Korean word's hanja (學校 for 학교) is shown as big as the word and greyed.
     if (entry.hanja)
-      parts.push(el("span", { class: "mc-hanja fs-3 lh-sm text-body-secondary", lang }, ...link(entry.hanja)));
+      parts.push(el("span", { class: "mc-word mc-hanja text-body-secondary", lang }, ...link(entry.hanja)));
     const written = writtenChip(entry);
     if (written) parts.push(written);
     if (language !== "ja" && entry.reading && entry.reading !== entry.expression) {
@@ -1126,7 +1124,7 @@
           }),
         );
     }
-    return el("div", { class: "d-flex flex-wrap align-items-baseline column-gap-2" }, ...parts);
+    return el("div", { class: "mc-headword" }, ...parts);
   }
 
   // "#1,234" for a word's rank in the frequency lists (combined), highlighted when it's frequent enough to be recommended now.
@@ -1153,11 +1151,11 @@
     const frequency = frequencyText(entry);
     if (!frequency) return null;
     return frequency.frequent
-      ? el(
-          "span",
-          { class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`, title: frequency.title },
-          ...withIcon("star-fill", frequency.text),
-        )
+      ? el("span", {
+          class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`,
+          title: frequency.title,
+          text: `Frequent, ${frequency.text}`,
+        })
       : el("span", { class: `${CHIP} bg-body-secondary text-body`, title: frequency.title, text: frequency.text });
   }
 
@@ -1207,12 +1205,21 @@
     );
   }
 
+  // Each block ends with the dictionaries its senses come from.
+  function dictionaryNames(entry, pieces) {
+    const ids = new Set(pieces.map((piece) => piece.dictId));
+    const names = new Set(
+      entry.definitions.filter((definition) => ids.has(definition.dict_id)).map((definition) => definition.dictionary),
+    );
+    return el("p", { class: "mc-dictionary-name", text: [...names].join(" · ") });
+  }
+
   function renderEntries(data, language) {
     const box = ensurePopup();
     box.replaceChildren();
     const close = el("button", {
       type: "button",
-      class: "btn-close float-end position-sticky top-0 ms-2",
+      class: "btn-close",
       "aria-label": "Close",
       onclick: hidePopup,
     });
@@ -1225,29 +1232,35 @@
         ".",
       );
     if (!data.dictionaries && !data.entries.length) {
-      box.append(close, noDictionary());
+      box.append(el("div", { class: "mc-popup-head" }, noDictionary(), close));
       return;
     }
     if (!data.entries.length) {
-      box.append(close, el("p", { class: "text-body-secondary my-1", text: "No results." }));
+      box.append(
+        el(
+          "div",
+          { class: "mc-popup-head" },
+          el("p", { class: "text-body-secondary my-1", text: "No results." }),
+          close,
+        ),
+      );
       return;
     }
-    box.append(close);
     const sentence = current && current.sentence && current.sentence.text;
     const canPlay = options.canPlaySentence ? options.canPlaySentence() : options.hasAudio && options.hasAudio();
+    let play = null;
     if (sentence && (options.sentenceAudio || options.playSentence) && canPlay) {
       const label = options.playSentenceLabel ? options.playSentenceLabel() : "Sentence";
-      const play = el(
+      play = el(
         "button",
-        { type: "button", class: "btn btn-sm btn-outline-primary mb-2 mc-play", title: "Play the sentence" },
+        { type: "button", class: "btn btn-sm btn-outline-secondary mc-play", title: "Play the sentence" },
         ...withIcon("play-fill", label),
       );
       const node = current.node;
       play.addEventListener("click", () => playSentence(sentence, node, play));
-      box.append(play);
     }
     for (const [index, entry] of data.entries.entries()) {
-      const meta = el("div", { class: "d-flex flex-wrap align-items-center gap-1 my-1 small" });
+      const meta = el("div", { class: "mc-popup-badges" });
       if (entry.inflections.length) {
         meta.append(
           el(
@@ -1291,6 +1304,7 @@
         );
       }
       for (const reading of entry.pronunciations || []) meta.append(pronunciation(reading, entry));
+      if (play && !index) meta.append(play);
 
       const notes = [];
       // Selected text that no dictionary has (looked up with Shift) can still become a card.
@@ -1315,24 +1329,24 @@
         notes.push(
           el(
             "p",
-            { class: "small bg-body-tertiary rounded px-2 py-1 my-1" },
+            { class: "mc-inset small px-3 py-2 my-1" },
             `You ${linked.status === "known" ? "know" : "are learning"} this word in ${linked.script === "traditional" ? "Traditional" : "Simplified"}: `,
             el("strong", { lang: displayLang(language), text: linked.expression }),
           ),
         );
       }
 
-      const defs = el("div", { class: "vstack gap-2 mt-1" });
+      const defs = el("div", { class: "mc-definitions" });
       const blocks = shownInPopup(definitionBlocks(entry, language));
       for (const [key] of BLOCKS)
         if (blocks[key].length)
-          defs.append(el("section", { class: "border-start border-2 ps-2" }, blockNode(key, blocks[key])));
+          defs.append(el("section", {}, blockNode(key, blocks[key]), dictionaryNames(entry, blocks[key])));
 
       const add = el(
         "button",
         {
           type: "button",
-          class: "btn btn-sm btn-primary flex-shrink-0 mc-add",
+          class: "btn btn-primary flex-shrink-0 mc-add",
           onclick: () => openCreator(entry, language),
         },
         ...withIcon("plus-lg", "Card"),
@@ -1341,7 +1355,7 @@
         "button",
         {
           type: "button",
-          class: "btn btn-sm btn-link link-body-emphasis ms-auto mc-listen",
+          class: "mc-round mc-listen",
           title: "Play the word (online recordings)",
           "aria-label": "Play the word",
         },
@@ -1351,8 +1365,8 @@
       box.append(
         el(
           "article",
-          { class: `mc-entry${index ? " border-top pt-3 mt-3" : ""}` },
-          el("div", { class: "d-flex align-items-start gap-2" }, headword(entry, language), listen, add),
+          { class: "mc-entry" },
+          el("div", { class: "mc-popup-head" }, headword(entry, language), listen, add, index ? null : close),
           meta.childNodes.length ? meta : null,
           ...notes,
           statusControl(entry, language),
@@ -1747,6 +1761,17 @@
     prefetchCard(data.language, data.entries, current.sentence, current.node);
   }
 
+  // The card of a word of the page, as if the user had looked it up and clicked Card. `element` holds the word alone.
+  async function makeCard(element) {
+    const node = element.firstChild;
+    const { text, chars } = blockText(element.closest(BLOCK));
+    const start = chars.findIndex((character) => character.node === node);
+    if (start < 0) return;
+    const scan = { text, chars, start, language: options.getLanguage() };
+    await lookupScan(scan, element.getBoundingClientRect(), node.data.length);
+    if (current && current.node === node && current.entries.length) openCreator(current.entries[0], current.language);
+  }
+
   // Lookup of a word clicked inside a definition (cross reference).
   async function lookupText(text, anchorRect) {
     const language = current ? current.language : options.getLanguage();
@@ -1820,12 +1845,55 @@
   }
 
   // A field's label in the card creator, and a drop zone while files are dragged over it.
-  const LABEL = "small fw-semibold text-body-secondary";
-  const DRAG_OVER = ["border-primary", "bg-primary-subtle"];
+  const LABEL = "mc-creator-label";
+  const DRAG_OVER = "mc-drag-over";
+
+  // The browser's own audio player has no room for its controls here, so the recording has a button, a track and its length.
+  function audioPlayer(src) {
+    const audio = el("audio", { src });
+    const button = el(
+      "button",
+      { type: "button", class: "mc-round mc-audio-play", "aria-label": "Play" },
+      icon("play-fill"),
+    );
+    const track = el("input", {
+      type: "range",
+      class: "mc-track",
+      min: "0",
+      max: "0",
+      step: "any",
+      value: "0",
+      "aria-label": "Position in the recording",
+    });
+    const length = el("span", { class: "mc-audio-length" });
+    const show = () => {
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      track.max = String(duration);
+      track.value = String(audio.currentTime);
+      track.style.setProperty("--filled", `${duration ? (audio.currentTime / duration) * 100 : 0}%`);
+      const seconds = Math.round(audio.paused && !audio.currentTime ? duration : audio.currentTime);
+      length.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+      button.firstChild.className = `bi bi-${audio.paused ? "play-fill" : "pause-fill"}`;
+      button.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
+    };
+    for (const type of ["loadedmetadata", "timeupdate", "play", "pause", "ended"]) audio.addEventListener(type, show);
+    audio.addEventListener("error", () => {
+      length.textContent = "This audio can't be played.";
+    });
+    button.addEventListener("click", () => {
+      if (audio.paused) audio.play().catch((err) => toast(err.message, "error"));
+      else audio.pause();
+    });
+    track.addEventListener("input", () => {
+      audio.currentTime = Number(track.value);
+    });
+    show();
+    return el("div", { class: "mc-audio" }, audio, button, track, length);
+  }
 
   function mediaSlot(kind, label, accept) {
     const state = { value: null };
-    const preview = el("div", { class: "mc-media-preview d-flex flex-column gap-2 align-items-start" });
+    const preview = el("div", { class: "mc-media-preview" });
     const input = el("input", { type: "file", accept, hidden: true });
     const url = el("input", {
       type: "url",
@@ -1833,8 +1901,21 @@
       class: "form-control form-control-sm",
       "aria-label": `${label}: link`,
     });
+    // An empty image slot shows where to drop one.
+    const empty =
+      kind === "image"
+        ? el(
+            "button",
+            { type: "button", class: "mc-media-empty", onclick: () => input.click() },
+            icon("image"),
+            "Drop or paste an image",
+          )
+        : null;
     const render = () => {
+      // A recording that is replaced would keep playing.
+      for (const audio of preview.querySelectorAll("audio")) audio.pause();
       preview.replaceChildren();
+      if (empty) empty.hidden = Boolean(state.value);
       if (!state.value) return;
       const src = state.value.data || state.value.url;
       // A recording found online shows its origin, which goes away when the recording is removed or replaced.
@@ -1844,13 +1925,13 @@
         state.value.wave
           ? el("span", { class: "form-text m-0", text: "The span chosen on the waveform." })
           : kind === "image"
-            ? el("img", { src, alt: "", class: "img-fluid rounded" })
-            : el("audio", { src, controls: true, class: "w-100" }),
+            ? el("img", { src, alt: "", class: "img-fluid" })
+            : audioPlayer(src),
         el(
           "button",
           {
             type: "button",
-            class: "btn btn-sm btn-link link-danger p-0",
+            class: "btn btn-sm btn-link link-danger p-0 align-self-start",
             onclick: () => {
               state.value = null;
               url.value = "";
@@ -1882,29 +1963,30 @@
     });
     const zone = el(
       "div",
-      { class: "mc-media border border-2 rounded p-2 d-flex flex-column gap-2", "data-kind": kind },
+      { class: "mc-inset mc-creator-media", "data-kind": kind },
       el(
         "div",
         { class: "d-flex align-items-center justify-content-between gap-2" },
-        el("span", { class: LABEL, text: label }),
+        el("strong", { text: label }),
         el(
           "button",
           { type: "button", class: "btn btn-sm btn-outline-secondary", onclick: () => input.click() },
-          ...withIcon("folder2-open", "Choose a file…"),
+          "Choose a file…",
         ),
         input,
       ),
-      url,
+      empty,
       preview,
+      url,
     );
     zone.addEventListener("dragover", (event) => {
       event.preventDefault();
-      zone.classList.add(...DRAG_OVER);
+      zone.classList.add(DRAG_OVER);
     });
-    zone.addEventListener("dragleave", () => zone.classList.remove(...DRAG_OVER));
+    zone.addEventListener("dragleave", () => zone.classList.remove(DRAG_OVER));
     zone.addEventListener("drop", (event) => {
       event.preventDefault();
-      zone.classList.remove(...DRAG_OVER);
+      zone.classList.remove(DRAG_OVER);
       const file = event.dataTransfer.files[0];
       if (file) set(file);
       else {
@@ -2551,7 +2633,7 @@
     const tts = ttsRow(language, () => boxText(sentenceBox), sentenceAudio);
     sentenceAudio.zone.insertBefore(tts.row, sentenceAudio.preview);
 
-    const dictChoice = el("div", { class: "small" });
+    const dictChoice = el("div", { class: "mc-creator-choice" });
     for (const [key, label] of present) {
       const box = el("input", { type: "checkbox", class: "form-check-input", checked: taken(key) });
       box.addEventListener("change", () => {
@@ -2577,7 +2659,7 @@
         const setup = config.notes[language];
         target.replaceChildren(
           setup && setup.deck && setup.model
-            ? `Anki: ${setup.deck} › ${setup.model}`
+            ? `${setup.deck} · ${setup.model}`
             : el(
                 "span",
                 {},
@@ -2590,12 +2672,7 @@
       .catch(() => {});
 
     const caption = (text, hint) =>
-      el(
-        "span",
-        { class: `${LABEL} d-flex align-items-baseline gap-2 mb-1` },
-        text,
-        hint ? el("small", { class: "fw-normal", text: hint }) : null,
-      );
+      el("span", { class: LABEL }, text, hint ? el("small", { class: "fw-normal", text: hint }) : null);
     const field = (text, control, hint) => el("label", { class: "d-block" }, caption(text, hint), control);
     const status = el("p", { class: "small text-body-secondary me-auto my-0", role: "status" });
     const send = el("button", { type: "button", class: "btn btn-primary" }, ...withIcon("send", "Add to Anki"));
@@ -2612,14 +2689,14 @@
       { class: "modal mc-creator", tabindex: "-1", "aria-labelledby": "mc-creator-title" },
       el(
         "div",
-        { class: "modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down" },
+        { class: "modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-lg-down" },
         el(
           "div",
           { class: "modal-content" },
           el(
             "div",
             { class: "modal-header" },
-            el("div", {}, el("h2", { class: "modal-title fs-5", id: "mc-creator-title", text: "New card" }), target),
+            el("div", {}, el("h2", { class: "modal-title", id: "mc-creator-title", text: "New card" }), target),
             el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "Close" }),
           ),
           el(
@@ -2643,13 +2720,8 @@
                   ),
                 ),
                 pitch ? el("div", {}, caption("Pitch accent", "the card's"), pitch.root) : null,
-                el(
-                  "div",
-                  {},
-                  field("Definition", definition, "editable"),
-                  dictChoice.childNodes.length > 1 ? dictChoice : null,
-                ),
-                field("Sentence", sentenceBox, "editable"),
+                el("div", {}, field("Definition", definition), dictChoice.childNodes.length > 1 ? dictChoice : null),
+                field("Sentence", sentenceBox),
                 readings
                   ? el("div", {}, caption("Readings", "click a dotted word to change its reading"), readings.box)
                   : null,
@@ -2662,21 +2734,7 @@
                   el("div", { class: "col-sm" }, field("Tags", tags)),
                 ),
               ),
-              el(
-                "div",
-                { class: "col-lg-5 vstack gap-3" },
-                el(
-                  "div",
-                  {},
-                  image.zone,
-                  el("p", {
-                    class: "form-text mb-0",
-                    text: "Tip: paste an image (Ctrl+V) or drop a file anywhere in this window.",
-                  }),
-                ),
-                audio.zone,
-                sentenceAudio.zone,
-              ),
+              el("div", { class: "col-lg-5 vstack gap-3" }, image.zone, audio.zone, sentenceAudio.zone),
             ),
           ),
           el("div", { class: "modal-footer" }, status, cancel, later, send),
@@ -2703,7 +2761,7 @@
     });
     dialog.addEventListener("dragover", (event) => event.preventDefault());
     dialog.addEventListener("drop", (event) => {
-      if (event.target.closest(".mc-media")) return;
+      if (event.target.closest(".mc-creator-media")) return;
       event.preventDefault();
       const file = event.dataTransfer.files[0];
       if (!file) return;
@@ -3010,6 +3068,7 @@
 
   window.MiningCatMining = {
     attach,
+    makeCard,
     hide: hidePopup,
     isOpen: () => Boolean(popup && !popup.hidden),
     renderGlossary,

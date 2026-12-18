@@ -101,11 +101,11 @@ the base and the Whisper, EasyOCR and AirPlay components. `make install-base` in
 has it; the components then install from Settings › Components, `make install-speech`, `make install-easyocr`, `make install-airplay`, `make install-android`, or
 `python -m miningcat install-component <id>` (`python -m miningcat components` lists them).
 The local voice reading the sentences and the books, [OmniVoice](https://github.com/k2-fsa/OmniVoice), is large: install
-it from Settings › Voice (Install OmniVoice), or with `make install-omnivoice` (about 4 GB with its model, in its own
+it from Settings › Voice, or with `make install-omnivoice` (about 4 GB with its model, in its own
 environment `.venv-omnivoice`). The first use can be long: the model is put in the cache, and each language's voice is made up once.
 
-![Settings › Voice: edge-tts or OmniVoice, its install and its quality](../assets/screenshots/settings-voice.png) Settings › Voice also sets its quality. edge-tts is used by default (faster, but online): once OmniVoice is installed,
-OmniVoice takes over when Edge fails (a message tells you), and reads everything if you untick "Use edge-tts when available".
+![Settings › Voice: the voices, and the one used](../assets/screenshots/settings-voice.png) Settings › Voice lists the voices of the language you study: click **Use** to choose the main one. It also sets OmniVoice's quality. edge-tts is used by default (faster, but online): once OmniVoice is installed,
+OmniVoice takes over when Edge fails (a message tells you), and reads everything if you turn off *Use Edge when it's available*.
 
 ### ElevenLabs (optional, paid)
 
@@ -121,9 +121,9 @@ your own account's credits. In **Settings › Voice › ElevenLabs**:
 3. Paste the ID of the voice reading the language you study: find a voice in the
    [voice library](https://elevenlabs.io/app/voice-library), then *Copy voice ID*.
 
-Its voice is then offered in every voice list (the card creator, *CSV to cards*, the converter's *Generate audio*), after
-the others: it only reads what you pick it for. Tick **Use ElevenLabs as the main voice** to have it read every sentence
-without audio of the cards you make (and every word without a recording) and be the converter's first voice: each
+Its voice is then offered in every voice list (the card creator, *CSV to cards*, **Audiobooks**), after
+the others: it only reads what you pick it for. Turn on **Use ElevenLabs as the main voice** to have it read every sentence
+without audio of the cards you make (and every word without a recording) and be the first voice of **Audiobooks**: each
 character read uses credits, and the audio isn't generated once they run out. The text in square brackets (the
 readings of `字[zi4]`) is never sent: the recent models would read it as audio tags.
 
@@ -237,9 +237,9 @@ whose requirements changed: your components stay.
 A copy of the database is kept first in `my-data/library/backups/` (the last three updates').
 If installing the packages fails (offline, for instance), MiningCat tries again at its next launch.
 
-**Installed with git.** When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the converter's job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
+**Installed with git.** When it starts, MiningCat looks on GitHub for a newer version: the newest commit of `main` whose tests passed (a commit whose tests failed, or haven't run yet, waits for the next one). The home page then offers it, with what's new: **Update** brings the code up to date and installs the packages that changed (pip's output shows in the terminal, which can take a few minutes), then MiningCat starts again by itself and the page reloads. Wait for the running job to end first: no update runs during one. If installing the new packages fails, MiningCat stops (the new code would miss them): run `make install`, then `make gui`.
 
-In **Settings › User preferences › Updates**, choose **Update at launch** to update without being asked: `make gui` then updates MiningCat before opening it. You can also update from the terminal with `make update`.
+In **Settings › Preferences › Updates**, choose **Update at launch** to update without being asked: `make gui` then updates MiningCat before opening it. You can also update from the terminal with `make update`.
 
 Your books, videos, dictionaries, words and settings (`my-data/`) are never touched by an update. Updates are off (`make update` tells why) when MiningCat can't update on its own:
 
@@ -249,24 +249,41 @@ Your books, videos, dictionaries, words and settings (`my-data/`) are never touc
 
 ### Choose the language you study
 
-The home page first asks which language you study. Every screen then only shows what belongs to it: the converter's variants, the books of the reader, the videos of the player, and in the settings the dictionaries, words, Anki decks and cards of that language. Change it at any time with the language badge in the header of every page, which brings you back to the home page.
+The home page first asks which language you study. Every screen then only shows what belongs to it: the books of the reader, the videos of the player, your words and your cards, and in the settings the dictionaries and Anki decks of that language. Change it at any time: click the language at the top of the side menu.
 
 ![The home page asks which language you study](../assets/screenshots/home-language-picker.png)
 
-From the home page, open the **Converter**, the [Reader](reader.md), the [Player](player.md) or the **Settings**.
-When Anki is open (with AnkiConnect), the home page also shows, under the screens, where your reviews stand today
+The side menu opens every screen, and each screen does one thing:
+
+| Screen | What it does |
+| ------ | ------------ |
+| **My words** | Your words and their status, and the next words to learn |
+| **Cards** | The cards you made, to send to Anki or to export |
+| [**Achievements**](#achievements) | What you unlocked, once you turn them on |
+| [**Reader**](reader.md) | Read books and comics |
+| [**Player**](player.md) | Watch videos with their subtitles |
+| [**Games**](video-game.md) | Read the text of a game while you play |
+| [**Clipboard**](clipboard.md) | Read any text you paste |
+| [**E-reader**](ereader.md) | The words sent from your e-reader |
+| [**Subtitles**](video.md) | Make the subtitles of a video |
+| [**Audiobooks**](audiobook-ebook.md) | Match a book with its audio, or have it read aloud |
+| [**Word lists**](frequency-lists.md) | List the words of a book or a video |
+| **CSV to cards** | Make a card for each row of a file |
+
+The home page shows the books, comics and videos you opened last.
+When Anki is open (with AnkiConnect), it also shows where your reviews stand today
 (not started, cards left, or done), your streak of days in a row with reviews, and a heatmap of your reviews in the
 current year (its buttons go to the years before, when they have reviews). Only the decks linked to the language you study count (with their subdecks): the deck its cards go
 to and the decks synced with its words, in **Settings › Anki**. Your other decks (maths...) don't.
 
-![The home page, once the language is chosen: the screens, then today's Anki reviews, the streak and the heatmap](../assets/screenshots/home-hub.png)
+![The home page, once the language is chosen: today's Anki reviews, the streak, what to continue and the heatmap](../assets/screenshots/home-hub.png)
 
 ### Vocabulary goals
 
-Set a goal in **Settings › User preferences › Vocabulary goals**: "I want to know 5000 words by June 1st". Until you
-do, the home page invites you to, under the heatmap. Then it shows, for the goal with the nearest date (set several for
-milestones along the way), three counts. The figures they come from are folded under them: **Show details** unfolds
-the three at once (your browser remembers it).
+Set a goal in **Settings › Goals**: "I want to know 5000 words by June 1st". Until you
+do, the home page invites you to. Then it shows at the top, for the goal with the nearest date (set several for
+milestones along the way), the words you know, the day you'll get there and the words known each of the last 7 days.
+**Show details** unfolds the rest (your browser remembers it):
 
 - the **forecast**: the day you'll get there if you see your decks' limit of new cards a day, from the words you have
   in learning and the new cards to come. Its details: the forecast of your other goals, the words that became known
@@ -302,46 +319,43 @@ day it syncs with Anki or shows the goal. Marking known the words you already kn
 A goal is **reached** on the first day you know enough words, before its date: it gets a filled point on the chart, on
 that day, and the home page congratulates you for two weeks. A goal whose date passes first is **missed**: it gets a
 hollow point on its date, above the number of words you knew that day, and the home page tells you when you'll get
-there at your current pace. Either way, the goal stays in the list of **Settings › User preferences**, as the history
+there at your current pace. Either way, the goal stays in the list of **Settings › Goals**, as the history
 of your goals (delete it there), and the nearest goal still to come takes over.
 
 ### Achievements
 
-Achievements are off until you turn them on: the home page offers them, and **Settings › User preferences ›
+Achievements are off until you turn them on: the home page offers them, and **Settings › Preferences ›
 Achievements** turns them on or off. They reward what you do in MiningCat: cards made, words known, books, comics and
 videos finished, Anki reviews, game lines captured, conversions, your setup... Most have up to five tiers, from Bronze
 to Diamond; a few are secret until you unlock them.
 
 When you unlock one, a popup tells you, in a corner of any page. Several pile up: the one in front closes after a few
 seconds, or with its cross, then the next comes forward. Each tier gives points, and your points make your rank, from
-**Curious cat** to **Legend**. The **Achievements** page, from the home page or Settings › User preferences, shows your rank, every
+**Curious cat** to **Legend**. Their page, **Achievements** in the side menu, shows your rank, every
 achievement with its count and the goal of its next tier, and filters them (all, unlocked, to do).
+
+![Achievements: the rank, and the achievements by category](../assets/screenshots/achievements.png)
 
 When you turn them on, your cards, words, books and reviews so far count at once. What only the achievements keep
 (words looked up, conversions, game lines...) counts from then on. A tier once unlocked stays, even if you delete
 the cards or books that unlocked it.
 
-The **Settings** have a tab per topic: **Dictionaries** (import a dictionary or a frequency list), **Words**, **Anki**, **Translation**, **Cards** (the cards waiting for Anki) and **User preferences**: the theme (light, dark, or your system's), the highlight colours (with palettes for colour blindness), the colour of the heatmap of reviews (orange, green, blue, purple, pink, or a rainbow along the year), the vocabulary goals, the achievements and the Discord status. The moon button in the header of every page also switches between light and dark.
+The **Settings** have a tab per topic: **Dictionaries** (dictionaries and frequency lists), **Characters** (for the Chinese languages: the characters you learn and how they are read), **Anki**, **E-reader**, **Translation**, **Voice**, **Components** (what MiningCat installs when you need it), **Goals** and **Preferences**: the theme (light, dark, or your system's), the highlight colours (with palettes for colour blindness), the colour of the heatmap of reviews (orange, green, blue, purple, pink, or a rainbow along the year), the achievements, the Discord status and the updates. The moon button of the side menu also switches between light and dark.
 
-![Settings › User preferences: theme, highlight colours and Discord status](../assets/screenshots/settings-preferences.png)
+![Settings › Preferences: theme, highlight colours and Discord status](../assets/screenshots/settings-preferences.png)
 
-While MiningCat runs, your Discord profile shows what you do in it ("Reading a book", "Watching a video", "Playing" and the [source name](video-game.md) of a game...) and the language you study, with your Anki streak once the home page got it ("Japanese · 🔥 12-day streak"), if the Discord app is open on the same computer. Turn it off in **Settings › User preferences › Discord**.
+While MiningCat runs, your Discord profile shows what you do in it ("Reading a book", "Watching a video", "Playing" and the [source name](video-game.md) of a game...) and the language you study, with your Anki streak once the home page got it ("Japanese · 🔥 12-day streak"), if the Discord app is open on the same computer. Turn it off in **Settings › Preferences › Discord**.
 
-You can drag and drop files on the audio, book and video panels. The files you pick are copied into the project's `my-data/sources/` folder, like before.
+You can drop your files on the audio, book, video and CSV fields. The files you pick are copied into the project's `my-data/sources/` folder, like before.
 
-The converter's header has three settings shared by every workflow:
+**Subtitles**, **Audiobooks** and **Games** share two options:
 
-| Setting        | What it does                                                                                                                        |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| **Source**     | `Audiobook / Ebook`, `Video` or `Video game / Screen share`. Picks which screen you're working with.                                |
-| **Variant**    | Only when the language studied has several (Mandarin: Taiwan or China, English: US or UK). It drives transcription, punctuation fixes, TTS voices and subtitle metadata. |
-| **Convert to** | Only for Chinese variants: converts subtitles between simplified and traditional characters (e.g. read a book from China in traditional). |
+| Option | What it does |
+| ------ | ------------ |
+| **Language** | Only when the language studied has several variants (Mandarin: Taiwan or China, English: US or UK). It drives transcription, punctuation fixes, voices and subtitle metadata. MiningCat remembers your choice. |
+| **Convert the text to** | Only for Chinese: converts the text between simplified and traditional characters (e.g. read a book from China in traditional). |
 
-Then pick your workflow:
-
-- [Audiobooks & ebooks](audiobook-ebook.md): one video per chapter, from a book and/or its audiobook.
-- [Videos](video.md): subtitles for a YouTube, Instagram or Bilibili video, or a video file on your computer.
-- [Video games & screen share](video-game.md): OCR the text of a game window, and mine it from a web page.
+A job goes on when you leave its screen. One runs at a time: the other screens say what is running.
 
 When you're done, the videos are in `my-data/output/final/`. Open them in MiningCat's [video player](player.md), or in any player you like, and start mining!
 
@@ -351,7 +365,7 @@ When you're done, the videos are in `my-data/output/final/`. Open them in Mining
 | ---------- | ------------------------------------------------------------ |
 | Ebook      | `.epub` (recommended), `.txt` (one or several files)         |
 | Audiobook  | `.m4b` (split with its chapter markers), `.mp3`, `.m4a`, `.aac`, `.ogg`, `.wav`, `.flac`, `.opus` (one file per chapter) |
-| Video      | A URL from a [supported platform](video.md#from-the-web), or any local video file ffmpeg can read |
+| Video      | A URL from a [supported platform](video.md#from-a-link), or any local video file ffmpeg can read |
 | Video game | Any window on screen ([Linux and macOS](video-game.md#supported-systems)) |
 
 See [Files and folders](files.md) for where everything ends up.

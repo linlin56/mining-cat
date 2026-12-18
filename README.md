@@ -75,7 +75,7 @@ make gui                       # opens http://127.0.0.1:5050/ in your browser
 
 Use a Chromium browser (Chrome, Edge, Brave...): problems that only happen in other browsers, like Safari or Firefox, aren't fixed first.
 
-Keep the terminal open while you use MiningCat, and press `Ctrl+C` to stop it (`make gui PORT=8080` if the port is taken). The home page asks which language you study, then gives you the Converter, the Reader, the Player, the Clipboard and the Settings.
+Keep the terminal open while you use MiningCat, and press `Ctrl+C` to stop it (`make gui PORT=8080` if the port is taken). The home page asks which language you study, then shows your progress, with a side menu to open every screen.
 
 Then import your dictionaries and connect Anki in *Settings*, add a book or a video, and click a word to start mining. The full guides (audiobooks & ebooks, videos, video games, reader, player, dictionaries & Anki cards, CLI) are in the [documentation](https://linlin56.github.io/mining-cat/how-to-use/).
 

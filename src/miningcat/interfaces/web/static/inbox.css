@@ -1,0 +1,15 @@
+/* Each word waits with its sentence, the book it comes from, and its buttons. */
+.mc-inbox { margin-top: 14px; }
+.mc-inbox-item { display: grid; grid-template-columns: 130px minmax(0, 1fr) 170px auto; align-items: center; gap: 6px 18px; padding: 13px 0; border-top: 1px solid var(--mc-divider); }
+.mc-inbox-title { font-size: 1.1875rem; font-weight: 650; line-height: 1.35; }
+.mc-inbox-title small, .mc-inbox-source { display: block; color: var(--bs-secondary-color); font-size: .8125rem; font-weight: 400; }
+.mc-inbox-item .mc-text { margin: 0; font-family: inherit; font-size: 1.125rem; line-height: 1.7; }
+.mc-inbox-source strong { display: block; color: var(--bs-body-color); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mc-inbox-actions { display: flex; gap: 6px; justify-content: flex-end; }
+/* The word looked up on the e-reader stands out among the colours of the others. */
+.mc-inbox-word { font-weight: 650; text-decoration: underline 2px var(--bs-primary); text-underline-offset: .3em; }
+
+@media (max-width: 800px) {
+  .mc-inbox-item { grid-template-columns: minmax(0, 1fr) auto; }
+  .mc-inbox-item .mc-text { grid-column: 1 / -1; grid-row: 2; }
+}

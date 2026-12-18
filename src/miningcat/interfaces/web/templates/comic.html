@@ -2,6 +2,7 @@
 {% block viewport %}, viewport-fit=cover{% endblock %}
 {% block title %}MiningCat Comics{% endblock %}
 {% block styles %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='reader.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='comic.css') }}">
@@ -13,33 +14,36 @@
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block body %}
-  <div class="position-fixed top-0 bottom-0 start-0 end-0 d-flex flex-column bg-body" id="comic">
-    <header class="d-flex align-items-center gap-1 px-2 border-bottom small mc-bar">
-      <a href="/reader/" class="btn btn-link link-body-emphasis" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
-      <div class="flex-grow-1 overflow-hidden"><span class="d-block fw-semibold text-truncate" id="comic-title"></span></div>
-      <button type="button" class="btn btn-link link-body-emphasis fw-bold text-decoration-none" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="zoom-out-btn" title="Zoom out (−)" aria-label="Zoom out" disabled><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="zoom-in-btn" title="Zoom in (+)" aria-label="Zoom in"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="text-btn" title="Text over the pages (T)" aria-label="Text over the pages"><i class="bi bi-chat-square-text" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+  <div class="mc-viewer" id="comic">
+    <header class="mc-viewer-bar">
+      <a href="/reader/" class="mc-round" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <div class="mc-viewer-title">
+        <strong class="text-truncate" id="comic-title"></strong>
+        <span class="text-truncate d-none d-sm-inline" id="page-count"></span>
+      </div>
+      <button type="button" class="mc-round" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
+      <button type="button" class="mc-round" id="zoom-out-btn" title="Zoom out (−)" aria-label="Zoom out" disabled><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="zoom-in-btn" title="Zoom in (+)" aria-label="Zoom in"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="text-btn" title="Text over the pages (T)" aria-label="Text over the pages"><i class="bi bi-fonts" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
-    <div class="comic-stage bg-body-tertiary" id="stage">
-      <button type="button" class="turn turn-left" id="turn-left" aria-label="Turn the page" data-mc-ignore></button>
+    <div class="mc-viewer-page comic-stage" id="stage">
+      <button type="button" class="turn turn-left" id="turn-left" aria-label="Turn the page" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-left" aria-hidden="true"></i></span></button>
       <div class="comic-scroll" id="scroller"><div class="spread" id="spread"></div></div>
-      <button type="button" class="turn turn-right" id="turn-right" aria-label="Turn the page" data-mc-ignore></button>
+      <button type="button" class="turn turn-right" id="turn-right" aria-label="Turn the page" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-right" aria-hidden="true"></i></span></button>
       <div class="position-absolute top-0 end-0 m-3 badge text-bg-dark fs-6 fw-normal pe-none fade z-3" id="osd" aria-live="polite"></div>
     </div>
 
-    <footer class="d-flex align-items-center gap-3 px-3 border-top small text-body-secondary mc-bar mc-bar-bottom">
+    <footer class="mc-viewer-bar mc-viewer-status">
       <span class="d-flex align-items-center gap-2 text-nowrap" id="bubble-selection" hidden>
         <span id="bubble-selection-text"></span>
         <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="bubble-selection-clear" title="Clear the selection (Esc)">Clear</button>
       </span>
-      <span class="text-nowrap" id="comp-info" title="Words of these pages you know (from your cards and word statuses)"></span>
+      <span class="text-body-secondary" id="comp-info" title="Words of these pages you know (from your cards and word statuses)"></span>
       <input type="range" class="form-range flex-grow-1" id="page-slider" min="1" max="1" step="1" aria-label="Page">
-      <span class="text-nowrap font-monospace" id="page-count"></span>
+      <span id="percent-info"></span>
     </footer>
 
     <!-- Recommended sentences (i+1) -->
@@ -64,66 +68,73 @@
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
       </div>
       <div class="offcanvas-body pt-0">
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mb-3">This comic</h3>
-        <div class="mb-3" id="language-setting">
-          <label class="form-label small" for="set-language">Characters of the text</label>
-          <select class="form-select" id="set-language"></select>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-direction">Reading direction</label>
-          <select class="form-select" id="set-direction">
-            <option value="">Automatic</option>
-            <option value="rtl">Right to left (manga)</option>
-            <option value="ltr">Left to right</option>
-          </select>
-        </div>
-        <button type="button" class="btn btn-sm btn-outline-secondary mb-3" id="read-again" title="Read the text of the pages shown again">
-          <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Read these pages again
-        </button>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Pages</h3>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-spread-label">Pages shown</span>
-          <div class="btn-group btn-group-sm w-100" id="set-spread" role="group" aria-labelledby="set-spread-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="auto">Auto</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="single">One</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="double">Two</button>
+        <section class="mc-group">
+          <h3 class="mc-group-title">This comic</h3>
+          <div id="language-setting">
+            <label class="form-label" for="set-language">Characters of the text</label>
+            <select class="form-select" id="set-language"></select>
           </div>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-first-single">
-          <label class="form-check-label" for="set-first-single">Cover alone (two pages)</label>
-        </div>
-
-        <h3 class="h6 text-uppercase small fw-bold text-primary-emphasis mt-4 mb-3">Text</h3>
-        <div class="mb-3">
-          <span class="form-label small d-block" id="set-text-label">Text read on the pages (T)</span>
-          <div class="btn-group btn-group-sm w-100" id="set-text" role="group" aria-labelledby="set-text-label">
-            <button type="button" class="btn btn-outline-secondary" data-value="hover">On hover</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="boxes">Outlined</button>
-            <button type="button" class="btn btn-outline-secondary" data-value="always">Always</button>
+          <div>
+            <label class="form-label" for="set-direction">Reading direction</label>
+            <select class="form-select" id="set-direction">
+              <option value="">Automatic</option>
+              <option value="rtl">Right to left (manga)</option>
+              <option value="ltr">Left to right</option>
+            </select>
           </div>
-        </div>
-        <div class="mb-3">
-          <label class="form-label small" for="set-colors">Colour words</label>
-          <select class="form-select" id="set-colors">
-            <option value="status">By status (new, learning)</option>
-            <option value="off">Off</option>
-          </select>
-        </div>
-        <div class="form-check mb-3">
-          <input class="form-check-input" type="checkbox" id="set-i1">
-          <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
-        </div>
-        <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="read-again" title="Read the text of the pages shown again">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Read these pages again
+          </button>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Pages</h3>
+          <div>
+            <span class="form-label d-block" id="set-spread-label">Pages shown</span>
+            <div class="mc-segments mc-segments-fill" id="set-spread" role="group" aria-labelledby="set-spread-label">
+              <button type="button" data-value="auto">Auto</button>
+              <button type="button" data-value="single">One</button>
+              <button type="button" data-value="double">Two</button>
+            </div>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-first-single">
+            <label class="form-check-label" for="set-first-single">Cover alone (two pages)</label>
+          </div>
+        </section>
+        <section class="mc-group">
+          <h3 class="mc-group-title">Text</h3>
+          <div>
+            <span class="form-label d-block" id="set-text-label">Text read on the pages (T)</span>
+            <div class="mc-segments mc-segments-fill" id="set-text" role="group" aria-labelledby="set-text-label">
+              <button type="button" data-value="hover">On hover</button>
+              <button type="button" data-value="boxes">Outlined</button>
+              <button type="button" data-value="always">Always</button>
+            </div>
+          </div>
+          <div>
+            <label class="form-label" for="set-colors">Colour words</label>
+            <select class="form-select" id="set-colors">
+              <option value="status">By status (new, learning)</option>
+              <option value="off">Off</option>
+            </select>
+          </div>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-i1">
+            <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
+          </div>
+          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+        </section>
 
-        <p class="small text-body-secondary mt-4 mb-0">
-          ← →: turn the page (in the reading direction) · Space: next page · Home / End: first / last page ·
-          T: text on hover / outlined / always · R: recommended sentences · F: fullscreen ·
-          + / − / 0: zoom in / out / fit (or pinch, ⌘ or Ctrl + wheel; drag to move a page zoomed in).<br>
-          The text of each page is read when it's first shown (OCR), and the other pages in the background. Click a word
-          to look it up: the sentence around it is the card's sentence, and the page its picture.
-        </p>
+        <section class="mc-group">
+
+          <p class="small text-body-secondary m-0">
+            ← →: turn the page (in the reading direction) · Space: next page · Home / End: first / last page ·
+            T: text on hover / outlined / always · R: recommended sentences · F: fullscreen ·
+            + / − / 0: zoom in / out / fit (or pinch, ⌘ or Ctrl + wheel; drag to move a page zoomed in).<br>
+            The text of each page is read when it's first shown (OCR), and the other pages in the background. Click a word
+            to look it up: the sentence around it is the card's sentence, and the page its picture.
+          </p>
+        </section>
       </div>
     </aside>
   </div>

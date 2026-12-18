@@ -1,0 +1,41 @@
+{% extends "layouts/app.html" %}
+{% from "components/forms.html" import segments %}
+{% block title %}My words · MiningCat{% endblock %}
+{% block scripts %}
+  <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='words.js') }}" defer></script>
+{% endblock %}
+{% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
+{% block heading %}My words{% endblock %}
+{% block tools %}
+  <a class="btn btn-outline-secondary" href="/words/next/"><i class="bi bi-list-ol" aria-hidden="true"></i> Next words to learn</a>
+{% endblock %}
+{% block content %}
+  <div class="mc-counts">
+    {% for status, label in [("known", "known"), ("learning", "in learning"), ("ignored", "ignored")] %}
+    <div class="mc-panel mc-count"><strong id="count-{{ status }}">0</strong> <span>{{ label }}</span></div>
+    {% endfor %}
+  </div>
+  <section class="mc-panel mc-panel-solid flex-grow-1">
+    <div class="mc-toolbar mb-3">
+      {{ segments("status", "Words shown", [("", "", "All"), ("learning", "", "Learning"), ("known", "", "Known"), ("ignored", "", "Ignored")]) }}
+      <div class="mc-toolbar-end">
+        <select class="form-select" id="order" aria-label="Sort by">
+          <option value="added">Newest first</option>
+          <option value="added_asc">Oldest first</option>
+          <option value="updated">Last change first</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle mb-0 mc-table">
+        <thead><tr>
+          <th scope="col">Word</th><th scope="col">Reading</th><th scope="col">Status</th><th scope="col">From</th><th scope="col">Added</th>
+          <th scope="col"><span class="visually-hidden">Actions</span></th>
+        </tr></thead>
+        <tbody id="words"></tbody>
+      </table>
+    </div>
+    <div class="text-center mt-3"><button type="button" class="btn btn-outline-secondary" id="more" hidden>Show more</button></div>
+  </section>
+{% endblock %}

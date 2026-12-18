@@ -77,11 +77,8 @@ function saveSettings() {
 
 // This section handles library.
 
-function placeholderColor(text) {
-  let hash = 0;
-  for (const ch of text) hash = (hash * 31 + ch.codePointAt(0)) % 360;
-  return `hsl(${hash} 45% 42%)`;
-}
+// The library shows "all", "book" or "comic", and always the folders.
+let libraryFilter = "all";
 
 async function showLibrary() {
   readReset();
@@ -119,7 +116,8 @@ async function showLibrary() {
   ]);
   syncSort();
   state.items = Object.fromEntries(items.map((item) => [itemKey(item), item]));
-  const here = items.filter((item) => (state.places[itemKey(item)] || null) === state.folder);
+  const inFolder = items.filter((item) => (state.places[itemKey(item)] || null) === state.folder);
+  const here = inFolder.filter((item) => libraryFilter === "all" || item.kind === libraryFilter);
   // This counts what each folder holds: its books, comics and folders.
   const counts = {};
   for (const item of items) {
@@ -139,8 +137,10 @@ async function showLibrary() {
   $("folder-bar").hidden = !state.folder;
   if (state.folder) renderPath();
   $("lib-empty").hidden = Boolean(state.folder) || items.length > 0 || folderCards.length > 0;
-  $("folder-empty").hidden = !state.folder || here.length > 0 || folderCards.length > 0;
-  loadComprehension(here.filter((item) => item.kind === "book" || item.kind === "comic"));
+  $("folder-empty").hidden = !state.folder || inFolder.length > 0 || folderCards.length > 0;
+  $("filter-empty").hidden = here.length > 0 || !inFolder.length;
+  $("filter-empty").textContent = libraryFilter === "comic" ? "No comics here." : "No books here.";
+  loadComprehension(here);
 }
 
 // The library is sorted by last read (then last added), or by title with chapter 2 before chapter 10.
@@ -397,46 +397,26 @@ function draggable(link, key, image = false) {
 }
 
 // The round button on a cover that moves it, without dragging it.
-function moveButton(key, title) {
-  const move = node("button", "btn btn-sm btn-dark rounded-circle position-absolute top-0 start-0 m-1 mc-delete");
-  move.type = "button";
-  move.innerHTML = '<i class="bi bi-folder-symlink" aria-hidden="true"></i>';
-  move.title = "Move to a folder";
-  move.setAttribute("aria-label", `Move ${title} to a folder`);
-  move.addEventListener("click", (event) => {
-    event.preventDefault();
-    chooseFolder(key, title);
-  });
-  return move;
-}
+const moveButton = (key, title) =>
+  MiningCatLibrary.button("folder-symlink", `Move ${title} to a folder`, "start", () => chooseFolder(key, title));
 
 // A folder: opened on click, books and folders dropped on it go in; dragged itself into another folder.
 function folderCard(id, folder, count) {
-  const link = node("a", "mc-cover mc-folder-target d-block position-relative rounded text-reset text-decoration-none");
+  const link = node("a", "mc-cover mc-folder-target");
   link.href = libraryUrl(id);
   link.dataset.folder = id;
   draggable(link, `folder:${id}`);
-  const box = node("div", "ratio rounded overflow-hidden shadow-sm bg-body-tertiary mb-2");
-  box.style.setProperty("--bs-aspect-ratio", "150%");
-  const icon = node("div", "d-flex align-items-center justify-content-center text-primary-emphasis mc-folder-cover");
-  icon.innerHTML = '<i class="bi bi-folder2" aria-hidden="true"></i>';
-  box.append(icon);
-  const name = node("div", "fw-semibold small text-truncate", folder.name);
-  name.title = folder.name;
   link.append(
-    box,
-    name,
-    node("div", "small text-body-secondary", count === 1 ? "1 item" : `${count} items`),
+    MiningCatLibrary.art(MiningCatLibrary.node("div", "mc-cover-folder", MiningCatUI.icon("folder2"))),
+    MiningCatLibrary.name(folder.name),
+    MiningCatLibrary.line(count === 1 ? "1 item" : `${count} items`),
     moveButton(`folder:${id}`, folder.name),
   );
   link.addEventListener("click", (event) => {
-    if (event.target.closest(".mc-delete")) return;
     event.preventDefault();
     goToLibrary(id);
   });
-  const col = node("div", "col");
-  col.append(link);
-  return col;
+  return link;
 }
 
 function node(tag, className, text) {
@@ -446,77 +426,34 @@ function node(tag, className, text) {
   return element;
 }
 
-// A library card (a grid column) shows a book's or comic's cover, title, reading progress and remove button.
-// Without a cover URL, the title is written on a colour, and the comprehension shows under it (see loadComprehension).
+// This draws a book or a comic of the library. Without a cover URL, the title is written on a colour.
 // The `item` argument is {kind, id, title}, used when the card is dragged into folders.
-function libraryCard({ href, cover, title, language, about, percent, comprehension, remove, item }) {
-  const link = node("a", "mc-cover d-block position-relative text-reset text-decoration-none");
+function libraryCard({ href, cover, title, language, about, percent, remove, item }) {
+  const link = node("a", "mc-cover");
   link.href = href;
+  link.dataset.item = itemKey(item);
   draggable(link, itemKey(item), Boolean(item.image));
   // A picture dropped on a picture or an album becomes its next page.
   if (item.image || item.album) {
     link.classList.add("mc-merge-target");
     link.dataset.merge = itemKey(item);
   }
-  const box = node("div", "ratio rounded overflow-hidden shadow-sm bg-body-tertiary mb-2");
-  box.style.setProperty("--bs-aspect-ratio", "150%");
-  if (cover) {
-    const img = node("img", "object-fit-cover");
-    img.src = cover;
-    img.alt = "";
-    img.draggable = false; // The whole card is dragged, not its picture.
-    img.loading = "lazy";
-    box.append(img);
-  } else {
-    const ph = node(
-      "div",
-      "d-flex align-items-center justify-content-center p-3 text-center text-white fw-bold text-break",
-      title,
-    );
-    ph.lang = language;
-    ph.style.background = placeholderColor(title);
-    box.append(ph);
-  }
-  const name = node("div", "fw-semibold small text-truncate", title);
-  name.lang = language;
-  name.title = title;
-  const meta = node("div", "d-flex justify-content-between gap-2 small text-body-secondary");
-  meta.append(node("span", "text-truncate", about), node("span", "", percent ? `${Math.floor(percent)}%` : "New"));
-  const bar = node("div", "progress my-1");
-  bar.style.height = "3px";
-  bar.setAttribute("aria-hidden", "true");
-  const fill = node("div", "progress-bar");
-  fill.style.width = `${percent || 0}%`;
-  bar.append(fill);
-  const del = node("button", "btn btn-sm btn-dark rounded-circle position-absolute top-0 end-0 m-1 mc-delete");
-  del.type = "button";
-  del.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-  del.title = "Remove from library";
-  del.setAttribute("aria-label", `Remove ${title} from the library`);
-  del.addEventListener("click", (event) => {
-    event.preventDefault();
-    remove();
-  });
-  link.append(box, name, meta, bar, del);
+  link.append(
+    MiningCatLibrary.art(cover ? MiningCatLibrary.picture(cover) : MiningCatLibrary.titleArt(title, language)),
+    ...MiningCatLibrary.details({ title, language, percent, verb: "read", about }),
+    MiningCatLibrary.button("x-lg", `Remove ${title} from the library`, "end", remove),
+  );
   if (state.folder || Object.keys(state.folders).length) link.append(moveButton(itemKey(item), title));
-  if (comprehension) {
-    const comp = node("div", "small text-body-secondary");
-    comp.dataset.comprehension = itemKey(item);
-    link.append(comp);
-  }
-  const col = node("div", "col");
-  col.append(link);
-  return col;
+  return link;
 }
 
 function bookCard(book) {
-  const col = libraryCard({
+  const link = libraryCard({
     href: `/reader/${book.id}`,
     cover: book.cover,
     title: book.title,
     language: book.language,
     percent: book.percent,
-    comprehension: true,
     item: book,
     about: [book.author, book.format.toUpperCase()].filter(Boolean).join(" · "),
     remove: async () => {
@@ -533,14 +470,12 @@ function bookCard(book) {
       }
     },
   });
-  const link = col.firstChild;
   link.addEventListener("click", (event) => {
-    if (event.target.closest(".mc-delete")) return;
     event.preventDefault();
     history.pushState({}, "", link.href);
     route();
   });
-  return col;
+  return link;
 }
 
 // A comic or manga (or an image, a comic of one page; a PDF, a document): opened in its own page (static/comic.js).
@@ -552,7 +487,6 @@ function comicCard(comic) {
     title: comic.title,
     language: comic.language,
     percent: comic.percent,
-    comprehension: true,
     about: comic.image ? "Image" : `${comic.pages} pages · ${kind}`,
     item: comic,
     remove: async () => {
@@ -584,9 +518,9 @@ async function loadComprehension(items) {
   const token = ++comprehensionToken;
   for (const item of items) {
     if (token !== comprehensionToken) return;
-    const box = document.querySelector(`[data-comprehension="${itemKey(item)}"]`);
-    if (!box) continue;
-    box.textContent = "…";
+    const cover = document.querySelector(`[data-item="${itemKey(item)}"]`);
+    if (!cover) continue;
+    MiningCatLibrary.setKnown(cover, "…");
     try {
       const url =
         item.kind === "comic"
@@ -595,30 +529,19 @@ async function loadComprehension(items) {
       const { comprehension, read, pages, error, failed } = await api(url);
       if (error) {
         // OCR cannot read pages without text.
-        box.textContent = "";
-        box.title = error;
+        MiningCatLibrary.setKnown(cover, "", error);
         continue;
       }
       if (!comprehension && read < pages) {
-        box.title = `Reading the text of the pages (${read} of ${pages})…`;
+        MiningCatLibrary.setKnown(cover, "…", `Reading the text of the pages (${read} of ${pages})…`);
         continue;
       }
-      box.textContent =
-        comprehension && comprehension.total
-          ? `${percentText(comprehension.percent)}${comprehension.recommended ? ` · ${comprehension.recommended} i+1` : ""}`
-          : "";
-      if (comprehension && comprehension.total)
-        box.title =
-          `${comprehension.known} known, ${comprehension.learning} learning and ${comprehension.new} new running words (${comprehension.unique_new} different new words). ` +
-          `${comprehension.i1} of ${comprehension.sentences} sentences have only one new word` +
-          (comprehension.frequency
-            ? `, ${comprehension.recommended} of them a frequent one (up to #${comprehension.frequency.limit.toLocaleString(UI_LOCALE)}).`
-            : ".") +
-          (failed
-            ? ` ${failed} page${failed === 1 ? "" : "s"} couldn't be read by OCR (open ${failed === 1 ? "it" : "them"} to try again).`
-            : "");
+      const unread = failed
+        ? `${failed} page${failed === 1 ? "" : "s"} couldn't be read by OCR (open ${failed === 1 ? "it" : "them"} to try again).`
+        : "";
+      MiningCatLibrary.showComprehension(cover, comprehension, "sentences", unread);
     } catch {
-      box.textContent = "";
+      MiningCatLibrary.setKnown(cover, "");
     }
   }
 }
@@ -1185,9 +1108,9 @@ function updateStatus() {
   const ch = state.book.chapters[state.chapter];
   $("chapter-title").textContent = ch ? ch.title : "";
   $("chapter-title").lang = effectiveLanguage();
-  $("page-info").textContent = `${state.page + 1} / ${state.pages}`;
+  $("page-info").textContent = `Page ${state.page + 1} of ${state.pages}`;
   const pct = percent();
-  $("percent-info").textContent = `${pct.toFixed(1)}%`;
+  $("percent-info").textContent = `${Math.round(pct)}%`;
   $("progress-fill").style.width = `${pct}%`;
   for (const link of document.querySelectorAll("#toc a")) {
     const current = Number(link.dataset.chapter) === state.chapter;
@@ -2646,6 +2569,10 @@ function wireLibrary() {
     else addToAlbum(drag.key, target.dataset.merge);
   });
 
+  $("lib-filter").addEventListener("change", (event) => {
+    libraryFilter = event.target.value;
+    showLibrary();
+  });
   // Another order starts from its natural direction, the last read first or A to Z.
   $("lib-sort").addEventListener("change", (event) => {
     Object.assign(state.settings, { library_sort: event.target.value, library_reversed: false });

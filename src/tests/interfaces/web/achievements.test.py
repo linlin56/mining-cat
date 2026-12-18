@@ -96,3 +96,14 @@ def test_reviews_are_kept_for_when_anki_is_closed(client):
     values = achievements.metrics()
     assert values["review_streak"] == 7
     assert values["reviews"] == 70
+
+
+def test_every_page_of_the_grand_tour_exists(client):
+    assert set(achievements.PAGES) <= set(client.application.view_functions)
+
+
+def test_the_side_menu_shows_the_achievements_once_turned_on(client):
+    client.post("/api/profile", json={"language": "zh"}, headers=HEADERS)
+    assert 'id="menu-achievements" hidden' in client.get("/").get_data(as_text=True)
+    client.post("/api/preferences", json={"achievements": "on"}, headers=HEADERS)
+    assert 'id="menu-achievements">' in client.get("/").get_data(as_text=True)

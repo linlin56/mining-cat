@@ -101,110 +101,56 @@ function node(tag, className, text) {
   return element;
 }
 
-// A video's thumbnail (16:9), with what's written over it.
-function thumbnail(...overlays) {
-  const box = node("div", "ratio ratio-16x9 rounded overflow-hidden shadow-sm bg-body-tertiary mb-2");
-  const inner = node("div");
-  inner.append(...overlays);
-  box.append(inner);
-  return box;
-}
-
 // Over a thumbnail: the video being prepared or downloaded, or its error.
 function thumbnailState(text, error) {
-  return node(
-    "div",
-    `position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center p-2 text-center text-white fw-semibold small ${error ? "bg-danger bg-opacity-75" : "bg-black bg-opacity-50"}`,
-    text,
+  const overlay = node("div", "mc-cover-state", text);
+  overlay.toggleAttribute("data-error", error);
+  return overlay;
+}
+
+async function removeVideo(video) {
+  const ok = await showDialog(
+    "Remove video",
+    `Remove “${video.title}” from the library? Your original file isn't touched.`,
+    [
+      { label: "Cancel", value: false },
+      { label: "Remove", value: true, primary: true },
+    ],
   );
+  if (!ok) return;
+  try {
+    await api(`/player/api/videos/${video.id}/delete`, {});
+    showLibrary();
+  } catch (err) {
+    showError(err);
+  }
 }
 
-function removeButton(label, onClick) {
-  const del = node("button", "btn btn-sm btn-dark rounded-circle position-absolute top-0 end-0 m-1 mc-delete");
-  del.type = "button";
-  del.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-  del.title = "Remove from the library";
-  del.setAttribute("aria-label", label);
-  del.addEventListener("click", onClick);
-  return del;
-}
-
-function inColumn(card) {
-  const col = node("div", "col");
-  col.append(card);
-  return col;
+function unreadyText(video) {
+  if (video.status === "error") return "Error";
+  return video.step === "encoding" ? `Converting… ${Math.round(video.progress || 0)}%` : "Preparing…";
 }
 
 function videoCard(video) {
-  const card = node(
-    video.status === "ready" || video.status === "error" ? "a" : "div",
-    "mc-cover d-block position-relative text-reset text-decoration-none",
-  );
-  if (card.tagName === "A") card.href = `/player/${video.id}`;
-  const overlays = [];
-  if (video.thumb) {
-    const img = node("img", "w-100 h-100 object-fit-cover");
-    img.src = `/player/api/videos/${video.id}/thumb?v=${video.added}`;
-    img.alt = "";
-    img.loading = "lazy";
-    overlays.push(img);
-  }
-  if (video.duration)
-    overlays.push(
-      node(
-        "span",
-        "badge text-bg-dark position-absolute bottom-0 end-0 m-1 font-monospace fw-normal",
-        formatTime(video.duration),
-      ),
-    );
+  const opens = video.status === "ready" || video.status === "error";
+  const card = node(opens ? "a" : "div", "mc-cover");
+  if (opens) card.href = `/player/${video.id}`;
+  card.dataset.video = video.id;
+  const layers = [];
+  if (video.thumb) layers.push(MiningCatLibrary.picture(`/player/api/videos/${video.id}/thumb?v=${video.added}`));
   if (video.status !== "ready") {
-    const state = thumbnailState(
-      video.status === "error"
-        ? "Error"
-        : video.step === "encoding"
-          ? `Converting… ${Math.round(video.progress || 0)}%`
-          : "Preparing…",
-      video.status === "error",
-    );
-    if (video.error) state.title = video.error;
-    overlays.push(state);
+    const overlay = thumbnailState(unreadyText(video), video.status === "error");
+    if (video.error) overlay.title = video.error;
+    layers.push(overlay);
   }
-  const title = node("div", "fw-semibold small text-truncate", video.title);
-  title.title = video.title;
-  const meta = node(
-    "div",
-    "small text-body-secondary",
-    video.tracks ? `${video.tracks} subtitle track${video.tracks > 1 ? "s" : ""}` : "No subtitles",
+  if (video.duration) layers.push(node("span", "mc-cover-length", formatTime(video.duration)));
+  const tracks = video.tracks ? `${video.tracks} subtitle track${video.tracks > 1 ? "s" : ""}` : "No subtitles";
+  card.append(
+    MiningCatLibrary.art(...layers),
+    ...MiningCatLibrary.details({ title: video.title, percent: video.percent, verb: "watched", about: tracks }),
+    MiningCatLibrary.button("x-lg", `Remove ${video.title} from the library`, "end", () => removeVideo(video)),
   );
-  const progress = node("div", "progress my-1");
-  progress.style.height = "3px";
-  progress.setAttribute("aria-hidden", "true");
-  const fill = node("div", "progress-bar");
-  fill.style.width = `${video.percent || 0}%`;
-  progress.append(fill);
-  const del = removeButton(`Remove ${video.title}`, async (event) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const ok = await showDialog(
-      "Remove video",
-      `Remove “${video.title}” from the library? Your original file isn't touched.`,
-      [
-        { label: "Cancel", value: false },
-        { label: "Remove", value: true, primary: true },
-      ],
-    );
-    if (!ok) return;
-    try {
-      await api(`/player/api/videos/${video.id}/delete`, {});
-      showLibrary();
-    } catch (err) {
-      showError(err);
-    }
-  });
-  const comp = node("div", "small text-body-secondary");
-  comp.dataset.video = video.id;
-  card.append(thumbnail(...overlays), title, meta, progress, comp, del);
-  return inColumn(card);
+  return card;
 }
 
 // Each video's comprehension is fetched one after the other, since subtitles never analysed take a moment.
@@ -215,10 +161,10 @@ async function loadComprehension(list) {
   const token = ++comprehensionToken;
   for (const video of list) {
     if (token !== comprehensionToken) return;
-    const box = document.querySelector(`[data-video="${video.id}"]`);
-    if (!box || video.status !== "ready" || !video.tracks) continue;
+    const cover = document.querySelector(`[data-video="${video.id}"]`);
+    if (!cover || video.status !== "ready" || !video.tracks) continue;
     if (!comprehensionCache.has(video.id)) {
-      box.textContent = "…";
+      MiningCatLibrary.setKnown(cover, "…");
       try {
         comprehensionCache.set(video.id, (await api(`/player/api/videos/${video.id}/comprehension`)).comprehension);
       } catch {
@@ -226,34 +172,25 @@ async function loadComprehension(list) {
       }
       if (token !== comprehensionToken) return;
     }
-    const comprehension = comprehensionCache.get(video.id);
-    box.textContent =
-      comprehension && comprehension.total
-        ? `${percentText(comprehension.percent)}${comprehension.recommended ? ` · ${comprehension.recommended} i+1` : ""}`
-        : "";
-    if (comprehension && comprehension.total)
-      box.title =
-        `${comprehension.known} known, ${comprehension.learning} learning and ${comprehension.new} new words (${comprehension.unique_new} different new words). ` +
-        `${comprehension.i1} of ${comprehension.sentences} subtitle lines have only one new word` +
-        (comprehension.frequency
-          ? `, ${comprehension.recommended} of them a frequent one (up to #${comprehension.frequency.limit.toLocaleString(UI_LOCALE)}).`
-          : ".");
+    MiningCatLibrary.showComprehension(cover, comprehensionCache.get(video.id), "subtitle lines");
   }
 }
 
 function downloadCard(job) {
-  const card = node("div", "mc-cover position-relative");
+  const card = node("div", "mc-cover");
   const failed = job.status === "error";
-  const title = node("div", "fw-semibold small text-break", job.url);
-  card.append(thumbnail(thumbnailState(failed ? "Download failed" : "Downloading…", failed)), title);
+  card.append(
+    MiningCatLibrary.art(thumbnailState(failed ? "Download failed" : "Downloading…", failed)),
+    MiningCatLibrary.name(job.url),
+  );
   if (job.error) {
-    const dismiss = removeButton("Dismiss", async () => {
+    const dismiss = MiningCatLibrary.button("x-lg", "Dismiss", "end", async () => {
       await api(`/player/api/downloads/${job.id}/dismiss`, {}).catch(() => {});
       showLibrary();
     });
     card.append(node("div", "small text-danger text-break", job.error), dismiss);
   }
-  return inColumn(card);
+  return card;
 }
 
 async function showLibrary(refresh = false) {
@@ -653,23 +590,22 @@ function renderList() {
   const lang = effectiveLanguage();
   const items = playerState.cues.map((cue, index) => {
     const li = document.createElement("li");
-    li.className = "cue d-flex align-items-baseline gap-2 py-2 ps-3 pe-2 border-bottom";
+    li.className = "cue";
     li.dataset.i = String(index);
     const select = document.createElement("input");
     select.type = "checkbox";
-    select.className = "form-check-input flex-shrink-0 align-self-center m-0 cue-select";
+    select.className = "form-check-input cue-select";
     select.dataset.mcIgnore = "";
     select.title = "Select this line for the card (with the lines next to it, for a sentence split across lines)";
     select.setAttribute("aria-label", "Select this line");
     const time = document.createElement("button");
     time.type = "button";
-    time.className =
-      "btn btn-sm btn-link link-secondary text-decoration-none font-monospace px-1 py-0 flex-shrink-0 cue-time";
+    time.className = "cue-time";
     time.dataset.mcIgnore = "";
     time.textContent = formatTime(cue.start);
     time.title = "Go to this subtitle";
     const text = document.createElement("p");
-    text.className = "cue-text fs-5 m-0 flex-grow-1 text-break";
+    text.className = "cue-text";
     text.lang = lang;
     text.textContent = cue.text;
     li.append(select, time, text);
@@ -1075,6 +1011,8 @@ function syncSettingsForm() {
   $("set-audio-before").value = settings.audio_before;
   $("set-audio-after").value = settings.audio_after;
   document.body.classList.toggle("no-list", !settings.list);
+  $("list-btn").setAttribute("aria-pressed", String(settings.list));
+  $("control-subtitles").classList.toggle("off", settings.sub_display === "hidden");
 }
 
 function syncVideoSettings() {
@@ -1340,6 +1278,115 @@ function changeSpeed(delta) {
   osd(`Speed ${video.playbackRate}×`);
 }
 
+// This section handles the controls over the video.
+
+function togglePlay() {
+  const video = $("video");
+  if (video.paused) video.play().catch(() => {});
+  else video.pause();
+}
+
+// The line before the one on screen, or the one just said between two lines.
+function previousCue() {
+  const { index, inside } = cueAtPlayhead();
+  seekToCue(inside ? index - 1 : index);
+}
+
+const nextCue = () => seekToCue(cueAtPlayhead().index + 1);
+
+function cueAtPlayhead() {
+  const time = $("video").currentTime;
+  const index = lastStarted(time);
+  return { index, inside: index >= 0 && playerState.cues[index].end > time };
+}
+
+function toggleMute() {
+  const video = $("video");
+  video.muted = !video.muted;
+  osd(video.muted ? "Sound off" : "Sound on");
+}
+
+function setControl(id, icon, label) {
+  const button = $(id);
+  button.querySelector("i").className = `bi bi-${icon}`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+}
+
+function fillTrack(track, value, max) {
+  track.max = String(max);
+  track.value = String(value);
+  track.style.setProperty("--filled", `${max ? (value / max) * 100 : 0}%`);
+}
+
+function showPosition() {
+  const video = $("video");
+  const duration = Number.isFinite(video.duration) ? video.duration : 0;
+  $("control-time").textContent = formatTime(video.currentTime);
+  $("control-duration").textContent = formatTime(duration);
+  fillTrack($("control-seek"), video.currentTime, duration);
+  $("control-seek").setAttribute("aria-valuetext", formatTime(video.currentTime));
+}
+
+function showPlaying() {
+  const playing = !$("video").paused;
+  $("screen").classList.toggle("playing", playing);
+  setControl("control-play", playing ? "pause-fill" : "play-fill", playing ? "Pause (Space)" : "Play (Space)");
+}
+
+function showVolume() {
+  const video = $("video");
+  const silent = video.muted || !video.volume;
+  setControl("control-mute", silent ? "volume-mute" : "volume-up", silent ? "Turn the sound on (M)" : "Mute (M)");
+  fillTrack($("control-volume"), silent ? 0 : video.volume, 1);
+}
+
+function showSpeed() {
+  const speed = $("video").playbackRate;
+  $("control-speed").textContent = `${speed}×`;
+  for (const button of $("controls").querySelectorAll("[data-speed]"))
+    button.classList.toggle("active", Number(button.dataset.speed) === speed);
+}
+
+function wireControls() {
+  const video = $("video");
+  $("control-play").addEventListener("click", togglePlay);
+  $("control-previous").addEventListener("click", previousCue);
+  $("control-next").addEventListener("click", nextCue);
+  $("control-mute").addEventListener("click", toggleMute);
+  $("control-subtitles").addEventListener("click", () => cycleDisplay("sub_display", "Subtitles"));
+  $("control-seek").addEventListener("input", (event) => seekTo(Number(event.target.value)));
+  $("control-volume").addEventListener("input", (event) => {
+    video.volume = Number(event.target.value);
+    video.muted = false;
+  });
+  // A track clicked gives the keyboard back to the player's shortcuts.
+  for (const track of $("controls").querySelectorAll(".mc-track"))
+    track.addEventListener("pointerup", () => track.blur());
+  for (const button of $("controls").querySelectorAll("[data-speed]"))
+    button.addEventListener("click", () => {
+      video.playbackRate = Number(button.dataset.speed);
+    });
+  for (const item of $("controls").querySelectorAll(".mc-picture")) item.hidden = !document.pictureInPictureEnabled;
+  $("control-picture").addEventListener("click", () => video.requestPictureInPicture().catch(showError));
+
+  for (const type of ["play", "pause", "emptied"]) video.addEventListener(type, showPlaying);
+  for (const type of ["timeupdate", "seeked", "durationchange", "emptied"]) video.addEventListener(type, showPosition);
+  video.addEventListener("volumechange", showVolume);
+  video.addEventListener("ratechange", showSpeed);
+  // On a touch screen, the first tap shows the controls and the next one plays or pauses.
+  let controlsShown = true;
+  video.addEventListener("pointerdown", () => {
+    controlsShown = video.paused || document.body.classList.contains("bar-shown");
+    showBarForAWhile();
+  });
+  video.addEventListener("click", (event) => {
+    if (event.pointerType !== "touch" || controlsShown) togglePlay();
+  });
+  showVolume();
+  showSpeed();
+}
+
 function wireSettings() {
   $("settings-btn").addEventListener("click", () => togglePanel());
   $("list-btn").addEventListener("click", toggleList);
@@ -1470,17 +1517,14 @@ function onKey(event) {
   const video = $("video");
   const popupOpen = window.MiningCatMining && MiningCatMining.isOpen();
   if (popupOpen && event.key !== " ") return; // The popup handles its own keys (mining.js).
-  const time = video.currentTime;
-  const cur = lastStarted(time);
-  const inside = cur >= 0 && playerState.cues[cur].end > time;
+  const cur = cueAtPlayhead().index;
   const actions = {
     " ": () => {
       if (popupOpen) MiningCatMining.hide();
-      if (video.paused) video.play().catch(() => {});
-      else video.pause();
+      togglePlay();
     },
-    ArrowLeft: () => (event.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : seekToCue(inside ? cur - 1 : cur)),
-    ArrowRight: () => (event.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : seekToCue(cur + 1)),
+    ArrowLeft: () => (event.shiftKey ? seekTo(video.currentTime - SEEK_STEP_S) : previousCue()),
+    ArrowRight: () => (event.shiftKey ? seekTo(video.currentTime + SEEK_STEP_S) : nextCue()),
     ArrowDown: () => playCue(Math.max(0, cur)),
     "[": () => shiftOffset("primary", -0.1),
     "]": () => shiftOffset("primary", 0.1),
@@ -1493,6 +1537,8 @@ function onKey(event) {
     S: () => cycleDisplay("second_display", "Second subtitles"), // This key is Shift + S.
     p: toggleAutoPause,
     P: toggleAutoPause,
+    m: toggleMute,
+    M: toggleMute,
     l: toggleList,
     L: toggleList,
     n: () => nextRecommended(cur),
@@ -1592,6 +1638,7 @@ async function init() {
   syncSettingsForm();
   wireLibrary();
   wireSettings();
+  wireControls();
   wireWatch();
   if (window.MiningCatMining) {
     MiningCatMining.attach($("watch-body"), {

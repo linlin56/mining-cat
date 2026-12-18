@@ -50,13 +50,11 @@ function when(seconds) {
   return new Date(seconds * 1000).toLocaleString(UI_LOCALE, { dateStyle: "medium", timeStyle: "short" });
 }
 
-function source(item) {
-  return [item.book, item.location].filter(Boolean).join(" · ");
-}
+const source = (item) => [item.book, item.location].filter(Boolean).join(" · ");
 
 // The sentence, the word looked up on the e-reader underlined (its first occurrence).
 function sentenceNode(item) {
-  const paragraph = el("p", { class: "mc-text fs-4 lh-lg mb-2", lang: language() });
+  const paragraph = el("p", { class: "mc-text", lang: language() });
   const at = item.sentence.indexOf(item.word);
   if (at < 0) {
     paragraph.textContent = item.sentence;
@@ -70,40 +68,66 @@ function sentenceNode(item) {
   return paragraph;
 }
 
+function button(attrs, ...children) {
+  return el("button", { type: "button", ...attrs }, ...children);
+}
+
 function itemNode(item) {
-  const dismiss = el(
-    "button",
-    {
-      type: "button",
-      class: "btn btn-sm btn-link link-secondary p-0 ms-auto",
-      title: "Remove it without making a card",
-    },
+  const sentence = sentenceNode(item);
+  const word = sentence.querySelector(".mc-inbox-word");
+  const card = button({ class: "btn btn-outline-secondary text-nowrap", text: "Make a card" });
+  card.hidden = !word;
+  card.addEventListener("click", (event) => {
+    event.stopPropagation(); // The list would take the click for one beside the words, and close the lookup.
+    MiningCatMining.makeCard(word).catch(showError);
+  });
+  const dismiss = button(
+    { class: "mc-round", title: "Remove it without making a card", "aria-label": "Remove it without making a card" },
     el("i", { class: "bi bi-x-lg", "aria-hidden": "true" }),
-    " Dismiss",
   );
   dismiss.addEventListener("click", () => remove(item.id));
   return el(
     "article",
-    { class: "card mb-3", "data-id": String(item.id) },
+    { class: "mc-inbox-item", "data-id": String(item.id) },
     el(
       "div",
-      { class: "card-body" },
-      sentenceNode(item),
-      el(
-        "div",
-        { class: "d-flex flex-wrap align-items-baseline gap-2 small text-body-secondary", "data-mc-ignore": "" },
-        item.book ? el("span", {}, el("i", { class: "bi bi-book me-1", "aria-hidden": "true" }), source(item)) : null,
-        el("span", { text: when(item.sent) }),
-        dismiss,
-      ),
+      { class: "mc-inbox-title", lang: language(), "data-mc-ignore": "" },
+      item.word,
+      el("small", { text: item.reading || "" }),
     ),
+    sentence,
+    el(
+      "div",
+      { class: "mc-inbox-source", "data-mc-ignore": "", title: when(item.sent) },
+      el("strong", { text: item.book || "" }),
+      item.location || when(item.sent),
+    ),
+    el("div", { class: "mc-inbox-actions", "data-mc-ignore": "" }, card, dismiss),
   );
+}
+
+// The readings come after the list, since each one is looked up in the dictionaries.
+async function showReadings() {
+  let readings;
+  try {
+    ({ readings } = await api(`/api/inbox/readings?language=${encodeURIComponent(state.study.id)}`));
+  } catch (err) {
+    console.error(err); // The list is usable without its readings.
+    return;
+  }
+  for (const item of state.items.values()) {
+    item.reading = readings[item.word] || "";
+    const title = $("items").querySelector(`[data-id="${item.id}"] .mc-inbox-title small`);
+    if (title) title.textContent = item.reading;
+  }
 }
 
 function showCount() {
   const count = state.items.size;
-  $("count").textContent = count ? `${count} word${count > 1 ? "s" : ""} waiting` : "";
+  $("count").textContent = count ? `${count} word${count > 1 ? "s" : ""} waiting for a card` : "";
+  $("inbox-hint").hidden = !count;
   $("empty").hidden = count > 0;
+  MiningCatSidebar.setInboxCount(count);
 }
 
 function render() {
@@ -136,7 +160,9 @@ async function refresh() {
     $("items").append(itemNode(item));
   }
   showCount();
-  if (added.length) MiningCatMining.colourWords($("items"), language(), "inbox");
+  if (!added.length) return;
+  MiningCatMining.colourWords($("items"), language(), "inbox");
+  showReadings();
 }
 
 async function remove(id) {

@@ -26,7 +26,7 @@ const MiningCatLive = (() => {
   let delays = [],
     statsAt = 0;
 
-  // The history is out of the way while the game is shown, until it's asked for.
+  // The lines can leave all the width to the game.
   function showHistory(on) {
     document.body.classList.toggle("mc-live-only", wanted && !on);
     $("live-history").hidden = !wanted;
@@ -41,13 +41,10 @@ const MiningCatLive = (() => {
 
   function notRunning() {
     const link = document.createElement("a");
-    link.href = "/converter/";
-    link.textContent = "Open MiningCat";
-    $("live-screen").hidden = true;
-    $("live-message").replaceChildren(
-      "The capture isn't running: choose Video game / Screen share and press Start. ",
-      link,
-    );
+    link.href = "/games/";
+    link.textContent = "Open Games";
+    $("live-screen").hidden = $("live-pill").hidden = true;
+    $("live-message").replaceChildren("The capture isn't running: press Start in Games. ", link);
   }
 
   function stats(at) {
@@ -81,7 +78,7 @@ const MiningCatLive = (() => {
     drawn = number;
     bitmap.close();
     const shown = !$("live-screen").hidden;
-    $("live-screen").hidden = false;
+    $("live-screen").hidden = $("live-pill").hidden = false;
     if (!shown) fit();
     say("");
     stats(at);
@@ -157,14 +154,14 @@ const MiningCatLive = (() => {
     $("live").hidden = !wanted;
     $("live-full").hidden = !wanted;
     $("live-freeze").hidden = !wanted;
-    showHistory(false);
+    showHistory(true);
     setPaused(false);
     if (!wanted && isFullscreen()) document.exitFullscreen();
     $("live-toggle").classList.toggle("active", wanted);
     $("live-toggle").setAttribute("aria-pressed", String(wanted));
     $("live-stats").textContent = "";
     $("live-convert").hidden = true;
-    $("live-screen").hidden = true;
+    $("live-screen").hidden = $("live-pill").hidden = true;
     unfreeze();
     textBlocks = [];
     drawn = 0;
@@ -200,7 +197,7 @@ const MiningCatLive = (() => {
   // The header comes with the mouse at the very top, and stays while it's over it: it covers none of the game otherwise.
   function onMouse(event) {
     if (!isFullscreen()) return;
-    const header = document.querySelector("body > header");
+    const header = document.querySelector(".mc-page-header");
     if (event.clientY <= 4) document.body.classList.add("mc-live-header");
     else if (event.clientY > header.offsetHeight + 8) document.body.classList.remove("mc-live-header");
   }
@@ -592,7 +589,7 @@ const MiningCatLive = (() => {
       const on = document.body.classList.contains("mc-live-only");
       showHistory(on);
       $("live-history").blur();
-      if (on) $("feed").scrollIntoView({ behavior: "smooth" });
+      if (on) $("feed").scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
     $("live-freeze").addEventListener("click", () => {
       togglePause();

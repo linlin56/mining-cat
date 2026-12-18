@@ -1,0 +1,8 @@
+/* This is the home page's own layout, whose blocks come from static/components/. */
+
+.mc-home { display: flex; flex-direction: column; gap: var(--mc-gap); }
+.mc-home-row { display: flex; flex-wrap: wrap; gap: var(--mc-gap); }
+.mc-home-row > * { flex: 1 1 290px; min-width: 0; }
+.mc-home-row > .mc-home-week { flex: 1.5 1 340px; }
+
+.mc-today { display: flex; align-items: center; gap: 22px; }

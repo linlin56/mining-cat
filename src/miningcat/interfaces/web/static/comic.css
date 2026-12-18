@@ -1,10 +1,7 @@
 /* MiningCat comics & manga (on top of reader.css): the pages side by side, and the text read on them drawn over
    each speech bubble. Everything else is Bootstrap. */
 
-.comic-stage {
-  position: relative; flex: 1; min-height: 0; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-}
+.comic-stage { display: flex; align-items: center; justify-content: center; }
 /* The pages zoomed in scroll in it; centred by their margins, not by the flexbox, so that none of them is cut */
 .comic-scroll { position: absolute; inset: 0; overflow: hidden; display: flex; touch-action: pan-x pan-y; }
 .comic-scroll.zoomed { overflow: auto; cursor: grab; }
@@ -14,21 +11,29 @@
 
 /* The sides of the stage turn the pages */
 .turn {
-  position: absolute; top: 0; bottom: 0; width: 48px; z-index: 2; border: 0; padding: 0;
+  position: absolute; top: 0; bottom: 0; width: 56px; z-index: 2; border: 0; padding: 0;
   background: transparent; cursor: pointer;
 }
+.turn:focus-visible { outline: none; }
+.turn:focus-visible .mc-round { outline: 3px solid var(--mc-focus-ring); }
 .turn:hover { background: linear-gradient(to right, transparent, rgba(128, 128, 128, .08), transparent); }
 .turn-left { left: 0; }
 .turn-right { right: 0; }
-@media (max-width: 600px) { .turn { width: 28px; } }
+@media (max-width: 600px) { .turn { width: 28px; } .turn .mc-round { display: none; } }
 
 .comic-page { position: relative; flex: none; background: #fff; box-shadow: 0 2px 14px rgba(0, 0, 0, .18); }
+/* Two pages side by side have the shadow of the spine between them. */
+.spread:has(.comic-page + .comic-page) .comic-page::after { content: ""; position: absolute; top: 0; bottom: 0; width: 5%; pointer-events: none; }
+.spread:not(.rtl) .comic-page:first-child:not(:only-child)::after, .spread.rtl .comic-page + .comic-page::after { right: 0; background: linear-gradient(to left, #0000002e, transparent); }
+.spread:not(.rtl) .comic-page + .comic-page::after, .spread.rtl .comic-page:first-child:not(:only-child)::after { left: 0; background: linear-gradient(to right, #0000002e, transparent); }
 .comic-page img {
   display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; -webkit-user-drag: none;
 }
 
-body.fullscreen #comic .mc-bar { display: none; }
-body.fullscreen .comic-stage { background: #000 !important; }
+body.fullscreen #comic { gap: 0; padding: 0; }
+body.fullscreen #comic > .mc-viewer-bar { display: none; }
+body.fullscreen .comic-stage { border: 0; border-radius: 0; background: #000; }
+body.fullscreen .turn:not(:hover, :focus-visible) .mc-round { opacity: 0; }
 
 /* ---------- text read on the page: one block per speech bubble, its lines where they were read ---------- */
 

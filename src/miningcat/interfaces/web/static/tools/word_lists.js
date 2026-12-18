@@ -57,7 +57,7 @@
     loaded: ({ job, files }) => {
       subtitles = job.last_video_srt;
       render();
-      return MiningCatBook.load(files.ebook);
+      return MiningCatBook.restore(files.ebook);
     },
   });
 })();

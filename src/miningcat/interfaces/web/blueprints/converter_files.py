@@ -39,6 +39,11 @@ def api_discard():
     return jsonify(removed=removed)
 
 
+@bp.post("/api/files/existing")
+def api_existing_files():
+    return jsonify(files=uploads.existing(json_body().get("files")))
+
+
 @bp.post("/api/chapters")
 def api_chapters():
     files = source_files.normalize_ebook_selection(refs(json_body().get("files")))

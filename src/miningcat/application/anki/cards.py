@@ -62,6 +62,13 @@ def list_cards(status: str | None = None, limit: int = 200, language: str | None
         return CardRepository(conn).search(status, limit, language)
 
 
+def count_waiting(language: str) -> int:
+    """The number of cards not in Anki yet, those it refused included."""
+    with database.session() as conn:
+        repository = CardRepository(conn)
+        return repository.count("pending", language) + repository.count("failed", language)
+
+
 def delete_card(card_id: int) -> None:
     card = get_card(card_id)
     for media in card["media"].values():

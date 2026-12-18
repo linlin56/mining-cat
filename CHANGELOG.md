@@ -20,6 +20,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 - **CSV to cards works again.** Choosing a file did nothing since 0.10.0.
+- **Fix a bug with audiobook creation.** MiningCat deleted the files of `sources/audiobook` when you added others to them, and the job failed.
 
 ## 0.11.0 (2026-12-17)
 

@@ -158,6 +158,15 @@ def test_discard_never_deletes_source_files(client, project):
     assert kept.exists()
 
 
+def test_a_page_gets_back_the_files_still_there(client):
+    upload(client, "audio", ("01.mp3", b"x"))
+    kept = "sources/.staging/audio/01.mp3"
+    remembered = [kept, "sources/.staging/audio/gone.mp3", "../outside.mp3"]
+    assert post(client, "/api/files/existing", {"files": remembered}).get_json() == {
+        "files": [{"path": kept, "name": "01.mp3"}]
+    }
+
+
 def test_paths_outside_sources_are_refused(client, project):
     (project / "secret.txt").write_text("x")
     res = post(client, "/api/chapters", {"files": ["sources/../secret.txt"]})
@@ -243,6 +252,9 @@ def test_audiobook_runs_a_job(client, state, sync_jobs, fake_jobs):
 
     types = [event["type"] for event in events(state)]
     assert types == ["start", "status", "log", "status", "done", "finish"]
+    # The reader opens the book of the job, and not the one the page shows by then.
+    done = next(event for event in events(state) if event["type"] == "done")
+    assert done["ebook"] == ["sources/ebook/a.txt", "sources/ebook/b.txt"]
     assert state.running is False
 
 
@@ -401,7 +413,8 @@ def test_clear_output(client, state, project):
     assert post(client, "/api/clear-output").status_code == 200
     assert list((project / "output").iterdir()) == []
     assert state.last_video_srt is None
-    assert events(state)[-1] == {"type": "log", "text": "Output folder cleared.\n"}
+    # A page opened later replays this event, which hides the buttons of the deleted files.
+    assert events(state)[-2:] == [{"type": "cleared"}, {"type": "log", "text": "Output folder cleared.\n"}]
 
 
 # These tests cover the event bus and jobs.

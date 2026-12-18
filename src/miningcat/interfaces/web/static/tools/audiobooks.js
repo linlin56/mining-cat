@@ -3,8 +3,9 @@
 
 (() => {
   const { $, api, el, icon, showError, chosen } = MiningCatPage;
-  const { toolState, accepted, chooseDialog, common, dropzone, filePicker, fillPrecision, fillSelect } = MiningCatTool;
-  const { openFolder, setRunning, skippedFiles, speechReady, upload } = MiningCatTool;
+  const { toolState, accepted, chooseDialog, chosenFiles, common, dropzone, filePicker } = MiningCatTool;
+  const { fillPrecision, fillSelect, openFolder, rememberFiles, setRunning, skippedFiles, speechReady, upload } =
+    MiningCatTool;
 
   // These are the modes of the server (ConversionMode), with what each one makes and its button.
   const MODES = {
@@ -17,6 +18,7 @@
   };
 
   let audio = []; // Each entry is {path, name}.
+  let doneBook = []; // These are the paths of the last job's book, which the form may no longer show.
   const mode = () => chosen("mode");
   const withBook = () => mode() !== "Generate subtitles";
 
@@ -26,7 +28,6 @@
     $("precision-field").hidden = $("audio-field").hidden = mode() === "Generate audio";
     $("voice-field").hidden = mode() !== "Generate audio";
     $("book-field").hidden = $("book-side").hidden = !withBook();
-    $("read-book").hidden = !withBook();
     if (toolState.lang) fillPrecision();
   }
 
@@ -62,6 +63,7 @@
     try {
       const { files, rejected } = await upload("audio", fileList, $("audio-upload-status"));
       audio.push(...files.filter((file) => !audio.some((other) => other.path === file.path)));
+      rememberFiles("audio", audio);
       renderAudio();
       skippedFiles(rejected);
     } catch (err) {
@@ -71,6 +73,7 @@
 
   function removeAudio(file) {
     audio = audio.filter((other) => other !== file);
+    rememberFiles("audio", audio);
     renderAudio();
     // The file leaves the list even when the server can't delete its copy.
     api("/api/discard", { path: file.path }).catch(() => {});
@@ -100,7 +103,7 @@
 
   async function read() {
     try {
-      const { id } = await api("/api/reader/from-output", { ebook: MiningCatBook.paths() });
+      const { id } = await api("/api/reader/from-output", { ebook: doneBook });
       location.href = `/reader/${id}`;
     } catch (err) {
       showError(err);
@@ -108,9 +111,11 @@
   }
 
   // A book done can be read in the reader, with each sentence's audio at hand.
-  async function done(_, replay) {
+  async function done(event, replay) {
+    doneBook = event.ebook;
+    const readable = doneBook.length > 0;
+    $("read-book").hidden = !readable;
     if (replay) return;
-    const readable = withBook() && MiningCatBook.paths().length > 0;
     const choice = await chooseDialog(
       "Done",
       readable
@@ -140,10 +145,10 @@
       renderMode();
     },
     language: () => fillSelect($("voice"), toolState.lang.voices, toolState.lang.default_voice),
-    loaded: ({ files }) => {
-      audio = files.audio;
+    loaded: async ({ files }) => {
+      audio = await chosenFiles("audio", files.audio);
       renderAudio();
-      return MiningCatBook.load(files.ebook);
+      await MiningCatBook.restore(files.ebook);
     },
     busy: (busy) => {
       $("start").disabled = busy;

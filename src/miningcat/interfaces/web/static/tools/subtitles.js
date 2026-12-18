@@ -3,8 +3,8 @@
 
 (() => {
   const { $, api, el, dialog, showError, chosen } = MiningCatPage;
-  const { toolState, accepted, common, chooseDialog, dropzone, filePicker, openFolder } = MiningCatTool;
-  const { setRunning, setSelected, skippedFiles, speechReady, upload } = MiningCatTool;
+  const { toolState, accepted, common, chooseDialog, chosenFiles, dropzone, filePicker } = MiningCatTool;
+  const { openFolder, rememberFiles, setRunning, setSelected, skippedFiles, speechReady, upload } = MiningCatTool;
 
   const LOCAL = "Local file";
   const video = {
@@ -89,21 +89,35 @@
       skippedFiles(rejected);
       if (!files.length) return;
       const old = video.file;
-      Object.assign(video, { file: files[0], tracks: [], track: null, subtitles: [] });
+      rememberFiles("video", files);
       if (old && old.path !== files[0].path) api("/api/discard", { path: old.path }).catch(() => {});
-      resetRegion();
-      const { tracks, subtitles } = await api("/api/video/tracks", { path: files[0].path });
-      video.tracks = tracks;
-      video.subtitles = subtitles || [];
-      if (tracks.length > 1) {
-        $("audio-track").replaceChildren(...tracks.map((track) => new Option(track.label, String(track.index))));
-        video.track = tracks[0].index;
-        $("audio-track").value = String(video.track);
-      }
-      render();
+      await loadVideo(files[0]);
     } catch (err) {
       showError(err);
     }
+  }
+
+  async function loadVideo(file) {
+    Object.assign(video, { file, tracks: [], track: null, subtitles: [] });
+    resetRegion();
+    const { tracks, subtitles } = await api("/api/video/tracks", { path: file.path });
+    video.tracks = tracks;
+    video.subtitles = subtitles || [];
+    if (tracks.length > 1) {
+      $("audio-track").replaceChildren(...tracks.map((track) => new Option(track.label, String(track.index))));
+      video.track = tracks[0].index;
+      $("audio-track").value = String(video.track);
+    }
+    render();
+  }
+
+  // The video chosen before another tool was opened comes back, with its side of the form.
+  async function restoreVideo() {
+    const [file] = await chosenFiles("video", []);
+    if (!file) return;
+    video.mode = LOCAL;
+    document.querySelector(`input[name="video-mode"][value="${LOCAL}"]`).checked = true;
+    await loadVideo(file);
   }
 
   function chooseRegion() {
@@ -225,6 +239,7 @@
     speech: true,
     wire,
     language: renderSecond,
+    loaded: restoreVideo,
     busy: (busy) => {
       $("start").disabled = busy;
     },

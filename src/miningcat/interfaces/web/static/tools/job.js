@@ -82,6 +82,7 @@ window.MiningCatJob = (() => {
     else if (event.type === "log" && own) appendLog(event.text);
     else if (event.type === "status") setStatus(event.text, event.pct);
     else if (event.type === "done") done(event, replay);
+    else if (event.type === "cleared") $("job-results").hidden = true;
     else if (event.type === "finish") finished(event);
   }
 

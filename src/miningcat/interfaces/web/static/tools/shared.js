@@ -60,6 +60,31 @@ window.MiningCatTool = (() => {
     });
   }
 
+  // The files added stay chosen when the user opens another tool, as long as the tab is open.
+  const filesKey = (kind) => `miningcat-files-${kind}`;
+
+  function rememberFiles(kind, files) {
+    try {
+      sessionStorage.setItem(filesKey(kind), JSON.stringify(files.map((file) => file.path)));
+    } catch {
+      // Without storage, the files are added again after another page.
+    }
+  }
+
+  // The server deletes the uploads when it starts, so only the files still there come back, else the `fallback` ones.
+  async function chosenFiles(kind, fallback) {
+    let paths = null;
+    try {
+      paths = JSON.parse(sessionStorage.getItem(filesKey(kind)));
+    } catch {
+      // Without storage, no file was remembered.
+    }
+    if (!paths) return fallback;
+    if (!paths.length) return [];
+    const { files } = await api("/api/files/existing", { files: paths });
+    return files.length ? files : fallback;
+  }
+
   const skippedFiles = (rejected) => {
     if (rejected.length) dialog("Unsupported files", `These files were skipped:\n${rejected.join("\n")}`);
   };
@@ -108,9 +133,11 @@ window.MiningCatTool = (() => {
 
   const VARIANT_KEY = `miningcat-variant-${study.id}`;
 
+  // A choice made before the characters learned changed in Settings › Characters no longer counts.
   function savedVariant() {
     try {
-      return localStorage.getItem(VARIANT_KEY);
+      const saved = JSON.parse(localStorage.getItem(VARIANT_KEY));
+      return saved?.script === toolState.opts.script ? saved.variant : null;
     } catch {
       return null;
     }
@@ -118,7 +145,8 @@ window.MiningCatTool = (() => {
 
   function chooseVariant() {
     try {
-      localStorage.setItem(VARIANT_KEY, $("language").value);
+      const choice = { variant: $("language").value, script: toolState.opts.script };
+      localStorage.setItem(VARIANT_KEY, JSON.stringify(choice));
     } catch {
       // A private window blocks storage.
     }
@@ -126,6 +154,7 @@ window.MiningCatTool = (() => {
   }
 
   function onLanguageChange() {
+    if (!$("language")) return; // The CSV to cards page has no variant to choose.
     toolState.lang = toolState.opts.languages.find((language) => language.id === $("language").value);
     const convert = $("convert");
     if (convert) {
@@ -237,7 +266,6 @@ window.MiningCatTool = (() => {
     try {
       await api("/api/clear-output", {});
       MiningCatUI.toast("The output folder is empty.", "success");
-      $("job-results").hidden = true;
     } catch (err) {
       showError(err);
     }
@@ -284,6 +312,7 @@ window.MiningCatTool = (() => {
     toolState,
     accepted,
     chooseDialog,
+    chosenFiles,
     clearOutput,
     common,
     dropzone,
@@ -295,6 +324,7 @@ window.MiningCatTool = (() => {
     openFolder,
     refreshBusy,
     reloadOptions,
+    rememberFiles,
     setRunning,
     setSelected,
     skippedFiles,

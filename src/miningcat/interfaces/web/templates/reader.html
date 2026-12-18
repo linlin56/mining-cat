@@ -21,7 +21,7 @@
   <div class="mc-toolbar">
     <div class="mc-segments" id="lib-filter" role="radiogroup" aria-label="Show">
       {% for value, label in [("all", "All"), ("book", "Books"), ("comic", "Comics")] %}
-      <input type="radio" class="btn-check" name="lib-filter" id="lib-filter-{{ value }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
+      <input type="radio" class="btn-check" name="lib-filter" autocomplete="off" id="lib-filter-{{ value }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
       <label for="lib-filter-{{ value }}">{{ label }}</label>
       {% endfor %}
     </div>

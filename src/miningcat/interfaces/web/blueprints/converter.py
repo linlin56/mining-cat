@@ -10,6 +10,8 @@ from miningcat.application.converter.audiobook_request import AudiobookRequestBu
 from miningcat.application.converter.jobs import AudiobookJob, InstallJob, VideoJob
 from miningcat.application.converter.modes import ConversionMode
 from miningcat.application.converter.video_request import VideoRequestBuilder
+from miningcat.application.mining import preferences
+from miningcat.config.paths import paths
 from miningcat.domain.languages import Language
 from miningcat.infrastructure.system import components
 from miningcat.interfaces.web import uploads
@@ -40,7 +42,9 @@ def start(job, on_done=lambda result: None):
 def api_options():
     study = study_language.current()
     languages = study_language.converter_languages(study) if study else list(Language)
-    return jsonify(options.all_options(languages))
+    # The tools forget the variant chosen once the characters learned change.
+    script = preferences.chinese_script_preference(study) if study else None
+    return jsonify(**options.all_options(languages), script=script)
 
 
 @bp.get("/api/state")
@@ -102,7 +106,11 @@ def api_run_audiobook():
         .build()
     )
     state = current_state()
-    return start(AudiobookJob(request_), lambda _: state.bus.publish({"type": "done", "kind": "audiobook"}))
+    # The page may show another book when the job ends, so the event tells the job's own, as copied to sources/ebook.
+    ebook = [paths.to_ref(paths.ebook / file.name) for file in request_.ebook_files]
+    return start(
+        AudiobookJob(request_), lambda _: state.bus.publish({"type": "done", "kind": "audiobook", "ebook": ebook})
+    )
 
 
 @bp.post("/api/run/video")

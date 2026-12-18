@@ -30,14 +30,8 @@ window.MiningCatSidebar = (() => {
 
   // The cards refused by Anki wait too, for the user to look at them.
   async function countCards() {
-    const answers = await Promise.all(
-      ["pending", "failed"].map((status) => get(`/api/cards?status=${status}&language=${language}`)),
-    );
-    setCount(
-      "cards-count",
-      answers.reduce((total, { cards }) => total + cards.length, 0),
-      "card",
-    );
+    const { count } = await get(`/api/cards/waiting?language=${language}`);
+    setCount("cards-count", count, "card");
   }
 
   // When MiningCat is not answering, the last counts stay.

@@ -51,6 +51,17 @@ def resolve_refs(refs: list, base: Path | None = None) -> list[Path]:
     return [resolve_ref(ref, base) for ref in refs]
 
 
+def existing(refs: list) -> list[dict]:
+    """The files still there among those a page remembers."""
+    found = []
+    for ref in refs if isinstance(refs, list) else []:
+        try:
+            found.append(describe(resolve_ref(ref)))
+        except InvalidPathError:
+            continue
+    return found
+
+
 def allowed(filename: str, extensions: list[str] | tuple[str, ...]) -> bool:
     return Path(filename).suffix.lower().lstrip(".") in extensions
 

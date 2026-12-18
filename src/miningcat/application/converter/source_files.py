@@ -73,17 +73,17 @@ def load_chapters(ebook_files: list[Path]) -> Chapters:
 
 
 def _replace_files(files: list[Path], folder: Path, label: str, in_place: str, log: Callable[[str], None]) -> None:
-    """Copies the files to a sources/ folder, emptied first, unless they're already there."""
-    if not [file for file in files if file.parent != folder]:
+    """Makes a sources/ folder hold these files only: those already there stay, and the others are copied to it."""
+    folder.mkdir(parents=True, exist_ok=True)
+    kept = {file.resolve() for file in files if file.resolve().parent == folder.resolve()}
+    added = [file for file in files if file.resolve() not in kept]
+    if not added:
         log(f"  {label} : {in_place}\n")
         return
-    if folder.exists():
-        for file in folder.iterdir():
-            if file.is_file():
-                file.unlink()
-    else:
-        folder.mkdir(parents=True, exist_ok=True)
-    for file in files:
+    for file in folder.iterdir():
+        if file.is_file() and file.resolve() not in kept:
+            file.unlink()
+    for file in added:
         shutil.copy2(file, folder / file.name)
         log(f"  {label} : {file.name}\n")
 

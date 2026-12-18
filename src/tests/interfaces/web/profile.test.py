@@ -107,7 +107,8 @@ def test_converter_only_offers_the_variants_of_the_language(client):
     assert options["default_language"] == "mandarin_tw"
 
     preferences.set_chinese_script_preference("zh", "simplified")
-    assert client.get("/api/options").get_json()["default_language"] == "mandarin_cn"
+    options = client.get("/api/options").get_json()
+    assert (options["default_language"], options["script"]) == ("mandarin_cn", "simplified")
     assert profile.default_tag("zh") == "zh-Hans"
 
     choose(client, "fr")
@@ -142,6 +143,7 @@ def test_cards_are_listed_per_language(client):
     cards = client.get("/api/cards?language=ja").get_json()["cards"]
     assert [card["expression"] for card in cards] == ["猫"]
     assert len(client.get("/api/cards").get_json()["cards"]) == 2
+    assert client.get("/api/cards/waiting?language=ja").get_json() == {"count": 1}
 
 
 def add_dictionary(language, *, terms=0, meta=0):

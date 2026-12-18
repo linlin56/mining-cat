@@ -3,6 +3,7 @@
 from miningcat.application.anki.apkg_export import export_apkg
 from miningcat.application.anki.card_media import card_media_dir, store_media
 from miningcat.application.anki.cards import (
+    count_waiting,
     create_card,
     delete_card,
     get_card,
@@ -29,6 +30,7 @@ __all__ = [
     "auto_sync",
     "card_audio",
     "card_media_dir",
+    "count_waiting",
     "create_card",
     "create_deck",
     "deck_fields",

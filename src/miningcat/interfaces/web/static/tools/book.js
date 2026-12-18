@@ -3,7 +3,8 @@
 
 window.MiningCatBook = (() => {
   const { $, api, el, dialog, showError } = MiningCatPage;
-  const { accepted, dropzone, filePicker, setSelected, skippedFiles, upload } = MiningCatTool;
+  const { accepted, chosenFiles, dropzone, filePicker, rememberFiles, setSelected, skippedFiles, upload } =
+    MiningCatTool;
 
   let files = []; // Each entry is {path, name}.
   let chapters = []; // Each entry is {index, title}.
@@ -87,11 +88,15 @@ window.MiningCatBook = (() => {
       if (!added.length) return;
       for (const old of files.filter((file) => !added.some((other) => other.path === file.path)))
         api("/api/discard", { path: old.path }).catch(() => {});
+      rememberFiles("ebook", added);
       await load(added);
     } catch (err) {
       showError(err);
     }
   }
+
+  // The book chosen on a tool comes back on the others, else the one already in sources/.
+  const restore = async (fallback) => load(await chosenFiles("ebook", fallback));
 
   function selectAll(all) {
     selected = new Set(all ? chapters.map((chapter) => chapter.index) : []);
@@ -107,7 +112,7 @@ window.MiningCatBook = (() => {
   }
 
   return {
-    load,
+    restore,
     wire,
     paths: () => files.map((file) => file.path),
     chapters: () => [...selected],

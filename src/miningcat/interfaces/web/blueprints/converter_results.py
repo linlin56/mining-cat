@@ -108,6 +108,8 @@ def api_clear_output():
         raise UserError("Busy", "Wait for the current job to finish before clearing the output folder.", 409)
     source_files.clear_output()
     current_state().last_video_srt = None
+    # A page opened later replays the job's events, and this one hides the results it made.
+    current_state().bus.publish({"type": "cleared"})
     current_state().info("Output folder cleared.\n")
     return jsonify(cleared=True)
 

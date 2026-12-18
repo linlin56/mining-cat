@@ -146,6 +146,12 @@ def api_cards():
     )
 
 
+# The side menu shows this count on every page, so the cards themselves are not read.
+@bp.get("/api/cards/waiting")
+def api_waiting_cards():
+    return jsonify(count=anki.count_waiting(study_language(request.args.get("language"))))
+
+
 @bp.post("/api/cards/<int:card_id>/send")
 def api_send_card(card_id: int):
     return jsonify(card=anki.send_card(card_id))

@@ -39,6 +39,7 @@ const state = {
   places: {}, // This maps each sorted book and comic to its folder, as {"book:<id>": folder id}.
   items: {}, // These are the library's books and comics, as {"book:<id>": book}.
   dragging: null, // This is what is being dragged in the library, as {key, image}.
+  contentRect: null, // Cached contentEl.getBoundingClientRect(), invalidated on layout change.
 };
 
 // This section handles API.
@@ -820,6 +821,7 @@ async function openBook(bookId) {
   state.chapter = -1;
   state.index = null;
   contentEl.replaceChildren();
+  state.contentRect = null;
   state.charsBefore = [];
   let sum = 0;
   for (const ch of state.book.chapters) {
@@ -903,6 +905,7 @@ async function renderChapter(index) {
   const content = contentEl;
   const html = await chapterHtml(index);
   content.innerHTML = html;
+  state.contentRect = null;
   content.lang = effectiveLanguage();
   decorate(content);
   state.index = null;
@@ -1011,6 +1014,7 @@ function layout() {
   const extent = state.vertical ? content.scrollHeight : content.scrollWidth;
   state.pages = Math.max(1, Math.round((extent + GAP) / state.step));
   state.index = null;
+  state.contentRect = null;
 }
 
 // The `anchor` argument is the character the reader is at, when it is known and on this page.
@@ -1020,6 +1024,7 @@ function showPage(page, anchor) {
   state.page = Math.max(0, Math.min(page, state.pages - 1));
   const shift = state.page * state.step;
   contentEl.style.transform = state.vertical ? `translateY(${-shift}px)` : `translateX(${-shift}px)`;
+  state.contentRect = null;
   state.offset = typeof anchor === "number" && pageOfOffset(anchor) === state.page ? anchor : offsetForPage(state.page);
   updateStatus();
   scheduleSave();
@@ -1077,7 +1082,8 @@ function pageOfOffset(offset) {
 }
 
 function pageOfRect(rect) {
-  const origin = contentEl.getBoundingClientRect();
+  if (!state.contentRect) state.contentRect = contentEl.getBoundingClientRect();
+  const origin = state.contentRect;
   const pos = state.vertical ? (rect.top + rect.bottom) / 2 - origin.top : (rect.left + rect.right) / 2 - origin.left;
   return Math.max(0, Math.min(state.pages - 1, Math.floor(pos / state.step)));
 }

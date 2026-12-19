@@ -88,8 +88,10 @@ class AnkiSync:
         edited, asked = self._forget_edited_notes(linked)
         report["deleted"] = asked + self._forget_deleted_notes([word for word in linked if word["id"] not in edited])
         today = anki_day(datetime.now())
-        for language in words.counts():
-            words.record_known(language, today)
+        with database.session() as conn:
+            repository = WordRepository(conn)
+            for language in repository.counts():
+                repository.record_known(language, today.isoformat())
         settings.set("anki_last_sync", time.time())
         return report
 

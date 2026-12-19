@@ -137,7 +137,7 @@ function addCapture(data) {
   trimFeed(stick);
   countEl.textContent = `${gameState.count} capture${gameState.count > 1 ? "s" : ""}`;
   if (gameState.count > FEED_MAX) countEl.textContent += ` (the last ${FEED_MAX} shown)`;
-  if (stick) feed.scrollTop = feed.scrollHeight;
+  if (stick) requestAnimationFrame(() => (feed.scrollTop = feed.scrollHeight));
   scheduleColours();
 }
 
@@ -147,16 +147,17 @@ function trimFeed(stick) {
   const shown = [...feedEl.querySelectorAll(".mc-capture")];
   const old = shown.slice(0, Math.max(0, shown.length - FEED_MAX));
   if (!old.length) return;
+  // All layout reads happen here, before any DOM write, so the browser computes layout once.
   const edge = feedEl.getBoundingClientRect().top;
-  const anchor = stick
-    ? null
-    : shown.slice(old.length).find((article) => article.getBoundingClientRect().bottom > edge);
-  const top = anchor ? anchor.getBoundingClientRect().top : 0;
+  const rects = shown.map((article) => article.getBoundingClientRect());
+  const anchorIndex = stick ? -1 : rects.findIndex((rect, index) => index >= old.length && rect.bottom > edge);
+  // The anchor shifts up by the total vertical span of the removed articles above it.
+  const shift = anchorIndex >= 0 ? rects[old.length - 1].bottom - rects[0].top : 0;
   for (const article of old) {
     gameState.audio.delete(article.dataset.capture || article.dataset.live);
     article.remove();
   }
-  if (anchor) feedEl.scrollBy(0, anchor.getBoundingClientRect().top - top);
+  if (anchorIndex >= 0) feedEl.scrollBy(0, -shift);
 }
 
 // Whether a text has a word that's new to the user, as the colours tell (a word missing from the dictionaries isn't).

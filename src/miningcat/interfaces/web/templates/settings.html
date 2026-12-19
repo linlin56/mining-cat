@@ -1,20 +1,20 @@
 {# The settings have a tab per topic, each in its own template and its own script (templates/settings/, static/settings/).
-   To add a tab, add a line to TABS: (name, icon, label). #}
+   To add a tab, add a line to TABS: (name, icon, label key). #}
 {% extends "layouts/app.html" %}
 {% set ALL_TABS = [
-  ("dictionaries", "journal-text", "Dictionaries"),
-  ("characters", "alphabet", "Characters"),
-  ("anki", "stack", "Anki"),
-  ("ereader", "tablet", "E-reader"),
-  ("translation", "translate", "Translation"),
-  ("voice", "volume-up", "Voice"),
-  ("components", "puzzle", "Components"),
-  ("goals", "bullseye", "Goals"),
-  ("preferences", "sliders", "Preferences"),
+  ("dictionaries", "journal-text", "settings.dictionaries"),
+  ("characters", "alphabet", "settings.characters"),
+  ("anki", "stack", "settings.anki"),
+  ("ereader", "tablet", "settings.ereader"),
+  ("translation", "translate", "settings.translation"),
+  ("voice", "volume-up", "settings.voice"),
+  ("components", "puzzle", "settings.components"),
+  ("goals", "bullseye", "settings.goals"),
+  ("preferences", "sliders", "settings.preferences"),
 ] %}
 {# Only the Chinese languages have a script and readings to choose. #}
 {% set TABS = ALL_TABS if study.chinese else ALL_TABS|rejectattr(0, "equalto", "characters")|list %}
-{% block title %}Settings · MiningCat{% endblock %}
+{% block title %}{{ _('settings.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/settings.css') }}">
 {% endblock %}
@@ -24,22 +24,22 @@
   <script src="{{ url_for('static', filename='components/format.js') }}" defer></script>
   <script src="{{ url_for('static', filename='components/waiting_cards.js') }}" defer></script>
   <script src="{{ url_for('static', filename='settings/shared.js') }}" defer></script>
-  {% for name, icon, label in TABS %}
+  {% for name, icon, label_key in TABS %}
   <script src="{{ url_for('static', filename='settings/' ~ name ~ '.js') }}" defer></script>
   {% endfor %}
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
-{% block heading %}Settings{% endblock %}
+{% block heading %}{{ _('settings.title') }}{% endblock %}
 {% block content %}
   <div class="mc-settings">
     <ul class="mc-panel mc-settings-tabs" role="tablist">
-      {% for name, icon, label in TABS %}
-      <li role="presentation"><a class="mc-nav-link" href="#{{ name }}" role="tab" data-tab="{{ name }}" aria-controls="tab-{{ name }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}</a></li>
+      {% for name, icon, label_key in TABS %}
+      <li role="presentation"><a class="mc-nav-link" href="#{{ name }}" role="tab" data-tab="{{ name }}" aria-controls="tab-{{ name }}"><i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ _(label_key) }}</a></li>
       {% endfor %}
     </ul>
     <div class="mc-settings-page">
-      {% for name, icon, label in TABS %}
-      <section id="tab-{{ name }}" class="tab-panel vstack" role="tabpanel" aria-label="{{ label }}" hidden>
+      {% for name, icon, label_key in TABS %}
+      <section id="tab-{{ name }}" class="tab-panel vstack" role="tabpanel" aria-label="{{ _(label_key) }}" hidden>
         {% include "settings/" ~ name ~ ".html" %}
       </section>
       {% endfor %}

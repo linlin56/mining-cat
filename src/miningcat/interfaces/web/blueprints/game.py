@@ -6,6 +6,7 @@ import threading
 
 from flask import Blueprint, jsonify, request, send_file
 
+from miningcat.application import i18n
 from miningcat.application.converter import options
 from miningcat.application.converter.jobs import Job
 from miningcat.application.converter.progress import ProgressListener
@@ -111,6 +112,20 @@ def describe(settings: GameOcrSettings) -> dict:
 # The AirPlay receiver and the Android mirroring are components (components.py), offered by the panel before the device is picked.
 _COMPONENTS = {capture.AIRPLAY.id: components.AIRPLAY, capture.ANDROID.id: components.ANDROID}
 
+# The capture source labels shown in the panel, translated (the source ids stay the identifiers).
+# Labels absent from this mapping (macOS, Windows, iPhone / iPad (AirPlay)) read the same in every language.
+_SOURCE_LABEL_KEYS = {
+    "Linux (Tested on Ubuntu, Wayland)": "tools_games.source_linux",
+    "Webcam / capture card": "tools_games.source_webcam",
+    "Android (via USB or Wi-Fi)": "tools_games.source_android",
+    "Folder of screenshots": "tools_games.source_folder",
+}
+
+
+def _source_label(label: str) -> str:
+    key = _SOURCE_LABEL_KEYS.get(label)
+    return i18n.translate(key) if key else label
+
 
 def _installed(source: capture.BackendInfo) -> bool:
     return source.id not in _COMPONENTS or components.installed(_COMPONENTS[source.id])
@@ -123,11 +138,15 @@ def api_state():
     return jsonify(
         language_tag=current_state().game_language,
         supported=bool(sources),
-        backend_label=info.label if info else "Not supported on this OS yet",
+        backend_label=_source_label(info.label) if info else i18n.translate("tools_games.not_supported_os"),
         sources=[
             {
                 "id": source.id,
-                "label": source.label if source in capture.DEVICES else f"Window - {source.label}",
+                "label": (
+                    _source_label(source.label)
+                    if source in capture.DEVICES
+                    else i18n.translate("tools_games.source_window", label=_source_label(source.label))
+                ),
                 "webcam": source.id == capture.WEBCAM.id,
                 "airplay": source.id == capture.AIRPLAY.id,
                 "android": source.id == capture.ANDROID.id,

@@ -2,9 +2,9 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, showError, confirmBox } = MiningCatPage;
+  const { translate, $, study, api, el, showError, confirmBox } = MiningCatPage;
   const { EMPTY, done, plain, row } = MiningCatSettings;
-  const { number, plural } = MiningCatFormat;
+  const { number } = MiningCatFormat;
 
   let known = null; // This is the number of words known, from the plan of the goals.
 
@@ -13,11 +13,14 @@
   function goalHint(goal) {
     if (goal.status === "reached") {
       const early = Math.round((Date.parse(goal.by) - Date.parse(goal.reached_on)) / 86_400_000);
-      return `Reached on ${goalDate(goal.reached_on)}${early > 0 ? `, ${plural(early, "day")} early` : ""}`;
+      return (
+        translate("settings_goals.reached_on", { date: goalDate(goal.reached_on) }) +
+        (early > 0 ? translate("settings_goals.days_early", { count: early, s: early === 1 ? "" : "s" }) : "")
+      );
     }
     if (goal.status === "missed")
-      return `It was for ${goalDate(goal.by)}: ${number(goal.missed_known)} words were known that day`;
-    return `By ${goalDate(goal.by)}`;
+      return translate("settings_goals.missed_hint", { date: goalDate(goal.by), count: number(goal.missed_known) });
+    return translate("settings_goals.by_date", { date: goalDate(goal.by) });
   }
 
   // A missed goal stays at the words known that day.
@@ -30,17 +33,17 @@
   function goalRow(goal) {
     const share = goalShare(goal);
     const status = {
-      reached: () => done("Reached"),
-      missed: () => el("span", { class: "mc-size", text: "Missed" }),
+      reached: () => done(translate("home_goal.reached")),
+      missed: () => el("span", { class: "mc-size", text: translate("settings_goals.missed") }),
       active: () => el("span", { class: "mc-size", text: share === null ? "" : `${share}%` }),
     }[goal.status]();
     const bar = el("div", { class: "progress-bar" });
     bar.style.width = `${share ?? 0}%`;
-    const name = `${number(goal.words)} words`;
+    const name = translate("home_goal.words_count", { count: number(goal.words) });
     return row(
       name,
       goalHint(goal),
-      [status, plain("trash", `Delete the goal of ${name}`, () => deleteGoal(goal))],
+      [status, plain("trash", translate("settings_goals.delete_goal_of", { name }), () => deleteGoal(goal))],
       el(
         "div",
         {
@@ -58,9 +61,9 @@
 
   async function deleteGoal(goal) {
     const sure = await confirmBox(
-      "Delete the goal",
-      `Delete the goal of ${number(goal.words)} words by ${goalDate(goal.by)}?`,
-      "Delete",
+      translate("settings_goals.delete_goal"),
+      translate("settings_goals.delete_goal_confirm", { count: number(goal.words), date: goalDate(goal.by) }),
+      translate("common.delete"),
     );
     if (!sure) return;
     try {
@@ -79,7 +82,7 @@
     $("goal-list").replaceChildren(
       ...(ordered.length
         ? ordered.map(goalRow)
-        : [el("p", { class: `${EMPTY} py-3`, text: `No goal for ${study.name} yet. Add one below.` })]),
+        : [el("p", { class: `${EMPTY} py-3`, text: translate("settings_goals.no_goal", { name: study.name }) })]),
     );
   }
 
@@ -91,13 +94,15 @@
     const { words, by } = next.goal;
     const day = plan.forecast ? next.deck_eta : next.eta;
     const share = Math.min(100, (100 * known) / words);
-    $("goal-next-words").textContent = `${number(words)} words`;
-    $("goal-next-day").textContent = day ? `Around ${goalDate(day)} at your pace` : "Not in sight yet at your pace";
-    $("goal-next-by").textContent = `You wanted ${goalDate(by)}`;
+    $("goal-next-words").textContent = translate("home_goal.words_count", { count: number(words) });
+    $("goal-next-day").textContent = day
+      ? translate("settings_goals.around_date_at_pace", { date: goalDate(day) })
+      : translate("settings_goals.not_in_sight");
+    $("goal-next-by").textContent = translate("settings_goals.you_wanted", { date: goalDate(by) });
     $("goal-next-bar").style.width = `${share}%`;
     $("goal-next-progress").setAttribute("aria-valuenow", Math.round(share));
-    $("goal-next-known").textContent = `${number(known)} words known`;
-    $("goal-next-left").textContent = `${number(Math.max(0, words - known))} to go`;
+    $("goal-next-known").textContent = translate("settings_goals.words_known_count", { count: number(known) });
+    $("goal-next-left").textContent = translate("settings_goals.to_go", { count: number(Math.max(0, words - known)) });
   }
 
   function renderPlan(plan) {

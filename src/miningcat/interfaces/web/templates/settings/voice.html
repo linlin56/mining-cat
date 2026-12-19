@@ -1,64 +1,62 @@
 {# Settings › Voice holds the voices reading the sentences (static/settings/voice.js). #}
 {% from "components/forms.html" import panel_top, row, switch_row %}
 <section class="mc-panel">
-  {{ panel_top("The voice of your sentences", "For " ~ study.name ~ ".") }}
+  {{ panel_top(_('settings_voice.voice_of_sentences'), _('settings_voice.voice_of_sentences_hint', name=study.name)) }}
   <div class="mc-rows">
     <div id="voice-list"></div>
-    <div id="edge-option">{{ switch_row("tts-use-edge", "Use Edge when it's available", "Faster, but it needs internet.") }}</div>
+    <div id="edge-option">{{ switch_row("tts-use-edge", _('settings_voice.use_edge'), _('settings_voice.use_edge_hint')) }}</div>
   </div>
 </section>
 
 <section class="mc-panel">
-  {{ panel_top("Voice on this computer", "It works without internet.") }}
+  {{ panel_top(_('settings_voice.voice_on_computer'), _('settings_voice.voice_on_computer_hint')) }}
   <div class="mc-rows">
     <div class="mc-row">
       <div class="mc-row-text"><strong>OmniVoice</strong></div>
       <p class="mc-row-hint" id="local-voice-state" role="status"></p>
       <div class="mc-row-control mc-row-controls">
         <span id="local-voice-badge"></span>
-        <button type="button" class="btn btn-outline-secondary" id="tts-install" hidden><i class="bi bi-download" aria-hidden="true"></i> Install</button>
+        <button type="button" class="btn btn-outline-secondary" id="tts-install" hidden><i class="bi bi-download" aria-hidden="true"></i> {{ _('ui.install') }}</button>
       </div>
     </div>
     <div class="mc-row" id="mms-voice" hidden>
       <div class="mc-row-text"><strong>MMS</strong></div>
-      <p class="mc-row-hint">Taigi's own voice, which reads in Pe̍h-ōe-jī. It comes with Taigi's speech engines.</p>
+      <p class="mc-row-hint">{{ _('settings_voice.mms_hint') }}</p>
       <div class="mc-row-control mc-row-controls">
-        <button type="button" class="btn btn-outline-secondary" id="mms-install"><i class="bi bi-download" aria-hidden="true"></i> Install</button>
+        <button type="button" class="btn btn-outline-secondary" id="mms-install"><i class="bi bi-download" aria-hidden="true"></i> {{ _('ui.install') }}</button>
       </div>
     </div>
-    {% call row("Quality of OmniVoice", "Higher is slower.", control="tts-steps", id="local-voice-options") %}
+    {% call row(_('settings_voice.quality_of_omnivoice'), _('settings_voice.quality_hint'), control="tts-steps", id="local-voice-options") %}
       <select class="form-select" id="tts-steps"></select>
-      <button type="button" class="btn btn-outline-secondary" id="tts-new-voice" title="OmniVoice makes up another {{ study.name }} voice">Try another voice</button>
+      <button type="button" class="btn btn-outline-secondary" id="tts-new-voice" title="{{ _('settings_voice.try_another_voice_hint', name=study.name) }}">{{ _('settings_voice.try_another_voice') }}</button>
     {% endcall %}
   </div>
   <p class="mc-panel-text" id="tts-install-state" role="status"></p>
-  <pre class="mc-log mc-install-log" id="install-log" aria-label="Install log" hidden></pre>
+  <pre class="mc-log mc-install-log" id="install-log" aria-label="{{ _('settings_components.install_log') }}" hidden></pre>
 </section>
 
 <section class="mc-panel">
-  {{ panel_top("ElevenLabs", "Online, with your own account. It uses your credits.") }}
+  {{ panel_top(_('settings_voice.elevenlabs'), _('settings_voice.elevenlabs_hint')) }}
   <div class="mc-fields mc-fields-two mt-3">
     <div>
-      <label class="form-label" for="el-key">API key</label>
+      <label class="form-label" for="el-key">{{ _('settings_voice.api_key') }}</label>
       <input type="password" class="form-control" id="el-key" autocomplete="off" spellcheck="false">
     </div>
     <div class="mc-el-option" hidden>
-      <label class="form-label" for="el-voice">Voice ID for {{ study.name }}</label>
-      <input type="text" class="form-control" id="el-voice" autocomplete="off" spellcheck="false" placeholder="Copy it from the voice library">
+      <label class="form-label" for="el-voice">{{ _('settings_voice.voice_id_for', name=study.name) }}</label>
+      <input type="text" class="form-control" id="el-voice" autocomplete="off" spellcheck="false" placeholder="{{ _('settings_voice.copy_from_library') }}">
     </div>
     <div class="mc-el-option" hidden>
-      <label class="form-label" for="el-model">Model</label>
+      <label class="form-label" for="el-model">{{ _('settings_voice.model') }}</label>
       <select class="form-select" id="el-model"></select>
     </div>
   </div>
-  <p class="mc-panel-text mt-3">Create the key in ElevenLabs, Developers, API keys, with these permissions: <span id="el-permissions"></span>
-    (<em>Voices: read</em> as well, to show the voice's name). Pick a voice in the
-    <a id="el-library" target="_blank" rel="noopener">voice library</a>, then copy its ID. A free account can't use these voices.</p>
+  <p class="mc-panel-text mt-3">{{ _('settings_voice.elevenlabs_note') | safe }}</p>
   <div class="mc-rows mc-el-option" hidden>
-    {{ switch_row("el-main", "Use ElevenLabs as the main voice", "Otherwise, it only reads what you pick it for.") }}
+    {{ switch_row("el-main", _('settings_voice.use_as_main'), _('settings_voice.use_as_main_hint')) }}
   </div>
   <div class="mc-panel-end">
     <p class="small m-0" id="el-state" role="status"></p>
-    <button type="button" class="btn btn-outline-secondary" id="el-save">Save</button>
+    <button type="button" class="btn btn-outline-secondary" id="el-save">{{ _('common.save') }}</button>
   </div>
 </section>

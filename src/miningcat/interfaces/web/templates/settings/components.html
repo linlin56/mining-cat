@@ -1,34 +1,34 @@
 {# Settings › Components holds MiningCat's large parts and the OCR engine (static/settings/components.js). #}
 {% from "components/forms.html" import panel_top %}
 <section class="mc-panel">
-  {{ panel_top("Speech", "Install only what you use. It stays installed through the updates.") }}
+  {{ panel_top(_('settings_components.speech'), _('settings_components.speech_hint')) }}
   <div class="mc-rows" id="components-speech"></div>
   <p class="mc-panel-text mt-3" id="pytorch-state"></p>
 </section>
 
 <section class="mc-panel">
-  {% call panel_top("Text in images", "For comics, games and subtitles in the image. Automatic takes the best engine of this computer, never an online one.") %}
-    <select class="form-select" id="ocr-engine" aria-label="Engine"></select>
+  {% call panel_top(_('settings_components.text_in_images'), _('settings_components.text_in_images_hint')) %}
+    <select class="form-select" id="ocr-engine" aria-label="{{ _('settings_components.engine') }}"></select>
   {% endcall %}
   <p class="small text-warning-emphasis mt-2 mb-0" id="ocr-online-warning" hidden><i class="bi bi-cloud-arrow-up" aria-hidden="true"></i>
-    This engine sends the images it reads to <span id="ocr-online-company"></span>.</p>
+    {{ _('settings_components.online_warning') }} <span id="ocr-online-company"></span>.</p>
   <div class="mc-rows" id="components-ocr"></div>
   <div class="mc-rows" id="gvision-key" hidden>
     <div class="mc-row">
-      <div class="mc-row-text"><strong>Key of Google Cloud Vision</strong></div>
-      <p class="mc-row-hint">The JSON key of a service account of your Google Cloud project, with the Vision API enabled. Only you can read it on this computer.</p>
+      <div class="mc-row-text"><strong>{{ _('settings_components.gvision_key') }}</strong></div>
+      <p class="mc-row-hint">{{ _('settings_components.gvision_key_hint') }}</p>
       <div class="mc-row-control mc-row-controls">
         <input type="file" id="gvision-file" accept=".json,application/json" hidden>
         <span id="gvision-state"></span>
-        <button type="button" class="btn btn-outline-secondary" id="gvision-pick"><i class="bi bi-key" aria-hidden="true"></i> Choose the key</button>
-        <button type="button" class="mc-plain" id="gvision-remove" title="Remove the key" aria-label="Remove the key" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" id="gvision-pick"><i class="bi bi-key" aria-hidden="true"></i> {{ _('settings_components.choose_key') }}</button>
+        <button type="button" class="mc-plain" id="gvision-remove" title="{{ _('settings_components.remove_key') }}" aria-label="{{ _('settings_components.remove_key') }}" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
       </div>
     </div>
   </div>
 </section>
 
 <section class="mc-panel">
-  {{ panel_top("Phones and tablets", "To play on your phone and make cards here.") }}
+  {{ panel_top(_('settings_components.phones_tablets'), _('settings_components.phones_tablets_hint')) }}
   <div class="mc-rows" id="components-capture"></div>
 </section>
-<pre class="mc-log mc-install-log m-0" id="components-log" aria-label="Install log" hidden></pre>
+<pre class="mc-log mc-install-log m-0" id="components-log" aria-label="{{ _('settings_components.install_log') }}" hidden></pre>

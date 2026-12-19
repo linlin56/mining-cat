@@ -1,10 +1,22 @@
 """The language the user studies, chosen on the home page: the pages only show its books, videos and words."""
 
+from miningcat.application import i18n
 from miningcat.application.mining import dictionaries, preferences, words
 from miningcat.domain.languages import CHINESE_LANGUAGES, LANGUAGES, NATIVE_NAMES, TWO_SCRIPT_LANGUAGES, Language
 from miningcat.infrastructure.persistence.settings_store import settings
 
 SETTING = "study_language"
+
+# The script-form labels of tags(), translated for the interface (the tags themselves stay the identifiers).
+_TAG_LABEL_KEYS = {
+    "Traditional characters": "common.traditional_characters",
+    "Simplified characters": "common.simplified_characters",
+}
+
+
+def _tag_label(label: str) -> str:
+    key = _TAG_LABEL_KEYS.get(label)
+    return i18n.translate(key) if key else label
 
 
 def current() -> str | None:
@@ -57,7 +69,7 @@ def describe(language: str | None) -> dict | None:
         "chinese": language in CHINESE_LANGUAGES,
         "two_scripts": language in TWO_SCRIPT_LANGUAGES,
         "tag": default_tag(language),
-        "tags": [{"tag": tag, "label": label} for tag, label in tags(language)],
+        "tags": [{"tag": tag, "label": _tag_label(label)} for tag, label in tags(language)],
         "converter": bool(converter_languages(language)),
     }
 

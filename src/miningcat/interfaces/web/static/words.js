@@ -2,15 +2,15 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, showError, chosen } = MiningCatPage;
+  const { translate, $, study, api, el, icon, showError, chosen } = MiningCatPage;
 
   const PAGE = 500;
   const MOST = 5000; // The server gives no more words at once.
-  const SOURCES = { manual: "You", card: "Card", anki: "Anki" };
+  const SOURCES = { manual: translate("words.source_you"), card: translate("words.source_card"), anki: "Anki" };
   const STATUSES = {
-    learning: ["Learning", "bg-warning-subtle text-warning-emphasis"],
-    known: ["Known", "bg-success-subtle text-success-emphasis"],
-    ignored: ["Ignored", "bg-secondary-subtle text-secondary-emphasis"],
+    learning: [translate("words.status_learning"), "bg-warning-subtle text-warning-emphasis"],
+    known: [translate("words.status_known"), "bg-success-subtle text-success-emphasis"],
+    ignored: [translate("words.status_ignored"), "bg-secondary-subtle text-secondary-emphasis"],
   };
 
   let limit = PAGE;
@@ -49,8 +49,8 @@
           {
             class: "btn btn-sm btn-link link-secondary",
             type: "button",
-            title: "Forget this word",
-            "aria-label": `Forget ${word.expression}`,
+            title: translate("words.forget_this_word"),
+            "aria-label": translate("words.forget_word", { expression: word.expression }),
             onclick: () => forget(word),
           },
           icon("x-lg"),
@@ -72,9 +72,7 @@
     if (current !== loads) return;
     for (const key of Object.keys(STATUSES))
       $(`count-${key}`).textContent = (counts[study.id]?.[key] || 0).toLocaleString(UI_LOCALE);
-    const none = status
-      ? "No words here."
-      : "No words yet. Look words up in the Reader or the Player, mark them or make cards.";
+    const none = status ? translate("words.no_words_here") : translate("words.no_words_yet");
     $("words").replaceChildren(...(words.length ? words.map(row) : [message(none)]));
     $("more").hidden = words.length < limit || limit >= MOST;
   }

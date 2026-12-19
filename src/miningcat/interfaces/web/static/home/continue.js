@@ -2,16 +2,16 @@
 "use strict";
 
 window.MiningCatContinue = (() => {
-  const { $, api } = MiningCatHome;
+  const { $, translate, api } = MiningCatHome;
   const { element } = MiningCatCharts;
   const SHOWN = 3;
 
-  const percentRead = (item) => `${Math.round(item.percent)}% read`;
-
   function timeLeft(video) {
-    if (!video.duration) return `${Math.round(video.percent)}% watched`;
+    if (!video.duration) return translate("home_continue.video_watched", { percent: Math.round(video.percent) });
     const minutes = Math.round((video.duration * (1 - video.percent / 100)) / 60);
-    return minutes < 1 ? "less than a minute left" : `${minutes} min left`;
+    return minutes < 1
+      ? translate("home_continue.video_soon")
+      : translate("home_continue.video_minutes_left", { minutes });
   }
 
   // Each library tells its list, the address of an item and how far the user is in it.
@@ -21,21 +21,21 @@ window.MiningCatContinue = (() => {
       icon: "book",
       list: () => api("/reader/api/books").then((data) => data.books),
       href: (book) => `/reader/${book.id}`,
-      detail: (book) => `Book, ${percentRead(book)}`,
+      detail: (book) => translate("home_continue.book_detail", { percent: Math.round(book.percent) }),
     },
     {
       kind: "comic",
       icon: "images",
       list: () => api("/reader/api/comics").then((data) => data.comics.filter((comic) => !comic.image)),
       href: (comic) => `/reader/comic/${comic.id}`,
-      detail: (comic) => `Comic, ${percentRead(comic)}`,
+      detail: (comic) => translate("home_continue.comic_detail", { percent: Math.round(comic.percent) }),
     },
     {
       kind: "video",
       icon: "play-circle",
       list: () => api("/player/api/videos").then((data) => data.videos),
       href: (video) => `/player/${video.id}`,
-      detail: (video) => `Video, ${timeLeft(video)}`,
+      detail: (video) => timeLeft(video),
     },
   ];
 

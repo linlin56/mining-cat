@@ -56,7 +56,9 @@ async function api(path, body) {
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+    throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
+      title: data.title || translate("common.error"),
+    });
   return data;
 }
 
@@ -64,7 +66,7 @@ async function api(path, body) {
 function showDialog(title, message, buttons) {
   return MiningCatUI.dialog(title, message, buttons).then((value) => value === "true");
 }
-const showError = (err) => showDialog(err.title || "Error", err.message || String(err));
+const showError = (err) => showDialog(err.title || translate("common.error"), err.message || String(err));
 
 // This section handles settings & theme.
 
@@ -108,10 +110,11 @@ async function showLibrary() {
   state.imageExtensions = comics.images;
   state.bookExtensions = extensions;
   const upper = (list) => list.map((extension) => extension.toUpperCase()).join(", ");
-  $("lib-formats").textContent =
-    `Supported formats: ${upper(extensions)}; ` +
-    `comics and manga: ${upper(comics.extensions)}; images: ${upper(comics.images)} (their text is read by OCR). ` +
-    "Books are stored in the project's my-data/library/ folder.";
+  $("lib-formats").textContent = translate("reader.supported_formats", {
+    formats: upper(extensions),
+    comics: upper(comics.extensions),
+    images: upper(comics.images),
+  });
   $("book-input").accept = [...extensions, ...state.comicExtensions].map((item) => `.${item}`).join(",");
   // Books and comics are mixed in the chosen order, with the folders first by name.
   const items = sortItems([
@@ -143,7 +146,8 @@ async function showLibrary() {
   $("lib-empty").hidden = Boolean(state.folder) || items.length > 0 || folderCards.length > 0;
   $("folder-empty").hidden = !state.folder || inFolder.length > 0 || folderCards.length > 0;
   $("filter-empty").hidden = here.length > 0 || !inFolder.length;
-  $("filter-empty").textContent = libraryFilter === "comic" ? "No comics here." : "No books here.";
+  $("filter-empty").textContent =
+    libraryFilter === "comic" ? translate("reader.no_comics_here") : translate("reader.no_books_here");
   loadComprehension(here);
 }
 
@@ -151,12 +155,12 @@ async function showLibrary() {
 // Reversed, it shows the oldest first, or Z to A.
 const SORT_ORDERS = {
   recent: [
-    ["bi-sort-down", "Last read first"],
-    ["bi-sort-up", "Last read last"],
+    ["bi-sort-down", "reader.last_read_first"],
+    ["bi-sort-up", "reader.last_read_last"],
   ],
   title: [
-    ["bi-sort-alpha-down", "A to Z"],
-    ["bi-sort-alpha-down-alt", "Z to A"],
+    ["bi-sort-alpha-down", "reader.a_to_z"],
+    ["bi-sort-alpha-down-alt", "reader.z_to_a"],
   ],
 };
 
@@ -170,10 +174,11 @@ function sortItems(items) {
 
 function syncSort() {
   const sort = state.settings.library_sort === "title" ? "title" : "recent";
-  const [icon, label] = SORT_ORDERS[sort][state.settings.library_reversed ? 1 : 0];
+  const [icon, labelKey] = SORT_ORDERS[sort][state.settings.library_reversed ? 1 : 0];
+  const label = translate(labelKey);
   $("lib-sort").value = sort;
   $("lib-order").querySelector("i").className = `bi ${icon}`;
-  $("lib-order").title = `${label} (click to reverse)`;
+  $("lib-order").title = translate("reader.click_to_reverse", { label });
   $("lib-order").setAttribute("aria-label", label);
 }
 
@@ -232,7 +237,7 @@ function renderPath() {
     const link = node("a", "mc-folder-target rounded px-1", name);
     link.href = libraryUrl(id);
     link.dataset.folder = id || "";
-    link.title = "Drop a book here to move it there";
+    link.title = translate("reader.drop_book_to_move");
     link.addEventListener("click", (event) => {
       event.preventDefault();
       goToLibrary(id);
@@ -241,7 +246,7 @@ function renderPath() {
     return li;
   };
   $("folder-path").replaceChildren(
-    crumb(null, "Library", false),
+    crumb(null, translate("reader.library"), false),
     ...path.map((id, index) => crumb(id, state.folders[id].name, index === path.length - 1)),
   );
 }
@@ -271,7 +276,7 @@ function chooseFolder(key, title) {
     button.style.paddingLeft = `${1 + depth * 1.25}rem`;
     button.innerHTML = `<i class="bi ${icon} text-primary-emphasis" aria-hidden="true"></i>`;
     button.append(node("span", "text-truncate flex-grow-1", name));
-    if (id === current) button.append(node("span", "small text-body-secondary", "here"));
+    if (id === current) button.append(node("span", "small text-body-secondary", translate("reader.here")));
     // A folder never goes into itself or into one of its own folders.
     button.disabled = id === current || Boolean(moving && isInside(id, moving));
     button.addEventListener("click", () => {
@@ -280,9 +285,9 @@ function chooseFolder(key, title) {
     });
     return button;
   };
-  $("move-what").textContent = `Where should “${title}” go?`;
+  $("move-what").textContent = translate("ui.where_should_go", { title });
   $("move-list").replaceChildren(
-    entry(null, "Library", 0, "bi-book"),
+    entry(null, translate("reader.library"), 0, "bi-book"),
     ...folderTree().map((folder) => entry(folder.id, folder.name, folder.depth + 1, "bi-folder2")),
   );
   MiningCatUI.showModal(modal);
@@ -305,11 +310,11 @@ async function addToAlbum(imageKey, albumKey) {
   const image = state.items[imageKey],
     album = state.items[albumKey];
   const ok = await showDialog(
-    "Make an album",
-    `Add “${image.title}” to “${album.title}”, as its page ${album.pages + 1}? It leaves the library: it's a page of “${album.title}” now.`,
+    translate("reader.make_album"),
+    translate("reader.add_to_album", { image: image.title, album: album.title, page: album.pages + 1 }),
     [
-      { label: "Cancel", value: false },
-      { label: "Add", value: true, primary: true },
+      { label: translate("common.cancel"), value: false },
+      { label: translate("common.add"), value: true, primary: true },
     ],
   );
   if (!ok) return;
@@ -342,7 +347,7 @@ function askFolderName(title, value, action) {
 
 // A new folder, in the folder shown.
 async function newFolder() {
-  const name = await askFolderName("New folder", "", "Create");
+  const name = await askFolderName(translate("reader.new_folder"), "", translate("common.create"));
   if (!name) return;
   try {
     await api("/reader/api/folders", { name, parent: state.folder });
@@ -354,7 +359,11 @@ async function newFolder() {
 
 async function renameFolder() {
   const id = state.folder;
-  const name = await askFolderName("Rename folder", state.folders[id].name, "Rename");
+  const name = await askFolderName(
+    translate("reader.rename_folder"),
+    state.folders[id].name,
+    translate("common.rename"),
+  );
   if (!name) return;
   try {
     await api(`/reader/api/folders/${id}`, { name });
@@ -367,13 +376,15 @@ async function renameFolder() {
 async function deleteFolder() {
   const id = state.folder;
   const parent = state.folders[id].parent || null;
-  const where = parent ? `goes up into “${state.folders[parent].name}”` : "goes back to the library";
+  const where = parent
+    ? translate("reader.goes_up_into", { name: state.folders[parent].name })
+    : translate("reader.goes_back_to_library");
   const ok = await showDialog(
-    "Delete folder",
-    `Delete the folder “${state.folders[id].name}”? What it holds (books and folders) ${where}.`,
+    translate("reader.delete_folder"),
+    translate("reader.delete_folder_confirm", { name: state.folders[id].name, where }),
     [
-      { label: "Cancel", value: false },
-      { label: "Delete", value: true, primary: true },
+      { label: translate("common.cancel"), value: false },
+      { label: translate("common.delete"), value: true, primary: true },
     ],
   );
   if (!ok) return;
@@ -402,7 +413,9 @@ function draggable(link, key, image = false) {
 
 // The round button on a cover that moves it, without dragging it.
 const moveButton = (key, title) =>
-  MiningCatLibrary.button("folder-symlink", `Move ${title} to a folder`, "start", () => chooseFolder(key, title));
+  MiningCatLibrary.button("folder-symlink", translate("reader.move_to_folder", { title }), "start", () =>
+    chooseFolder(key, title),
+  );
 
 // A folder: opened on click, books and folders dropped on it go in; dragged itself into another folder.
 function folderCard(id, folder, count) {
@@ -413,7 +426,7 @@ function folderCard(id, folder, count) {
   link.append(
     MiningCatLibrary.art(MiningCatLibrary.node("div", "mc-cover-folder", MiningCatUI.icon("folder2"))),
     MiningCatLibrary.name(folder.name),
-    MiningCatLibrary.line(count === 1 ? "1 item" : `${count} items`),
+    MiningCatLibrary.line(translate("reader.item_count", { count, s: count === 1 ? "" : "s" })),
     moveButton(`folder:${id}`, folder.name),
   );
   link.addEventListener("click", (event) => {
@@ -444,8 +457,8 @@ function libraryCard({ href, cover, title, language, about, percent, remove, ite
   }
   link.append(
     MiningCatLibrary.art(cover ? MiningCatLibrary.picture(cover) : MiningCatLibrary.titleArt(title, language)),
-    ...MiningCatLibrary.details({ title, language, percent, verb: "read", about }),
-    MiningCatLibrary.button("x-lg", `Remove ${title} from the library`, "end", remove),
+    ...MiningCatLibrary.details({ title, language, percent, verb: translate("reader.read_verb"), about }),
+    MiningCatLibrary.button("x-lg", translate("reader.remove_from_library", { title }), "end", remove),
   );
   if (state.folder || Object.keys(state.folders).length) link.append(moveButton(itemKey(item), title));
   return link;
@@ -461,10 +474,14 @@ function bookCard(book) {
     item: book,
     about: [book.author, book.format.toUpperCase()].filter(Boolean).join(" · "),
     remove: async () => {
-      const ok = await showDialog("Remove book", `Remove “${book.title}” and its reading progress from the library?`, [
-        { label: "Cancel", value: false },
-        { label: "Remove", value: true, primary: true },
-      ]);
+      const ok = await showDialog(
+        translate("reader.remove_book"),
+        translate("reader.remove_book_confirm", { title: book.title }),
+        [
+          { label: translate("common.cancel"), value: false },
+          { label: translate("common.remove"), value: true, primary: true },
+        ],
+      );
       if (!ok) return;
       try {
         await api(`/reader/api/books/${book.id}/delete`, {});
@@ -484,24 +501,30 @@ function bookCard(book) {
 
 // A comic or manga (or an image, a comic of one page; a PDF, a document): opened in its own page (static/comic.js).
 function comicCard(comic) {
-  const kind = comic.album ? "Album" : comic.pdf ? "Document" : "Comic";
+  const kind = comic.album ? "album" : comic.pdf ? "document" : "comic";
   return libraryCard({
     href: `/reader/comic/${comic.id}`,
     cover: `/reader/api/comics/${comic.id}/thumb?v=${comic.added}`,
     title: comic.title,
     language: comic.language,
     percent: comic.percent,
-    about: comic.image ? "Image" : `${comic.pages} pages · ${kind}`,
+    about: comic.image
+      ? translate("mining.image")
+      : translate("reader.pages_kind", {
+          count: comic.pages,
+          s: comic.pages === 1 ? "" : "s",
+          kind: translate(`reader.kind_${kind}`),
+        }),
     item: comic,
     remove: async () => {
       const ok = await showDialog(
-        comic.image ? "Remove image" : `Remove ${kind.toLowerCase()}`,
+        comic.image ? translate("reader.remove_image") : translate(`reader.remove_${kind}`),
         comic.image
-          ? `Remove “${comic.title}” and the text read on it from the library?`
-          : `Remove “${comic.title}”, the text read on its pages and its reading progress from the library?`,
+          ? translate("reader.remove_image_confirm", { title: comic.title })
+          : translate("reader.remove_comic_confirm", { title: comic.title }),
         [
-          { label: "Cancel", value: false },
-          { label: "Remove", value: true, primary: true },
+          { label: translate("common.cancel"), value: false },
+          { label: translate("common.remove"), value: true, primary: true },
         ],
       );
       if (!ok) return;
@@ -537,13 +560,15 @@ async function loadComprehension(items) {
         continue;
       }
       if (!comprehension && read < pages) {
-        MiningCatLibrary.setKnown(cover, "…", `Reading the text of the pages (${read} of ${pages})…`);
+        MiningCatLibrary.setKnown(cover, "…", translate("reader.reading_pages", { read, pages }));
         continue;
       }
       const unread = failed
-        ? `${failed} page${failed === 1 ? "" : "s"} couldn't be read by OCR (open ${failed === 1 ? "it" : "them"} to try again).`
+        ? failed === 1
+          ? translate("reader.page_ocr_failed")
+          : translate("reader.pages_ocr_failed", { count: failed })
         : "";
-      MiningCatLibrary.showComprehension(cover, comprehension, "sentences", unread);
+      MiningCatLibrary.showComprehension(cover, comprehension, translate("reader.sentences_word"), unread);
     } catch {
       MiningCatLibrary.setKnown(cover, "");
     }
@@ -552,14 +577,20 @@ async function loadComprehension(items) {
 
 // Comics (and images) are sent one by one, as the request's body: an archive can be hundreds of MB.
 async function addComic(file, status) {
-  status.textContent = `Importing ${file.name}…`;
+  status.textContent = translate("reader.importing_file", { name: file.name });
   const res = await fetch(`/reader/api/comics?name=${encodeURIComponent(file.name)}`, {
     method: "POST",
     headers: { "X-MiningCat": "1", "Content-Type": "application/octet-stream" },
     body: file,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`${file.name}: ${data.error || `import failed (${res.status})`}`);
+  if (!res.ok)
+    throw new Error(
+      translate("reader.import_error", {
+        name: file.name,
+        error: data.error || translate("reader.import_failed_status", { status: res.status }),
+      }),
+    );
   return data.comic;
 }
 
@@ -584,7 +615,10 @@ async function importFiles(fileList, status, result) {
   if (!fileList.length) return;
   const form = new FormData();
   for (const file of fileList) form.append("files", file, file.name);
-  status.textContent = `Importing ${fileList.length} file${fileList.length > 1 ? "s" : ""}…`;
+  status.textContent = translate("reader.importing_files", {
+    count: fileList.length,
+    s: fileList.length > 1 ? "s" : "",
+  });
   try {
     const res = await fetch("/reader/api/books", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
     const data = await res.json();
@@ -600,11 +634,11 @@ async function importFiles(fileList, status, result) {
 }
 
 function reportImport(result) {
-  if (result.errors.length) showDialog("Some files could not be imported", result.errors.join("\n"));
+  if (result.errors.length) showDialog(translate("reader.some_files_not_imported"), result.errors.join("\n"));
   if (result.elsewhere.length) {
     showDialog(
-      "Books of another language",
-      `These books were imported into the library of another language: choose it on the home page to read them.\n\n${result.elsewhere.join("\n")}`,
+      translate("reader.books_other_language"),
+      translate("reader.books_other_language_hint", { books: result.elsewhere.join("\n") }),
     );
   }
 }
@@ -618,7 +652,8 @@ async function addBooks(fileList, folder = state.folder) {
   status.textContent = "";
   reportImport(result);
   // A book imported again stays where it is, in its folder.
-  if (folder && result.known.length) MiningCatUI.toast(`Already in your library: ${result.known.join(", ")}`);
+  if (folder && result.known.length)
+    MiningCatUI.toast(translate("reader.already_in_library", { titles: result.known.join(", ") }));
   if (folder && result.added.length) await moveItems(result.added, folder);
   else showLibrary();
 }
@@ -693,7 +728,7 @@ async function importFolder(dir, parent, status, result) {
   try {
     ({ folder } = await api("/reader/api/folders", { name: dir.name, parent }));
   } catch (err) {
-    result.errors.push(`${dir.name}: ${err.message}`);
+    result.errors.push(translate("reader.import_error", { name: dir.name, error: err.message }));
     return;
   }
   const before = result.added.length;
@@ -718,11 +753,11 @@ async function importAlbum(title, files, parent, status, result) {
   if (!ids.length) return;
   let key = `comic:${ids[0]}`;
   if (ids.length > 1) {
-    status.textContent = `Making the album ${title}…`;
+    status.textContent = translate("reader.making_album", { title });
     try {
       key = `comic:${(await api("/reader/api/comics/album", { images: ids, title })).comic.id}`;
     } catch (err) {
-      result.errors.push(`${title}: ${err.message}`);
+      result.errors.push(translate("reader.import_error", { name: title, error: err.message }));
       return;
     }
   }
@@ -748,11 +783,12 @@ async function addFolders(root, folder = state.folder) {
   }
   for (const dir of [...root.dirs].sort(byName)) await importFolder(dir, folder, status, result);
   if (!result.added.length && !result.known.length && !result.errors.length) {
-    result.errors.push("Nothing to import in this folder: no books, comics or images.");
+    result.errors.push(translate("reader.nothing_to_import"));
   }
   status.textContent = "";
   reportImport(result);
-  if (result.known.length) MiningCatUI.toast(`Already in your library: ${result.known.join(", ")}`);
+  if (result.known.length)
+    MiningCatUI.toast(translate("reader.already_in_library", { titles: result.known.join(", ") }));
   showLibrary();
 }
 
@@ -930,7 +966,9 @@ function colourWords() {
 // This section handles comprehension & recommended sentences.
 
 const percentText = (percent) =>
-  percent === null || percent === undefined ? "" : `${percent >= 99.95 ? 100 : percent.toFixed(1)}% known`;
+  percent === null || percent === undefined
+    ? ""
+    : translate("reader.percent_known", { percent: percent >= 99.95 ? 100 : percent.toFixed(1) });
 
 // Recomputed whenever the chapter's words or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {
@@ -938,20 +976,37 @@ function showComprehension(key) {
   const analysis = MiningCatMining.analyse("main");
   const recommended = analysis ? analysis.units.filter((unit) => unit.recommended) : [];
   state.recommended = recommended;
-  $("comp-info").textContent =
-    analysis && analysis.total
-      ? `${percentText(analysis.percent)}${recommended.length ? ` · ${recommended.length} i+1` : ""}`
-      : "";
+  const i1Count = recommended.length ? ` · ${translate("reader.i1_count", { count: recommended.length })}` : "";
+  $("comp-info").textContent = analysis && analysis.total ? `${percentText(analysis.percent)}${i1Count}` : "";
   paintRecommended();
   const rarer = analysis ? analysis.units.filter((unit) => unit.i1 && !unit.recommended).length : 0;
+  let frequencyNote = ` ${translate("reader.import_frequency_list")}`;
+  if (analysis && analysis.frequency) {
+    frequencyNote =
+      " " +
+      translate("reader.frequency_limit", {
+        limit: analysis.frequency.limit.toLocaleString(UI_LOCALE),
+        title: analysis.frequency.title,
+        known: analysis.frequency.known.toLocaleString(UI_LOCALE),
+      }) +
+      (rarer
+        ? ": " +
+          (rarer === 1
+            ? translate("reader.rarer_sentence", { count: rarer })
+            : translate("reader.rarer_sentences", { count: rarer })) +
+          "."
+        : ".");
+  }
   $("i1-summary").textContent =
     !analysis || !analysis.total
-      ? "No dictionary words in this chapter (import a dictionary in Settings)."
-      : `${percentText(analysis.percent)} · ${analysis.learning} learning · ${analysis.new} new words in this chapter · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
-        (analysis.frequency
-          ? ` Only words up to #${analysis.frequency.limit.toLocaleString(UI_LOCALE)} of “${analysis.frequency.title}” (you know ${analysis.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
-            `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
-          : " Import a frequency list in Settings to only get the frequent words.");
+      ? translate("reader.no_dictionary_words")
+      : translate("reader.chapter_stats", {
+          known: percentText(analysis.percent),
+          learning: analysis.learning,
+          new: analysis.new,
+          recommended: recommended.length,
+          s: recommended.length === 1 ? "" : "s",
+        }) + frequencyNote;
   $("i1-list").replaceChildren(
     ...recommended.map((unit) => {
       const button = document.createElement("button");
@@ -1116,7 +1171,7 @@ function updateStatus() {
   const ch = state.book.chapters[state.chapter];
   $("chapter-title").textContent = ch ? ch.title : "";
   $("chapter-title").lang = effectiveLanguage();
-  $("page-info").textContent = `Page ${state.page + 1} of ${state.pages}`;
+  $("page-info").textContent = translate("reader.page_of", { page: state.page + 1, pages: state.pages });
   const pct = percent();
   $("percent-info").textContent = `${Math.round(pct)}%`;
   $("progress-fill").style.width = `${pct}%`;
@@ -1277,7 +1332,10 @@ function syncSettingsForm() {
     const lang = $("set-language");
     const detected = STUDY.tags.find((tag) => tag.tag === state.book.language);
     lang.replaceChildren(
-      new Option(`Automatic (${detected ? detected.label : state.book.language})`, ""),
+      new Option(
+        translate("reader.automatic_language", { language: detected ? detected.label : state.book.language }),
+        "",
+      ),
       ...STUDY.tags.map((tag) => new Option(tag.label, tag.tag)),
     );
     if (state.prefs.language && !STUDY.tags.some((tag) => tag.tag === state.prefs.language))
@@ -1332,7 +1390,7 @@ function wireSettings() {
   }
   $("audiobook-stop").addEventListener("click", () => {
     $("audiobook-stop").disabled = true;
-    $("audiobook-status").textContent = "Stopping once the file it's at is done…";
+    $("audiobook-status").textContent = translate("reader.stopping_after_file");
     api(`/reader/api/books/${state.book.id}/audiobook/cancel`, {}).catch(showError);
   });
   $("audio-remove").addEventListener("click", removeAudio);
@@ -1386,11 +1444,11 @@ function renderAudio() {
   $("audio-status").replaceChildren(
     ...(has
       ? [
-          `${state.audio.tracks} audio file${state.audio.tracks > 1 ? "s" : ""} linked: read the book along with it`,
+          translate("reader.audio_files_linked", { count: state.audio.tracks, s: state.audio.tracks > 1 ? "s" : "" }),
           ...readAloud,
-          ", or click a word, then ▶ Sentence to hear it.",
+          translate("reader.audio_click_word_hint"),
         ]
-      : ["No audio: a voice reads the book aloud", ...readAloud, ". Add its audiobook to read along with it."]),
+      : [translate("reader.no_audio_voice_reads"), ...readAloud, translate("reader.no_audio_add_audiobook")]),
   );
   READ.syncs.clear();
   READ.spans = null;
@@ -1399,8 +1457,8 @@ function renderAudio() {
   renderReadSources();
   renderReadBar();
   $("audio-link").querySelector("span").textContent = has
-    ? "Link the last conversion again"
-    : "Link the last conversion's audio";
+    ? translate("reader.link_last_conversion_again")
+    : translate("reader.link_last_conversion_audio");
   $("audio-remove").hidden = !has;
 }
 
@@ -1421,9 +1479,7 @@ async function loadAudiobook() {
     select.value = data.precision.default;
     select.hidden = data.precision.values.length < 2;
     $("audiobook-add").disabled = Boolean(data.precision.missing);
-    $("audiobook-hint").textContent =
-      data.precision.missing ||
-      "Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.";
+    $("audiobook-hint").textContent = data.precision.missing || translate("reader.audiobook_hint");
     showAudiobook(data.addition, true);
   } catch {
     showAudiobook(null);
@@ -1461,15 +1517,16 @@ function showAudiobook(addition, quiet = false) {
     }, 2000);
     return;
   }
-  if (addition.state === "error") status.textContent = `The audiobook couldn't be added: ${addition.error}`;
-  else if (addition.state === "cancelled") status.textContent = "Stopped: the audiobook wasn't added.";
+  if (addition.state === "error")
+    status.textContent = translate("reader.audiobook_cant_be_added", { error: addition.error });
+  else if (addition.state === "cancelled") status.textContent = translate("reader.stopped_not_added");
   else {
     const transcribed = addition.transcribed;
     status.replaceChildren(
-      "The audiobook is added: ",
+      translate("reader.audiobook_added"),
       MiningCatUI.icon("headphones"),
-      " reads the book along with it.",
-      transcribed ? ` ${transcribed} of its files weren't found in the book: they were transcribed instead.` : "",
+      translate("reader.audiobook_reads_along"),
+      transcribed ? ` ${translate("reader.audiobook_transcribed", { count: transcribed })}` : "",
     );
     if (!quiet) {
       api(`/reader/api/books/${state.book.id}/audio`)
@@ -1484,9 +1541,9 @@ function showAudiobook(addition, quiet = false) {
 
 async function addAudiobook(files) {
   if (state.audio) {
-    const ok = await showDialog("Add an audiobook", "It replaces the audio linked to this book.", [
-      { label: "Cancel", value: false },
-      { label: "Add", value: true, primary: true },
+    const ok = await showDialog(translate("reader.add_an_audiobook"), translate("reader.replaces_linked_audio"), [
+      { label: translate("common.cancel"), value: false },
+      { label: translate("common.add"), value: true, primary: true },
     ]);
     if (!ok) return;
   }
@@ -1509,7 +1566,11 @@ async function addAudiobook(files) {
   xhr.upload.onprogress = (event) => {
     if (!state.book || state.book.id !== book) return;
     const share = event.lengthComputable ? event.loaded / event.total : 0;
-    status.textContent = `Sending ${files.length} file${files.length > 1 ? "s" : ""}… ${Math.round(share * 100)}%`;
+    status.textContent = translate("reader.sending_files_percent", {
+      count: files.length,
+      s: files.length > 1 ? "s" : "",
+      percent: Math.round(share * 100),
+    });
     $("audiobook-bar").style.width = `${Math.round(share * 100)}%`;
   };
   const done = new Promise((resolve) => {
@@ -1525,11 +1586,14 @@ async function addAudiobook(files) {
   }
   if (xhr.status !== 200) {
     showAudiobook(null);
-    showError({ title: data.title || "Audio", message: data.error || "The files couldn't be sent." });
+    showError({
+      title: data.title || translate("reader.audio"),
+      message: data.error || translate("reader.files_cant_be_sent"),
+    });
     return;
   }
   if (data.rejected && data.rejected.length)
-    MiningCatUI.toast(`Not audio, left out: ${data.rejected.join(", ")}`, "info");
+    MiningCatUI.toast(translate("reader.not_audio_left_out", { files: data.rejected.join(", ") }), "info");
   showAudiobook(data.addition);
 }
 
@@ -1543,14 +1607,10 @@ async function linkAudio() {
 }
 
 async function removeAudio() {
-  const ok = await showDialog(
-    "Remove audio",
-    "Remove the audio linked to this book? (The conversion's files in my-data/output/ are kept.)",
-    [
-      { label: "Cancel", value: false },
-      { label: "Remove", value: true, primary: true },
-    ],
-  );
+  const ok = await showDialog(translate("reader.remove_audio"), translate("reader.remove_audio_confirm"), [
+    { label: translate("common.cancel"), value: false },
+    { label: translate("common.remove"), value: true, primary: true },
+  ]);
   if (!ok) return;
   try {
     await api(`/reader/api/books/${state.book.id}/audio/delete`, {});
@@ -1785,8 +1845,8 @@ function readSpeech(text, voice = readVoice()) {
     }).then(async (res) => {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw Object.assign(new Error(data.error || `The voice couldn't read it (${res.status})`), {
-          title: data.title || "Text-to-speech",
+        throw Object.assign(new Error(data.error || translate("reader.voice_cant_read", { status: res.status })), {
+          title: data.title || translate("reader.text_to_speech"),
         });
       }
       const notice = res.headers.get("X-MiningCat-Notice");
@@ -1866,7 +1926,7 @@ async function readAt(index, { once = false, going = false } = {}) {
     once && !READ.open ? MiningCatUI.toast(message, kind) : readStatus(message);
   const source = readSource();
   if (!source) {
-    fail("No voice reads this language: link the audio of a conversion in Settings › Audio.");
+    fail(translate("reader.no_voice_link_audio"));
     return;
   }
   if (index < 0 || index >= READ.sentences.length) {
@@ -1884,7 +1944,7 @@ async function readAt(index, { once = false, going = false } = {}) {
       const spanIndex = once ? (spans[index] ? index : -1) : readNextSpan(index);
       if (spanIndex < 0 && once) {
         readPause();
-        fail("This sentence wasn't found in the book's audio.", "info");
+        fail(translate("mining.sentence_not_found_audio"), "info");
         return;
       }
       if (spanIndex < 0) {
@@ -1892,7 +1952,7 @@ async function readAt(index, { once = false, going = false } = {}) {
         if (going || index > 0) readNextChapter(true);
         else {
           readPause();
-          readStatus("This chapter wasn't found in the book's audio.");
+          readStatus(translate("reader.chapter_not_found_audio"));
         }
         return;
       }
@@ -1905,7 +1965,8 @@ async function readAt(index, { once = false, going = false } = {}) {
     } else {
       readSetIndex(index);
       const voice = readVoice();
-      if (!READ.speech.has(readSpeechKey(voice, READ.sentences[index].text))) readStatus("The voice is reading…");
+      if (!READ.speech.has(readSpeechKey(voice, READ.sentences[index].text)))
+        readStatus(translate("reader.voice_is_reading"));
       const url = await readSpeech(READ.sentences[index].text, voice);
       if (token !== READ.token) return;
       READ.message = "";
@@ -1993,7 +2054,7 @@ function readNextChapter(keepAudio) {
   if (READ.advancing) return;
   if (!state.book || state.chapter !== READ.chapter || state.chapter >= state.book.chapters.length - 1) {
     readPause();
-    readStatus(state.book && state.chapter >= state.book.chapters.length - 1 ? "The end of the book." : "");
+    readStatus(state.book && state.chapter >= state.book.chapters.length - 1 ? translate("reader.end_of_book") : "");
     return;
   }
   if (!keepAudio && READ.audio) READ.audio.pause();
@@ -2055,7 +2116,7 @@ function readTogglePlay() {
   if (!READ.open) readOpen();
   if (READ.playing) return readPause();
   readEnsureSentences();
-  if (!READ.sentences.length) return readStatus("Nothing to read on this page.");
+  if (!READ.sentences.length) return readStatus(translate("reader.nothing_to_read_page"));
   // When the reader went to another page meanwhile, reading starts from the first sentence of the page shown.
   if (!readOnPage(READ.index)) {
     READ.index = readFirstOnPage();
@@ -2116,7 +2177,7 @@ async function readFrom(node, text) {
     .filter(([sentence]) => sentence.range.intersectsNode(node));
   const wanted = text.replace(/\s+/g, " ").trim();
   const hit = hits.find(([sentence]) => sentence.text.includes(wanted) || wanted.includes(sentence.text)) || hits[0];
-  if (!hit) throw new Error("This sentence couldn't be found on the page.");
+  if (!hit) throw new Error(translate("reader.sentence_not_found_page"));
   await readAt(hit[1], { once: !READ.open });
 }
 
@@ -2190,10 +2251,15 @@ function readSourceChanged() {
 function renderReadSources() {
   const select = $("read-source");
   const options = [];
-  if (state.audio) options.push(new Option("Book audio", "audio"));
+  if (state.audio) options.push(new Option(translate("reader.book_audio"), "audio"));
   if (READ.voices) {
     for (const voice of READ.voices.voices) {
-      options.push(new Option(voice.paid ? `${voice.label} (uses credits)` : voice.label, `voice:${voice.id}`));
+      options.push(
+        new Option(
+          voice.paid ? translate("reader.uses_credits", { voice: voice.label }) : voice.label,
+          `voice:${voice.id}`,
+        ),
+      );
     }
   }
   select.replaceChildren(...options);
@@ -2210,8 +2276,8 @@ function renderReadBar() {
   $("read-btn").setAttribute("aria-pressed", String(READ.open));
   const icon = $("read-play").querySelector("i");
   icon.className = `bi ${READ.playing ? "bi-pause-fill" : "bi-play-fill"}`;
-  $("read-play").title = READ.playing ? "Pause (Space, P)" : "Play (Space, P)";
-  $("read-play").setAttribute("aria-label", READ.playing ? "Pause" : "Play");
+  $("read-play").title = READ.playing ? translate("reader.pause_space") : translate("reader.play_space");
+  $("read-play").setAttribute("aria-label", READ.playing ? translate("reader.pause") : translate("reader.play"));
   renderReadRate();
   const source = readSource();
   $("read-ahead").hidden = source !== "voice";
@@ -2221,9 +2287,11 @@ function renderReadBar() {
   $("read-ahead-delete").disabled = !READ.stored || !READ.stored.sentences;
   for (const button of document.querySelectorAll("[data-ahead=chapter], [data-ahead=book]")) button.disabled = running;
   let status = READ.message;
-  if (!status && running) status = `Reading ahead: ${generation.done} / ${generation.total || "…"} sentences`;
-  else if (!status && generation && generation.state === "error") status = `Reading ahead stopped: ${generation.error}`;
-  else if (!status && !source && READ.voices) status = "No voice reads this language, and the book has no audio.";
+  if (!status && running)
+    status = translate("reader.reading_ahead", { done: generation.done, total: generation.total || "…" });
+  else if (!status && generation && generation.state === "error")
+    status = translate("reader.reading_ahead_stopped", { error: generation.error });
+  else if (!status && !source && READ.voices) status = translate("reader.no_voice_no_audio");
   $("read-status").textContent = status;
   $("read-status").title = status;
   if ("mediaSession" in navigator && state.book && READ.open) {
@@ -2255,11 +2323,14 @@ async function readAheadOfTime(what) {
   if (info && info.paid) {
     const chars = what === "chapter" ? state.book.chapters[state.chapter].chars : state.book.total_chars;
     const ok = await showDialog(
-      "Read ahead of time",
-      `${info.label} uses credits: reading ${what === "chapter" ? "this chapter" : "the whole book"} ahead of time takes about ${chars.toLocaleString(UI_LOCALE)} characters of them. Go on?`,
+      translate("reader.read_ahead_of_time"),
+      translate(what === "chapter" ? "reader.read_ahead_chapter_credits" : "reader.read_ahead_book_credits", {
+        voice: info.label,
+        chars: chars.toLocaleString(UI_LOCALE),
+      }),
       [
-        { label: "Cancel", value: false },
-        { label: "Read it", value: true, primary: true },
+        { label: translate("common.cancel"), value: false },
+        { label: translate("common.read_it"), value: true, primary: true },
       ],
     );
     if (!ok) return;
@@ -2276,11 +2347,14 @@ async function readAheadOfTime(what) {
 
 async function readDeleteSpeech() {
   const ok = await showDialog(
-    "Delete the voices' audio",
-    `Delete the ${READ.stored.sentences.toLocaleString(UI_LOCALE)} sentences of this book read by the voices (${(READ.stored.bytes / 1e6).toFixed(1)} MB)? They're read again when they're played.`,
+    translate("reader.delete_speech_title"),
+    translate("reader.delete_speech_confirm", {
+      count: READ.stored.sentences.toLocaleString(UI_LOCALE),
+      mb: (READ.stored.bytes / 1e6).toFixed(1),
+    }),
     [
-      { label: "Cancel", value: false },
-      { label: "Delete", value: true, primary: true },
+      { label: translate("common.cancel"), value: false },
+      { label: translate("common.delete"), value: true, primary: true },
     ],
   );
   if (!ok) return;
@@ -2304,7 +2378,7 @@ function wireReadAloud() {
   READ.audio.addEventListener("error", () => {
     if (READ.playing && READ.audio.getAttribute("src")) {
       readPause();
-      readStatus("The audio couldn't be played.");
+      readStatus(translate("reader.audio_cant_be_played"));
     }
   });
   $("read-btn").addEventListener("click", () => (READ.open ? readClose() : readOpen()));
@@ -2608,9 +2682,11 @@ function wireLibrary() {
     const refused = files.filter((file) => !imported(file));
     if (refused.length) {
       showDialog(
-        "Some pictures could not be imported",
-        `${refused.map((file) => file.type).join(", ")}: not a supported image format ` +
-          `(supported: ${state.imageExtensions.join(", ")}).`,
+        translate("reader.some_pictures_not_imported"),
+        translate("reader.unsupported_image_format", {
+          types: refused.map((file) => file.type).join(", "),
+          formats: state.imageExtensions.join(", "),
+        }),
       );
     }
     addBooks(files.filter(imported));
@@ -2656,7 +2732,7 @@ async function init() {
       // The popup's ▶ reads the sentence aloud with the book's audio or a voice, and goes on from there while the bar is shown.
       canPlaySentence: () => Boolean(state.book && readSource()),
       playSentence: (text, node) => readFrom(node, text),
-      playSentenceLabel: () => (READ.open ? "Read from here" : "Sentence"),
+      playSentenceLabel: () => (READ.open ? translate("reader.read_from_here") : translate("mining.field_sentence")),
       onLookup: () => {
         if (READ.playing && !READ.once && state.settings.read_pause !== false) readPause();
       },

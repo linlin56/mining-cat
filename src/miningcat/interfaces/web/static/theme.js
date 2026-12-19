@@ -40,7 +40,7 @@ window.MiningCatTheme = (() => {
     for (const button of document.querySelectorAll("[data-mc-theme-toggle]")) {
       const night = theme === "dark";
       button.querySelector("i").className = `bi bi-${night ? "sun" : "moon-stars"}`;
-      button.title = night ? "Day mode" : "Night mode";
+      button.title = night ? translate("theme.day_mode") : translate("theme.night_mode");
       button.setAttribute("aria-label", button.title);
     }
     for (const control of document.querySelectorAll("[data-mc-theme-choice]"))

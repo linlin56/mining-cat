@@ -5,8 +5,8 @@
 
 window.MiningCatRecommended = (() => {
   const LABELS = {
-    dictionary: { one: "dictionary", many: "dictionaries" },
-    frequency: { one: "list", many: "lists" },
+    dictionary: { one: translate("recommended.dictionary_one"), many: translate("recommended.dictionary_many") },
+    frequency: { one: translate("recommended.list_one"), many: translate("recommended.list_many") },
   };
   // This is kept across pickers ("zh:dictionary"), so an installation goes on when its picker is closed or drawn again.
   // It reports to whichever picker of its language and kind is shown now.
@@ -34,7 +34,9 @@ window.MiningCatRecommended = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
+        title: data.title || translate("common.error"),
+      });
     return data;
   }
 
@@ -43,7 +45,7 @@ window.MiningCatRecommended = (() => {
       href,
       target: "_blank",
       rel: "noopener",
-      textContent: "Source ",
+      textContent: `${translate("recommended.source")} `,
     });
     const icon = element("i", "bi bi-box-arrow-up-right");
     icon.setAttribute("aria-hidden", "true");
@@ -96,7 +98,7 @@ window.MiningCatRecommended = (() => {
       label.append(
         element("span", "fw-medium", source.title),
         source.installed
-          ? element("span", "badge text-bg-success", "Installed")
+          ? element("span", "badge text-bg-success", translate("recommended.installed"))
           : element("span", "badge text-bg-light border", megabytes(source.size_mb)),
       );
       const origin = element("div", "small");
@@ -113,8 +115,11 @@ window.MiningCatRecommended = (() => {
       const total = list.reduce((sum, source) => sum + source.size_mb, 0);
       button.disabled = !list.length || busy();
       button.querySelector("[data-label]").textContent = list.length
-        ? `Install ${plural(list.length, LABELS[kind].one, LABELS[kind].many)} (${megabytes(total)})`
-        : "Install";
+        ? translate("recommended.install_count", {
+            count: plural(list.length, LABELS[kind].one, LABELS[kind].many),
+            size: megabytes(total),
+          })
+        : translate("common.install");
     }
 
     // Draws the picker in `into` (the container it was drawn in last when left out).
@@ -123,7 +128,7 @@ window.MiningCatRecommended = (() => {
       shownPickers[key] = picker;
       if (!own().length) {
         container.replaceChildren(
-          element("p", "small m-0", `MiningCat has nothing to install in one click for ${language.name} yet.`),
+          element("p", "small m-0", translate("recommended.nothing_yet", { language: language.name })),
         );
         return;
       }
@@ -143,7 +148,7 @@ window.MiningCatRecommended = (() => {
       progress.hidden = !busy() && !results[key];
       const bar = element("div", "progress");
       bar.setAttribute("role", "progressbar");
-      bar.setAttribute("aria-label", "Installation");
+      bar.setAttribute("aria-label", translate("recommended.installation"));
       bar.style.height = ".5rem";
       bar.hidden = !busy();
       bar.append(element("div", "progress-bar"));
@@ -152,11 +157,7 @@ window.MiningCatRecommended = (() => {
       actions.append(button);
       // With nothing left to install, there is no button.
       actions.hidden = own().every((source) => source.installed) && !busy();
-      const intro = element(
-        "p",
-        "m-0",
-        `These open ${LABELS[kind].many} install in one click: MiningCat downloads them from their makers' sites.`,
-      );
+      const intro = element("p", "m-0", translate("recommended.intro", { kind: LABELS[kind].many }));
       container.replaceChildren(intro, ...own().map(sourceRow), actions, progress);
       updateButton();
     }
@@ -179,23 +180,23 @@ window.MiningCatRecommended = (() => {
       const failed = [];
       for (const [index, source] of list.entries()) {
         const counter = list.length > 1 ? ` (${index + 1}/${list.length})` : "";
-        report(`“${source.title}”${counter}: starting…`, 0);
+        report(translate("recommended.starting", { title: source.title, counter }), 0);
         try {
           const { job } = await api("/api/dict/recommended/install", { language: language.id, id: source.id });
           await MiningCatUI.followImport(job, (message, fraction) =>
-            report(`“${source.title}”${counter}: ${message}`, fraction),
+            report(translate("recommended.progress", { title: source.title, counter, message }), fraction),
           );
           source.installed = true;
           ticked.delete(source.id);
         } catch (err) {
-          failed.push(`“${source.title}”: ${err.message}`);
+          failed.push(translate("recommended.failed_item", { title: source.title, error: err.message }));
         }
       }
       installing.delete(key);
       const done = list.filter((source) => source.installed).map((source) => source.title);
       results[key] = [
-        done.length ? `✓ Installed: ${done.join(", ")}.` : "",
-        ...(failed.length ? ["Not installed:", ...failed] : []),
+        done.length ? translate("recommended.installed_list", { list: done.join(", ") }) : "",
+        ...(failed.length ? [translate("recommended.not_installed"), ...failed] : []),
       ]
         .filter(Boolean)
         .join("\n");

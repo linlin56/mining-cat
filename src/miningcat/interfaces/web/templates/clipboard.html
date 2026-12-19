@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
 {% from "components/forms.html" import segments %}
-{% block title %}MiningCat · Clipboard{% endblock %}
+{% block title %}{{ _('clipboard.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='clipboard.css') }}">
@@ -10,31 +10,31 @@
   <script src="{{ url_for('static', filename='clipboard.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
-{% block heading %}Clipboard{% endblock %}
+{% block heading %}{{ _('clipboard.title') }}{% endblock %}
 {% block tools %}
-  <button type="button" class="btn btn-primary" id="paste" title="Read the text you copied, instead of this one"><i class="bi bi-clipboard-plus" aria-hidden="true"></i> Paste a text</button>
+  <button type="button" class="btn btn-primary" id="paste" title="{{ _('clipboard.paste_text_hint') }}"><i class="bi bi-clipboard-plus" aria-hidden="true"></i> {{ _('clipboard.paste_text') }}</button>
 {% endblock %}
 {% block content %}
   <section class="mc-panel mc-panel-solid mc-clip">
     <div class="mc-toolbar mc-clip-bar">
-      <div title="Ctrl/⌘ + Enter">{{ segments("clip-mode", "Show the text to", [("edit", "pencil", "Edit"), ("read", "book", "Read")]) }}</div>
+      <div title="Ctrl/⌘ + Enter">{{ segments("clip-mode", _('clipboard.show_text_to'), [("edit", "pencil", _('clipboard.edit')), ("read", "book", _('clipboard.read'))]) }}</div>
       <div class="mc-toolbar-end">
-        <select class="form-select" id="chinese-convert" title="The characters the text is read in (the text you typed stays as it is)" aria-label="Characters" hidden>
-          <option value="none">Keep the characters as they are</option>
-          <option value="traditional">Convert to traditional</option>
-          <option value="simplified">Convert to simplified</option>
+        <select class="form-select" id="chinese-convert" title="{{ _('clipboard.keep_characters') }}" aria-label="{{ _('inbox.characters') }}" hidden>
+          <option value="none">{{ _('clipboard.keep_characters') }}</option>
+          <option value="traditional">{{ _('clipboard.convert_traditional') }}</option>
+          <option value="simplified">{{ _('clipboard.convert_simplified') }}</option>
         </select>
-        <select class="form-select" id="taigi-convert" title="Write the text in another writing system" aria-label="Write in" hidden>
-          <option value="">Write in…</option>
+        <select class="form-select" id="taigi-convert" title="{{ _('clipboard.write_in') }}" aria-label="{{ _('clipboard.write_in') }}" hidden>
+          <option value="">{{ _('clipboard.write_in') }}</option>
           <option value="hanji">Hanji (漢字)</option>
           <option value="tailo">Tâi-lô</option>
           <option value="poj">Pe̍h-ōe-jī (POJ)</option>
         </select>
-        <button type="button" class="btn btn-outline-secondary" id="clear" title="Empty the clipboard">Clear</button>
+        <button type="button" class="btn btn-outline-secondary" id="clear" title="{{ _('clipboard.clear_hint') }}">{{ _('clipboard.clear') }}</button>
       </div>
     </div>
     <textarea class="mc-text mc-clip-editor" id="editor" spellcheck="false"
-      placeholder="Type or paste a text here, then click Read to look its words up." aria-label="Text"></textarea>
+      placeholder="{{ _('clipboard.placeholder') }}" aria-label="{{ _('common.name') }}"></textarea>
     <article class="mc-text mc-clip-text" id="text" hidden></article>
     <footer class="mc-clip-footer"><strong id="known" hidden></strong> <span class="text-body-secondary" id="count"></span></footer>
   </section>

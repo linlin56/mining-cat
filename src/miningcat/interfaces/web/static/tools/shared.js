@@ -3,7 +3,7 @@
 "use strict";
 
 window.MiningCatTool = (() => {
-  const { $, study, api, pageError, dialog, showError } = MiningCatPage;
+  const { $, translate, study, api, pageError, dialog, showError } = MiningCatPage;
 
   const toolState = {
     opts: null, // These are the options from /api/options.
@@ -21,8 +21,8 @@ window.MiningCatTool = (() => {
   const chooseDialog = (title, message, buttons) => MiningCatUI.dialog(title, message, buttons);
   const askYesNo = (title, message) =>
     dialog(title, message, [
-      { label: "No", value: false },
-      { label: "Yes", value: true, primary: true },
+      { label: translate("common.no"), value: false },
+      { label: translate("common.yes"), value: true, primary: true },
     ]);
 
   const openFolder = (which) => api("/api/open-folder", { which }).catch(showError);
@@ -39,7 +39,7 @@ window.MiningCatTool = (() => {
       xhr.setRequestHeader("X-MiningCat", "1");
       xhr.upload.onprogress = (event) => {
         if (event.lengthComputable && statusEl)
-          statusEl.textContent = `Copying… ${Math.round((event.loaded / event.total) * 100)}%`;
+          statusEl.textContent = translate("ui.copying", { percent: Math.round((event.loaded / event.total) * 100) });
       };
       xhr.onload = () => {
         let data = {};
@@ -49,9 +49,10 @@ window.MiningCatTool = (() => {
           // The data stays {} when the answer is not JSON.
         }
         if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-        else reject(pageError(data.title || "Upload failed", data.error || `Upload failed (${xhr.status})`));
+        else
+          reject(pageError(data.title || translate("ui.upload_failed"), data.error || translate("ui.upload_failed")));
       };
-      xhr.onerror = () => reject(pageError("Upload failed", "The file could not be sent to MiningCat."));
+      xhr.onerror = () => reject(pageError(translate("ui.upload_failed"), translate("ui.upload_failed_hint")));
       xhr.send(form);
     }).finally(() => {
       toolState.uploads -= 1;
@@ -86,7 +87,8 @@ window.MiningCatTool = (() => {
   }
 
   const skippedFiles = (rejected) => {
-    if (rejected.length) dialog("Unsupported files", `These files were skipped:\n${rejected.join("\n")}`);
+    if (rejected.length)
+      dialog(translate("ui.unsupported_files"), `${translate("ui.unsupported_files_hint")}\n${rejected.join("\n")}`);
   };
 
   const accepted = (extensions) => extensions.map((extension) => `.${extension}`).join(",");
@@ -124,8 +126,20 @@ window.MiningCatTool = (() => {
     label.classList.toggle("fw-semibold", selected);
   }
 
+  // The conversion labels come from the server and are also the values sent back.
+  // Only their display text is translated; the option's value stays the server's label.
+  // Labels absent from this mapping read the same in every language (Taigi's writing systems).
+  const CONVERT_LABEL_KEYS = {
+    "No conversion": "ui.no_conversion",
+    "Traditional - Taiwan": "tools.convert_traditional_taiwan",
+    "Traditional - Chinese": "tools.convert_traditional_chinese",
+    "Simplified - China": "tools.convert_simplified_china",
+  };
+
   function fillSelect(select, values, value) {
-    select.replaceChildren(...values.map((item) => new Option(item, item)));
+    select.replaceChildren(
+      ...values.map((item) => new Option(CONVERT_LABEL_KEYS[item] ? translate(CONVERT_LABEL_KEYS[item]) : item, item)),
+    );
     select.value = values.includes(value) ? value : values[0];
   }
 
@@ -158,7 +172,7 @@ window.MiningCatTool = (() => {
     toolState.lang = toolState.opts.languages.find((language) => language.id === $("language").value);
     const convert = $("convert");
     if (convert) {
-      fillSelect(convert, toolState.lang.convert, "No conversion");
+      fillSelect(convert, toolState.lang.convert, translate("ui.no_conversion"));
       $("convert-field").hidden = toolState.lang.convert.length <= 1;
     }
     if (!toolState.lang.precision.includes(toolState.precision)) toolState.precision = toolState.lang.precision[0];
@@ -190,8 +204,8 @@ window.MiningCatTool = (() => {
 
   // This is what each install brings (see engine_install.py).
   const INSTALL_ENGINES = {
-    qwen: "transcribed with Qwen3-ASR, which isn't installed yet",
-    taigi: "transcribed with Qwen3-ASR, and read and aligned with Meta's MMS, which aren't installed yet",
+    qwen: translate("tools_shared.qwen_engine_desc"),
+    taigi: translate("tools_shared.taigi_engine_desc"),
   };
   let installOffered = false;
 
@@ -203,13 +217,14 @@ window.MiningCatTool = (() => {
     installOffered = true;
     const engines = toolState.lang.needs_install;
     const wanted = await dialog(
-      "Install the speech engines?",
-      `${toolState.lang.label} is ${INSTALL_ENGINES[engines]}. ` +
-        "The install is large (several GB with the models, a few minutes) and runs on your computer.\n\n" +
-        `Install them now? You can also run \`make install-${engines}\`.`,
+      translate("ui.install_speech_engines"),
+      translate("tools_shared.engine_is", { label: toolState.lang.label, description: INSTALL_ENGINES[engines] }) +
+        " " +
+        translate("tools_shared.install_large") +
+        translate("tools_shared.install_now", { engines }),
       [
-        { label: "Not now", value: false },
-        { label: "Install", value: true, primary: true },
+        { label: translate("ui.not_now"), value: false },
+        { label: translate("ui.install"), value: true, primary: true },
       ],
     );
     if (wanted) install(engines);
@@ -220,13 +235,12 @@ window.MiningCatTool = (() => {
   async function speechReady(why, optional = false) {
     if (toolState.opts.speech_installed) return true;
     const value = await chooseDialog(
-      "Install Whisper?",
-      `${why} Whisper (transcription & alignment) isn't installed yet. It runs on this computer: a large install ` +
-        "(PyTorch with it, a few minutes; you can also install it from Settings › Components).",
+      translate("ui.install_whisper"),
+      translate("tools_shared.whisper_missing", { why }),
       [
-        { label: "Not now", value: "" },
-        ...(optional ? [{ label: "Run without it", value: "run" }] : []),
-        { label: "Install", value: "install", primary: true },
+        { label: translate("ui.not_now"), value: "" },
+        ...(optional ? [{ label: translate("ui.run_without"), value: "run" }] : []),
+        { label: translate("ui.install"), value: "install", primary: true },
       ],
     );
     if (value === "install") await install("speech");
@@ -240,10 +254,7 @@ window.MiningCatTool = (() => {
       installOffered = false;
       onLanguageChange();
       page.installed?.();
-      await dialog(
-        "Done",
-        "The speech engines are installed. Their models are downloaded the first time they're used.",
-      );
+      await dialog(translate("ui.done"), translate("ui.engines_installed"));
     } catch (err) {
       showError(err);
     }
@@ -261,11 +272,11 @@ window.MiningCatTool = (() => {
   }
 
   async function clearOutput() {
-    const ok = await askYesNo("Clear output", "This will delete all files in the output folder.\n\nAre you sure?");
+    const ok = await askYesNo(translate("ui.clear_output"), translate("ui.clear_output_confirm"));
     if (!ok) return;
     try {
       await api("/api/clear-output", {});
-      MiningCatUI.toast("The output folder is empty.", "success");
+      MiningCatUI.toast(translate("ui.output_cleared"), "success");
     } catch (err) {
       showError(err);
     }

@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatLanguagePicker = (() => {
-  const { $, api, showError } = MiningCatHome;
+  const { $, translate, api, showError } = MiningCatHome;
 
   // This is the page that sent the user here to choose a language first (see application/study_language.py).
   function nextPage() {
@@ -25,11 +25,25 @@ window.MiningCatLanguagePicker = (() => {
       ...languages.map((language) => {
         // Each line covers one thing: the language's dictionaries, its frequency lists, or the user's words.
         const lines = [
-          language.dictionaries ? `${language.dictionaries} dictionar${language.dictionaries > 1 ? "ies" : "y"}` : "",
-          language.frequency_lists
-            ? `${language.frequency_lists} frequency list${language.frequency_lists > 1 ? "s" : ""}`
+          language.dictionaries
+            ? translate("home_language_picker.dictionaries_count", {
+                count: language.dictionaries,
+                y: language.dictionaries > 1 ? "ies" : "y",
+                s: language.dictionaries > 1 ? "s" : "",
+              })
             : "",
-          language.words ? `${language.words.toLocaleString(UI_LOCALE)} words` : "",
+          language.frequency_lists
+            ? translate("home_language_picker.frequency_lists_count", {
+                count: language.frequency_lists,
+                s: language.frequency_lists > 1 ? "s" : "",
+              })
+            : "",
+          language.words
+            ? translate("home_language_picker.words_count", {
+                count: language.words.toLocaleString(UI_LOCALE),
+                s: language.words > 1 ? "s" : "",
+              })
+            : "",
         ];
         const button = document.createElement("button");
         button.type = "button";

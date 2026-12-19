@@ -2,8 +2,8 @@
 "use strict";
 
 window.MiningCatWeek = (() => {
-  const { $ } = MiningCatHome;
-  const { DAY_MS, isoDay, dayMs, dateText, longDate, plural } = MiningCatFormat;
+  const { $, translate } = MiningCatHome;
+  const { DAY_MS, isoDay, dayMs, dateText, longDate, number } = MiningCatFormat;
   const DAYS = 7;
 
   // The known words are kept for every day, and a word forgotten since doesn't count below zero.
@@ -24,7 +24,11 @@ window.MiningCatWeek = (() => {
       days.map(({ day, count }) => ({
         label: dateText(dayMs(day), { weekday: "short" }),
         value: count,
-        title: `${longDate(day)} · ${plural(count, "new known word")}`,
+        title: translate("home_week.day_title", {
+          date: longDate(day),
+          count: number(count),
+          s: count === 1 ? "" : "s",
+        }),
       })),
     );
     $("week").hidden = false;

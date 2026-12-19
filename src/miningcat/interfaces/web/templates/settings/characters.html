@@ -1,31 +1,31 @@
 {# Settings › Characters holds the script, the readings and the stroke order of the Chinese languages (static/settings/characters.js). #}
 {% from "components/forms.html" import switch_row %}
 {# The choices of this setting are cards, made from (value, name, example, language of the example). An example without a language is a sentence. #}
-{% macro options(name, title, text, choices) %}
+{% macro options(name, title_key, text_key, choices) %}
 <section class="mc-panel">
-  <h2 class="mc-panel-title" id="{{ name }}-title">{{ title }}</h2>
-  <p class="text-body-secondary small mb-3">{{ text }}</p>
+  <h2 class="mc-panel-title" id="{{ name }}-title">{{ _(title_key) }}</h2>
+  <p class="text-body-secondary small mb-3">{{ _(text_key) }}</p>
   <div class="mc-options" role="radiogroup" aria-labelledby="{{ name }}-title">
-    {% for value, label, example, tag in choices %}
+    {% for value, label_key, example, tag in choices %}
     <div>
       <input type="radio" class="btn-check" name="{{ name }}" id="{{ name }}-{{ value }}" value="{{ value }}" autocomplete="off">
-      <label class="mc-option" for="{{ name }}-{{ value }}"><strong>{{ label }}</strong>{% if tag %}<span class="mc-option-example" lang="{{ tag }}">{{ example }}</span>{% else %}<small>{{ example }}</small>{% endif %}</label>
+      <label class="mc-option" for="{{ name }}-{{ value }}"><strong>{{ _(label_key) }}</strong>{% if tag %}<span class="mc-option-example" lang="{{ tag }}">{{ example }}</span>{% else %}<small>{{ example }}</small>{% endif %}</label>
     </div>
     {% endfor %}
   </div>
 </section>
 {% endmacro %}
-{{ options("script", "Characters", "Your words are saved in the script you learn. A word written the same in both counts for both.", [
-  ("traditional", "Traditional", "臺灣的書店", "zh-Hant"), ("simplified", "Simplified", "台湾的书店", "zh-Hans"), ("both", "Both", "書 · 书", "zh-Hant")]) }}
+{{ options("script", "settings_characters.characters", "settings_characters.characters_hint", [
+  ("traditional", "settings_characters.traditional", "臺灣的書店", "zh-Hant"), ("simplified", "settings_characters.simplified", "台湾的书店", "zh-Hans"), ("both", "settings_characters.both", "書 · 书", "zh-Hant")]) }}
 {% if study.id == "zh" %}
-{{ options("reading", "Readings", "In the dictionary and on your cards.", [
-  ("pinyin", "Pinyin", "shū diàn", "zh-Latn"), ("zhuyin", "Zhuyin", "ㄕㄨ ㄉㄧㄢˋ", "zh-Hant")]) }}
-{{ options("strokes", "Stroke order", "Taiwan and China write some characters in a different order. The stroke orders are installed in Settings › Dictionaries.", [
-  ("taiwan", "Taiwan", "The order taught in Taiwan.", none), ("china", "China", "The order taught in China.", none)]) }}
+{{ options("reading", "settings_characters.readings", "settings_characters.readings_hint", [
+  ("pinyin", "settings_characters.pinyin", "shū diàn", "zh-Latn"), ("zhuyin", "settings_characters.zhuyin", "ㄕㄨ ㄉㄧㄢˋ", "zh-Hant")]) }}
+{{ options("strokes", "settings_characters.stroke_order", "settings_characters.stroke_order_hint", [
+  ("taiwan", "settings_characters.taiwan", _('settings_characters.taiwan_hint'), none), ("china", "settings_characters.china", _('settings_characters.china_hint'), none)]) }}
 <section class="mc-panel mc-rows-panel">
-  {{ switch_row("taiwan-readings", "Taiwanese pronunciation", "Common words are read as in Taiwan, in the dictionary and on your cards: 時候 shí hòu, 垃圾 lè sè, 星期 xīng qí…") }}
+  {{ switch_row("taiwan-readings", _('settings_characters.taiwanese_pronunciation'), _('settings_characters.taiwanese_pronunciation_hint')) }}
 </section>
 {% elif study.id == "nan" %}
-{{ options("reading", "Readings", "In the dictionary and on your cards. A dictionary in either one works, and the {tailo} and {poj} card fields always give both.", [
-  ("tailo", "Tâi-lô", "Tâi-uân", "nan-Latn"), ("poj", "Pe̍h-ōe-jī", "Tâi-oân", "nan-Latn")]) }}
+{{ options("reading", "settings_characters.readings", "settings_characters.readings_hint_nan", [
+  ("tailo", "settings_characters.tailo", "Tâi-uân", "nan-Latn"), ("poj", "settings_characters.poj", "Tâi-oân", "nan-Latn")]) }}
 {% endif %}

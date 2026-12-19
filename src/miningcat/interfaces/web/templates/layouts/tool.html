@@ -23,9 +23,8 @@
   </div>
   {% else %}
   <section class="mc-panel">
-    <h2 class="mc-panel-title mb-2">Not available yet</h2>
-    <p class="mb-0">This screen doesn't work with {{ study.name }} yet. The <a href="/reader/">Reader</a>
-      and the <a href="/player/">Player</a> do: add books, or videos with their subtitles.</p>
+    <h2 class="mc-panel-title mb-2">{{ _('tools.not_available') }}</h2>
+    <p class="mb-0">{{ _('tools.not_available_hint', name=study.name) | safe }}</p>
   </section>
   {% endif %}
 {% endblock %}

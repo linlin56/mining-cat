@@ -2,20 +2,20 @@
 "use strict";
 
 (() => {
-  const { $, study, api, pageError, el, icon, showError, confirmBox, chosen } = MiningCatPage;
+  const { translate, $, study, api, pageError, el, icon, showError, confirmBox, chosen } = MiningCatPage;
 
   const STATUSES = {
-    pending: ["Waiting", "bg-warning-subtle text-warning-emphasis"],
-    failed: ["Refused", "bg-danger-subtle text-danger-emphasis"],
-    sent: ["In Anki", "bg-success-subtle text-success-emphasis"],
-    exported: ["Exported", "bg-info-subtle text-info-emphasis"],
+    pending: [translate("common.waiting"), "bg-warning-subtle text-warning-emphasis"],
+    failed: [translate("common.refused"), "bg-danger-subtle text-danger-emphasis"],
+    sent: [translate("common.in_anki"), "bg-success-subtle text-success-emphasis"],
+    exported: [translate("common.exported"), "bg-info-subtle text-info-emphasis"],
   };
   const NONE = {
-    pending: "No card is waiting for Anki.",
-    failed: "Anki refused no card.",
-    sent: "No card in Anki yet.",
-    exported: "No card exported yet.",
-    "": "No cards yet. Click a word in the Reader or the Player, then + Card.",
+    pending: translate("cards.no_card_waiting"),
+    failed: translate("cards.anki_refused_none"),
+    sent: translate("cards.no_card_in_anki"),
+    exported: translate("cards.no_card_exported"),
+    "": translate("common.no_cards_yet"),
   };
 
   let loads = 0; // Each load gets a number, so an older one that answers later is ignored.
@@ -23,7 +23,7 @@
   async function send(card) {
     try {
       const { card: sent } = await api(`/api/cards/${card.id}/send`, {});
-      if (sent.status !== "sent") showError(pageError("Not sent", sent.error));
+      if (sent.status !== "sent") showError(pageError(translate("common.not_sent"), sent.error));
       refresh();
     } catch (err) {
       showError(err);
@@ -32,9 +32,9 @@
 
   async function remove(card) {
     const sure = await confirmBox(
-      "Delete card",
-      `Delete the card for “${card.expression}” from MiningCat? (A card already in Anki stays there.)`,
-      "Delete",
+      translate("cards.delete_card_title"),
+      translate("cards.delete_card_confirm", { expression: card.expression }),
+      translate("common.delete"),
     );
     if (!sure) return;
     try {
@@ -68,7 +68,7 @@
           : el("button", {
               class: "btn btn-sm btn-outline-secondary me-1",
               type: "button",
-              text: "Send",
+              text: translate("common.send"),
               onclick: () => send(card),
             }),
         el(
@@ -76,8 +76,8 @@
           {
             class: "btn btn-sm btn-link link-secondary",
             type: "button",
-            title: "Delete",
-            "aria-label": `Delete the card for ${card.expression}`,
+            title: translate("common.delete"),
+            "aria-label": translate("cards.delete_card_aria", { expression: card.expression }),
             onclick: () => remove(card),
           },
           icon("trash"),

@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatUpdate = (() => {
-  const { $, api, showError } = MiningCatHome;
+  const { $, translate, api, showError } = MiningCatHome;
 
   const UPDATE_POLL_MS = 2000;
   const UPDATE_WAIT_MS = 15 * 60 * 1000; // Pip can take minutes, but past this, something went wrong.
@@ -20,19 +20,21 @@ window.MiningCatUpdate = (() => {
     button.disabled = updating;
     button.querySelector(".spinner-border").hidden = !updating;
     button.querySelector(".bi").hidden = updating;
-    button.querySelector("span:last-child").textContent = updating ? "Updating…" : "Update";
+    button.querySelector("span:last-child").textContent = updating
+      ? translate("home_goal.updating")
+      : translate("home_update.update");
   }
 
   function showUpdate(update) {
     // The portable release tells its version (and its CHANGELOG's entries), while a clone tells its new commits.
     $("update-title").textContent = update.release
-      ? `MiningCat ${update.target} is available`
-      : "A new version of MiningCat is available";
+      ? translate("home_update.release_available", { version: update.target })
+      : translate("home_update.new_version_available");
     $("update-message").textContent = update.release
-      ? `You have ${update.current}. What's new:`
+      ? translate("home_update.you_have_version", { version: update.current })
       : update.commits === 1
-        ? "1 change since your version."
-        : `${update.commits} changes since your version.`;
+        ? translate("home_update.one_change")
+        : translate("home_update.changes_since", { count: update.commits });
     $("update-changes").replaceChildren(
       ...update.changes.map((subject) => Object.assign(document.createElement("li"), { textContent: subject })),
     );
@@ -51,9 +53,8 @@ window.MiningCatUpdate = (() => {
   // The `server` argument is the id of the server being updated.
   async function followUpdate(server) {
     $("update").hidden = false;
-    $("update-title").textContent = "Updating MiningCat…";
-    $("update-message").textContent =
-      "MiningCat then starts again (installing new packages can take a few minutes: see the terminal).";
+    $("update-title").textContent = translate("home_update.updating");
+    $("update-message").textContent = translate("home_update.restarts");
     setUpdating(true);
     const until = Date.now() + UPDATE_WAIT_MS;
     while (Date.now() < until) {
@@ -69,14 +70,11 @@ window.MiningCatUpdate = (() => {
         return;
       }
       if (update.status === "updating" || update.status === "restarting") continue;
-      if (update.status === "failed") showError({ title: "Update failed", message: update.error });
+      if (update.status === "failed") showError({ title: translate("home_update.failed"), message: update.error });
       loadUpdate(); // The update failed, or it is over and another tab told the user.
       return;
     }
-    showUpdateMessage(
-      "MiningCat doesn't answer",
-      "The update takes too long, or MiningCat didn't start again (installing its packages failed?): see its terminal.",
-    );
+    showUpdateMessage(translate("home_update.no_answer"), translate("home_update.update_takes_too_long"));
   }
 
   async function loadUpdate() {
@@ -88,7 +86,7 @@ window.MiningCatUpdate = (() => {
     }
     if (update.status === "updating" || update.status === "restarting") followUpdate(update.server);
     else if (update.status === "failed") {
-      showError({ title: "Update failed", message: update.error });
+      showError({ title: translate("home_update.failed"), message: update.error });
       loadUpdate();
     } else if (update.available) showUpdate(update);
     else $("update").hidden = true;

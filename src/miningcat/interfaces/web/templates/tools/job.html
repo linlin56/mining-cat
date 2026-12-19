@@ -2,24 +2,24 @@
 {% macro job(output=true) %}
 <section class="mc-panel" id="job" aria-live="polite">
   <div class="mc-panel-header mb-2">
-    <h2 class="mc-panel-title" id="job-title">Progress</h2>
+    <h2 class="mc-panel-title" id="job-title">{{ _('tools.progress') }}</h2>
     <span class="small text-body-secondary" id="connection"></span>
   </div>
-  <div class="progress mc-job-bar" id="job-bar" role="progressbar" aria-label="Progress" hidden>
+  <div class="progress mc-job-bar" id="job-bar" role="progressbar" aria-label="{{ _('tools.progress') }}" hidden>
     <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
   </div>
-  <p class="text-body-secondary m-0" id="status">Nothing running.</p>
+  <p class="text-body-secondary m-0" id="status">{{ _('tools.nothing_running') }}</p>
   <div class="d-flex flex-wrap gap-2 mt-3" id="job-results" hidden>
     {{- caller() if caller -}}
-    {% if output %}<button type="button" class="btn btn-outline-secondary" data-action="open-output"><i class="bi bi-folder2-open" aria-hidden="true"></i> Open the folder</button>{% endif %}
+    {% if output %}<button type="button" class="btn btn-outline-secondary" data-action="open-output"><i class="bi bi-folder2-open" aria-hidden="true"></i> {{ _('tools.open_folder') }}</button>{% endif %}
   </div>
   <details class="mt-3" id="job-details" hidden>
-    <summary class="small text-body-secondary">Details</summary>
+    <summary class="small text-body-secondary">{{ _('common.details') }}</summary>
     <pre class="mc-inset small mt-2 mb-0 mc-log" id="log"></pre>
   </details>
   {% if output %}
   <div class="mc-job-footer">
-    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="clear-output" title="Delete the files made by the tools, in the output folder"><i class="bi bi-trash" aria-hidden="true"></i> Clear output</button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" data-action="clear-output" title="{{ _('tools.clear_output_hint') }}"><i class="bi bi-trash" aria-hidden="true"></i> {{ _('tools.clear_output') }}</button>
   </div>
   {% endif %}
 </section>

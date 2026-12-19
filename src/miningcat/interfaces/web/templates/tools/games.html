@@ -3,87 +3,87 @@
 {% from "tools/fields.html" import convert_field, language_field %}
 {% from "tools/job.html" import job %}
 {# Each line has what is captured, with the button choosing it. #}
-{% macro target(id, icon, title, button) %}
+{% macro target(id, icon, title_key, button_key) %}
 <div class="mc-row">
-  <span class="mc-row-text"><i class="bi bi-{{ icon }} me-2 text-body-secondary" id="game-{{ id }}-icon" aria-hidden="true"></i><strong>{{ title }}</strong></span>
-  <p class="mc-row-hint text-truncate" id="game-{{ id }}-label">Not selected</p>
-  <button type="button" class="btn btn-outline-secondary mc-row-control" id="game-{{ id }}-btn"><span id="game-{{ id }}-text">{{ button }}</span></button>
+  <span class="mc-row-text"><i class="bi bi-{{ icon }} me-2 text-body-secondary" id="game-{{ id }}-icon" aria-hidden="true"></i><strong>{{ _(title_key) }}</strong></span>
+  <p class="mc-row-hint text-truncate" id="game-{{ id }}-label">{{ _('common.not_selected') }}</p>
+  <button type="button" class="btn btn-outline-secondary mc-row-control" id="game-{{ id }}-btn"><span id="game-{{ id }}-text">{{ _(button_key) }}</span></button>
 </div>
 {% endmacro %}
-{% block title %}Games · MiningCat{% endblock %}
-{% block heading %}Games{% endblock %}
+{% block title %}{{ _('tools_games.title') }} · MiningCat{% endblock %}
+{% block heading %}{{ _('tools_games.title') }}{% endblock %}
 {% block tool_scripts %}
   <script src="{{ url_for('static', filename='tools/region.js') }}" defer></script>
   <script src="{{ url_for('static', filename='tools/games.js') }}" defer></script>
 {% endblock %}
 {% block form %}
-  <h2 class="mc-tool-title">Read a game while you play</h2>
+  <h2 class="mc-tool-title">{{ _('tools_games.read_while_play') }}</h2>
   <section>
-    <label class="form-label" for="game-profile">Game</label>
+    <label class="form-label" for="game-profile">{{ _('tools_games.game') }}</label>
     <div class="d-flex flex-wrap align-items-center gap-2">
       <select class="form-select w-auto mw-100 flex-grow-1" id="game-profile" aria-describedby="game-profile-hint"></select>
-      <button type="button" class="btn btn-outline-secondary" id="game-profile-rename" title="Rename the profile" aria-label="Rename the profile" hidden><i class="bi bi-pencil" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-outline-secondary" id="game-profile-delete" title="Delete the profile" aria-label="Delete the profile" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-outline-secondary" id="game-profile-new"><i class="bi bi-plus-lg" aria-hidden="true"></i> New profile…</button>
+      <button type="button" class="btn btn-outline-secondary" id="game-profile-rename" title="{{ _('tools_games.rename_profile') }}" aria-label="{{ _('tools_games.rename_profile') }}" hidden><i class="bi bi-pencil" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-outline-secondary" id="game-profile-delete" title="{{ _('tools_games.delete_profile') }}" aria-label="{{ _('tools_games.delete_profile') }}" hidden><i class="bi bi-trash" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-outline-secondary" id="game-profile-new"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('tools_games.new_profile') }}</button>
     </div>
     <p class="form-text mb-0" id="game-profile-hint"></p>
   </section>
 
   <section>
-    <h3 class="mc-tool-subtitle">What to capture</h3>
+    <h3 class="mc-tool-subtitle">{{ _('tools_games.what_to_capture') }}</h3>
     <div class="mc-fields">
       <div>
-        <label class="form-label" for="game-source">Where the game runs</label>
+        <label class="form-label" for="game-source">{{ _('tools_games.where_game_runs') }}</label>
         <select class="form-select" id="game-source"></select>
       </div>
       {{ language_field() }}
       {{ convert_field() }}
     </div>
     <div class="mc-rows mt-3">
-      {{ target("window", "window", "Window", "Choose window…") }}
-      {{ target("text", "fonts", "Text area, read by OCR", "Choose area…") }}
-      {{ target("screenshot", "image", "Screenshot area", "Choose area…") }}
+      {{ target("window", "window", "tools_games.window", "tools_games.choose_window") }}
+      {{ target("text", "fonts", "tools_games.text_area_ocr", "tools_games.choose_area") }}
+      {{ target("screenshot", "image", "tools_games.screenshot_area", "tools_games.choose_area") }}
     </div>
   </section>
 
   <section>
-    <h3 class="mc-tool-subtitle">When to capture</h3>
-    <p class="form-text m-0" id="game-shots-hint" hidden>Each screenshot arriving in the folder is read once, as it arrives.</p>
+    <h3 class="mc-tool-subtitle">{{ _('tools_games.when_to_capture') }}</h3>
+    <p class="form-text m-0" id="game-shots-hint" hidden>{{ _('tools_games.screenshot_hint') }}</p>
     <div class="mc-fields" id="game-keys-row">
       <div>
-        <label class="form-label" for="game-hotkey">Capture key</label>
+        <label class="form-label" for="game-hotkey">{{ _('tools_games.capture_key') }}</label>
         <select class="form-select" id="game-hotkey"></select>
-        <p class="form-text mb-0" id="game-hotkey-hint">It works while you play.</p>
+        <p class="form-text mb-0" id="game-hotkey-hint">{{ _('tools_games.capture_key_hint') }}</p>
       </div>
       <div>
-        <label class="form-label" for="game-freeze-hotkey">Freeze key (live view)</label>
+        <label class="form-label" for="game-freeze-hotkey">{{ _('tools_games.freeze_key') }}</label>
         <select class="form-select" id="game-freeze-hotkey"></select>
-        <p class="form-text mb-0">It stops the image so that you can read. Press it again to go back to the game.</p>
+        <p class="form-text mb-0">{{ _('tools_games.freeze_key_hint') }}</p>
       </div>
     </div>
     <div class="mc-rows mt-3">
-      <div id="game-continuous-row">{{ switch_row("game-continuous", "Capture when the text changes", "Instead of the capture key.") }}</div>
-      <div id="game-audio-row" hidden>{{ switch_row("game-audio", "Record the sound") }}</div>
+      <div id="game-continuous-row">{{ switch_row("game-continuous", _('tools_games.capture_on_change'), _('tools_games.capture_on_change_hint')) }}</div>
+      <div id="game-audio-row" hidden>{{ switch_row("game-audio", _('tools_games.record_sound')) }}</div>
     </div>
   </section>
 
   <section>
-    <h3 class="mc-tool-subtitle">On the cards</h3>
-    <label class="form-label" for="game-source-name">Source name</label>
-    <input type="text" class="form-control" id="game-source-name" placeholder="Video game">
-    <p class="form-text">For example the game and its console.</p>
-    <span class="form-label d-block" id="game-replacements-label">Names replaced in the lines</span>
+    <h3 class="mc-tool-subtitle">{{ _('tools_games.on_the_cards') }}</h3>
+    <label class="form-label" for="game-source-name">{{ _('tools_games.source_name') }}</label>
+    <input type="text" class="form-control" id="game-source-name" placeholder="{{ _('tools_games.source_name_placeholder') }}">
+    <p class="form-text">{{ _('tools_games.source_name_hint') }}</p>
+    <span class="form-label d-block" id="game-replacements-label">{{ _('tools_games.names_replaced') }}</span>
     <div class="vstack gap-2" id="game-replacements" role="group" aria-labelledby="game-replacements-label"></div>
-    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="game-replacement-add"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add a name</button>
-    <p class="form-text mb-0">The name of a character, and what replaces it: a pronoun, or your own text. It stays on this computer.</p>
+    <button type="button" class="btn btn-sm btn-outline-secondary mt-2" id="game-replacement-add"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('tools_games.add_name') }}</button>
+    <p class="form-text mb-0">{{ _('tools_games.names_replaced_hint') }}</p>
   </section>
 {% endblock %}
 {# These buttons are outside the form, since Stop must stay usable while the capture runs. #}
 {% block actions %}
   <div class="mc-tool-actions mc-tool-actions-sticky">
     <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-lg" id="game-start" disabled><i class="bi bi-play-fill" aria-hidden="true"></i> <span>Start</span></button>
-      <button type="button" class="btn btn-outline-secondary btn-lg" id="game-page" disabled><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> Open the live page</button>
+      <button type="button" class="btn btn-primary btn-lg" id="game-start" disabled><i class="bi bi-play-fill" aria-hidden="true"></i> <span>{{ _('common.start') }}</span></button>
+      <button type="button" class="btn btn-outline-secondary btn-lg" id="game-page" disabled><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> {{ _('tools_games.open_live_page') }}</button>
     </div>
   </div>
 {% endblock %}

@@ -1,50 +1,50 @@
-{# This is the side menu of the app's pages. To add an entry, add a line to MENU: (address, icon, label). #}
+{# This is the side menu of the app's pages. To add an entry, add a line to MENU: (address, icon, label key). #}
 {% set MENU = [
   ("", [
-    ("/", "house", "Home"),
-    ("/words/", "alphabet", "My words"),
-    ("/cards/", "card-text", "Cards"),
-    ("/achievements/", "trophy", "Achievements"),
+    ("/", "house", "nav.home"),
+    ("/words/", "alphabet", "nav.words"),
+    ("/cards/", "card-text", "nav.cards"),
+    ("/achievements/", "trophy", "nav.achievements"),
   ]),
-  ("Study", [
-    ("/reader/", "book", "Reader"),
-    ("/player/", "play-circle", "Player"),
-    ("/games/", "controller", "Games"),
-    ("/clipboard/", "clipboard", "Clipboard"),
-    ("/inbox/", "tablet", "E-reader"),
+  ("nav.group.study", [
+    ("/reader/", "book", "nav.reader"),
+    ("/player/", "play-circle", "nav.player"),
+    ("/games/", "controller", "nav.games"),
+    ("/clipboard/", "clipboard", "nav.clipboard"),
+    ("/inbox/", "tablet", "nav.inbox"),
   ]),
-  ("Tools", [
-    ("/subtitles/", "badge-cc", "Subtitles"),
-    ("/audiobooks/", "headphones", "Audiobooks"),
-    ("/word-lists/", "list-ol", "Word lists"),
-    ("/csv-to-cards/", "filetype-csv", "CSV to cards"),
+  ("nav.group.tools", [
+    ("/subtitles/", "badge-cc", "tools_subtitles.title"),
+    ("/audiobooks/", "headphones", "tools_audiobooks.title"),
+    ("/word-lists/", "list-ol", "tools_word_lists.title"),
+    ("/csv-to-cards/", "filetype-csv", "tools_csv.title"),
   ]),
 ] %}
 {# Some screens need a language the converter supports, and some show a count of the words or the cards waiting. #}
 {% set CONVERTER = ["/games/", "/subtitles/", "/audiobooks/", "/word-lists/"] %}
 {% set COUNTS = {"/inbox/": "inbox-count", "/cards/": "cards-count"} %}
 {# The achievements show only while they are on (ui.js shows them once turned on). #}
-{% macro menu_link(href, icon, label) %}
+{% macro menu_link(href, icon, label_key) %}
 {% set unavailable = href in CONVERTER and not study.converter %}
-<a class="mc-nav-link{{ ' mc-nav-unavailable' if unavailable }}" href="{{ href }}"{% if unavailable %} title="Not available for {{ study.name }} yet"{% endif %}{% if href == "/achievements/" %} id="menu-achievements"{{ " hidden" if preferences.achievements != "on" }}{% endif %}>
-  <i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ label }}
+<a class="mc-nav-link{{ ' mc-nav-unavailable' if unavailable }}" href="{{ href }}"{% if unavailable %} title="{{ _('nav.not_available', name=study.name) }}"{% endif %}{% if href == "/achievements/" %} id="menu-achievements"{{ " hidden" if preferences.achievements != "on" }}{% endif %}>
+  <i class="bi bi-{{ icon }}" aria-hidden="true"></i> {{ _(label_key) }}
   {% if href in COUNTS %}<span class="badge rounded-pill text-bg-primary" id="{{ COUNTS[href] }}" hidden></span>{% endif %}
 </a>
 {% endmacro %}
-<aside class="mc-sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="Menu" data-study="{{ study.id }}">
+<aside class="mc-sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="{{ _('nav.menu') }}" data-study="{{ study.id }}">
   <nav class="mc-sidebar-body">
-    <a class="mc-sidebar-study" href="/#languages" title="Change the language you study">
+    <a class="mc-sidebar-study" href="/#languages" title="{{ _('nav.change_language') }}">
       <img src="{{ url_for('static', filename='logo.png') }}" alt="">
       <span><strong>{{ study.name }}</strong><small lang="{{ study.tag }}">{{ study.native }}</small></span>
       <i class="bi bi-chevron-expand" aria-hidden="true"></i>
     </a>
     {% for group, entries in MENU %}
-    {% if group %}<p class="mc-sidebar-group">{{ group }}</p>{% endif %}
-    {% for href, icon, label in entries %}{{ menu_link(href, icon, label) }}{% endfor %}
+    {% if group %}<p class="mc-sidebar-group">{{ _(group) }}</p>{% endif %}
+    {% for href, icon, label_key in entries %}{{ menu_link(href, icon, label_key) }}{% endfor %}
     {% endfor %}
     <div class="mc-sidebar-footer">
-      {{ menu_link("/settings/", "gear", "Settings") }}
-      <button type="button" class="mc-nav-link" data-mc-theme-toggle title="Night mode" aria-label="Night mode"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
+      {{ menu_link("/settings/", "gear", "nav.settings") }}
+      <button type="button" class="mc-nav-link" data-mc-theme-toggle title="{{ _('nav.night_mode') }}" aria-label="{{ _('nav.night_mode') }}"><i class="bi bi-moon-stars" aria-hidden="true"></i></button>
     </div>
   </nav>
 </aside>

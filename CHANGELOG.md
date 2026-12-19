@@ -5,6 +5,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ## Unreleased
 
 ### Added
+- **Change the UI language** The menus, buttons and messages can now be in French, chosen in Settings > Preferences > Interface language. English stays the default. More languages will be added later on.
 
 ### Changed
 

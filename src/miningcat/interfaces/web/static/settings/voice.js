@@ -2,12 +2,16 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, options, showError, confirmBox } = MiningCatPage;
+  const { translate, $, study, api, el, options, showError, confirmBox } = MiningCatPage;
   const { EMPTY, done, row, showInstallLog } = MiningCatSettings;
 
   // OmniVoice is the local voice of every language (see infrastructure/speech/omnivoice_tts.py), and its options are saved right away.
   // They cover its quality, whether Edge's voices take over when they answer, and another voice for the studied language.
-  const STEP_LABELS = { 8: "Fast (8 steps)", 16: "Better (16 steps, 2× slower)", 32: "Best (32 steps, 4× slower)" };
+  const STEP_LABELS = {
+    8: translate("settings_voice.step_fast"),
+    16: translate("settings_voice.step_better"),
+    32: translate("settings_voice.step_best"),
+  };
 
   async function renderLocalVoice() {
     try {
@@ -17,12 +21,15 @@
       $("edge-option").hidden = taigi;
       options(
         $("tts-steps"),
-        voice.steps.map((step) => [String(step), STEP_LABELS[step] || `${step} steps`]),
+        voice.steps.map((step) => [
+          String(step),
+          STEP_LABELS[step] || translate("settings_voice.steps_count", { count: step }),
+        ]),
         String(voice.chosen_steps),
       );
       $("local-voice-options").hidden = !voice.installed;
       $("tts-install").hidden = voice.installed;
-      $("local-voice-badge").replaceChildren(...(voice.installed ? [done("Installed")] : []));
+      $("local-voice-badge").replaceChildren(...(voice.installed ? [done(translate("settings_voice.installed"))] : []));
       $("mms-voice").hidden = !voice.mms || voice.mms.installed; // This is Taigi's own voice.
       $("local-voice-state").textContent = localVoiceText(voice, taigi);
       // An install may have started before the page loaded.
@@ -36,23 +43,23 @@
   function localVoiceText(voice, taigi) {
     if (voice.installed)
       return voice.use_edge && !taigi
-        ? "It also reads the sentences when Edge doesn't answer."
-        : "The first sentence takes longer, as the voice loads.";
-    const size = `About 4 GB with its model (or ${voice.install_command}).`;
-    if (taigi) return `Optional, as MMS reads Taigi. ${size}`;
+        ? translate("settings_voice.also_reads_when_edge_fails")
+        : translate("settings_voice.first_sentence_longer");
+    const size = translate("settings_voice.install_size", { command: voice.install_command });
+    if (taigi) return translate("settings_voice.optional_mms", { size });
     return voice.use_edge
-      ? `Without it, sentences can't be read when Edge doesn't answer. ${size}`
-      : `Without it or Edge, sentences can't be read. ${size}`;
+      ? translate("settings_voice.without_edge", { size })
+      : translate("settings_voice.without_edge_or", { size });
   }
 
   // A voice id says where the voice runs: Edge's end in "Neural" and ElevenLabs' in "ElevenLabs".
   const isElevenLabs = (voice) => voice.id.endsWith("-ElevenLabs");
   const voicePlace = (voice) =>
     isElevenLabs(voice)
-      ? "Online, with your credits"
+      ? translate("settings_voice.online_credits")
       : voice.id.endsWith("Neural")
-        ? "Edge, online"
-        : "On this computer";
+        ? translate("settings_voice.edge_online")
+        : translate("settings_voice.on_this_computer");
 
   async function renderVoices() {
     const { voices, chosen } = await api(`/api/tts/voices?language=${encodeURIComponent(study.id)}`);
@@ -60,16 +67,18 @@
       el("button", {
         type: "button",
         class: "btn btn-outline-secondary",
-        text: "Use",
-        "aria-label": `Use ${voice.label}`,
+        text: translate("settings_voice.use"),
+        "aria-label": translate("ui.use_voice", { voice: voice.label }),
         onclick: () => chooseVoice(voice),
       });
     $("voice-list").replaceChildren(
       ...(voices.length
         ? voices.map((voice) =>
-            row(voice.label, voicePlace(voice), [voice.id === chosen ? done("Main voice") : use(voice)]),
+            row(voice.label, voicePlace(voice), [
+              voice.id === chosen ? done(translate("settings_voice.main_voice")) : use(voice),
+            ]),
           )
-        : [el("p", { class: `${EMPTY} py-3`, text: `No voice for ${study.name} yet. Install the one below.` })]),
+        : [el("p", { class: `${EMPTY} py-3`, text: translate("settings_voice.no_voice", { name: study.name }) })]),
     );
   }
 
@@ -108,10 +117,10 @@
       $("el-library").href = el11.voice_library;
       $("el-key").value = "";
       $("el-key").placeholder = el11.has_key
-        ? `Saved (${el11.key_hint}). Paste another one to replace it`
+        ? translate("settings_voice.saved_key_hint", { hint: el11.key_hint })
         : el11.key_error
-          ? "The saved key can't be read anymore: paste it again"
-          : "Paste your key";
+          ? translate("settings_voice.saved_key_cant_read")
+          : translate("settings_voice.paste_your_key");
       $("el-key").title = el11.key_error;
       $("el-voice").value = el11.voice;
       $("el-main").checked = el11.main;
@@ -127,24 +136,38 @@
   // An error there is most often a permission the key lacks, so it is shown under the options.
   async function renderElevenLabsAccount(el11) {
     const state = $("el-state");
-    const voice = el11.voice ? `Voice: ${el11.voice_name || el11.voice}.` : "Add a voice ID to use ElevenLabs.";
-    options($("el-model"), [["", "Latest"], ...(el11.model ? [[el11.model, el11.model]] : [])], el11.model);
+    const voice = el11.voice
+      ? translate("settings_voice.voice_line", { name: el11.voice_name || el11.voice })
+      : translate("settings_voice.add_voice_id");
+    options(
+      $("el-model"),
+      [["", translate("settings_voice.latest")], ...(el11.model ? [[el11.model, el11.model]] : [])],
+      el11.model,
+    );
     try {
       const { models, credits } = await api("/api/tts/elevenlabs/account");
       const label = (model) =>
-        `${model.name}${model.languages.length && !model.languages.includes(study.id) ? " - doesn't list this language" : ""}`;
+        `${model.name}${model.languages.length && !model.languages.includes(study.id) ? translate("settings_voice.doesnt_list_language") : ""}`;
       const latest = models.find((model) => model.languages.includes(study.id)) || models[0];
       const listed = [
-        ["", latest ? `Latest (now ${latest.name})` : "Latest"],
+        [
+          "",
+          latest ? translate("settings_voice.latest_now", { name: latest.name }) : translate("settings_voice.latest"),
+        ],
         ...models.map((model) => [model.id, label(model)]),
       ];
       if (el11.model && !models.some((model) => model.id === el11.model)) listed.splice(1, 0, [el11.model, el11.model]);
       options($("el-model"), listed, el11.model);
       const left =
         credits.limit != null
-          ? `${(credits.limit - credits.used).toLocaleString(UI_LOCALE)} of ${credits.limit.toLocaleString(UI_LOCALE)} credits left`
+          ? translate("settings_voice.credits_left", {
+              used: (credits.limit - credits.used).toLocaleString(UI_LOCALE),
+              limit: credits.limit.toLocaleString(UI_LOCALE),
+            })
           : "";
-      const reset = credits.reset ? `, until ${new Date(credits.reset * 1000).toLocaleDateString(UI_LOCALE)}` : "";
+      const reset = credits.reset
+        ? translate("settings_voice.until_date", { date: new Date(credits.reset * 1000).toLocaleDateString(UI_LOCALE) })
+        : "";
       state.textContent = `${voice} ${left}${reset}.`;
       state.className = "mc-panel-text";
     } catch (err) {
@@ -166,7 +189,8 @@
   async function saveElevenLabsFields() {
     const key = $("el-key").value.trim();
     const hasOptions = !document.querySelector(".mc-el-option").hidden;
-    if (!key && !hasOptions) return showError({ title: "ElevenLabs", message: "Paste your API key first." });
+    if (!key && !hasOptions)
+      return showError({ title: "ElevenLabs", message: translate("settings_voice.paste_key_first") });
     await saveElevenLabs({
       ...(key ? { api_key: key } : {}),
       ...(hasOptions ? { model: $("el-model").value, voice: $("el-voice").value.trim() } : {}),
@@ -177,12 +201,9 @@
   // Each reading uses credits, so the user is asked first.
   const confirmElevenLabsMain = () =>
     confirmBox(
-      "Use ElevenLabs as the main voice?",
-      "ElevenLabs then reads every sentence without audio of the cards you make (and every word without a recording), " +
-        "and it's the first voice of the audiobooks. Each character read uses your " +
-        "ElevenLabs credits, and a book reads many characters. When your credits run out, the audio isn't generated " +
-        "until you add some.",
-      "Use ElevenLabs",
+      translate("settings_voice.use_elevenlabs_main"),
+      translate("settings_voice.elevenlabs_main_message"),
+      translate("settings_voice.use_elevenlabs"),
     );
 
   async function toggleElevenLabsMain() {
@@ -197,10 +218,9 @@
   // The install runs as a job, followed here until it ends with its log shown under the buttons.
   async function installOmniVoice() {
     const sure = await confirmBox(
-      "Install OmniVoice?",
-      "OmniVoice reads the sentences on your computer, in every language. The install is large (about 4 GB with its " +
-        "model, a few minutes) and goes into its own folder, .venv-omnivoice.",
-      "Install",
+      translate("settings_voice.install_omnivoice"),
+      translate("settings_voice.install_omnivoice_message"),
+      translate("common.install"),
     );
     if (!sure) return;
     try {
@@ -213,10 +233,9 @@
 
   async function installTaigiVoice() {
     const sure = await confirmBox(
-      "Install Taigi's voice?",
-      "Meta's MMS reads Taigi on your computer. It comes with Taigi's speech engines (Qwen3-ASR, Meta's MMS): a large " +
-        "install, a few minutes.",
-      "Install",
+      translate("settings_voice.install_taigi"),
+      translate("settings_voice.install_taigi_message"),
+      translate("common.install"),
     );
     if (!sure) return;
     try {
@@ -245,7 +264,7 @@
       seen ||= installing;
       if (installing && !closeLog) closeLog = showInstallLog("install-log");
       for (const button of buttons) button.disabled = installing;
-      state.textContent = installing ? job.status || "Installing…" : "";
+      state.textContent = installing ? job.status || translate("settings_voice.installing") : "";
       if (installing) return;
       clearInterval(installPoll);
       installPoll = null;
@@ -256,7 +275,7 @@
       if (voice.installed || (voice.mms && voice.mms.installed)) {
         renderLocalVoice();
       } else if (job.status !== "Done") {
-        state.textContent = "The install didn't finish: see its log below.";
+        state.textContent = translate("settings_voice.install_not_finished");
       }
     };
     installPoll = setInterval(check, 2000);
@@ -265,14 +284,14 @@
 
   async function newLocalVoice() {
     const sure = await confirmBox(
-      "Another voice",
-      `OmniVoice will make up another ${study.name} voice: the current one is forgotten.`,
-      "Change the voice",
+      translate("settings_voice.another_voice"),
+      translate("settings_voice.another_voice_message", { name: study.name }),
+      translate("settings_voice.change_voice"),
     );
     if (!sure) return;
     try {
       await api("/api/tts/new-voice", { language: study.id });
-      $("local-voice-state").textContent = "The next sentence will be read by a new voice.";
+      $("local-voice-state").textContent = translate("settings_voice.next_sentence_new_voice");
     } catch (err) {
       showError(err);
     }

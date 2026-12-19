@@ -12,7 +12,7 @@ import time
 from collections import Counter
 from datetime import date, datetime, timedelta
 
-from miningcat.application import activity, onboarding, user_preferences
+from miningcat.application import activity, i18n, onboarding, user_preferences
 from miningcat.application.anki import config as anki_config
 from miningcat.application.anki import goals as anki_goals
 from miningcat.application.library import folders
@@ -328,13 +328,36 @@ def turn_on() -> None:
     evaluate(force=True)
 
 
+def _translated_text(achievement: domain.Achievement, tier: int) -> str:
+    """The achievement's description in the UI language, with {n} and {singular|plural} substituted."""
+    key = f"achievements_catalog.achievement.{achievement.key}.description"
+    template = i18n.translate(key)
+    if template == key:
+        template = achievement.description
+    goal = achievement.goals[min(tier, len(achievement.goals)) - 1]
+    text = domain._FORMS.sub(lambda match: match[1] if goal == 1 else match[2], template)
+    return text.replace("{n}", f"{goal:,}")
+
+
+def _translated_title(achievement: domain.Achievement) -> str:
+    key = f"achievements_catalog.achievement.{achievement.key}.title"
+    return i18n.translate(key)
+
+
+def _translated_tier_name(achievement: domain.Achievement, tier: int) -> str:
+    name = achievement.tier_name(tier)
+    if not name:
+        return ""
+    return i18n.translate(f"achievements_catalog.tier.{name}")
+
+
 def _describe(achievement: domain.Achievement, tier: int) -> dict:
     return {
         "key": achievement.key,
-        "title": achievement.title,
+        "title": _translated_title(achievement),
         "tier": tier,
-        "tier_name": achievement.tier_name(tier),
-        "text": achievement.text(tier),
+        "tier_name": _translated_tier_name(achievement, tier),
+        "text": _translated_text(achievement, tier),
         "icon": achievement.icon,
         "points": achievement.points(tier) - achievement.points(tier - 1),
     }
@@ -372,22 +395,29 @@ def overview() -> dict:
         by_category[achievement.category].append(
             {
                 "key": achievement.key,
-                "title": achievement.title,
+                "title": _translated_title(achievement),
                 "icon": achievement.icon,
                 "tiered": achievement.tiered,
                 "tier": have,
-                "tier_name": achievement.tier_name(have) if have else "",
+                "tier_name": _translated_tier_name(achievement, have) if have else "",
                 "tiers": len(achievement.goals),
-                "text": achievement.text(have if done else have + 1),
+                "text": _translated_text(achievement, have if done else have + 1),
                 "value": value,
                 "goal": achievement.goals[min(have, len(achievement.goals) - 1)],
                 "done": done,
                 "unlocked": tiers[-1]["unlocked"] if tiers else None,
             }
         )
+    rank_info = domain.rank(points)
+    rank_info["name"] = i18n.translate(f"achievements_catalog.rank.{rank_info['name']}")
+    if rank_info["next"]:
+        rank_info["next"] = i18n.translate(f"achievements_catalog.rank.{rank_info['next']}")
     return {
-        "rank": domain.rank(points),
+        "rank": rank_info,
         "unlocked": sum(1 for tiers in unlocked.values() if tiers),
         "total": len(ACHIEVEMENTS),
-        "categories": [{"name": name, "achievements": items} for name, items in by_category.items()],
+        "categories": [
+            {"name": i18n.translate(f"achievements_catalog.category.{name}"), "achievements": items}
+            for name, items in by_category.items()
+        ],
     }

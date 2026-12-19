@@ -1,47 +1,47 @@
 {# Settings › Anki holds the connection, the note type, the audio of the cards and the decks followed (static/settings/anki.js). #}
 {% from "components/forms.html" import panel_top, row, segments, switch_row %}
 <section class="mc-panel">
-  {% call panel_top("Connection", "With the AnkiConnect add-on, code 2055492159. In Anki, open Tools, Add-ons, Get Add-ons, then restart Anki.") %}
+  {% call panel_top(_('settings_anki.connection'), _('settings_anki.connection_hint')) %}
     <span id="anki-badge" role="status"></span>
-    <button type="button" class="btn btn-outline-secondary" id="anki-test">Test</button>
+    <button type="button" class="btn btn-outline-secondary" id="anki-test">{{ _('common.test') }}</button>
   {% endcall %}
   <p class="small text-danger-emphasis mt-2 mb-0" id="anki-state" role="status"></p>
   <div class="mc-rows">
-    {% call row("", "Sent at the next sync.", id="cards-waiting") %}
-      <button type="button" class="btn btn-outline-secondary" id="cards-export" title="For Anki on another computer, AnkiDroid or AnkiMobile">Export as .apkg</button>
-      <button type="button" class="btn btn-outline-secondary" id="cards-send">Send now</button>
+    {% call row("", _('settings_anki.sent_at_sync'), id="cards-waiting") %}
+      <button type="button" class="btn btn-outline-secondary" id="cards-export" title="{{ _('cards.export_hint') }}">{{ _('settings_anki.export_apkg') }}</button>
+      <button type="button" class="btn btn-outline-secondary" id="cards-send">{{ _('settings_anki.send_now') }}</button>
     {% endcall %}
-    {% call row("Address of AnkiConnect", "Change it only if you changed it in Anki.", control="anki-url") %}
+    {% call row(_('settings_anki.ankiconnect_address'), _('settings_anki.ankiconnect_address_hint'), control="anki-url") %}
       <input type="url" class="form-control mc-control-wide" id="anki-url">
     {% endcall %}
   </div>
 </section>
 
 <section class="mc-panel">
-  {% call panel_top("New cards", "Where your " ~ study.name ~ " cards go.") %}
-    <button type="button" class="btn btn-outline-secondary" id="note-fields-toggle" aria-expanded="false" aria-controls="note-fields">Fields of the card</button>
+  {% call panel_top(_('settings_anki.new_cards'), _('settings_anki.new_cards_hint', name=study.name)) %}
+    <button type="button" class="btn btn-outline-secondary" id="note-fields-toggle" aria-expanded="false" aria-controls="note-fields">{{ _('settings_anki.fields_of_card') }}</button>
   {% endcall %}
   <div class="mc-fields mc-fields-two mt-3">
     <div>
       <div class="mc-label-line">
-        <label class="form-label" for="note-deck">Deck</label>
-        <button type="button" class="btn btn-link btn-sm" id="deck-create" title="Create a deck for your {{ study.name }} cards in Anki">Create a deck</button>
+        <label class="form-label" for="note-deck">{{ _('settings_anki.deck') }}</label>
+        <button type="button" class="btn btn-link btn-sm" id="deck-create" title="{{ _('settings_anki.create_deck_hint', name=study.name) }}">{{ _('settings_anki.create_deck') }}</button>
       </div>
       <select class="form-select" id="note-deck"></select>
     </div>
     <div>
       <div class="mc-label-line">
-        <label class="form-label" for="note-model">Note type</label>
-        <button type="button" class="btn btn-link btn-sm" id="note-type-install"><span id="note-type-install-label">Create MiningCat's</span></button>
+        <label class="form-label" for="note-model">{{ _('settings_anki.note_type') }}</label>
+        <button type="button" class="btn btn-link btn-sm" id="note-type-install"><span id="note-type-install-label">{{ _('settings_anki.create_note_type') }}</span></button>
       </div>
       <select class="form-select" id="note-model"></select>
     </div>
     <div>
-      <label class="form-label" for="note-tags">Tags</label>
+      <label class="form-label" for="note-tags">{{ _('settings_anki.tags') }}</label>
       <input type="text" class="form-control" id="note-tags" placeholder="mining-cat">
     </div>
     <div>
-      <label class="form-label" for="note-voice">Voice of the sentences without audio</label>
+      <label class="form-label" for="note-voice">{{ _('settings_anki.voice_of_sentences') }}</label>
       <select class="form-select" id="note-voice"></select>
     </div>
   </div>
@@ -51,36 +51,36 @@
   </div>
   <div class="mc-panel-end">
     <p class="small text-success-emphasis m-0" id="note-saved" role="status"></p>
-    <button type="button" class="btn btn-primary" id="note-save">Save</button>
+    <button type="button" class="btn btn-primary" id="note-save">{{ _('common.save') }}</button>
   </div>
 </section>
 
 <section class="mc-panel">
-  {{ panel_top("Sentence audio", "Cut from a video, an audiobook or a game.") }}
+  {{ panel_top(_('settings_anki.sentence_audio'), _('settings_anki.sentence_audio_hint')) }}
   <div class="mc-rows">
-    {% call row("Format", "MP3 plays everywhere. AAC and Opus sound better at the same size, but check that Opus plays in every Anki app you use.") %}
-      {{ segments("audio-format", "Format", [("mp3", "", "MP3"), ("m4a", "", "AAC"), ("opus", "", "Opus")]) }}
+    {% call row(_('settings_anki.format'), _('settings_anki.format_hint')) %}
+      {{ segments("audio-format", _('settings_anki.format'), [("mp3", "", "MP3"), ("m4a", "", "AAC"), ("opus", "", "Opus")]) }}
     {% endcall %}
-    {% call row("Quality", "Higher makes larger files.", control="audio-bitrate") %}
+    {% call row(_('settings_anki.quality'), _('settings_anki.quality_hint'), control="audio-bitrate") %}
       <select class="form-select" id="audio-bitrate"></select>
     {% endcall %}
-    {{ switch_row("audio-voice-filter", "Bring the voices forward", "Less noise, and the same volume on every card.") }}
+    {{ switch_row("audio-voice-filter", _('settings_anki.bring_voices_forward'), _('settings_anki.bring_voices_forward_hint')) }}
   </div>
 </section>
 
 <section class="mc-panel">
-  {% call panel_top("Words you know", "Read from your " ~ study.name ~ " decks at each sync. Words you marked yourself never change.") %}
-    <button type="button" class="btn btn-outline-secondary" id="sync-add">Add a deck</button>
-    <button type="button" class="btn btn-primary" id="sync-now"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Sync now</button>
+  {% call panel_top(_('settings_anki.words_you_know'), _('settings_anki.words_you_know_hint', name=study.name)) %}
+    <button type="button" class="btn btn-outline-secondary" id="sync-add">{{ _('settings_anki.add_deck') }}</button>
+    <button type="button" class="btn btn-primary" id="sync-now"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> {{ _('settings_anki.sync_now') }}</button>
   {% endcall %}
   <div class="mc-rows">
     <div id="sync-sources"></div>
-    {% call row("Known after", "Until its interval in Anki reaches this number of days, a word is learning.", control="known-interval") %}
-      <input type="number" class="form-control mc-control-number" id="known-interval" min="1" max="3650"> days
+    {% call row(_('settings_anki.known_after'), _('settings_anki.known_after_hint'), control="known-interval") %}
+      <input type="number" class="form-control mc-control-number" id="known-interval" min="1" max="3650"> {{ _('settings_anki.days') }}
     {% endcall %}
   </div>
   <div class="mc-panel-end">
     <p class="mc-panel-text" id="sync-report" role="status"></p>
-    <button type="button" class="btn btn-outline-secondary" id="sync-save">Save</button>
+    <button type="button" class="btn btn-outline-secondary" id="sync-save">{{ _('common.save') }}</button>
   </div>
 </section>

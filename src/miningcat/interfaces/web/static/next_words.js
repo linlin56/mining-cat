@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, showError } = MiningCatPage;
+  const { translate, $, study, api, el, icon, showError } = MiningCatPage;
 
   let loads = 0; // Each load gets a number, so an older one that answers later is ignored.
 
@@ -51,8 +51,8 @@
         el(
           "div",
           { class: "d-inline-flex gap-3" },
-          button("known", "Mark known", "check2-circle"),
-          button("ignored", "Ignore", "eye-slash"),
+          button("known", translate("next_words.mark_known"), "check2-circle"),
+          button("ignored", translate("next_words.ignore"), "eye-slash"),
         ),
       ),
     );
@@ -66,7 +66,7 @@
       data = await api(`/api/frequency/next?language=${encodeURIComponent(study.id)}`);
     } catch (err) {
       if (current !== loads) return;
-      body.replaceChildren(message("Couldn't load the words."));
+      body.replaceChildren(message(translate("next_words.cant_load")));
       showError(err);
       return;
     }
@@ -74,14 +74,16 @@
     const { frontier, words } = data;
     if (!frontier) {
       $("next-summary").textContent = "";
-      body.replaceChildren(message("No frequency list used: import or tick one in Settings › Dictionaries."));
+      body.replaceChildren(message(translate("next_words.no_frequency_list")));
       return;
     }
     const several = frontier.dictionaries.length > 1;
-    $("next-summary").textContent =
-      `${several ? "Lists" : "List"}: ${frontier.title} · you know ${frontier.known.toLocaleString(UI_LOCALE)} ` +
-      `of its ${frontier.words.toLocaleString(UI_LOCALE)} words.`;
-    body.replaceChildren(...(words.length ? words.map(row) : [message("You have every word of these lists.")]));
+    $("next-summary").textContent = translate(several ? "next_words.summary_several" : "next_words.summary_one", {
+      title: frontier.title,
+      known: frontier.known.toLocaleString(UI_LOCALE),
+      words: frontier.words.toLocaleString(UI_LOCALE),
+    });
+    body.replaceChildren(...(words.length ? words.map(row) : [message(translate("next_words.you_have_every_word"))]));
   }
 
   load();

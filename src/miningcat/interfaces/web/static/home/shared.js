@@ -3,6 +3,7 @@
 
 window.MiningCatHome = (() => {
   const $ = (id) => document.getElementById(id);
+  const translate = (key, params) => window.MiningCatI18n?.t(key, params) ?? key;
 
   async function api(path, body) {
     const init =
@@ -16,12 +17,14 @@ window.MiningCatHome = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
+        title: data.title || translate("common.error"),
+      });
     return data;
   }
 
-  const showError = (err) => MiningCatUI.dialog(err.title || "Error", err.message || String(err));
+  const showError = (err) => MiningCatUI.dialog(err.title || translate("common.error"), err.message || String(err));
 
   // Only the decks and the words of the language studied ({id, name...}) count, set once by home.js.
-  return { $, api, showError, study: null };
+  return { $, translate, api, showError, study: null };
 })();

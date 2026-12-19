@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, api, el, icon, showError, chosen } = MiningCatPage;
+  const { translate, $, api, el, icon, showError, chosen } = MiningCatPage;
 
   const number = (value) => Number(value).toLocaleString(UI_LOCALE);
   let overview = null;
@@ -11,16 +11,20 @@
     $("rank-name").textContent = rank.name;
     $("rank-level").textContent = rank.level;
     $("rank-points").textContent = number(rank.points);
-    $("rank-points-label").textContent = rank.points === 1 ? "point" : "points";
-    $("unlocked-count").textContent = `${unlocked} of ${total} achievements`;
+    $("rank-points-label").textContent = rank.points === 1 ? translate("common.point") : translate("common.points");
+    $("unlocked-count").textContent = translate("achievements.of_total", { unlocked, total });
     const progress = rank.next_points ? (rank.points - rank.floor) / (rank.next_points - rank.floor) : 1;
     const percent = Math.round(progress * 100);
     $("rank-bar").style.width = `${percent}%`;
     $("rank-progress").setAttribute("aria-valuenow", String(percent));
     const missing = rank.next_points - rank.points;
     $("rank-next").textContent = rank.next
-      ? `${number(missing)} point${missing === 1 ? "" : "s"} to ${rank.next}`
-      : "The highest rank: well done!";
+      ? translate("achievements.points_to_rank", {
+          count: number(missing),
+          s: missing === 1 ? "" : "s",
+          rank: rank.next,
+        })
+      : translate("achievements.highest_rank");
   }
 
   const medal = (name) => el("span", { class: "mc-medal" }, icon(name));
@@ -33,8 +37,8 @@
       el(
         "div",
         { class: "mc-achievement-text" },
-        el("strong", { text: "Secret achievement" }),
-        el("p", { text: "Keep mining to find it." }),
+        el("strong", { text: translate("achievements.secret_achievement") }),
+        el("p", { text: translate("achievements.keep_mining") }),
       ),
     );
   }
@@ -42,15 +46,26 @@
   // The tiers show as dots, those unlocked filled, and an achievement without tiers shows a check instead.
   function tierMark(item) {
     if (!item.tiered)
-      return item.tier ? el("i", { class: "bi bi-check-circle-fill text-success", title: "Unlocked" }) : null;
-    const pips = el("span", { class: "mc-tier-pips", title: item.tier ? item.tier_name : "Not unlocked yet" });
+      return item.tier
+        ? el("i", { class: "bi bi-check-circle-fill text-success", title: translate("achievements.unlocked") })
+        : null;
+    const pips = el("span", {
+      class: "mc-tier-pips",
+      title: item.tier ? item.tier_name : translate("achievements.not_unlocked_yet"),
+    });
     for (let tier = 1; tier <= item.tiers; tier++) pips.append(el("span", { class: tier <= item.tier ? "mc-on" : "" }));
     return pips;
   }
 
   // This tells how far the user is from the next tier, or that there is none left.
   function progressOf(item) {
-    if (item.done) return [el("p", { class: "text-success", text: item.tiered ? "Every tier unlocked" : "Unlocked" })];
+    if (item.done)
+      return [
+        el("p", {
+          class: "text-success",
+          text: item.tiered ? translate("achievements.every_tier_unlocked") : translate("achievements.unlocked"),
+        }),
+      ];
     const percent = Math.round(Math.min(1, item.goal ? item.value / item.goal : 0) * 100);
     const bar = el("div", { class: "progress-bar" });
     bar.style.width = `${percent}%`;
@@ -89,7 +104,7 @@
         el("div", { class: "mc-achievement-title" }, el("strong", { text: item.title }), tierMark(item)),
         el("p", { text: item.text }),
         progressOf(item),
-        unlockedOn && el("p", { text: `Last unlocked ${unlockedOn}` }),
+        unlockedOn && el("p", { text: translate("achievements.last_unlocked", { date: unlockedOn }) }),
       ),
     );
   }
@@ -122,7 +137,9 @@
       );
     }
     if (!sections.length)
-      sections.push(el("p", { class: "mc-panel text-body-secondary m-0", text: "Nothing here yet." }));
+      sections.push(
+        el("p", { class: "mc-panel text-body-secondary m-0", text: translate("achievements.nothing_here_yet") }),
+      );
     $("categories").replaceChildren(...sections);
   }
 

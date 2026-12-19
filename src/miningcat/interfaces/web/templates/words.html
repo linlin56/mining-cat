@@ -1,41 +1,41 @@
 {% extends "layouts/app.html" %}
 {% from "components/forms.html" import segments %}
-{% block title %}My words · MiningCat{% endblock %}
+{% block title %}{{ _('words.title') }} · MiningCat{% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
   <script src="{{ url_for('static', filename='words.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
-{% block heading %}My words{% endblock %}
+{% block heading %}{{ _('words.title') }}{% endblock %}
 {% block tools %}
-  <a class="btn btn-outline-secondary" href="/words/next/"><i class="bi bi-list-ol" aria-hidden="true"></i> Next words to learn</a>
+  <a class="btn btn-outline-secondary" href="/words/next/"><i class="bi bi-list-ol" aria-hidden="true"></i> {{ _('words.next') }}</a>
 {% endblock %}
 {% block content %}
   <div class="mc-counts">
-    {% for status, label in [("known", "known"), ("learning", "in learning"), ("ignored", "ignored")] %}
-    <div class="mc-panel mc-count"><strong id="count-{{ status }}">0</strong> <span>{{ label }}</span></div>
+    {% for status, label_key in [("known", "common.known"), ("learning", "common.learning"), ("ignored", "common.ignored")] %}
+    <div class="mc-panel mc-count"><strong id="count-{{ status }}">0</strong> <span>{{ _(label_key) }}</span></div>
     {% endfor %}
   </div>
   <section class="mc-panel mc-panel-solid flex-grow-1">
     <div class="mc-toolbar mb-3">
-      {{ segments("status", "Words shown", [("", "", "All"), ("learning", "", "Learning"), ("known", "", "Known"), ("ignored", "", "Ignored")]) }}
+      {{ segments("status", _('words.words_shown'), [("", "", _('common.all')), ("learning", "", _('common.learning')), ("known", "", _('common.known')), ("ignored", "", _('common.ignored'))]) }}
       <div class="mc-toolbar-end">
-        <select class="form-select" id="order" aria-label="Sort by">
-          <option value="added">Newest first</option>
-          <option value="added_asc">Oldest first</option>
-          <option value="updated">Last change first</option>
+        <select class="form-select" id="order" aria-label="{{ _('common.sort_by') }}">
+          <option value="added">{{ _('words.newest_first') }}</option>
+          <option value="added_asc">{{ _('words.oldest_first') }}</option>
+          <option value="updated">{{ _('words.last_change_first') }}</option>
         </select>
       </div>
     </div>
     <div class="table-responsive">
       <table class="table table-hover align-middle mb-0 mc-table">
         <thead><tr>
-          <th scope="col">Word</th><th scope="col">Reading</th><th scope="col">Status</th><th scope="col">From</th><th scope="col">Added</th>
-          <th scope="col"><span class="visually-hidden">Actions</span></th>
+          <th scope="col">{{ _('words.word') }}</th><th scope="col">{{ _('words.reading') }}</th><th scope="col">{{ _('words.status') }}</th><th scope="col">{{ _('words.from') }}</th><th scope="col">{{ _('words.added') }}</th>
+          <th scope="col"><span class="visually-hidden">{{ _('common.actions') }}</span></th>
         </tr></thead>
         <tbody id="words"></tbody>
       </table>
     </div>
-    <div class="text-center mt-3"><button type="button" class="btn btn-outline-secondary" id="more" hidden>Show more</button></div>
+    <div class="text-center mt-3"><button type="button" class="btn btn-outline-secondary" id="more" hidden>{{ _('words.show_more') }}</button></div>
   </section>
 {% endblock %}

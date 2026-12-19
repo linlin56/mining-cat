@@ -16,7 +16,7 @@ const PICTURE_MAX_WIDTH = 1280;
 const SAVE_DELAY_MS = 800;
 const PREFETCH_VIEWS = 2;
 const TEXT_MODES = ["hover", "boxes", "always"];
-const TEXT_LABELS = { hover: "Text shown on hover", boxes: "Text outlined", always: "Text always shown" };
+const TEXT_LABEL_KEYS = { hover: "comic.text_hover", boxes: "comic.text_boxes", always: "comic.text_always" };
 const ZOOM_MAX = 5;
 const ZOOM_STEP = 1.25;
 const DRAG_THRESHOLD_PX = 4;
@@ -51,11 +51,13 @@ async function api(path, body) {
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+    throw Object.assign(new Error(data.error || translate("comic.request_failed", { status: res.status })), {
+      title: data.title || translate("common.error"),
+    });
   return data;
 }
 
-const showError = (err) => MiningCatUI.dialog(err.title || "Error", err.message || String(err));
+const showError = (err) => MiningCatUI.dialog(err.title || translate("common.error"), err.message || String(err));
 
 // The reader's theme (light, sepia, dark, or the system's).
 function applyTheme() {
@@ -131,7 +133,7 @@ function render() {
       box.dataset.page = String(page);
       const img = document.createElement("img");
       img.src = pageUrl(page);
-      img.alt = `Page ${page}`;
+      img.alt = `${translate("comic.page")} ${page}`;
       img.draggable = false;
       const layer = document.createElement("div");
       layer.className = "ocr-layer";
@@ -176,7 +178,11 @@ function sizePages() {
 }
 
 function showPosition(pages) {
-  $("page-count").textContent = `${pages.length > 1 ? "Pages" : "Page"} ${pages.join(" and ")} of ${pageCount()}`;
+  $("page-count").textContent = translate("comic.position", {
+    label: pages.length > 1 ? translate("comic.pages") : translate("comic.page"),
+    pages: pages.join(translate("comic.and")),
+    total: pageCount(),
+  });
   $("percent-info").textContent = `${Math.round((pages.at(-1) / pageCount()) * 100)}%`;
 }
 
@@ -193,7 +199,7 @@ function updateBar() {
 function go(view) {
   const target = Math.max(0, Math.min(state.views.length - 1, view));
   if (target === state.view) {
-    osd(view < 0 ? "First page" : "Last page");
+    osd(view < 0 ? translate("comic.first_page") : translate("comic.last_page"));
     return;
   }
   state.view = target;
@@ -253,7 +259,7 @@ function setZoom(level, clientX, clientY) {
 
 function zoomBy(factor, clientX, clientY) {
   setZoom(state.zoom * factor, clientX, clientY);
-  osd(zoomed() ? `${Math.round(state.zoom * 100)}%` : "Fit to screen");
+  osd(zoomed() ? `${Math.round(state.zoom * 100)}%` : translate("comic.fit_to_screen"));
 }
 
 // A page turned zoomed in is shown from its top, on the side it's read from.
@@ -393,7 +399,7 @@ function setStatus(box, text, isError = false, retry = null) {
     const btn = document.createElement("button");
     btn.type = "button";
     btn.className = "btn btn-sm btn-light ms-2 py-0";
-    btn.textContent = "Try again";
+    btn.textContent = translate("common.try_again");
     btn.addEventListener("click", retry);
     status.append(btn);
   }
@@ -403,11 +409,11 @@ async function showText(page, token, again = false) {
   const box = pageBox(page);
   if (!box) return;
   const known = state.texts.has(page) && !again;
-  const timer = known ? null : setTimeout(() => setStatus(box, "Reading the text…"), 250);
+  const timer = known ? null : setTimeout(() => setStatus(box, translate("comic.reading_text")), 250);
   try {
     const data = await fetchText(page, again);
     if (token !== state.token) return;
-    setStatus(box, data.blocks.length ? "" : "No text found on this page");
+    setStatus(box, data.blocks.length ? "" : translate("comic.no_text_on_page"));
     if (!data.blocks.length) setTimeout(() => setStatus(box, ""), 1800);
     renderBlocks(box, data.blocks);
   } catch (err) {
@@ -490,7 +496,9 @@ function colourText() {
 // This section handles comprehension & recommended sentences.
 
 const percentText = (percent) =>
-  percent === null || percent === undefined ? "" : `${percent >= 99.95 ? 100 : percent.toFixed(1)}% known`;
+  percent === null || percent === undefined
+    ? ""
+    : translate("comic.percent_known", { percent: percent >= 99.95 ? 100 : percent.toFixed(1) });
 
 // Recomputed whenever the words of the pages shown or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {
@@ -506,12 +514,26 @@ function showComprehension(key) {
   const rarer = analysis ? analysis.units.filter((unit) => unit.i1 && !unit.recommended).length : 0;
   $("i1-summary").textContent =
     !analysis || !analysis.total
-      ? "No dictionary words on these pages (import a dictionary in Settings)."
-      : `${percentText(analysis.percent)} · ${analysis.learning} learning · ${analysis.new} new words on these pages · ${recommended.length} recommended sentence${recommended.length === 1 ? "" : "s"}.` +
+      ? translate("comic.no_dictionary_words")
+      : `${percentText(analysis.percent)} · ` +
+        translate("comic.learning_new_on_pages", { learning: analysis.learning, new: analysis.new }) +
+        " · " +
+        translate("comic.recommended_sentences_count", {
+          count: recommended.length,
+          s: recommended.length === 1 ? "" : "s",
+        }) +
         (analysis.frequency
-          ? ` Only words up to #${analysis.frequency.limit.toLocaleString(UI_LOCALE)} of “${analysis.frequency.title}” (you know ${analysis.frequency.known.toLocaleString(UI_LOCALE)} of its words)` +
-            `${rarer ? `: ${rarer} other sentence${rarer === 1 ? " teaches a rarer word" : "s teach rarer words"}` : ""}.`
-          : " Import a frequency list in Settings to only get the frequent words.");
+          ? " " +
+            translate("comic.only_words_up_to", {
+              limit: analysis.frequency.limit.toLocaleString(UI_LOCALE),
+              title: analysis.frequency.title,
+              known: analysis.frequency.known.toLocaleString(UI_LOCALE),
+            }) +
+            (rarer
+              ? translate(rarer === 1 ? "comic.other_sentence_rarer" : "comic.other_sentences_rarer", { count: rarer })
+              : "") +
+            "."
+          : " " + translate("comic.import_frequency_list"));
   $("i1-list").replaceChildren(
     ...recommended.map((unit) => {
       const button = document.createElement("button");
@@ -701,16 +723,14 @@ function renderSelection() {
     block.classList.toggle("selected", on);
     const button = block.querySelector(".cb-select");
     button.querySelector("i").className = `bi ${on ? "bi-check-circle-fill" : "bi-plus-circle-fill"}`;
-    button.title = on
-      ? "Take this bubble out of the selection"
-      : "Select this bubble for the card (with others, for a sentence split across bubbles)";
+    button.title = on ? translate("comic.take_bubble_out") : translate("comic.select_bubble");
     button.setAttribute("aria-label", button.title);
   }
   const count = state.selection.length;
   $("bubble-selection").hidden = !count;
   const pages = [...new Set(state.selection.map((block) => block.page))];
   $("bubble-selection-text").textContent =
-    `${count} bubble${count > 1 ? "s" : ""} for the next card` +
+    translate("comic.bubbles_for_next_card", { count, s: count > 1 ? "s" : "" }) +
     (pages.length ? ` · p. ${pages.length > 1 ? `${pages[0]}–${pages[pages.length - 1]}` : pages[0]}` : "");
 }
 
@@ -763,7 +783,7 @@ function syncSettingsForm() {
 
 function syncComicSettings() {
   $("set-language").replaceChildren(
-    new Option(`Automatic (${STUDY.tags[0] ? STUDY.tags[0].label : STUDY.name})`, ""),
+    new Option(translate("comic.automatic_name", { name: STUDY.tags[0] ? STUDY.tags[0].label : STUDY.name }), ""),
     ...STUDY.tags.map((tag) => new Option(tag.label, tag.tag)),
   );
   const lang = state.prefs.language || "";
@@ -797,7 +817,7 @@ function cycleText() {
   const mode = TEXT_MODES[(TEXT_MODES.indexOf(state.settings.text) + 1) % TEXT_MODES.length];
   saveSettings({ text: mode });
   syncTextMode();
-  osd(TEXT_LABELS[mode]);
+  osd(translate(TEXT_LABEL_KEYS[mode]));
 }
 
 // The side panels (Bootstrap offcanvases): the settings, or the recommended sentences; one at a time.

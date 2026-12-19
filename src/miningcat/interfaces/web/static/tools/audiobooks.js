@@ -2,19 +2,22 @@
 "use strict";
 
 (() => {
-  const { $, api, el, icon, showError, chosen } = MiningCatPage;
+  const { translate, $, api, el, icon, showError, chosen } = MiningCatPage;
   const { toolState, accepted, chooseDialog, chosenFiles, common, dropzone, filePicker } = MiningCatTool;
   const { fillPrecision, fillSelect, openFolder, rememberFiles, setRunning, skippedFiles, speechReady, upload } =
     MiningCatTool;
 
   // These are the modes of the server (ConversionMode), with what each one makes and its button.
   const MODES = {
-    Standard: { help: "The text of the book, with the timing of the narrator.", start: "Match the audio" },
+    Standard: { help: translate("tools_audiobooks.standard_help"), start: translate("tools_audiobooks.match_audio") },
     "Generate subtitles": {
-      help: "The audio is written down by Whisper or Qwen3-ASR (less exact than with the book).",
-      start: "Write the audio down",
+      help: translate("tools_audiobooks.audio_written_down"),
+      start: translate("tools_audiobooks.write_audio_down"),
     },
-    "Generate audio": { help: "A voice reads the book, with matching subtitles.", start: "Read the book aloud" },
+    "Generate audio": {
+      help: translate("tools_audiobooks.generate_audio_help"),
+      start: translate("tools_audiobooks.read_aloud"),
+    },
   };
 
   let audio = []; // Each entry is {path, name}.
@@ -43,8 +46,8 @@
             {
               type: "button",
               class: "btn btn-sm btn-link link-secondary p-0",
-              title: "Remove",
-              "aria-label": `Remove ${file.name}`,
+              title: translate("common.remove"),
+              "aria-label": translate("ui.remove_file", { name: file.name }),
               onclick: () => removeAudio(file),
             },
             icon("x-lg"),
@@ -53,8 +56,8 @@
       ),
     );
     $("audio-label").textContent = audio.length
-      ? `${audio.length} audio file${audio.length === 1 ? "" : "s"}`
-      : "No audio yet";
+      ? translate("tools_audiobooks.audio_files_count", { count: audio.length, s: audio.length === 1 ? "" : "s" })
+      : translate("tools_audiobooks.no_audio_yet");
     MiningCatTool.setSelected($("audio-label"), audio.length > 0);
   }
 
@@ -81,8 +84,8 @@
 
   async function start() {
     const why = {
-      Standard: "The book is aligned on its audio by Whisper.",
-      "Generate subtitles": "The audio is transcribed by Whisper.",
+      Standard: translate("tools_audiobooks.standard_alignment"),
+      "Generate subtitles": translate("tools_audiobooks.generate_subtitles_desc"),
     }[mode()];
     if (why && !(await speechReady(why))) return;
     try {
@@ -117,14 +120,12 @@
     $("read-book").hidden = !readable;
     if (replay) return;
     const choice = await chooseDialog(
-      "Done",
-      readable
-        ? "The audiobook is ready!\n\nRead the book in MiningCat's reader, with its audio? Click a word to hear its sentence, and get the sentence's audio on your cards."
-        : "The subtitles of the audio are ready!",
+      translate("ui.done"),
+      readable ? translate("tools_audiobooks.audiobook_ready") : translate("tools_audiobooks.subtitles_ready"),
       [
-        { label: "Close", value: "" },
-        { label: "Open the folder", value: "folder", primary: !readable },
-        ...(readable ? [{ label: "Read with audio", value: "reader", primary: true }] : []),
+        { label: translate("common.close"), value: "" },
+        { label: translate("common.open_folder"), value: "folder", primary: !readable },
+        ...(readable ? [{ label: translate("common.read_with_audio"), value: "reader", primary: true }] : []),
       ],
     );
     if (choice === "folder") openFolder("final");

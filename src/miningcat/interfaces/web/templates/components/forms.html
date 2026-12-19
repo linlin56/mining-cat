@@ -20,13 +20,13 @@
 {% endmacro %}
 
 {# This is a file to choose or to drop. The scripts use `id`-drop, `id`-label, `id`-select, `id`-input and `id`-upload-status. #}
-{% macro file_drop(id, title, empty, label="", select="", button="Choose…", multiple=false) %}
+{% macro file_drop(id, title, empty, label="", select="", button="", multiple=false) %}
 <div>
   <span class="form-label d-block">{{ title }}</span>
   <div class="mc-file" id="{{ id }}-drop">
     <span class="text-truncate text-body-secondary" id="{{ label or id ~ '-label' }}">{{ empty }}</span>
     <span class="small text-body-secondary" id="{{ id }}-upload-status" role="status"></span>
-    <button type="button" class="btn btn-outline-secondary flex-shrink-0" id="{{ select or id ~ '-select' }}">{{ button }}</button>
+    <button type="button" class="btn btn-outline-secondary flex-shrink-0" id="{{ select or id ~ '-select' }}">{{ button or _('common.choose') ~ '…' }}</button>
     <input type="file" id="{{ id }}-input"{{ ' multiple' if multiple }} hidden>
   </div>
 </div>

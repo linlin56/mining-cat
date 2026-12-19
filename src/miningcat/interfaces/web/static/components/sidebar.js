@@ -10,17 +10,17 @@ window.MiningCatSidebar = (() => {
   const page = location.pathname === "/game/" ? "/games/" : location.pathname;
   const opensThisPage = (link) => (link.pathname === "/" ? page === "/" : page.startsWith(link.pathname));
 
-  function setCount(id, count, what) {
+  function setCount(id, count, key) {
     const badge = document.getElementById(id);
     badge.textContent = count;
-    badge.title = `${count} ${what}${count === 1 ? "" : "s"} waiting`;
+    badge.title = translate(key, { count, s: count === 1 ? "" : "s" });
     badge.hidden = !count;
   }
-  const setInboxCount = (count) => setCount("inbox-count", count, "word");
+  const setInboxCount = (count) => setCount("inbox-count", count, "sidebar.words_waiting");
 
   async function get(path) {
     const res = await fetch(path);
-    if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    if (!res.ok) throw new Error(translate("ui.request_failed", { status: res.status }));
     return res.json();
   }
 
@@ -32,7 +32,7 @@ window.MiningCatSidebar = (() => {
   // The cards refused by Anki wait too, for the user to look at them.
   async function countCards() {
     const { count } = await get(`/api/cards/waiting?language=${language}`);
-    setCount("cards-count", count, "card");
+    setCount("cards-count", count, "sidebar.cards_waiting");
   }
 
   // When MiningCat is not answering, the last counts stay.

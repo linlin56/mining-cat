@@ -4,7 +4,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, pageError, showError } = MiningCatPage;
+  const { translate, $, study, api, pageError, showError } = MiningCatPage;
   const { toolState, dropzone, filePicker, setRunning, setSelected } = MiningCatTool;
 
   const CSV = {
@@ -71,8 +71,10 @@
 
   function csvColumnSelect(id, optional) {
     const select = $(id);
-    const options = CSV.header.map((name, index) => new Option(name || `Column ${index + 1}`, String(index)));
-    select.replaceChildren(...(optional ? [new Option("(none)", "")] : []), ...options);
+    const options = CSV.header.map(
+      (name, index) => new Option(name || translate("tools_csv.column_n", { n: index + 1 }), String(index)),
+    );
+    select.replaceChildren(...(optional ? [new Option(translate("tools_csv.no_column"), "")] : []), ...options);
     return select;
   }
 
@@ -88,12 +90,12 @@
   function renderCsvPreview() {
     const table = $("csv-preview");
     const columns = [
-      ["Word", "csv-col-word"],
-      ["Pronunciation", "csv-col-reading"],
-      ["Sentence", "csv-col-sentence"],
-      ["Translation", "csv-col-translation"],
-      ["Notes", "csv-col-notes"],
-      ["Tag", "csv-col-tag"],
+      [translate("tools_csv.col_word"), "csv-col-word"],
+      [translate("tools_csv.col_reading"), "csv-col-reading"],
+      [translate("tools_csv.col_sentence"), "csv-col-sentence"],
+      [translate("tools_csv.col_translation"), "csv-col-translation"],
+      [translate("tools_csv.notes"), "csv-col-notes"],
+      [translate("tools_csv.col_tag"), "csv-col-tag"],
     ]
       .map(([label, id]) => [label, csvColumn(id)])
       .filter(([, index]) => index >= 0);
@@ -116,18 +118,23 @@
     try {
       rows = parseCsv(await file.text());
     } catch (err) {
-      showError(pageError("CSV", `This file couldn't be read: ${err.message}`));
+      showError(
+        pageError(translate("tools_csv.title"), translate("tools_csv.file_cant_be_read", { error: err.message })),
+      );
       return;
     }
     if (rows.length < 2) {
-      showError(pageError("CSV", "The file needs a first row naming the columns, then one row per card."));
+      showError(pageError(translate("tools_csv.title"), translate("tools_csv.first_row_names")));
       return;
     }
     CSV.file = file.name;
     CSV.header = rows[0].map((cell) => cell.trim());
     CSV.rows = rows.slice(1);
-    $("csv-label").textContent =
-      `${file.name}: ${CSV.rows.length.toLocaleString(UI_LOCALE)} row${CSV.rows.length > 1 ? "s" : ""}`;
+    $("csv-label").textContent = translate("tools_csv.file_rows", {
+      name: file.name,
+      count: CSV.rows.length.toLocaleString(UI_LOCALE),
+      s: CSV.rows.length > 1 ? "s" : "",
+    });
     setSelected($("csv-label"), true);
     $("csv-source").value = file.name.replace(/\.(csv|tsv|txt)$/i, "");
 
@@ -148,7 +155,7 @@
       } else if (!optional) select.value = String(CSV.header.findIndex((_, index) => !taken.has(index)));
     }
     $("csv-options").hidden = $("csv-preview-panel").hidden = $("csv-actions").hidden = false;
-    $("csv-select").textContent = "Change…";
+    $("csv-select").textContent = translate("common.change");
     renderCsvPreview();
     renderCsvActions();
   }
@@ -179,7 +186,7 @@
     $("csv-stop").addEventListener("click", () => {
       CSV.stop = true;
       renderCsvActions();
-      MiningCatJob.setStatus("Stopping after the cards being made…", 0);
+      MiningCatJob.setStatus(translate("tools_csv.stopping_after_cards"), 0);
     });
 
     const kinds = MiningCatMining.cardParts.definitionKinds(language);
@@ -224,8 +231,8 @@
       const setup = config.notes[language];
       $("csv-target").textContent =
         setup && setup.deck && setup.model
-          ? `Anki: ${setup.deck} › ${setup.model}`
-          : "No Anki note type set for this language yet (Settings › Anki): the cards will wait until then.";
+          ? translate("tools_csv.anki_target", { deck: setup.deck, model: setup.model })
+          : translate("tools_csv.no_anki_setup");
     } catch {
       // The note is shown once Anki is set up.
     }
@@ -273,7 +280,7 @@
 
     const definition =
       entry && settings.definitions.length ? parts.definitionHtml(entry, language, settings.definitions) : "";
-    if (!entry) notes.push("not in your dictionaries");
+    if (!entry) notes.push(translate("tools_csv.not_in_dictionaries"));
     const reading =
       csvReading || (entry && entry.reading !== entry.expression ? entry.display_reading || entry.reading : "");
 
@@ -281,7 +288,7 @@
     if (!translation && settings.translate && sentence) {
       translation =
         (await parts.translateSentence(language, sentence).catch((err) => {
-          notes.push(`no translation: ${err.message}`);
+          notes.push(translate("tools_csv.no_translation", { error: err.message }));
           return "";
         })) || "";
     }
@@ -295,14 +302,14 @@
     }
     if (!media.audio && settings.wordAudio && settings.voice) {
       media.audio = await voiceAudio(language, word, settings.voice, "word.mp3", notes).catch((err) => {
-        notes.push(`no word audio: ${err.message}`);
+        notes.push(translate("tools_csv.no_word_audio", { error: err.message }));
         return undefined;
       });
     }
     if (settings.sentenceAudio && settings.voice && sentence) {
       media.sentence_audio = await voiceAudio(language, sentence, settings.voice, "sentence.mp3", notes).catch(
         (err) => {
-          notes.push(`no sentence audio: ${err.message}`);
+          notes.push(translate("tools_csv.no_sentence_audio", { error: err.message }));
           return undefined;
         },
       );
@@ -355,12 +362,13 @@
     return rows.map((row, index) => {
       const rowWord = word(row);
       const line = index + 2; // The header is line 1.
-      if (!rowWord) return { line, row, skip: "no word" };
+      if (!rowWord) return { line, row, skip: translate("tools_csv.skip_no_word") };
       if (!settings.skip) return { line, row };
       const key = `${rowWord}|${(row[settings.columns.reading] || "").trim()}`;
-      if (seen.has(key)) return { line, row, skip: "repeated" };
+      if (seen.has(key)) return { line, row, skip: translate("tools_csv.skip_repeated") };
       seen.add(key);
-      if (statuses[rowWord]) return { line, row, skip: `already ${statuses[rowWord]}` };
+      if (statuses[rowWord])
+        return { line, row, skip: translate("tools_csv.skip_already", { status: statuses[rowWord] }) };
       return { line, row };
     });
   }
@@ -376,7 +384,7 @@
       tag: csvColumn("csv-col-tag"),
     };
     if (columns.word === columns.sentence) {
-      showError(pageError("CSV", "Choose two different columns for the word and the sentence."));
+      showError(pageError(translate("tools_csv.title"), translate("tools_csv.choose_two_columns")));
       return;
     }
     const settings = {
@@ -399,16 +407,26 @@
     MiningCatJob.clearLog();
     const counts = { sent: 0, pending: 0, exported: 0, failed: 0, errors: 0, skipped: 0 };
     try {
-      MiningCatJob.setStatus("Reading the CSV…", 0);
+      MiningCatJob.setStatus(translate("tools_csv.reading_csv"), 0);
       const plan = await csvPlan(settings);
       const todo = plan.filter((entry) => !entry.skip);
       for (const skipped of plan.filter((entry) => entry.skip)) {
         counts.skipped++;
         MiningCatJob.appendLog(
-          `· line ${skipped.line} ${(skipped.row[columns.word] || "").trim()}: skipped (${skipped.skip})\n`,
+          translate("tools_csv.log_skipped", {
+            line: skipped.line,
+            word: (skipped.row[columns.word] || "").trim(),
+            reason: skipped.skip,
+          }) + "\n",
         );
       }
-      MiningCatJob.appendLog(`${todo.length} card${todo.length === 1 ? "" : "s"} to make from ${CSV.file}.\n`);
+      MiningCatJob.appendLog(
+        translate("tools_csv.cards_to_make", {
+          count: todo.length,
+          s: todo.length === 1 ? "" : "s",
+          file: CSV.file,
+        }) + "\n",
+      );
 
       let next = 0,
         done = 0,
@@ -424,42 +442,60 @@
             const unreachable = card.status === "pending" && card.error && /reachable|Settings/.test(card.error);
             const state =
               {
-                sent: "sent to Anki",
-                failed: `refused by Anki (${card.error})`,
-                pending: send && card.error && !unreachable ? `waiting (${card.error})` : "saved",
+                sent: translate("tools_csv.state_sent"),
+                failed: translate("tools_csv.state_refused", { error: card.error }),
+                pending:
+                  send && card.error && !unreachable
+                    ? translate("tools_csv.state_waiting", { error: card.error })
+                    : translate("tools_csv.state_saved"),
               }[card.status] || card.status;
             MiningCatJob.appendLog(
-              `${card.status === "failed" ? "✗" : "✓"} line ${entry.line} ${word}: ${state}${notes.length ? ` (${notes.join("; ")})` : ""}\n`,
+              translate("tools_csv.log_card", {
+                mark: card.status === "failed" ? "✗" : "✓",
+                line: entry.line,
+                word,
+                state,
+                notes: notes.length ? ` (${notes.join("; ")})` : "",
+              }) + "\n",
             );
             if (send && unreachable && !ankiWarned) {
               ankiWarned = true;
-              MiningCatJob.appendLog(`  ${card.error} The cards will be sent at the next sync.\n`);
+              MiningCatJob.appendLog(`  ${card.error} ${translate("tools_csv.send_next_sync")}\n`);
             }
           } catch (err) {
             counts.errors++;
-            MiningCatJob.appendLog(`✗ line ${entry.line} ${word}: ${err.message}\n`);
+            MiningCatJob.appendLog(
+              translate("tools_csv.log_error", { line: entry.line, word, error: err.message }) + "\n",
+            );
           }
           done++;
-          MiningCatJob.setStatus(`${done} / ${todo.length} cards`, (done / Math.max(1, todo.length)) * 100);
+          MiningCatJob.setStatus(
+            translate("tools_csv.progress_cards", { done, total: todo.length }),
+            (done / Math.max(1, todo.length)) * 100,
+          );
         }
       };
       await Promise.all(Array.from({ length: CSV_CONCURRENCY }, worker));
 
       const summary =
         [
-          counts.sent && `${counts.sent} sent to Anki`,
-          counts.pending && `${counts.pending} waiting for Anki`,
-          counts.failed && `${counts.failed} refused by Anki`,
-          counts.errors && `${counts.errors} errors`,
-          counts.skipped && `${counts.skipped} rows skipped`,
+          counts.sent && translate("tools_csv.summary_sent", { count: counts.sent, s: counts.sent === 1 ? "" : "s" }),
+          counts.pending && translate("tools_csv.summary_pending", { count: counts.pending }),
+          counts.failed &&
+            translate("tools_csv.summary_failed", { count: counts.failed, s: counts.failed === 1 ? "" : "s" }),
+          counts.errors &&
+            translate("tools_csv.summary_errors", { count: counts.errors, s: counts.errors === 1 ? "" : "s" }),
+          counts.skipped &&
+            translate("tools_csv.summary_skipped", { count: counts.skipped, s: counts.skipped === 1 ? "" : "s" }),
         ]
           .filter(Boolean)
-          .join(", ") || "No card made";
-      MiningCatJob.setStatus(
-        `${CSV.stop ? "Stopped" : "Done"}: ${summary}.`,
-        CSV.stop ? (done / Math.max(1, todo.length)) * 100 : 100,
-      );
-      MiningCatJob.appendLog(`\n${CSV.stop ? "Stopped" : "Done"}: ${summary}.\n`);
+          .join(", ") || translate("tools_csv.no_card_made");
+      const finalText = translate("tools_csv.final_status", {
+        state: CSV.stop ? translate("tools_csv.stopped") : translate("ui.done"),
+        summary,
+      });
+      MiningCatJob.setStatus(finalText, CSV.stop ? (done / Math.max(1, todo.length)) * 100 : 100);
+      MiningCatJob.appendLog(`\n${finalText}\n`);
     } catch (err) {
       MiningCatJob.setStatus("", 0);
       showError(err);

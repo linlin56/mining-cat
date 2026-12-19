@@ -2,8 +2,15 @@
 "use strict";
 
 window.MiningCatGoalCharts = (() => {
-  const { DAY_MS, isoDay, dayMs, dateText, longDate, number, plural } = MiningCatFormat;
+  const { DAY_MS, isoDay, dayMs, dateText, longDate, number } = MiningCatFormat;
   const { svg, lineGradient, areaGradient, niceStep, tooltip } = MiningCatCharts;
+
+  // This builds a counted noun phrase ("5 words", "1 day") with its plural mark translated.
+  const countPhrase = (key, count) => translate(key, { count: number(count), s: count === 1 ? "" : "s" });
+  const countWords = (count) => countPhrase("home_goal.count_words", count);
+  const countDays = (count) => countPhrase("home_goal.count_days", count);
+  const countKnownWords = (count) => countPhrase("home_goal.count_known_words", count);
+  const countSuspendedCards = (count) => countPhrase("home_goal.count_suspended_new_cards", count);
 
   const LINE = "var(--mc-heatmap)",
     NEEDED = "var(--bs-secondary-color)",
@@ -113,17 +120,29 @@ window.MiningCatGoalCharts = (() => {
           return {
             goal,
             t: dayMs(goal.reached_on),
-            text: `Goal reached on ${longDate(goal.reached_on)}: ${plural(goal.words, "word")}${early > 0 ? `, ${plural(early, "day")} early` : ""}`,
+            text: translate("home_goal.marker_reached", {
+              date: longDate(goal.reached_on),
+              words: countWords(goal.words),
+              early: early > 0 ? translate("home_goal.days_early", { days: countDays(early) }) : "",
+            }),
           };
         }
         if (goal.status === "missed") {
           return {
             goal,
             t: dayMs(goal.by),
-            text: `Goal missed: ${plural(goal.words, "word")} by ${longDate(goal.by)}, ${number(goal.missed_known)} known that day`,
+            text: translate("home_goal.marker_missed", {
+              words: countWords(goal.words),
+              date: longDate(goal.by),
+              known: number(goal.missed_known),
+            }),
           };
         }
-        return { goal, t: dayMs(goal.by), text: `Next goal: ${plural(goal.words, "word")} by ${longDate(goal.by)}` };
+        return {
+          goal,
+          t: dayMs(goal.by),
+          text: translate("home_goal.marker_next", { words: countWords(goal.words), date: longDate(goal.by) }),
+        };
       })
       .filter((marker) => marker.t >= start && marker.t <= end);
     if (deck) {
@@ -131,18 +150,34 @@ window.MiningCatGoalCharts = (() => {
         goal: { words: deck.words, status: "deck" },
         t: dayMs(deck.day),
         text: deck.complete
-          ? `All your decks' new cards seen by ${longDate(deck.seen)}: about ${plural(deck.words, "known word")} by ${longDate(deck.day)}`
-          : `Your decks' new cards, still being seen: about ${plural(deck.words, "known word")} by ${longDate(deck.day)}`,
+          ? translate("home_goal.marker_deck_complete", {
+              seen: longDate(deck.seen),
+              words: countKnownWords(deck.words),
+              day: longDate(deck.day),
+            })
+          : translate("home_goal.marker_deck_seeing", {
+              words: countKnownWords(deck.words),
+              day: longDate(deck.day),
+            }),
       });
     }
     if (suspended) {
-      const cards = plural(suspended.cards, "suspended new card");
+      const cards = countSuspendedCards(suspended.cards);
       markers.push({
         goal: { words: suspended.words, status: "suspended" },
         t: dayMs(suspended.day),
         text: suspended.complete
-          ? `With your ${cards} too, all seen by ${longDate(suspended.seen)}: about ${plural(suspended.words, "known word")} by ${longDate(suspended.day)}`
-          : `With your ${cards} too, still being seen: about ${plural(suspended.words, "known word")} by ${longDate(suspended.day)}`,
+          ? translate("home_goal.marker_suspended_complete", {
+              cards,
+              seen: longDate(suspended.seen),
+              words: countKnownWords(suspended.words),
+              day: longDate(suspended.day),
+            })
+          : translate("home_goal.marker_suspended_seeing", {
+              cards,
+              words: countKnownWords(suspended.words),
+              day: longDate(suspended.day),
+            }),
       });
     }
     const top =
@@ -162,7 +197,12 @@ window.MiningCatGoalCharts = (() => {
     const root = svg("svg", {
       viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
       role: "img",
-      "aria-label": `Known words over time, ${number(known)} today${nearestGoal ? `, goal ${number(nearestGoal.words)} by ${longDate(nearestGoal.by)}` : ""}`,
+      "aria-label": translate("home_goal.chart_aria", {
+        known: number(known),
+        goal: nearestGoal
+          ? translate("home_goal.chart_aria_goal", { words: number(nearestGoal.words), date: longDate(nearestGoal.by) })
+          : "",
+      }),
     });
     // A level too close to the goal's own line is left out.
     const hiddenByGoal = (tick) => nearestGoal && Math.abs(toY(tick) - toY(nearestGoal.words)) < 14;
@@ -206,7 +246,11 @@ window.MiningCatGoalCharts = (() => {
           { x: WIDTH, y: toY(nearestGoal.words) + 4, "text-anchor": "end", class: "mc-chart-strong" },
           number(nearestGoal.words),
         ),
-        svg("text", { x: LEFT, y: toY(nearestGoal.words) + 18 }, `Your goal, by ${longDate(nearestGoal.by)}`),
+        svg(
+          "text",
+          { x: LEFT, y: toY(nearestGoal.words) + 18 },
+          translate("home_goal.your_goal_by", { date: longDate(nearestGoal.by) }),
+        ),
       );
       root.append(
         svg("polyline", {
@@ -358,9 +402,9 @@ window.MiningCatGoalCharts = (() => {
           "text",
           { x: cx, y: crowded ? cy + 16 : cy - 10, "text-anchor": anchor },
           status === "deck"
-            ? `All cards: ~${number(marker.goal.words)}`
+            ? translate("home_goal.label_all_cards", { count: number(marker.goal.words) })
             : status === "suspended"
-              ? `With suspended: ~${number(marker.goal.words)}`
+              ? translate("home_goal.label_with_suspended", { count: number(marker.goal.words) })
               : number(marker.goal.words),
         ),
       );
@@ -402,7 +446,7 @@ window.MiningCatGoalCharts = (() => {
           (best, pt) => (Math.abs(pt[0] - day) < Math.abs(best[0] - day) ? pt : best),
           shown[0],
         );
-        [count, text] = [point[1], `${longDate(isoDay(point[0]))} · ${plural(point[1], "known word")}`];
+        [count, text] = [point[1], `${longDate(isoDay(point[0]))} · ${countKnownWords(point[1])}`];
         dot.setAttribute("cx", toX(point[0]));
       } else {
         const beyond = (series) => series && day > (series === suspended ? suspended.from : projectionEnd);
@@ -416,12 +460,18 @@ window.MiningCatGoalCharts = (() => {
               : known;
         const needed = neededAt(day);
         const parts = [];
-        if (beyond(deck)) parts.push(`with your decks' cards: ${number(along(deck))}`);
-        if (beyond(suspended)) parts.push(`with the suspended ones too: ${number(along(suspended))}`);
-        if (!parts.length) parts.push(`${forecast ? "forecast" : "current pace"}: ${number(count)}`);
+        if (beyond(deck)) parts.push(translate("home_goal.hover_decks_cards", { count: number(along(deck)) }));
+        if (beyond(suspended))
+          parts.push(translate("home_goal.hover_suspended_too", { count: number(along(suspended)) }));
+        if (!parts.length)
+          parts.push(
+            forecast
+              ? translate("home_goal.hover_forecast", { count: number(count) })
+              : translate("home_goal.hover_current_pace", { count: number(count) }),
+          );
         text = nearestGoal
-          ? `${longDate(isoDay(day))} · ${parts.join(" · ")}${needed !== null ? ` · needed: ${number(needed)}` : ""}`
-          : `${longDate(isoDay(day))} · no goal in progress`;
+          ? `${longDate(isoDay(day))} · ${parts.join(" · ")}${needed !== null ? ` · ${translate("home_goal.hover_needed", { count: number(needed) })}` : ""}`
+          : `${longDate(isoDay(day))} · ${translate("home_goal.tooltip_no_goal")}`;
         dot.setAttribute("cx", toX(day));
       }
       dot.setAttribute("cy", toY(count));
@@ -467,7 +517,7 @@ window.MiningCatGoalCharts = (() => {
     const root = svg("svg", {
       viewBox: `0 0 ${WIDTH} ${HEIGHT}`,
       role: "img",
-      "aria-label": "Words known each week, the last 26 weeks",
+      "aria-label": translate("home_goal.words_known_each_week_aria"),
     });
     for (let tick = 0; tick <= yMax; tick += step) {
       root.append(
@@ -480,7 +530,7 @@ window.MiningCatGoalCharts = (() => {
     const tip = tooltip(box);
     weeks.forEach(([first, count], index) => {
       const bx = LEFT + index * slot + (slot - bar) / 2;
-      const text = `Week of ${longDate(isoDay(first))} · ${plural(count, "word")}`;
+      const text = `${translate("home_goal.tooltip_week_of", { date: longDate(isoDay(first)) })} · ${countWords(count)}`;
       if (count > 0) {
         const barHeight = HEIGHT - BOTTOM - toY(count),
           radius = Math.min(4, bar / 2, barHeight);
@@ -527,7 +577,11 @@ window.MiningCatGoalCharts = (() => {
           "stroke-linecap": "round",
           "pointer-events": "none",
         }),
-        svg("text", { x: WIDTH - RIGHT, y: toY(needed) - 4, "text-anchor": "end" }, `needed: ${number(needed)} a week`),
+        svg(
+          "text",
+          { x: WIDTH - RIGHT, y: toY(needed) - 4, "text-anchor": "end" },
+          translate("home_goal.tooltip_needed_week", { count: number(needed) }),
+        ),
       );
     }
   }

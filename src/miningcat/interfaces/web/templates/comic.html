@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block viewport %}, viewport-fit=cover{% endblock %}
-{% block title %}MiningCat Comics{% endblock %}
+{% block title %}{{ _('comic.title') }}{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='reader.css') }}">
@@ -16,33 +16,33 @@
 {% block body %}
   <div class="mc-viewer" id="comic">
     <header class="mc-viewer-bar">
-      <a href="/reader/" class="mc-round" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a href="/reader/" class="mc-round" id="back" title="{{ _('comic.back_to_library') }}" aria-label="{{ _('comic.back_to_library') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
       <div class="mc-viewer-title">
         <strong class="text-truncate" id="comic-title"></strong>
         <span class="text-truncate d-none d-sm-inline" id="page-count"></span>
       </div>
-      <button type="button" class="mc-round" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
-      <button type="button" class="mc-round" id="zoom-out-btn" title="Zoom out (−)" aria-label="Zoom out" disabled><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="zoom-in-btn" title="Zoom in (+)" aria-label="Zoom in"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="text-btn" title="Text over the pages (T)" aria-label="Text over the pages"><i class="bi bi-fonts" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="i1-btn" title="{{ _('comic.recommended_sentences') }} (R)" aria-label="{{ _('comic.recommended_sentences') }}">i+1</button>
+      <button type="button" class="mc-round" id="zoom-out-btn" title="{{ _('comic.zoom_out') }} (−)" aria-label="{{ _('comic.zoom_out') }}" disabled><i class="bi bi-zoom-out" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="zoom-in-btn" title="{{ _('comic.zoom_in') }} (+)" aria-label="{{ _('comic.zoom_in') }}"><i class="bi bi-zoom-in" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="text-btn" title="{{ _('comic.text_over_pages') }} (T)" aria-label="{{ _('comic.text_over_pages') }}"><i class="bi bi-fonts" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="fullscreen-btn" title="{{ _('comic.fullscreen') }} (F)" aria-label="{{ _('comic.fullscreen') }}"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="{{ _('comic.settings') }}" aria-label="{{ _('comic.settings') }}"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
     <div class="mc-viewer-page comic-stage" id="stage">
-      <button type="button" class="turn turn-left" id="turn-left" aria-label="Turn the page" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-left" aria-hidden="true"></i></span></button>
+      <button type="button" class="turn turn-left" id="turn-left" aria-label="{{ _('comic.turn_page') }}" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-left" aria-hidden="true"></i></span></button>
       <div class="comic-scroll" id="scroller"><div class="spread" id="spread"></div></div>
-      <button type="button" class="turn turn-right" id="turn-right" aria-label="Turn the page" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-right" aria-hidden="true"></i></span></button>
+      <button type="button" class="turn turn-right" id="turn-right" aria-label="{{ _('comic.turn_page') }}" data-mc-ignore><span class="mc-round"><i class="bi bi-arrow-right" aria-hidden="true"></i></span></button>
       <div class="position-absolute top-0 end-0 m-3 badge text-bg-dark fs-6 fw-normal pe-none fade z-3" id="osd" aria-live="polite"></div>
     </div>
 
     <footer class="mc-viewer-bar mc-viewer-status">
       <span class="d-flex align-items-center gap-2 text-nowrap" id="bubble-selection" hidden>
         <span id="bubble-selection-text"></span>
-        <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="bubble-selection-clear" title="Clear the selection (Esc)">Clear</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary py-0" id="bubble-selection-clear" title="{{ _('comic.clear_selection') }} (Esc)">{{ _('comic.clear') }}</button>
       </span>
-      <span class="text-body-secondary" id="comp-info" title="Words of these pages you know (from your cards and word statuses)"></span>
-      <input type="range" class="form-range flex-grow-1" id="page-slider" min="1" max="1" step="1" aria-label="Page">
+      <span class="text-body-secondary" id="comp-info" title="{{ _('comic.comp_info_hint') }}"></span>
+      <input type="range" class="form-range flex-grow-1" id="page-slider" min="1" max="1" step="1" aria-label="{{ _('comic.page') }}">
       <span id="percent-info"></span>
     </footer>
 
@@ -50,12 +50,11 @@
     <aside class="offcanvas offcanvas-start" tabindex="-1" id="i1-panel" aria-labelledby="i1-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="i1-title">Recommended sentences</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="i1-title">{{ _('comic.recommended_sentences') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
-        <p class="small text-body-secondary">Sentences of these pages where you know every word but one new word, a frequent one: the
-          best ones to make a card with (i+1). Click one to see where it is, then click its word.</p>
+        <p class="small text-body-secondary">{{ _('comic.i1_description') }}</p>
         <p class="small text-body-secondary" id="i1-summary"></p>
         <div class="list-group list-group-flush" id="i1-list"></div>
       </div>
@@ -64,76 +63,70 @@
     <aside class="offcanvas offcanvas-end" tabindex="-1" id="settings-panel" aria-labelledby="settings-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="settings-title">Settings</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="settings-title">{{ _('comic.settings') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
         <section class="mc-group">
-          <h3 class="mc-group-title">This comic</h3>
+          <h3 class="mc-group-title">{{ _('comic.this_comic') }}</h3>
           <div id="language-setting">
-            <label class="form-label" for="set-language">Characters of the text</label>
+            <label class="form-label" for="set-language">{{ _('comic.characters_of_text') }}</label>
             <select class="form-select" id="set-language"></select>
           </div>
           <div>
-            <label class="form-label" for="set-direction">Reading direction</label>
+            <label class="form-label" for="set-direction">{{ _('comic.reading_direction') }}</label>
             <select class="form-select" id="set-direction">
-              <option value="">Automatic</option>
-              <option value="rtl">Right to left (manga)</option>
-              <option value="ltr">Left to right</option>
+              <option value="">{{ _('comic.automatic') }}</option>
+              <option value="rtl">{{ _('comic.right_to_left') }}</option>
+              <option value="ltr">{{ _('comic.left_to_right') }}</option>
             </select>
           </div>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="read-again" title="Read the text of the pages shown again">
-            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Read these pages again
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="read-again" title="{{ _('comic.read_pages_again_hint') }}">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ _('comic.read_pages_again') }}
           </button>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Pages</h3>
+          <h3 class="mc-group-title">{{ _('comic.pages') }}</h3>
           <div>
-            <span class="form-label d-block" id="set-spread-label">Pages shown</span>
+            <span class="form-label d-block" id="set-spread-label">{{ _('comic.pages_shown') }}</span>
             <div class="mc-segments mc-segments-fill" id="set-spread" role="group" aria-labelledby="set-spread-label">
-              <button type="button" data-value="auto">Auto</button>
-              <button type="button" data-value="single">One</button>
-              <button type="button" data-value="double">Two</button>
+              <button type="button" data-value="auto">{{ _('comic.auto') }}</button>
+              <button type="button" data-value="single">{{ _('comic.one') }}</button>
+              <button type="button" data-value="double">{{ _('comic.two') }}</button>
             </div>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-first-single">
-            <label class="form-check-label" for="set-first-single">Cover alone (two pages)</label>
+            <label class="form-check-label" for="set-first-single">{{ _('comic.cover_alone') }}</label>
           </div>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Text</h3>
+          <h3 class="mc-group-title">{{ _('comic.text') }}</h3>
           <div>
-            <span class="form-label d-block" id="set-text-label">Text read on the pages (T)</span>
+            <span class="form-label d-block" id="set-text-label">{{ _('comic.text_read_on_pages') }}</span>
             <div class="mc-segments mc-segments-fill" id="set-text" role="group" aria-labelledby="set-text-label">
-              <button type="button" data-value="hover">On hover</button>
-              <button type="button" data-value="boxes">Outlined</button>
-              <button type="button" data-value="always">Always</button>
+              <button type="button" data-value="hover">{{ _('comic.on_hover') }}</button>
+              <button type="button" data-value="boxes">{{ _('comic.outlined') }}</button>
+              <button type="button" data-value="always">{{ _('comic.always') }}</button>
             </div>
           </div>
           <div>
-            <label class="form-label" for="set-colors">Colour words</label>
+            <label class="form-label" for="set-colors">{{ _('comic.colour_words') }}</label>
             <select class="form-select" id="set-colors">
-              <option value="status">By status (new, learning)</option>
-              <option value="off">Off</option>
+              <option value="status">{{ _('comic.by_status') }}</option>
+              <option value="off">{{ _('comic.off') }}</option>
             </select>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-i1">
-            <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
+            <label class="form-check-label" for="set-i1">{{ _('comic.underline_i1') }}</label>
           </div>
-          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+          <p class="small text-body-secondary">{{ _('comic.settings_link_hint') | safe }}</p>
         </section>
 
         <section class="mc-group">
 
-          <p class="small text-body-secondary m-0">
-            ← →: turn the page (in the reading direction) · Space: next page · Home / End: first / last page ·
-            T: text on hover / outlined / always · R: recommended sentences · F: fullscreen ·
-            + / − / 0: zoom in / out / fit (or pinch, ⌘ or Ctrl + wheel; drag to move a page zoomed in).<br>
-            The text of each page is read when it's first shown (OCR), and the other pages in the background. Click a word
-            to look it up: the sentence around it is the card's sentence, and the page its picture.
-          </p>
+          <p class="small text-body-secondary m-0">{{ _('comic.shortcuts') }}</p>
         </section>
       </div>
     </aside>

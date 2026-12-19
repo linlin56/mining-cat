@@ -242,10 +242,10 @@ function setZoom(level, clientX, clientY) {
   const fx = (clientX - before.left) / before.width,
     fy = (clientY - before.top) / before.height;
   state.zoom = zoom;
+  sizePages();
   scroller.classList.toggle("zoomed", zoomed());
   $("zoom-out-btn").disabled = !zoomed();
   $("zoom-in-btn").disabled = state.zoom >= ZOOM_MAX;
-  sizePages();
   const after = spread.getBoundingClientRect();
   scroller.scrollLeft += after.left + fx * after.width - clientX;
   scroller.scrollTop += after.top + fy * after.height - clientY;

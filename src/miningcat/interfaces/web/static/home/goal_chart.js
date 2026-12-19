@@ -381,12 +381,17 @@ window.MiningCatGoalCharts = (() => {
     root.append(cursor, dot, hit, ...markerNodes.map(([group]) => group));
     box.replaceChildren(root);
     const tip = tooltip(box);
+    let rootRect = null;
+    new ResizeObserver(() => {
+      rootRect = null;
+    }).observe(root);
     for (const [group, markerNode] of markerNodes) {
       group.addEventListener("pointerenter", () => tip(markerNode.text, toX(markerNode.t) / WIDTH));
       group.addEventListener("pointerleave", () => tip(null));
     }
     hit.addEventListener("pointermove", (pointerEvent) => {
-      const rect = root.getBoundingClientRect();
+      if (!rootRect) rootRect = root.getBoundingClientRect();
+      const rect = rootRect;
       const time =
         start +
         ((((pointerEvent.clientX - rect.left) / rect.width) * WIDTH - LEFT) / (WIDTH - LEFT - RIGHT)) * (end - start);

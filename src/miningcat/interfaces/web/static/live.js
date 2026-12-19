@@ -9,6 +9,8 @@ const MiningCatLive = (() => {
   const livePillEl = $("live-pill");
   const liveMessageEl = $("live-message");
   const liveStatsEl = $("live-stats");
+  const pageHeaderEl = document.querySelector(".mc-page-header");
+  let headerHeight = 0;
   const HEADER_BYTES = 16; // The header holds the image number and the capture time, as two doubles.
   const FREEZE_WAIT_MS = 1500; // This is how long to wait for a click that opens no popup.
   const READ_WAIT_MS = 10000; // This is how long reading the whole image may take.
@@ -194,6 +196,7 @@ const MiningCatLive = (() => {
   function onFullscreen() {
     document.body.classList.toggle("mc-live-full", isFullscreen());
     document.body.classList.remove("mc-live-header");
+    headerHeight = pageHeaderEl ? pageHeaderEl.offsetHeight : 0;
     if (isFullscreen() && document.activeElement) document.activeElement.blur();
     $("live-full").setAttribute("aria-pressed", String(isFullscreen()));
     if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify({ fullscreen: isFullscreen() }));
@@ -202,9 +205,8 @@ const MiningCatLive = (() => {
   // The header comes with the mouse at the very top, and stays while it's over it: it covers none of the game otherwise.
   function onMouse(event) {
     if (!isFullscreen()) return;
-    const header = document.querySelector(".mc-page-header");
     if (event.clientY <= 4) document.body.classList.add("mc-live-header");
-    else if (event.clientY > header.offsetHeight + 8) document.body.classList.remove("mc-live-header");
+    else if (event.clientY > headerHeight + 8) document.body.classList.remove("mc-live-header");
   }
 
   function onKey(event) {
@@ -576,10 +578,14 @@ const MiningCatLive = (() => {
 
   function init(opts) {
     options = opts;
+    headerHeight = pageHeaderEl ? pageHeaderEl.offsetHeight : 0;
     $("live-full").addEventListener("click", toggleFullscreen);
     document.addEventListener("fullscreenchange", onFullscreen);
     document.addEventListener("keydown", onKey);
     document.addEventListener("mousemove", onMouse);
+    window.addEventListener("resize", () => {
+      headerHeight = pageHeaderEl ? pageHeaderEl.offsetHeight : 0;
+    });
     window.addEventListener("focus", () => {
       tellFocus();
       if (wanted) recolour(); // The user may be back from Anki.

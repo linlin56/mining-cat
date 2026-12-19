@@ -93,7 +93,7 @@ class AnkiSync:
         settings.set("anki_last_sync", time.time())
         return report
 
-    # Reading from Anki
+    # Section: reading from Anki.
 
     def _read_decks(self, decks: list[str]) -> tuple[dict[str, list[dict]], dict[int, int]]:
         """({deck: its notes ({noteId, mod, fields: {name: value}, cards})}, {note id: longest interval of its cards
@@ -238,7 +238,7 @@ class AnkiSync:
                 intervals[info["cardId"]] = int(info.get("interval") or 0)
         return {card: max(0, int(interval)) for card, interval in intervals.items()}
 
-    # Updating word statuses
+    # Section: updating word statuses.
 
     def _sync_decks(
         self, language: str, sources: list[dict], deck_notes: dict[str, list[dict]], intervals: dict[int, int]
@@ -323,7 +323,7 @@ class AnkiSync:
             repository=repository,
         )
 
-    # Forgetting the words of deleted or edited notes
+    # Section: forgetting the words of deleted or edited notes.
 
     def _forget_edited_notes(self, linked: list[dict]) -> tuple[set[int], int]:
         """Removes the other words of the notes this sync took the word of (of `linked`, the words linked to a note):

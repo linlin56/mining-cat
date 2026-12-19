@@ -4,6 +4,11 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const feedEl = $("feed");
+const statusEl = $("status");
+const stopEl = $("stop");
+const emptyEl = $("empty");
+const countEl = $("count");
 
 // The captures shown, as many as the capture server keeps (_HISTORY_MAX in game_page/server.py).
 // The sound of older ones is gone already, and a page opened again gets no more of them either.
@@ -29,16 +34,16 @@ const gameState = {
 
 function setStatus(text, live = false) {
   clearTimeout(gameState.noticeTimer);
-  $("status").textContent = text;
-  $("status").classList.toggle("text-success", live);
-  $("status").classList.toggle("text-body-secondary", !live);
-  $("status").classList.remove("text-warning-emphasis");
+  statusEl.textContent = text;
+  statusEl.classList.toggle("text-success", live);
+  statusEl.classList.toggle("text-body-secondary", !live);
+  statusEl.classList.remove("text-warning-emphasis");
 }
 
 // A capture asked for gave nothing (no text in the text area...): said for a few seconds, then "listening" again.
 function notice(text) {
   setStatus(text);
-  $("status").classList.add("text-warning-emphasis");
+  statusEl.classList.add("text-warning-emphasis");
   gameState.noticeTimer = setTimeout(() => setStatus("listening", true), 5000);
 }
 
@@ -47,9 +52,9 @@ function resetFeed() {
   MiningCatMining.clearColours("main");
   gameState.count = 0;
   gameState.audio.clear();
-  $("count").textContent = "";
-  $("empty").hidden = false;
-  $("empty").innerHTML =
+  countEl.textContent = "";
+  emptyEl.hidden = false;
+  emptyEl.innerHTML =
     "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture now</b>.<br>" +
     "Click a word to look it up, then <b>+ Card</b>: the screenshot goes on the card.";
 }
@@ -59,7 +64,7 @@ function resetFeed() {
 function scheduleColours() {
   clearTimeout(gameState.colourTimer);
   gameState.colourTimer = setTimeout(
-    () => MiningCatMining.colourWords($("feed"), gameState.language, "main", { keep: true }),
+    () => MiningCatMining.colourWords(feedEl, gameState.language, "main", { keep: true }),
     300,
   );
 }
@@ -75,7 +80,7 @@ function markRecommended(key) {
     "main",
     (node) => node.parentElement && node.parentElement.closest(".mc-capture"),
   );
-  for (const article of $("feed").querySelectorAll(".mc-capture")) {
+  for (const article of feedEl.querySelectorAll(".mc-capture")) {
     article.classList.remove("i1");
     article.removeAttribute("title");
   }
@@ -89,7 +94,7 @@ function markRecommended(key) {
 // A live line that went on after a pause: its entry is replaced by the whole line.
 function replaceLine(data) {
   const article =
-    data.live && [...$("feed").querySelectorAll(".mc-capture")].find((capture) => capture.dataset.live === data.id);
+    data.live && [...feedEl.querySelectorAll(".mc-capture")].find((capture) => capture.dataset.live === data.id);
   if (!article) return false;
   article.querySelector(".mc-text").textContent = data.text;
   article.querySelector(".mc-capture-shot").src = data.image;
@@ -100,7 +105,7 @@ function replaceLine(data) {
 }
 
 function addCapture(data) {
-  $("empty").hidden = true;
+  emptyEl.hidden = true;
   // The line is what is mined, with its time and its buttons under it.
   const article = document.createElement("article");
   article.className = "mc-capture";
@@ -125,33 +130,34 @@ function addCapture(data) {
     meta.append(replayButton(data.id));
   }
   meta.append(imageButton(article));
-  const feed = $("feed");
+  const feed = feedEl;
   const stick = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - 80;
   feed.append(article);
   gameState.count += 1;
   trimFeed(stick);
-  $("count").textContent = `${gameState.count} capture${gameState.count > 1 ? "s" : ""}`;
-  if (gameState.count > FEED_MAX) $("count").textContent += ` (the last ${FEED_MAX} shown)`;
-  if (stick) feed.scrollTop = feed.scrollHeight;
+  countEl.textContent = `${gameState.count} capture${gameState.count > 1 ? "s" : ""}`;
+  if (gameState.count > FEED_MAX) countEl.textContent += ` (the last ${FEED_MAX} shown)`;
+  if (stick) requestAnimationFrame(() => (feed.scrollTop = feed.scrollHeight));
   scheduleColours();
 }
 
 // Only the last FEED_MAX captures stay, their screenshots with them (G.images holds them weakly), and their colours.
 // The capture being read stays where it is on the screen, as the ones above it go.
 function trimFeed(stick) {
-  const shown = [...$("feed").querySelectorAll(".mc-capture")];
+  const shown = [...feedEl.querySelectorAll(".mc-capture")];
   const old = shown.slice(0, Math.max(0, shown.length - FEED_MAX));
   if (!old.length) return;
-  const edge = $("feed").getBoundingClientRect().top;
-  const anchor = stick
-    ? null
-    : shown.slice(old.length).find((article) => article.getBoundingClientRect().bottom > edge);
-  const top = anchor ? anchor.getBoundingClientRect().top : 0;
+  // All layout reads happen here, before any DOM write, so the browser computes layout once.
+  const edge = feedEl.getBoundingClientRect().top;
+  const rects = shown.map((article) => article.getBoundingClientRect());
+  const anchorIndex = stick ? -1 : rects.findIndex((rect, index) => index >= old.length && rect.bottom > edge);
+  // The anchor shifts up by the total vertical span of the removed articles above it.
+  const shift = anchorIndex >= 0 ? rects[old.length - 1].bottom - rects[0].top : 0;
   for (const article of old) {
     gameState.audio.delete(article.dataset.capture || article.dataset.live);
     article.remove();
   }
-  if (anchor) $("feed").scrollBy(0, anchor.getBoundingClientRect().top - top);
+  if (anchorIndex >= 0) feedEl.scrollBy(0, -shift);
 }
 
 // Whether a text has a word that's new to the user, as the colours tell (a word missing from the dictionaries isn't).
@@ -218,18 +224,18 @@ function showCapture(state) {
   $("fact-window").title = settings.window_label;
   $("fact-trigger").textContent = settings.continuous ? "When the text changes" : settings.hotkey;
   $("fact-area").textContent = settings.text_region ? "Selected" : "Not selected";
-  $("stop").hidden = !state.running;
+  stopEl.hidden = !state.running;
 }
 
 async function stopCapture() {
-  $("stop").disabled = true;
+  stopEl.disabled = true;
   try {
     await MiningCatMining.api("/api/game/stop", {});
-    $("stop").hidden = true;
+    stopEl.hidden = true;
   } catch (err) {
     notice(err.message);
   } finally {
-    $("stop").disabled = false;
+    stopEl.disabled = false;
   }
 }
 
@@ -384,7 +390,7 @@ function init() {
     profile: () => gameState.profile,
   });
   $("capture").addEventListener("click", () => post("capture"));
-  $("stop").addEventListener("click", stopCapture);
+  stopEl.addEventListener("click", stopCapture);
   $("clear").addEventListener("click", () => post("clear"));
   window.addEventListener("focus", refreshSourceName);
   MiningCatMining.onAnalysis(markRecommended);

@@ -2120,7 +2120,8 @@
       colors = null,
       playing = null,
       keyTimer = null,
-      frame = 0;
+      frame = 0,
+      boxRect = null;
     // Played by an <audio>, as the video is: Safari's Web Audio takes seconds to start.
     let media = null;
 
@@ -2276,6 +2277,7 @@
     function resize() {
       const rect = box.getBoundingClientRect();
       if (!rect.width) return;
+      boxRect = rect;
       canvas.width = Math.round(rect.width * devicePixelRatio);
       canvas.height = Math.round(rect.height * devicePixelRatio);
       paintLayers();
@@ -2350,12 +2352,12 @@
     // Pointer: near an edge drags it, elsewhere drags a new span; a click without moving plays from there.
     box.addEventListener("pointermove", (event) => {
       if (buffer && !event.buttons)
-        box.style.cursor = edgeNear(event.clientX, box.getBoundingClientRect()) ? "ew-resize" : "";
+        box.style.cursor = edgeNear(event.clientX, boxRect || box.getBoundingClientRect()) ? "ew-resize" : "";
     });
     box.addEventListener("pointerdown", (event) => {
       if (!buffer || event.button !== 0) return;
       event.preventDefault();
-      const rect = box.getBoundingClientRect();
+      const rect = boxRect || box.getBoundingClientRect();
       const anchor = timeAt(event.clientX, rect);
       const edge =
         event.target === startHandle ? "start" : event.target === endHandle ? "end" : edgeNear(event.clientX, rect);

@@ -124,22 +124,33 @@
     const handle = plain("grip-vertical", `Move ${dictionary.title}, with the arrow keys too`, null);
     handle.classList.add("mc-grip");
     let moved = false;
+    let beforeMid = null,
+      afterMid = null;
     handle.addEventListener("pointerdown", (event) => {
       handle.setPointerCapture(event.pointerId);
       moved = false;
+      beforeMid = afterMid = null;
       line.classList.add("dragged");
     });
     handle.addEventListener("pointermove", (event) => {
       if (!handle.hasPointerCapture(event.pointerId)) return;
-      const middle = (neighbour) => {
-        const box = neighbour.getBoundingClientRect();
-        return box.top + box.height / 2;
-      };
       const before = line.previousElementSibling;
       const after = line.nextElementSibling;
-      if (after && event.clientY > middle(after)) line.before(after);
-      else if (before && event.clientY < middle(before)) line.after(before);
-      else return;
+      if (after && afterMid === null) {
+        const box = after.getBoundingClientRect();
+        afterMid = box.top + box.height / 2;
+      }
+      if (before && beforeMid === null) {
+        const box = before.getBoundingClientRect();
+        beforeMid = box.top + box.height / 2;
+      }
+      if (after && event.clientY > afterMid) {
+        line.before(after);
+        beforeMid = afterMid = null;
+      } else if (before && event.clientY < beforeMid) {
+        line.after(before);
+        beforeMid = afterMid = null;
+      } else return;
       moved = true;
     });
     handle.addEventListener("lostpointercapture", () => {

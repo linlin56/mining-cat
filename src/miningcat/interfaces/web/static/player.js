@@ -1,6 +1,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const videoEl = $("video");
 
 // The language studied (see application/study_language.py): {id, name, tag, tags: [{tag, label}]}.
 const STUDY = JSON.parse(document.body.dataset.study || "null");
@@ -405,7 +406,7 @@ function closeVideo() {
   playerState.token++;
   clearTimeout(playerState.pollTimer);
   if (playerState.video) saveProgress(true);
-  const video = $("video");
+  const video = videoEl;
   video.pause();
   video.removeAttribute("src");
   video.load();
@@ -478,9 +479,9 @@ function waitUntilReady(token) {
 
 async function prepareAgain(level) {
   try {
-    playerState.progress = { time: $("video").currentTime || playerState.progress.time || 0 };
-    $("video").removeAttribute("src");
-    $("video").load();
+    playerState.progress = { time: videoEl.currentTime || playerState.progress.time || 0 };
+    videoEl.removeAttribute("src");
+    videoEl.load();
     playerState.video = (await api(`/player/api/videos/${playerState.video.id}/prepare`, level ? { level } : {})).video;
     playerState.fileVersion = Date.now();
     waitUntilReady(playerState.token);
@@ -490,14 +491,14 @@ async function prepareAgain(level) {
 }
 
 function loadSource() {
-  const video = $("video");
+  const video = videoEl;
   if (video.getAttribute("src") === fileUrl()) return;
   video.src = fileUrl();
   video.load();
 }
 
 function onLoadedMetadata() {
-  const video = $("video");
+  const video = videoEl;
   const start = Number(playerState.progress.time) || 0;
   if (start > 5 && (!video.duration || start < video.duration - 5)) video.currentTime = start;
   // Without hardware HEVC decoding, some browsers play the sound without the picture.
@@ -514,7 +515,7 @@ function canDecode(video) {
     av1: 'video/mp4; codecs="av01.0.08M.08"',
     vp9: 'video/mp4; codecs="vp09.00.40.08"',
   };
-  return Boolean(types[video.video_codec] && $("video").canPlayType(types[video.video_codec]));
+  return Boolean(types[video.video_codec] && videoEl.canPlayType(types[video.video_codec]));
 }
 
 // When the browser cannot play the file, the same streams are tried in an MP4 first, which takes a second or two (Safari plays HEVC, but not in MKV).
@@ -533,7 +534,7 @@ function unplayable() {
 }
 
 function saveProgress(now = false) {
-  const video = $("video");
+  const video = videoEl;
   if (!playerState.video || !video.currentTime || (!now && Date.now() - playerState.lastSaved < SAVE_EVERY_MS)) return;
   playerState.lastSaved = Date.now();
   fetch(`/player/api/videos/${playerState.video.id}/progress`, {
@@ -720,7 +721,7 @@ function renderLines(box, cues, indices, lookup) {
 
 function update() {
   if (!playerState.video) return;
-  const video = $("video");
+  const video = videoEl;
   if (playerState.pauseAt !== null && video.currentTime >= playerState.pauseAt) {
     playerState.pauseAt = null;
     video.pause();
@@ -757,7 +758,7 @@ function markCurrent(indices) {
 function loop() {
   update();
   saveProgress();
-  if ($("video").paused) {
+  if (videoEl.paused) {
     playerState.looping = false;
     return;
   }
@@ -768,7 +769,7 @@ function onPlay() {
   // Auto-pause also applies to the subtitle already on screen, unless playback starts again at its very end.
   if (playerState.settings.auto_pause && playerState.active) {
     const end = cueEnd(playerState.active.split(",").map(Number));
-    if ($("video").currentTime < end - 0.1) playerState.pauseAt = end;
+    if (videoEl.currentTime < end - 0.1) playerState.pauseAt = end;
   }
   if (!playerState.looping) {
     playerState.looping = true;
@@ -777,7 +778,7 @@ function onPlay() {
 }
 
 function seekTo(time) {
-  const video = $("video");
+  const video = videoEl;
   video.currentTime = Math.max(0, Math.min(time, (video.duration || Infinity) - 0.05));
   playerState.pauseAt = null;
   playerState.active = null;
@@ -794,9 +795,7 @@ function playCue(cueIndex) {
   if (cueIndex < 0 || cueIndex >= playerState.cues.length) return;
   seekToCue(cueIndex);
   playerState.pauseAt = playerState.cues[cueIndex].end;
-  $("video")
-    .play()
-    .catch(() => {});
+  videoEl.play().catch(() => {});
 }
 
 // This section handles mining.
@@ -826,7 +825,7 @@ async function frameAt(time) {
 // The picture is the frame on screen when the looked-up line is the one shown, since it is instant and exactly what the user saw.
 // Otherwise the server gives the middle of the line, and with several lines selected, the clicked line gives the picture.
 function getImage(node) {
-  const video = $("video");
+  const video = videoEl;
   if (!playerState.video || !playerState.video.video_codec) return null;
   const cueIndex = cueIndexOf(node);
   const now = video.currentTime;
@@ -937,7 +936,7 @@ function getTranslation(node) {
 function getSource(node) {
   if (!playerState.video) return "";
   const range = rangeOf(node);
-  const time = range ? playerState.cues[range.first].start : $("video").currentTime;
+  const time = range ? playerState.cues[range.first].start : videoEl.currentTime;
   return `${playerState.video.title} (${formatTime(time, true)})`;
 }
 
@@ -974,13 +973,11 @@ function playSentence(_text, node) {
   if (!range) return;
   seekToCue(range.first);
   playerState.pauseAt = rangeEnd(range);
-  $("video")
-    .play()
-    .catch(() => {});
+  videoEl.play().catch(() => {});
 }
 
 function pauseForLookup() {
-  const video = $("video");
+  const video = videoEl;
   if (!video.paused) video.pause();
   playerState.pauseAt = null;
 }
@@ -1273,7 +1270,7 @@ function toggleFullscreen() {
 }
 
 function changeSpeed(delta) {
-  const video = $("video");
+  const video = videoEl;
   video.playbackRate = Math.max(0.25, Math.min(3, Math.round((video.playbackRate + delta) * 100) / 100));
   osd(`Speed ${video.playbackRate}×`);
 }
@@ -1281,7 +1278,7 @@ function changeSpeed(delta) {
 // This section handles the controls over the video.
 
 function togglePlay() {
-  const video = $("video");
+  const video = videoEl;
   if (video.paused) video.play().catch(() => {});
   else video.pause();
 }
@@ -1295,13 +1292,13 @@ function previousCue() {
 const nextCue = () => seekToCue(cueAtPlayhead().index + 1);
 
 function cueAtPlayhead() {
-  const time = $("video").currentTime;
+  const time = videoEl.currentTime;
   const index = lastStarted(time);
   return { index, inside: index >= 0 && playerState.cues[index].end > time };
 }
 
 function toggleMute() {
-  const video = $("video");
+  const video = videoEl;
   video.muted = !video.muted;
   osd(video.muted ? "Sound off" : "Sound on");
 }
@@ -1320,7 +1317,7 @@ function fillTrack(track, value, max) {
 }
 
 function showPosition() {
-  const video = $("video");
+  const video = videoEl;
   const duration = Number.isFinite(video.duration) ? video.duration : 0;
   $("control-time").textContent = formatTime(video.currentTime);
   $("control-duration").textContent = formatTime(duration);
@@ -1329,27 +1326,27 @@ function showPosition() {
 }
 
 function showPlaying() {
-  const playing = !$("video").paused;
+  const playing = !videoEl.paused;
   $("screen").classList.toggle("playing", playing);
   setControl("control-play", playing ? "pause-fill" : "play-fill", playing ? "Pause (Space)" : "Play (Space)");
 }
 
 function showVolume() {
-  const video = $("video");
+  const video = videoEl;
   const silent = video.muted || !video.volume;
   setControl("control-mute", silent ? "volume-mute" : "volume-up", silent ? "Turn the sound on (M)" : "Mute (M)");
   fillTrack($("control-volume"), silent ? 0 : video.volume, 1);
 }
 
 function showSpeed() {
-  const speed = $("video").playbackRate;
+  const speed = videoEl.playbackRate;
   $("control-speed").textContent = `${speed}×`;
   for (const button of $("controls").querySelectorAll("[data-speed]"))
     button.classList.toggle("active", Number(button.dataset.speed) === speed);
 }
 
 function wireControls() {
-  const video = $("video");
+  const video = videoEl;
   $("control-play").addEventListener("click", togglePlay);
   $("control-previous").addEventListener("click", previousCue);
   $("control-next").addEventListener("click", nextCue);
@@ -1514,7 +1511,7 @@ function onKey(event) {
     isEditing(event.target)
   )
     return;
-  const video = $("video");
+  const video = videoEl;
   const popupOpen = window.MiningCatMining && MiningCatMining.isOpen();
   if (popupOpen && event.key !== " ") return; // The popup handles its own keys (mining.js).
   const cur = cueAtPlayhead().index;
@@ -1555,7 +1552,7 @@ function onKey(event) {
 }
 
 function wireWatch() {
-  const video = $("video");
+  const video = videoEl;
   video.addEventListener("loadedmetadata", onLoadedMetadata);
   video.addEventListener("play", onPlay);
   video.addEventListener("pause", () => saveProgress(true));

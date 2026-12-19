@@ -62,16 +62,19 @@ window.MiningCatRegion = (() => {
       y: Math.min(Math.max(event.clientY - rect.top, 0), rect.height),
       w: rect.width,
       h: rect.height,
+      left: rect.left,
+      top: rect.top,
     };
   }
 
   function ocrDragRegion(event) {
-    const end = ocrPoint(event);
     const drag = ocr.drag;
-    const left = Math.min(drag.x, end.x),
-      right = Math.max(drag.x, end.x);
-    const top = Math.min(drag.y, end.y),
-      bottom = Math.max(drag.y, end.y);
+    const pointX = Math.min(Math.max(event.clientX - drag.left, 0), drag.w);
+    const pointY = Math.min(Math.max(event.clientY - drag.top, 0), drag.h);
+    const left = Math.min(drag.x, pointX),
+      right = Math.max(drag.x, pointX);
+    const top = Math.min(drag.y, pointY),
+      bottom = Math.max(drag.y, pointY);
     return {
       px: [right - left, bottom - top],
       region: [left / drag.w, top / drag.h, (right - left) / drag.w, (bottom - top) / drag.h],

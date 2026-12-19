@@ -210,12 +210,13 @@ window.MiningCatUI = (() => {
     const boxes = [...achievementStack.children].filter((box) => !box.classList.contains("mc-leaving"));
     const promoted = boxes.length > 0 && boxes[0].classList.contains("mc-behind");
     sessionStorage.setItem(ACHIEVEMENT_QUEUE, JSON.stringify(boxes.map((box) => JSON.parse(box.dataset.mcItem))));
+    const frontHeight = boxes.length > 0 ? boxes[0].offsetHeight : 0;
     boxes.forEach((box, depth) => {
       box.style.setProperty("--mc-depth", depth);
       box.style.zIndex = boxes.length - depth;
       box.classList.toggle("mc-behind", depth > 0);
       box.classList.toggle("mc-buried", depth > 2); // Two edges at most show under the front.
-      box.style.height = depth > 0 ? `${boxes[0].offsetHeight}px` : ""; // Only its edge shows under the front.
+      box.style.height = depth > 0 ? `${frontHeight}px` : ""; // Only its edge shows under the front.
       box.inert = depth > 0;
     });
     if (boxes.length && !bootstrap.Toast.getInstance(boxes[0])) {

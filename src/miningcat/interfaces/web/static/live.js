@@ -4,6 +4,11 @@
 // biome-ignore lint/correctness/noUnusedVariables: a global, used by the other scripts
 const MiningCatLive = (() => {
   const $ = (id) => document.getElementById(id);
+  const liveScreenEl = $("live-screen");
+  const liveTextEl = $("live-text");
+  const livePillEl = $("live-pill");
+  const liveMessageEl = $("live-message");
+  const liveStatsEl = $("live-stats");
   const HEADER_BYTES = 16; // The header holds the image number and the capture time, as two doubles.
   const FREEZE_WAIT_MS = 1500; // This is how long to wait for a click that opens no popup.
   const READ_WAIT_MS = 10000; // This is how long reading the whole image may take.
@@ -36,15 +41,15 @@ const MiningCatLive = (() => {
 
   // Over the last image when there's one (the window was closed...), instead of it before the first one.
   function say(text) {
-    $("live-message").textContent = text || "";
+    liveMessageEl.textContent = text || "";
   }
 
   function notRunning() {
     const link = document.createElement("a");
     link.href = "/games/";
     link.textContent = "Open Games";
-    $("live-screen").hidden = $("live-pill").hidden = true;
-    $("live-message").replaceChildren("The capture isn't running: press Start in Games. ", link);
+    liveScreenEl.hidden = livePillEl.hidden = true;
+    liveMessageEl.replaceChildren("The capture isn't running: press Start in Games. ", link);
   }
 
   function stats(at) {
@@ -54,7 +59,7 @@ const MiningCatLive = (() => {
     if (now - statsAt < 1000) return;
     const sorted = [...delays].sort((left, right) => left - right);
     const fps = Math.round((delays.length * 1000) / (now - statsAt));
-    $("live-stats").textContent = `${fps} fps · ${Math.round(sorted[sorted.length >> 1])} ms`;
+    liveStatsEl.textContent = `${fps} fps · ${Math.round(sorted[sorted.length >> 1])} ms`;
     delays = [];
     statsAt = now;
   }
@@ -72,13 +77,13 @@ const MiningCatLive = (() => {
     if (canvas.width !== bitmap.width || canvas.height !== bitmap.height) {
       canvas.width = bitmap.width;
       canvas.height = bitmap.height;
-      $("live-screen").style.setProperty("--mc-live-ratio", bitmap.width / bitmap.height);
+      liveScreenEl.style.setProperty("--mc-live-ratio", bitmap.width / bitmap.height);
     }
     canvas.getContext("2d", { alpha: false }).drawImage(bitmap, 0, 0);
     drawn = number;
     bitmap.close();
-    const shown = !$("live-screen").hidden;
-    $("live-screen").hidden = $("live-pill").hidden = false;
+    const shown = !liveScreenEl.hidden;
+    liveScreenEl.hidden = livePillEl.hidden = false;
     if (!shown) fit();
     say("");
     stats(at);
@@ -87,7 +92,7 @@ const MiningCatLive = (() => {
   function connect() {
     clearTimeout(retry);
     if (!wanted) return;
-    if (!$("live-message").textContent) say("Connecting…");
+    if (!liveMessageEl.textContent) say("Connecting…");
     if (!options.pageUrl()) {
       retry = setTimeout(connect, 1000);
       return;
@@ -138,7 +143,7 @@ const MiningCatLive = (() => {
     };
     ws.onclose = () => {
       if (socket === ws) {
-        $("live-stats").textContent = "";
+        liveStatsEl.textContent = "";
         setPaused(false);
         unfreeze();
         if (!opened) notRunning();
@@ -159,9 +164,9 @@ const MiningCatLive = (() => {
     if (!wanted && isFullscreen()) document.exitFullscreen();
     $("live-toggle").classList.toggle("active", wanted);
     $("live-toggle").setAttribute("aria-pressed", String(wanted));
-    $("live-stats").textContent = "";
+    liveStatsEl.textContent = "";
     $("live-convert").hidden = true;
-    $("live-screen").hidden = $("live-pill").hidden = true;
+    liveScreenEl.hidden = livePillEl.hidden = true;
     unfreeze();
     textBlocks = [];
     drawn = 0;
@@ -263,11 +268,11 @@ const MiningCatLive = (() => {
 
   // This section handles the text read on the image.
 
-  const fit = () => MiningCatOcrLayer.fitLines($("live-text"), NO_SPACE.test(options.language()));
+  const fit = () => MiningCatOcrLayer.fitLines(liveTextEl, NO_SPACE.test(options.language()));
 
   // The lines whose every word is known but one new word are outlined (as in the history).
   function markRecommended() {
-    for (const block of $("live-text").querySelectorAll(".i1")) {
+    for (const block of liveTextEl.querySelectorAll(".i1")) {
       block.classList.remove("i1");
       block.removeAttribute("title");
     }
@@ -352,7 +357,7 @@ const MiningCatLive = (() => {
   function recolour() {
     clearTimeout(coloursTimer);
     coloursTimer = setTimeout(
-      () => MiningCatMining.colourWords($("live-text"), options.language(), "live", { keep: true }),
+      () => MiningCatMining.colourWords(liveTextEl, options.language(), "live", { keep: true }),
       300,
     );
   }
@@ -364,7 +369,7 @@ const MiningCatLive = (() => {
     const place = (el, left, top, width, height) =>
       Object.assign(el.style, { left: pct(left), top: pct(top), width: pct(width), height: pct(height) });
     const kept = new Map(); // This maps a text key to the blocks shown with it.
-    for (const div of $("live-text").children) {
+    for (const div of liveTextEl.children) {
       if (!kept.has(div.dataset.text)) kept.set(div.dataset.text, []);
       kept.get(div.dataset.text).push(div);
     }
@@ -434,17 +439,17 @@ const MiningCatLive = (() => {
     // A kept block isn't moved: that's removing it first, and its colours (ranges on its text) with it.
     // So two kept blocks read in the other order stay in the old one: rare, and only the text segmented is in that order.
     const shown = new Set(order);
-    const gone = [...$("live-text").children].filter((div) => !shown.has(div));
+    const gone = [...liveTextEl.children].filter((div) => !shown.has(div));
     for (const div of gone) div.remove();
     for (let index = order.length - 1; index >= 0; index--)
-      if (added.has(order[index])) $("live-text").insertBefore(order[index], order[index + 1] || null);
+      if (added.has(order[index])) liveTextEl.insertBefore(order[index], order[index + 1] || null);
     fit();
     if (added.size || rewritten.size || gone.length) recolour(); // When the text is the same, its colours are already right.
   }
 
   function hold(reading = false) {
-    $("live-screen").classList.add("frozen");
-    $("live-screen").classList.toggle("reading", reading);
+    liveScreenEl.classList.add("frozen");
+    liveScreenEl.classList.toggle("reading", reading);
     frozen = { at: performance.now(), opened: false, reading };
     if (socket && socket.readyState === WebSocket.OPEN && drawn) socket.send(JSON.stringify({ hold: drawn }));
   }
@@ -550,14 +555,14 @@ const MiningCatLive = (() => {
     if (!frozen) return;
     frozen = null;
     clicked = null;
-    $("live-screen").classList.remove("frozen", "reading");
+    liveScreenEl.classList.remove("frozen", "reading");
     showText(textBlocks);
   }
 
   function watchFreeze() {
     if (!frozen || paused) return;
     const selection = window.getSelection();
-    const selecting = selection && !selection.isCollapsed && $("live-text").contains(selection.anchorNode);
+    const selecting = selection && !selection.isCollapsed && liveTextEl.contains(selection.anchorNode);
     if (MiningCatMining.isOpen() || document.querySelector(".modal.show") || selecting) frozen.opened = true;
     else if (frozen.opened || performance.now() - frozen.at > (frozen.reading ? READ_WAIT_MS : FREEZE_WAIT_MS))
       unfreeze();
@@ -596,17 +601,17 @@ const MiningCatLive = (() => {
       $("live-freeze").blur();
     });
     $("live-convert").addEventListener("change", chooseChinese);
-    $("live-screen").addEventListener(
+    liveScreenEl.addEventListener(
       "pointerdown",
       () => {
         popupWasOpen = MiningCatMining.isOpen();
       },
       true,
     );
-    $("live-text").addEventListener("pointerdown", freeze);
-    $("live-screen").addEventListener("click", readWhole);
+    liveTextEl.addEventListener("pointerdown", freeze);
+    liveScreenEl.addEventListener("click", readWhole);
     setInterval(watchFreeze, 150);
-    new ResizeObserver(fit).observe($("live-screen"));
+    new ResizeObserver(fit).observe(liveScreenEl);
     $("live-toggle").addEventListener("click", () => {
       toggle();
       $("live-toggle").blur();

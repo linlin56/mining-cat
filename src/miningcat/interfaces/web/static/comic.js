@@ -4,6 +4,9 @@
 // Clicking a word looks it up (mining.js), with the sentence around it as the card's sentence and the page as its picture.
 
 const $ = (id) => document.getElementById(id);
+const spreadEl = $("spread");
+const stageEl = $("stage");
+const scrollerEl = $("scroller");
 
 // The language studied (see application/study_language.py): {id, name, tag, tags: [{tag, label}]}.
 const STUDY = JSON.parse(document.body.dataset.study || "null");
@@ -82,7 +85,7 @@ function rightToLeft() {
 function twoPages() {
   const spread = state.settings.spread;
   if (spread !== "auto") return spread === "double";
-  const stage = $("stage");
+  const stage = stageEl;
   return stage.clientWidth > stage.clientHeight * 1.1;
 }
 
@@ -119,7 +122,7 @@ function relayout() {
 function render() {
   const token = ++state.token;
   const pages = state.views[state.view];
-  const spread = $("spread");
+  const spread = spreadEl;
   spread.classList.toggle("rtl", rightToLeft());
   spread.replaceChildren(
     ...pages.map((page) => {
@@ -153,9 +156,9 @@ function render() {
 
 // The pages fill the stage, side by side, at the same height (times the zoom).
 function sizePages() {
-  const boxes = [...$("spread").children];
+  const boxes = [...spreadEl.children];
   if (!boxes.length) return;
-  const stage = $("stage");
+  const stage = stageEl;
   const ratios = boxes.map((box) => {
     const info = pageInfo(Number(box.dataset.page));
     return info.width / info.height;
@@ -228,8 +231,8 @@ const zoomed = () => state.zoom > 1;
 function setZoom(level, clientX, clientY) {
   const zoom = Math.max(1, Math.min(ZOOM_MAX, level));
   if (Math.abs(zoom - state.zoom) < 0.001) return;
-  const scroller = $("scroller"),
-    spread = $("spread");
+  const scroller = scrollerEl,
+    spread = spreadEl;
   if (clientX === undefined) {
     const rect = scroller.getBoundingClientRect();
     clientX = rect.left + rect.width / 2;
@@ -255,7 +258,7 @@ function zoomBy(factor, clientX, clientY) {
 
 // A page turned zoomed in is shown from its top, on the side it's read from.
 function scrollToStart() {
-  const scroller = $("scroller");
+  const scroller = scrollerEl;
   scroller.scrollTop = 0;
   scroller.scrollLeft = rightToLeft() ? scroller.scrollWidth : 0;
 }
@@ -263,10 +266,10 @@ function scrollToStart() {
 // Pinching (Ctrl + wheel or Safari's gesture events on a trackpad, two fingers on a touch screen) and Ctrl or ⌘ + wheel zoom the pages.
 // A zoomed page can be dragged with the mouse, while a finger scrolls it.
 function wireZoom() {
-  const scroller = $("scroller");
+  const scroller = scrollerEl;
   $("zoom-in-btn").addEventListener("click", () => zoomBy(ZOOM_STEP));
   $("zoom-out-btn").addEventListener("click", () => zoomBy(1 / ZOOM_STEP));
-  $("stage").addEventListener(
+  stageEl.addEventListener(
     "wheel",
     (event) => {
       if (event.ctrlKey || event.metaKey) {
@@ -368,7 +371,7 @@ function prefetch() {
 }
 
 function pageBox(page) {
-  return $("spread").querySelector(`.comic-page[data-page="${page}"]`);
+  return spreadEl.querySelector(`.comic-page[data-page="${page}"]`);
 }
 
 function setStatus(box, text, isError = false, retry = null) {
@@ -473,15 +476,15 @@ function fitLines(box) {
 
 function syncTextMode() {
   const mode = state.settings.text;
-  $("spread").classList.remove(...TEXT_MODES.map((item) => `mode-${item}`));
-  $("spread").classList.add(`mode-${mode}`);
+  spreadEl.classList.remove(...TEXT_MODES.map((item) => `mode-${item}`));
+  spreadEl.classList.add(`mode-${mode}`);
 }
 
 // This colours the words of the shown pages by status unless the settings turn it off.
 // The statuses are read anyway, since they give the comprehension and the recommended sentences.
 function colourText() {
   if (!window.MiningCatMining) return;
-  MiningCatMining.colourWords($("spread"), effectiveLanguage(), "comic", { paint: state.settings.colors !== "off" });
+  MiningCatMining.colourWords(spreadEl, effectiveLanguage(), "comic", { paint: state.settings.colors !== "off" });
 }
 
 // This section handles comprehension & recommended sentences.
@@ -624,7 +627,7 @@ function blockOf(node) {
 
 // The card's picture: the page the bubble is on, at most PICTURE_MAX_WIDTH wide.
 function getImage(node) {
-  const box = blockOf(node)?.closest(".comic-page") || $("spread").firstElementChild;
+  const box = blockOf(node)?.closest(".comic-page") || spreadEl.firstElementChild;
   const img = box && box.querySelector("img");
   if (!img || !img.naturalWidth) return null;
   const scale = Math.min(1, PICTURE_MAX_WIDTH / img.naturalWidth);
@@ -693,7 +696,7 @@ function clearSelection() {
 }
 
 function renderSelection() {
-  for (const block of $("spread").querySelectorAll(".cb")) {
+  for (const block of spreadEl.querySelectorAll(".cb")) {
     const on = inSelection(block);
     block.classList.toggle("selected", on);
     const button = block.querySelector(".cb-select");
@@ -919,7 +922,7 @@ function wire() {
   // The sentence looked up stays lit while its popup is open.
   let hovered = null;
   const popupOpen = () => Boolean(window.MiningCatMining && MiningCatMining.isOpen());
-  $("spread").addEventListener("pointermove", (event) => {
+  spreadEl.addEventListener("pointermove", (event) => {
     const block = event.target.closest(".cb");
     if (hovered && hovered !== block && !(hovered === lookedUp && popupOpen())) unlight(hovered);
     hovered = block;
@@ -927,11 +930,11 @@ function wire() {
     if (!piece || (block === lookedUp && popupOpen())) return;
     lightSentence(piece);
   });
-  $("spread").addEventListener("pointerleave", () => {
+  spreadEl.addEventListener("pointerleave", () => {
     if (hovered && !(hovered === lookedUp && popupOpen())) unlight(hovered);
     hovered = null;
   });
-  $("spread").addEventListener("pointerdown", (event) => {
+  spreadEl.addEventListener("pointerdown", (event) => {
     popupWasOpen = Boolean(window.MiningCatMining && MiningCatMining.isOpen());
     const block = event.target.closest(".cb");
     const piece = event.target.closest(".cb .cs");
@@ -939,11 +942,11 @@ function wire() {
     if (block) markLookedUp(block);
   });
   // When zoomed in, a click does not turn the page, but the sides of the stage and the keys still do.
-  $("spread").addEventListener("click", (event) => {
+  spreadEl.addEventListener("click", (event) => {
     const dragged = state.dragged;
     state.dragged = false;
     if (event.target.closest(".cb, .page-status") || popupWasOpen || dragged || zoomed()) return;
-    const rect = $("spread").getBoundingClientRect();
+    const rect = spreadEl.getBoundingClientRect();
     if (event.clientX < rect.left + rect.width / 2) turnLeft();
     else turnRight();
   });
@@ -966,7 +969,7 @@ function wire() {
     if (state.settings.spread === "auto" && wasDouble !== null && double !== wasDouble) relayout();
     else sizePages();
     wasDouble = double;
-  }).observe($("stage"));
+  }).observe(stageEl);
   window.addEventListener("pagehide", saveProgress);
 }
 
@@ -1005,7 +1008,7 @@ async function init() {
   syncSettingsForm();
   syncComicSettings();
   if (window.MiningCatMining) {
-    MiningCatMining.attach($("spread"), {
+    MiningCatMining.attach(spreadEl, {
       getLanguage: effectiveLanguage,
       getSource,
       getMode: () => "click",

@@ -6,6 +6,9 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
+const contentEl = $("content");
+const readingEl = $("reading");
+const libraryEl = $("library");
 
 // The language studied (see application/study_language.py): {id, name, tag, tags: [{tag, label}]}.
 const STUDY = JSON.parse(document.body.dataset.study || "null");
@@ -85,8 +88,8 @@ async function showLibrary() {
   state.book = null;
   applyTheme();
   if (window.MiningCatMining) MiningCatMining.clearColours();
-  $("reading").hidden = true;
-  $("library").hidden = false;
+  readingEl.hidden = true;
+  libraryEl.hidden = false;
   const [{ books, extensions }, comics, folders] = await Promise.all([
     api("/reader/api/books"),
     api("/reader/api/comics"),
@@ -783,8 +786,8 @@ function pastedFile(file, index) {
 // This section handles opening a book.
 
 async function openBook(bookId) {
-  $("library").hidden = true;
-  $("reading").hidden = false;
+  libraryEl.hidden = true;
+  readingEl.hidden = false;
   $("loading").hidden = false;
   const token = ++state.token;
   const [data, folders] = await Promise.all([
@@ -816,7 +819,7 @@ async function openBook(bookId) {
   state.chapterCache = new Map();
   state.chapter = -1;
   state.index = null;
-  $("content").replaceChildren();
+  contentEl.replaceChildren();
   state.charsBefore = [];
   let sum = 0;
   for (const ch of state.book.chapters) {
@@ -897,7 +900,7 @@ async function waitForMedia(content) {
 }
 
 async function renderChapter(index) {
-  const content = $("content");
+  const content = contentEl;
   const html = await chapterHtml(index);
   content.innerHTML = html;
   content.lang = effectiveLanguage();
@@ -918,8 +921,7 @@ async function renderChapter(index) {
 function colourWords() {
   if (!window.MiningCatMining) return;
   if (!state.book) MiningCatMining.clearColours();
-  else
-    MiningCatMining.colourWords($("content"), effectiveLanguage(), "main", { paint: state.settings.colors !== "off" });
+  else MiningCatMining.colourWords(contentEl, effectiveLanguage(), "main", { paint: state.settings.colors !== "off" });
 }
 
 // This section handles comprehension & recommended sentences.
@@ -1001,7 +1003,7 @@ function layout() {
   root.setProperty("--page-w", `${width}px`);
   root.setProperty("--page-h", `${height}px`);
 
-  const content = $("content");
+  const content = contentEl;
   state.vertical = effectiveWriting() === "vertical";
   content.className = `content ${state.vertical ? "vertical" : "horizontal"} ${settings.font}${settings.furigana ? "" : " no-rt"}`;
   content.style.transform = "none";
@@ -1017,7 +1019,7 @@ function showPage(page, anchor) {
   if (window.MiningCatMining) MiningCatMining.hide();
   state.page = Math.max(0, Math.min(page, state.pages - 1));
   const shift = state.page * state.step;
-  $("content").style.transform = state.vertical ? `translateY(${-shift}px)` : `translateX(${-shift}px)`;
+  contentEl.style.transform = state.vertical ? `translateY(${-shift}px)` : `translateX(${-shift}px)`;
   state.offset = typeof anchor === "number" && pageOfOffset(anchor) === state.page ? anchor : offsetForPage(state.page);
   updateStatus();
   scheduleSave();
@@ -1028,7 +1030,7 @@ function showPage(page, anchor) {
 // Text nodes of the chapter in reading order, with their cumulative character offsets.
 function textIndex() {
   if (state.index) return state.index;
-  const content = $("content");
+  const content = contentEl;
   const nodes = [],
     starts = [];
   let total = 0;
@@ -1075,7 +1077,7 @@ function pageOfOffset(offset) {
 }
 
 function pageOfRect(rect) {
-  const origin = $("content").getBoundingClientRect();
+  const origin = contentEl.getBoundingClientRect();
   const pos = state.vertical ? (rect.top + rect.bottom) / 2 - origin.top : (rect.left + rect.right) / 2 - origin.left;
   return Math.max(0, Math.min(state.pages - 1, Math.floor(pos / state.step)));
 }
@@ -1149,7 +1151,7 @@ async function goTo(chapter, target = {}) {
   const token = ++state.token;
   $("loading").hidden = false;
   try {
-    if (chapter !== state.chapter || !$("content").childNodes.length || target.reload) {
+    if (chapter !== state.chapter || !contentEl.childNodes.length || target.reload) {
       state.chapter = chapter;
       await renderChapter(chapter);
     }
@@ -1162,7 +1164,7 @@ async function goTo(chapter, target = {}) {
       showPage(page, target.offset);
       return;
     } else if (target.anchor) {
-      const el = $("content").querySelector(`#${CSS.escape(target.anchor)}`);
+      const el = contentEl.querySelector(`#${CSS.escape(target.anchor)}`);
       if (el) {
         page = pageOfRect(el.getBoundingClientRect());
         el.classList.add("flash");
@@ -1195,9 +1197,9 @@ const rightAction = () => (state.vertical ? prev() : next());
 
 // Keeps the current character on screen after anything that changes the layout.
 function relayout() {
-  if (!state.book || $("reading").hidden) return;
+  if (!state.book || readingEl.hidden) return;
   const offset = state.offset;
-  $("content").lang = effectiveLanguage();
+  contentEl.lang = effectiveLanguage();
   layout();
   showPage(pageOfOffset(offset), offset);
 }
@@ -1358,7 +1360,7 @@ function wireSettings() {
   });
   $("set-language").addEventListener("change", async (event) => {
     await savePrefs({ language: event.target.value });
-    decorate($("content"));
+    decorate(contentEl);
     relayout();
     colourWords();
     // Since decorate() replaced the text nodes, the sentences are cut again, matched again in the audio and read by the new language's voices.
@@ -1625,7 +1627,7 @@ function readSentences() {
     starts = [];
   let text = "",
     line = null;
-  const walker = document.createTreeWalker($("content"), NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
+  const walker = document.createTreeWalker(contentEl, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
     acceptNode(node) {
       if (node.nodeType === Node.TEXT_NODE) return NodeFilter.FILTER_ACCEPT;
       if (node.matches("rt, rp")) return NodeFilter.FILTER_REJECT;
@@ -2339,7 +2341,7 @@ function wireReadAloud() {
     saveSettings();
   });
   // With the bar shown, a click on a sentence reads from there, when a click doesn't look words up.
-  $("content").addEventListener("click", (event) => {
+  contentEl.addEventListener("click", (event) => {
     // Shift + click looks a word up when words are looked up with Shift.
     if (!READ.open || (state.settings.lookup || "click") === "click" || event.shiftKey || event.target.closest("a"))
       return;
@@ -2391,7 +2393,7 @@ function wireReading() {
   });
 
   // Internal links (notes, cross references) jump inside the book.
-  $("content").addEventListener("click", (event) => {
+  contentEl.addEventListener("click", (event) => {
     const link = event.target.closest("a[data-chapter]");
     if (!link) return;
     event.preventDefault();
@@ -2402,7 +2404,7 @@ function wireReading() {
     const slider =
       event.key === " " && event.target && event.target.matches && event.target.matches("input[type=range]");
     if (
-      $("reading").hidden ||
+      readingEl.hidden ||
       (isEditing(event.target) && !slider) ||
       event.ctrlKey ||
       event.metaKey ||
@@ -2591,7 +2593,7 @@ function wireLibrary() {
 
   // Ctrl+V (⌘V): the images (or files) of the clipboard are imported, no need to save them first.
   document.addEventListener("paste", (pasteEvent) => {
-    if ($("library").hidden || isEditing(pasteEvent.target) || MiningCatUI.isModalOpen()) return;
+    if (libraryEl.hidden || isEditing(pasteEvent.target) || MiningCatUI.isModalOpen()) return;
     const files = [...(pasteEvent.clipboardData?.files || [])].map(pastedFile);
     if (!files.length) return;
     pasteEvent.preventDefault();
@@ -2634,7 +2636,7 @@ async function init() {
   wireSettings();
   wireReadAloud();
   if (window.MiningCatMining) {
-    MiningCatMining.attach($("content"), {
+    MiningCatMining.attach(contentEl, {
       getLanguage: effectiveLanguage,
       getSource: () => (state.book ? state.book.title : ""),
       getMode: () => state.settings.lookup || "click",

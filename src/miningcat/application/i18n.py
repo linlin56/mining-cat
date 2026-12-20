@@ -11,6 +11,9 @@ from miningcat.application import user_preferences
 
 TRANSLATIONS_DIR = Path(__file__).parent.parent / "interfaces" / "web" / "translations"
 
+# Each language's name in its own tongue, shown in the choice of Settings › Preferences.
+NAMES = {"en": "English", "fr": "Français"}
+
 _cache: dict[str, dict] = {}
 
 
@@ -45,6 +48,23 @@ def _flat(language: str) -> dict[str, str]:
     if language not in _flat_cache:
         _flat_cache[language] = _flatten(_load(language))
     return _flat_cache[language]
+
+
+def coverage(language: str) -> int:
+    """The share of the English reference keys that `language` translates, as a percentage (English: 100).
+
+    A key present but empty counts as missing, like the fallback to English treats it.
+    """
+    reference = _flat("en")
+    if language == "en" or not reference:
+        return 100
+    translated = _flat(language)
+    return round(100 * sum(1 for key in reference if translated.get(key)) / len(reference))
+
+
+def describe_languages() -> list[dict]:
+    """The interface languages available, each with its code, its own name and its coverage of the English keys."""
+    return [{"code": code, "name": NAMES.get(code, code), "coverage": coverage(code)} for code in available_languages()]
 
 
 def current_language() -> str:

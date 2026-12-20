@@ -265,7 +265,8 @@
     "community_hint": "Ask a question or share an idea.",
     "join_discord": "Join the Discord server",
     "interface_language": "Interface language",
-    "interface_language_hint": "The language of the menus, buttons and messages. The languages you learn are chosen separately."
+    "interface_language_hint": "The language of the menus, buttons and messages. The languages you learn are chosen separately.",
+    "language_option": "{name} ({percent}%)"
   },
   "settings_dictionaries": {
     "dictionaries": "dictionaries",

@@ -51,8 +51,9 @@
   {% endcall %}
   {% call row(_('settings_preferences.interface_language'), _('settings_preferences.interface_language_hint'), control="ui-language") %}
     <select class="form-select mc-control-wide" id="ui-language">
-      <option value="en">English</option>
-      <option value="fr">Français</option>
+      {% for language in ui_languages %}
+      <option value="{{ language.code }}">{{ _('settings_preferences.language_option', name=language.name, percent=language.coverage) }}</option>
+      {% endfor %}
     </select>
   {% endcall %}
 </section>

@@ -79,3 +79,66 @@ def test_an_entry_linking_to_a_word_not_shown_stays(tmp_path):
     assert [(entry["expression"], entry["definitions"][0]["glossary"]) for entry in entries] == [
         ("parlo", [["parlare", ["first-person singular present"]]])
     ]
+
+
+def test_a_linked_lemma_is_shown_with_the_form_it_was_clicked_under(tmp_path):
+    # The inflected form's link is followed to its lemma, which keeps the link's label as the form it was clicked under.
+    make_dictionary(
+        tmp_path / "it.zip",
+        "Wiktionary",
+        [
+            term("parlo", "", [["parlare", ["first-person singular present"]]], "non-lemma"),
+            term("parlare", "", ["to speak"]),
+        ],
+        "it",
+    )
+    entries = lookup.lookup("it", "parlo")["entries"]
+    assert [entry["expression"] for entry in entries] == ["parlare"]
+    assert entries[0]["definitions"][0]["glossary"] == ["to speak"]
+    assert entries[0]["linked_forms"] == [
+        {"expression": "parlo", "reading": "parlo", "labels": ["first-person singular present"]}
+    ]
+
+
+def test_a_link_to_a_lemmas_reading_is_followed(tmp_path):
+    # A link to спасти́, the reading of the спасти row, is followed, and the two rows' labels merge on the lemma.
+    make_dictionary(
+        tmp_path / "ru.zip",
+        "Wiktionary",
+        [
+            term("спасёт", "", [["спасти́", ["third-person singular future perfective indicative"]]], "non-lemma"),
+            term("спасёт", "", [["спасти", ["third-person singular future"]]], "non-lemma"),
+            term("спасти", "спасти́", ["to save"]),
+        ],
+        "ru",
+    )
+    entries = lookup.lookup("ru", "спасёт")["entries"]
+    assert [entry["expression"] for entry in entries] == ["спасти"]
+    forms = entries[0]["linked_forms"]
+    assert len(forms) == 1 and forms[0]["expression"] == "спасёт"
+    assert sorted(forms[0]["labels"]) == sorted(
+        ["third-person singular future perfective indicative", "third-person singular future"]
+    )
+
+
+def test_a_deinflected_lemma_keeps_the_linked_forms_label(tmp_path):
+    # French deinflects mangeais to manger, so the link is not followed again but its label stays on the lemma.
+    make_dictionary(
+        tmp_path / "fr.zip",
+        "Wiktionary",
+        [
+            term("mangeais", "", [["manger", ["first/second-person singular imperfect indicative"]]], "non-lemma"),
+            term("manger", "", ["to eat"]),
+        ],
+        "fr",
+    )
+    entries = lookup.lookup("fr", "mangeais")["entries"]
+    assert [entry["expression"] for entry in entries] == ["manger"]
+    assert entries[0]["linked_forms"] == [
+        {
+            "expression": "mangeais",
+            "reading": "mangeais",
+            "labels": ["first/second-person singular imperfect indicative"],
+        }
+    ]
+    assert [inflection["name"] for inflection in entries[0]["inflections"]] == ["imperfect indicative"]

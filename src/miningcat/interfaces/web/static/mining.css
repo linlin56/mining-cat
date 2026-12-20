@@ -32,6 +32,8 @@
 .mc-word { font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
 .mc-popup-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: .875rem; }
 .mc-popup-badges .mc-play { margin-left: auto; }
+/* The grammatical tags of a conjugated form, as small badges next to the form or its link. */
+.mc-inflection-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
 .mc-popup .badge { padding: .4em .8em; font-size: .8125rem; }
 .mc-entry + .mc-entry { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--mc-divider); }
 

@@ -10,6 +10,10 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 
+## 0.13.1 (2026-12-20)
+
+### Fixed
+
 - **Conjugated forms show their lemma and their grammar.** Clicking a conjugated form only pointed to the infinitive. The popup now opens the lemma's entry, with badges saying what the form is (first person, singular, imperfect...), in the interface language like the rest of the popup.
 
 ## 0.13.0 (2026-12-20)

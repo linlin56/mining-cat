@@ -11,3 +11,9 @@ The package follows a layered ("clean") architecture. Dependencies only point in
 - `interfaces`: what the user runs: the CLI, the web GUI and the video game page.
 - `config`: where files live and how the app is run, readable from every layer but the domain.
 """
+
+import sys
+
+# The code uses Python 3.14 syntax (PEP 758): an older interpreter would stop on a SyntaxError without saying why.
+if sys.version_info < (3, 14):
+    sys.exit("MiningCat requires Python 3.14 or newer.")

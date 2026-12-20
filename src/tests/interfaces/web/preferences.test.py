@@ -23,6 +23,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
     res = client.post("/api/preferences", json={"theme": "dark", "highlights": "deutan"}, headers=HEADERS)
@@ -33,6 +34,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
     assert client.get("/api/preferences").get_json() == {
@@ -42,6 +44,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
 

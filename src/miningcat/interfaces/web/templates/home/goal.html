@@ -1,18 +1,16 @@
 {# This shows the vocabulary goals (Settings › Goals), with the known words, the nearest goal, when it will be reached, and the chart.
    The folded details tell what to do a day to reach all the goals, and the words known each week (static/home/goal.js). #}
 <div class="mc-panel small text-body-secondary" id="goal-loading">
-  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">Loading your vocabulary goal…</span>
+  <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">{{ _('home_goal.loading') }}</span>
 </div>
 
 <section class="mc-panel d-flex flex-wrap flex-md-nowrap align-items-center gap-3" id="goal-intro" aria-labelledby="goal-intro-title" hidden>
   <i class="bi bi-flag fs-2 text-primary-emphasis" aria-hidden="true"></i>
   <div class="flex-grow-1" style="min-width: 15rem">
-    <h2 class="mc-panel-title mb-1" id="goal-intro-title">Do you want to set a vocabulary goal?</h2>
-    <p class="small text-body-secondary m-0">Say how many words you want to know, and by when, in
-      Settings › Goals. You'll see here when you'll get there, how many new cards a day it takes, how many
-      cards to mine a day, and charts of your progress.</p>
+    <h2 class="mc-panel-title mb-1" id="goal-intro-title">{{ _('home_goal.intro_title') }}</h2>
+    <p class="small text-body-secondary m-0">{{ _('home_goal.intro_description') }}</p>
   </div>
-  <a class="btn btn-primary text-nowrap flex-shrink-0" href="/settings/#goals"><i class="bi bi-flag" aria-hidden="true"></i> Set a goal</a>
+  <a class="btn btn-primary text-nowrap flex-shrink-0" href="/settings/#goals"><i class="bi bi-flag" aria-hidden="true"></i> {{ _('home_goal.set_goal') }}</a>
 </section>
 
 <section class="mc-panel vstack gap-3 flex-grow-0" id="goal" aria-labelledby="goal-title" hidden>
@@ -32,17 +30,17 @@
     <p class="mc-chart-legend" id="goal-legend"></p>
     <div class="d-flex align-items-center gap-2 ms-auto">
       <span class="small text-body-secondary" id="goal-updating" hidden>
-        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">Updating…</span>
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">{{ _('home_goal.updating') }}</span>
       </span>
-      <a class="btn btn-sm btn-outline-secondary" href="/settings/#goals">Your goals</a>
+      <a class="btn btn-sm btn-outline-secondary" href="/settings/#goals">{{ _('home_goal.your_goals') }}</a>
       <button type="button" class="btn btn-sm btn-outline-secondary" id="goal-details" aria-controls="goal-more" aria-expanded="false">
-        <i class="bi bi-chevron-down" aria-hidden="true"></i> <span>Show details</span>
+        <i class="bi bi-chevron-down" aria-hidden="true"></i> <span>{{ _('home_goal.show_details') }}</span>
       </button>
     </div>
   </div>
   <div class="vstack gap-3" id="goal-more" hidden>
     <div class="row row-cols-1 row-cols-md-3 g-3" id="goal-stats"></div>
-    <h3 class="mc-panel-title">Words known each week</h3>
+    <h3 class="mc-panel-title">{{ _('home_goal.words_each_week') }}</h3>
     <div class="mc-chart" id="goal-weeks"></div>
     <p class="small text-body-secondary m-0" id="goal-note"></p>
   </div>

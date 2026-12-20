@@ -1,22 +1,21 @@
 {% extends "layouts/app.html" %}
 {% from "components/forms.html" import segments %}
-{% block title %}Achievements · MiningCat{% endblock %}
+{% block title %}{{ _('achievements.title') }} · MiningCat{% endblock %}
 {% block scripts %}
   <script src="{{ url_for('static', filename='components/page.js') }}" defer></script>
   <script src="{{ url_for('static', filename='achievements.js') }}" defer></script>
 {% endblock %}
-{% block heading %}Achievements{% endblock %}
+{% block heading %}{{ _('achievements.title') }}{% endblock %}
 {% block content %}
   <section class="mc-panel d-flex align-items-center gap-2 text-body-secondary" id="achievements-loading">
-    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">Counting your achievements…</span>
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">{{ _('achievements.counting') }}</span>
   </section>
 
   {# Nothing is counted while the achievements are off (Settings › Preferences). #}
   <section class="mc-panel vstack gap-3 align-items-start flex-grow-0" id="achievements-off" hidden>
-    <h2 class="mc-panel-title">Achievements are off</h2>
-    <p class="m-0 text-body-secondary">Turn them on to unlock achievements as you mine, read, watch and review,
-      from Bronze to Diamond. What you did before counts too.</p>
-    <button type="button" class="btn btn-primary" id="achievements-turn-on">Turn on achievements</button>
+    <h2 class="mc-panel-title">{{ _('achievements.off_title') }}</h2>
+    <p class="m-0 text-body-secondary">{{ _('achievements.off_description') }}</p>
+    <button type="button" class="btn btn-primary" id="achievements-turn-on">{{ _('achievements.turn_on') }}</button>
   </section>
 
   <div class="mc-achievements-page" id="achievements" hidden>
@@ -26,10 +25,10 @@
       <div class="flex-grow-1" style="min-width: 0">
         <div class="d-flex flex-wrap justify-content-between align-items-end column-gap-3">
           <div>
-            <p class="small text-body-secondary m-0">Your rank · level <span id="rank-level"></span></p>
+            <p class="small text-body-secondary m-0">{{ _('achievements.your_rank') }} · {{ _('achievements.level') }} <span id="rank-level"></span></p>
             <h2 class="mc-rank-name" id="rank-name"></h2>
           </div>
-          <p class="m-0 text-nowrap text-body-secondary"><strong class="mc-rank-points" id="rank-points"></strong> <span id="rank-points-label">points</span></p>
+          <p class="m-0 text-nowrap text-body-secondary"><strong class="mc-rank-points" id="rank-points"></strong> <span id="rank-points-label">{{ _('achievements.points') }}</span></p>
         </div>
         <div class="progress mt-2" role="progressbar" aria-labelledby="rank-next" aria-valuemin="0" aria-valuemax="100" id="rank-progress">
           <div class="progress-bar" id="rank-bar"></div>
@@ -41,7 +40,7 @@
       </div>
     </section>
     <div class="mc-toolbar">
-      {{ segments("achievements-filter", "Achievements shown", [("all", "", "All"), ("unlocked", "", "Unlocked"), ("next", "", "To do")]) }}
+      {{ segments("achievements-filter", _('achievements.achievements_shown'), [("all", "", _('common.all')), ("unlocked", "", _('achievements.unlocked')), ("next", "", _('achievements.to_do'))]) }}
     </div>
     <div class="mc-achievements-page" id="categories"></div>
   </div>

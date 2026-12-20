@@ -1,9 +1,7 @@
 // What the pages share on top of Bootstrap: a message dialog (a modal), toasts and icons.
 "use strict";
 
-// The language of the interface: its dates and numbers are written in it, whatever the browser's language.
-const UI_LOCALE = "en";
-
+// The translate() and UI_LOCALE globals are defined by i18n.js, included first in base.html.
 window.MiningCatUI = (() => {
   let modal = null;
   let queue = Promise.resolve();
@@ -19,7 +17,7 @@ window.MiningCatUI = (() => {
         <div class="modal-content">
           <div class="modal-header">
             <h2 class="modal-title fs-5" id="mc-dialog-title"></h2>
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="${translate("common.close")}"></button>
           </div>
           <div class="modal-body"><p class="mc-pre-line mb-0"></p></div>
           <div class="modal-footer"></div>
@@ -31,7 +29,7 @@ window.MiningCatUI = (() => {
 
   // This resolves to the clicked button's value as a string, or "" when the dialog is dismissed, with buttons as [{label, value, primary}].
   // Only one dialog shows at a time, and the next ones wait for it to close.
-  function dialog(title, message, buttons = [{ label: "OK", value: true, primary: true }]) {
+  function dialog(title, message, buttons = [{ label: translate("common.ok"), value: true, primary: true }]) {
     const answer = queue.then(
       () =>
         new Promise((resolve) => {
@@ -85,7 +83,7 @@ window.MiningCatUI = (() => {
       toastBox.setAttribute("aria-live", "polite");
       toastBox.innerHTML =
         '<div class="d-flex"><div class="toast-body"></div>' +
-        '<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button></div>';
+        `<button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="${translate("common.close")}"></button></div>`;
       container.append(toastBox);
       document.body.append(container);
     }
@@ -103,8 +101,11 @@ window.MiningCatUI = (() => {
       await new Promise((resolve) => setTimeout(resolve, 600));
       const res = await fetch(`/api/dict/import/${job}`);
       const status = await res.json().catch(() => ({}));
-      if (!res.ok) throw Object.assign(new Error(status.error || `Request failed (${res.status})`), { title: "Error" });
-      if (status.error) throw Object.assign(new Error(status.error), { title: "Import failed" });
+      if (!res.ok)
+        throw Object.assign(new Error(status.error || translate("ui.request_failed", { status: res.status })), {
+          title: translate("common.error"),
+        });
+      if (status.error) throw Object.assign(new Error(status.error), { title: translate("ui.import_failed") });
       report(status.message, status.progress);
       if (status.done) return status.dictionary;
     }
@@ -112,14 +113,14 @@ window.MiningCatUI = (() => {
 
   // "12,345 terms" (or characters, stroke orders, or frequencies) of a dictionary imported.
   function importedCount(data) {
-    const [count, unit] = data.term_count
-      ? [data.term_count, "terms"]
+    const [count, unitKey] = data.term_count
+      ? [data.term_count, "ui.terms"]
       : data.kanji_count
-        ? [data.kanji_count, "characters"]
+        ? [data.kanji_count, "ui.characters"]
         : data.stroke_count
-          ? [data.stroke_count, "stroke orders"]
-          : [data.meta_count, "frequencies"];
-    return `${count.toLocaleString(UI_LOCALE)} ${unit}`;
+          ? [data.stroke_count, "ui.stroke_orders"]
+          : [data.meta_count, "ui.frequencies"];
+    return `${count.toLocaleString(UI_LOCALE)} ${translate(unitKey)}`;
   }
 
   // Icons are decorative: the text next to them says the same thing to screen readers.
@@ -162,17 +163,17 @@ window.MiningCatUI = (() => {
     medal.append(icon(item.icon || "trophy"));
     const points = document.createElement("small");
     points.className = "text-body-secondary";
-    points.textContent = `+${item.points} pt${item.points === 1 ? "" : "s"}`;
+    points.textContent = translate("ui.points_earned", { count: item.points, s: item.points === 1 ? "" : "s" });
     badge.append(medal, points);
     const text = document.createElement("div");
     text.className = "mc-achievement-text flex-grow-1";
     const kicker = document.createElement("div");
     kicker.className = "small text-body-secondary";
-    kicker.textContent = "Achievement unlocked";
+    kicker.textContent = translate("achievements.unlocked_popup");
     if (item.tier_name) {
       const tier = document.createElement("span");
       tier.className = "text-nowrap"; // "· Diamond" goes to the next line in one piece.
-      tier.textContent = `· ${item.tier_name}`;
+      tier.textContent = translate("ui.tier_name", { name: item.tier_name });
       kicker.append(" ", tier);
     }
     const title = document.createElement("div");
@@ -186,7 +187,7 @@ window.MiningCatUI = (() => {
     close.type = "button";
     close.className = "btn-close ms-2 flex-shrink-0";
     close.setAttribute("data-bs-dismiss", "toast");
-    close.setAttribute("aria-label", "Close");
+    close.setAttribute("aria-label", translate("common.close"));
     link.append(badge, text);
     const row = document.createElement("div");
     row.className = "d-flex align-items-center pe-2";

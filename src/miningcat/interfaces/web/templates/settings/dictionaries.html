@@ -1,48 +1,48 @@
 {# Settings › Dictionaries holds the dictionaries and the frequency lists (static/settings/dictionaries.js). #}
 {% from "components/forms.html" import panel_top, progress %}
 {# What MiningCat installs in one click opens over the page (static/recommended.js). #}
-{% macro get_dialog(kind, title, text) %}
+{% macro get_dialog(kind, title_key, text_key) %}
 <div class="modal fade" id="{{ kind }}-get" tabindex="-1" aria-labelledby="{{ kind }}-get-title" aria-hidden="true">
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-lg">
     <div class="modal-content">
       <header class="modal-header">
-        <h2 class="modal-title fs-5" id="{{ kind }}-get-title">{{ title }}</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h2 class="modal-title fs-5" id="{{ kind }}-get-title">{{ _(title_key) }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('common.close') }}"></button>
       </header>
       <div class="modal-body vstack gap-3">
         <div class="vstack gap-2" id="{{ kind }}-recommended" data-recommended="settings-{{ kind }}"></div>
-        <p class="small text-body-secondary m-0">{{ text }}</p>
+        <p class="small text-body-secondary m-0">{{ _(text_key) }}</p>
       </div>
     </div>
   </div>
 </div>
 {% endmacro %}
 <section class="mc-panel">
-  {% call panel_top(study.name ~ " dictionaries", "Results are shown in this order. Drag to change it.") %}
-    <button type="button" class="btn btn-outline-secondary" id="dict-pick" title="A dictionary in Yomitan's format">Import a .zip</button>
+  {% call panel_top(study.name ~ " " ~ _('settings_dictionaries.dictionaries'), _('settings_dictionaries.results_order')) %}
+    <button type="button" class="btn btn-outline-secondary" id="dict-pick" title="{{ _('settings_dictionaries.import_zip_hint') }}">{{ _('settings_dictionaries.import_zip') }}</button>
     <input type="file" id="dict-file" accept=".zip" hidden>
-    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dictionary-get"><i class="bi bi-download" aria-hidden="true"></i> Get dictionaries</button>
+    <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dictionary-get"><i class="bi bi-download" aria-hidden="true"></i> {{ _('settings_dictionaries.get_dictionaries') }}</button>
   {% endcall %}
-  {{ progress("dict-progress", "Import") }}
+  {{ progress("dict-progress", _('common.import')) }}
   <div class="mc-rows" id="dict-list"></div>
 </section>
 
 <section class="mc-panel">
-  {% call panel_top("Frequency lists", "They choose the sentences recommended to you (i+1). A word takes its best rank in the lists turned on.") %}
-    <button type="button" class="btn btn-outline-secondary" id="freq-pick" title="A Yomitan frequency dictionary (.zip), a JSON list, or a text file with a word per line">Import a list</button>
+  {% call panel_top(_('settings_dictionaries.frequency_lists'), _('settings_dictionaries.frequency_lists_hint')) %}
+    <button type="button" class="btn btn-outline-secondary" id="freq-pick" title="{{ _('settings_dictionaries.import_list_hint') }}">{{ _('settings_dictionaries.import_list') }}</button>
     <input type="file" id="freq-file" accept=".zip,.json,.txt,.csv,.tsv" hidden>
-    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#frequency-get"><i class="bi bi-download" aria-hidden="true"></i> Get lists</button>
+    <button type="button" class="btn btn-outline-secondary" data-bs-toggle="modal" data-bs-target="#frequency-get"><i class="bi bi-download" aria-hidden="true"></i> {{ _('settings_dictionaries.get_lists') }}</button>
   {% endcall %}
-  {{ progress("freq-progress", "Import") }}
+  {{ progress("freq-progress", _('common.import')) }}
   <div class="mc-rows" id="freq-lists"></div>
   <div class="mc-known" id="freq-known" hidden>
-    <div class="d-flex justify-content-between gap-3"><strong>Words of these lists you know</strong><span id="freq-known-count"></span></div>
-    <div class="progress" role="progressbar" aria-label="Words known" aria-valuemin="0" aria-valuemax="100" id="freq-known-progress"><div class="progress-bar" id="freq-known-bar"></div></div>
+    <div class="d-flex justify-content-between gap-3"><strong>{{ _('settings_dictionaries.words_you_know') }}</strong><span id="freq-known-count"></span></div>
+    <div class="progress" role="progressbar" aria-label="{{ _('settings_dictionaries.words_known') }}" aria-valuemin="0" aria-valuemax="100" id="freq-known-progress"><div class="progress-bar" id="freq-known-bar"></div></div>
   </div>
   <div class="mc-panel-end">
     <p class="mc-panel-text" id="freq-frontier"></p>
-    <a class="btn btn-outline-secondary" id="freq-next" href="/words/next/" hidden><i class="bi bi-list-ol" aria-hidden="true"></i> Next words to learn</a>
+    <a class="btn btn-outline-secondary" id="freq-next" href="/words/next/" hidden><i class="bi bi-list-ol" aria-hidden="true"></i> {{ _('settings_dictionaries.next_words') }}</a>
   </div>
 </section>
-{{ get_dialog("dictionary", "Get dictionaries", "You can also import your own dictionaries in Yomitan's format (.zip), such as CC-CEDICT for Mandarin, words.hk for Cantonese or JMdict for Japanese. They are kept in my-data/library.") }}
-{{ get_dialog("frequency", "Get frequency lists", "You can also import your own: a Yomitan frequency dictionary (.zip), a JSON list, or a text file with a word per line, from the most frequent.") }}
+{{ get_dialog("dictionary", "settings_dictionaries.get_dictionaries_title", "settings_dictionaries.get_dictionaries_text") }}
+{{ get_dialog("frequency", "settings_dictionaries.get_frequency_title", "settings_dictionaries.get_frequency_text") }}

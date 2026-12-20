@@ -2,15 +2,15 @@
 <section class="alert alert-primary d-flex flex-wrap flex-md-nowrap align-items-center gap-3 m-0" id="update" aria-labelledby="update-title" hidden>
   <i class="bi bi-arrow-up-circle fs-3" aria-hidden="true"></i>
   <div class="flex-grow-1" style="min-width: 15rem">
-    <h2 class="h6 fw-semibold mb-1" id="update-title">A new version of MiningCat is available</h2>
+    <h2 class="h6 fw-semibold mb-1" id="update-title">{{ _('home_update.title') }}</h2>
     <p class="small m-0" id="update-message"></p>
     <details class="small mt-1" id="update-details">
-      <summary>What's new</summary>
+      <summary>{{ _('home_update.whats_new') }}</summary>
       <ul class="mb-0 mt-1" id="update-changes"></ul>
     </details>
   </div>
   <button type="button" class="btn btn-primary text-nowrap flex-shrink-0" id="update-button">
     <span class="spinner-border spinner-border-sm" aria-hidden="true" hidden></span>
-    <i class="bi bi-download" aria-hidden="true"></i> <span>Update</span>
+    <i class="bi bi-download" aria-hidden="true"></i> <span>{{ _('home_update.update') }}</span>
   </button>
 </section>

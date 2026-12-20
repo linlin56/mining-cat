@@ -1,5 +1,5 @@
 {% extends "layouts/app.html" %}
-{% block title %}Games · MiningCat{% endblock %}
+{% block title %}{{ _('game.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='game.css') }}">
@@ -10,42 +10,42 @@
   <script src="{{ url_for('static', filename='live.js') }}" defer></script>
   <script src="{{ url_for('static', filename='game.js') }}" defer></script>
 {% endblock %}
-{% block heading %}Games{% endblock %}
-{% block status %}<span class="small text-body-secondary" id="status" role="status">connecting…</span>{% endblock %}
+{% block heading %}{{ _('game.title') }}{% endblock %}
+{% block status %}<span class="small text-body-secondary" id="status" role="status">{{ _('game.connecting') }}</span>{% endblock %}
 {% block tools %}
   <span class="small text-body-secondary" id="live-stats"></span>
-  <select class="form-select w-auto" id="live-convert" aria-label="Chinese characters" title="The Chinese characters of the live text" hidden>
-    <option value="">As in the game</option>
-    <option value="traditional">In traditional</option>
-    <option value="simplified">In simplified</option>
+  <select class="form-select w-auto" id="live-convert" aria-label="{{ _('game.title') }}" title="{{ _('game.as_in_game') }}" hidden>
+    <option value="">{{ _('game.as_in_game') }}</option>
+    <option value="traditional">{{ _('game.in_traditional') }}</option>
+    <option value="simplified">{{ _('game.in_simplified') }}</option>
   </select>
-  <button type="button" class="mc-round" id="live-freeze" aria-pressed="false" title="Freeze the image, to read it (Space)" aria-label="Freeze" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
-  <button type="button" class="mc-round" id="live-history" aria-pressed="false" title="Show the lines beside the game" aria-label="Lines" hidden><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-  <button type="button" class="mc-round" id="live-full" aria-pressed="false" title="Full screen (F)" aria-label="Full screen" hidden><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
-  <button type="button" class="btn btn-outline-secondary" id="live-toggle" aria-pressed="false" title="Show the game live"><i class="bi bi-broadcast" aria-hidden="true"></i> Live</button>
+  <button type="button" class="mc-round" id="live-freeze" aria-pressed="false" title="{{ _('game.freeze_hint') }}" aria-label="{{ _('game.freeze') }}" hidden><i class="bi bi-pause-fill" aria-hidden="true"></i></button>
+  <button type="button" class="mc-round" id="live-history" aria-pressed="false" title="{{ _('game.lines_hint') }}" aria-label="{{ _('game.lines') }}" hidden><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+  <button type="button" class="mc-round" id="live-full" aria-pressed="false" title="{{ _('game.full_screen') }}" aria-label="{{ _('game.full_screen') }}" hidden><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+  <button type="button" class="btn btn-outline-secondary" id="live-toggle" aria-pressed="false" title="{{ _('game.live_hint') }}"><i class="bi bi-broadcast" aria-hidden="true"></i> {{ _('game.live') }}</button>
 {% endblock %}
 {% block content %}
   <div class="mc-game" id="game">
     <div class="mc-game-main">
-      <section class="mc-live" id="live" hidden><span class="mc-live-pill" id="live-pill" hidden>Live</span><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="The game, live"></canvas><div class="mc-live-text" id="live-text"></div><span class="mc-live-notice badge text-bg-dark" id="live-notice" role="status" hidden></span></div></section>
-      <section class="mc-panel mc-game-panel" id="game-panel" aria-label="Capture">
+      <section class="mc-live" id="live" hidden><span class="mc-live-pill" id="live-pill" hidden>{{ _('game.live') }}</span><p class="mc-live-message" id="live-message" role="status"></p><div class="mc-live-screen" id="live-screen" hidden><canvas id="live-canvas" aria-label="{{ _('game.title') }}"></canvas><div class="mc-live-text" id="live-text"></div><span class="mc-live-notice badge text-bg-dark" id="live-notice" role="status" hidden></span></div></section>
+      <section class="mc-panel mc-game-panel" id="game-panel" aria-label="{{ _('game.capture') }}">
         <dl class="mc-game-facts" id="game-facts" hidden>
-          <div><i class="bi bi-window" aria-hidden="true"></i><dt>Window</dt><dd id="fact-window"></dd></div>
-          <div><i class="bi bi-keyboard" aria-hidden="true"></i><dt>Capture</dt><dd id="fact-trigger"></dd></div>
-          <div><i class="bi bi-fonts" aria-hidden="true"></i><dt>Text area</dt><dd id="fact-area"></dd></div>
+          <div><i class="bi bi-window" aria-hidden="true"></i><dt>{{ _('game.window') }}</dt><dd id="fact-window"></dd></div>
+          <div><i class="bi bi-keyboard" aria-hidden="true"></i><dt>{{ _('game.capture') }}</dt><dd id="fact-trigger"></dd></div>
+          <div><i class="bi bi-fonts" aria-hidden="true"></i><dt>{{ _('game.text_area') }}</dt><dd id="fact-area"></dd></div>
         </dl>
         <div class="d-flex flex-wrap gap-2">
-          <button type="button" class="btn btn-primary" id="stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> Stop</button>
-          <button type="button" class="btn btn-outline-secondary" id="capture" title="Capture now"><i class="bi bi-camera" aria-hidden="true"></i> Capture now</button>
-          <a class="btn btn-outline-secondary ms-auto" href="/games/"><i class="bi bi-sliders" aria-hidden="true"></i> Change the capture</a>
+          <button type="button" class="btn btn-primary" id="stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> {{ _('game.stop') }}</button>
+          <button type="button" class="btn btn-outline-secondary" id="capture" title="{{ _('game.capture_now') }}"><i class="bi bi-camera" aria-hidden="true"></i> {{ _('game.capture_now') }}</button>
+          <a class="btn btn-outline-secondary ms-auto" href="/games/"><i class="bi bi-sliders" aria-hidden="true"></i> {{ _('game.change_capture') }}</a>
         </div>
       </section>
     </div>
     <section class="mc-panel mc-panel-solid mc-lines" aria-labelledby="lines-title">
       <header class="mc-panel-header">
-        <h2 class="mc-panel-title" id="lines-title">Lines</h2>
+        <h2 class="mc-panel-title" id="lines-title">{{ _('game.lines') }}</h2>
         <span class="small text-body-secondary me-auto" id="count"></span>
-        <button type="button" class="btn btn-sm btn-outline-secondary" id="clear" title="Clear the history, in every open tab">Clear</button>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="clear" title="{{ _('game.clear_hint') }}">{{ _('game.clear') }}</button>
       </header>
       <div class="mc-feed-lines" id="feed">
         <p class="text-center text-body-secondary lh-lg p-4 m-0" id="empty"></p>

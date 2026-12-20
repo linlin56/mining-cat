@@ -2,80 +2,79 @@
 {% extends "layouts/tool.html" %}
 {% from "components/forms.html" import file_drop, switch_row %}
 {% from "tools/job.html" import job %}
-{% macro column(id, label) %}
-<div><label class="form-label" for="csv-col-{{ id }}">{{ label }}</label><select class="form-select" id="csv-col-{{ id }}"></select></div>
+{% macro column(id, label_key) %}
+<div><label class="form-label" for="csv-col-{{ id }}">{{ _(label_key) }}</label><select class="form-select" id="csv-col-{{ id }}"></select></div>
 {% endmacro %}
-{% block title %}CSV to cards · MiningCat{% endblock %}
-{% block heading %}CSV to cards{% endblock %}
+{% block title %}{{ _('tools_csv.title') }} · MiningCat{% endblock %}
+{% block heading %}{{ _('tools_csv.title') }}{% endblock %}
 {% block tool_scripts %}
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='tools/csv.js') }}" defer></script>
 {% endblock %}
 {% block form %}
-  <h2 class="mc-tool-title">Make a card for each row of a file</h2>
-  {{ file_drop("csv", "CSV file (its first row names the columns)", "No file yet") }}
+  <h2 class="mc-tool-title">{{ _('tools_csv.make_card_per_row') }}</h2>
+  {{ file_drop("csv", _('tools_csv.csv_file'), _('tools_csv.no_file_yet')) }}
 
   <div class="mc-tool-form" id="csv-options" hidden>
     <section>
-      <h3 class="mc-tool-subtitle">Columns</h3>
+      <h3 class="mc-tool-subtitle">{{ _('tools_csv.columns') }}</h3>
       <div class="mc-fields">
-        {{ column("word", "Word") }}
-        {{ column("sentence", "Sentence") }}
-        {{ column("reading", "Pronunciation") }}
-        {{ column("translation", "Translation") }}
-        {{ column("notes", "Notes") }}
-        {{ column("tag", "Tag") }}
+        {{ column("word", "words.word") }}
+        {{ column("sentence", "cards.sentence") }}
+        {{ column("reading", "words.reading") }}
+        {{ column("translation", "settings.translation") }}
+        {{ column("notes", "tools_csv.notes") }}
+        {{ column("tag", "settings_anki.tags") }}
       </div>
     </section>
 
     <section>
-      <h3 class="mc-tool-subtitle">On the cards</h3>
+      <h3 class="mc-tool-subtitle">{{ _('tools_games.on_the_cards') }}</h3>
       <div class="vstack gap-3">
         <div>
-          <span class="form-label d-block">Definitions (from your dictionaries)</span>
+          <span class="form-label d-block">{{ _('tools_csv.definitions') }}</span>
           <div id="csv-definitions"></div>
         </div>
         <div class="mc-fields">
           <div>
-            <label class="form-label" for="csv-word-audio">Word audio</label>
+            <label class="form-label" for="csv-word-audio">{{ _('tools_csv.word_audio') }}</label>
             <select class="form-select" id="csv-word-audio">
-              <option value="online">Online recording, else the voice</option>
-              <option value="voice">The voice</option>
-              <option value="">None</option>
+              <option value="online">{{ _('tools_csv.online_recording') }}</option>
+              <option value="voice">{{ _('tools_csv.the_voice') }}</option>
+              <option value="">{{ _('common.none') }}</option>
             </select>
           </div>
           <div>
-            <label class="form-label" for="csv-sentence-audio">Sentence audio</label>
+            <label class="form-label" for="csv-sentence-audio">{{ _('tools_csv.sentence_audio') }}</label>
             <select class="form-select" id="csv-sentence-audio">
-              <option value="voice">The voice</option>
-              <option value="">None</option>
+              <option value="voice">{{ _('tools_csv.the_voice') }}</option>
+              <option value="">{{ _('common.none') }}</option>
             </select>
           </div>
           <div id="csv-voice-field">
-            <label class="form-label" for="csv-voice">Voice</label>
+            <label class="form-label" for="csv-voice">{{ _('tools_audiobooks.voice') }}</label>
             <select class="form-select" id="csv-voice"></select>
           </div>
           <div>
-            <label class="form-label" for="csv-source">Source</label>
+            <label class="form-label" for="csv-source">{{ _('tools_csv.source') }}</label>
             <input type="text" class="form-control" id="csv-source">
           </div>
           <div>
-            <label class="form-label" for="csv-tags">Tags (separated by spaces)</label>
+            <label class="form-label" for="csv-tags">{{ _('tools_csv.tags_separated') }}</label>
             <input type="text" class="form-control" id="csv-tags" value="csv-import">
           </div>
           <div>
-            <label class="form-label" for="csv-limit">Rows to import</label>
-            <input type="text" class="form-control" id="csv-limit" inputmode="numeric" placeholder="All">
+            <label class="form-label" for="csv-limit">{{ _('tools_csv.rows_to_import') }}</label>
+            <input type="text" class="form-control" id="csv-limit" inputmode="numeric" placeholder="{{ _('common.all') }}">
           </div>
         </div>
-        <p class="form-text m-0" id="csv-readings-help" hidden>The zhuyin of the word and the readings of the sentence are
-          added too, in the fields of your note type that use {zhuyin} and {sentence_readings}.</p>
+        <p class="form-text m-0" id="csv-readings-help" hidden>{{ _('tools_csv.readings_help') }}</p>
       </div>
     </section>
 
     <div class="mc-rows">
-      {{ switch_row("csv-translate", "Translate the sentences", "On your computer, in the language of Settings › Translation, when the file has no translation.", checked=true) }}
-      {{ switch_row("csv-skip", "Skip the words you already have", "The words you learn or know, and the rows repeating a word.", checked=true) }}
+      {{ switch_row("csv-translate", _('tools_csv.translate_sentences'), _('tools_csv.translate_sentences_hint'), checked=true) }}
+      {{ switch_row("csv-skip", _('tools_csv.skip_words'), _('tools_csv.skip_words_hint'), checked=true) }}
     </div>
   </div>
 {% endblock %}
@@ -84,9 +83,9 @@
   <div class="mc-tool-actions" id="csv-actions" hidden>
     <p class="small text-body-secondary mb-3" id="csv-target"></p>
     <div class="d-flex flex-wrap gap-2">
-      <button type="button" class="btn btn-primary btn-lg" id="csv-start" disabled><i class="bi bi-send" aria-hidden="true"></i> Make the cards</button>
-      <button type="button" class="btn btn-outline-secondary btn-lg" id="csv-later" disabled>Make them, send them later</button>
-      <button type="button" class="btn btn-outline-danger btn-lg" id="csv-stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> Stop</button>
+      <button type="button" class="btn btn-primary btn-lg" id="csv-start" disabled><i class="bi bi-send" aria-hidden="true"></i> {{ _('tools_csv.make_cards') }}</button>
+      <button type="button" class="btn btn-outline-secondary btn-lg" id="csv-later" disabled>{{ _('tools_csv.make_later') }}</button>
+      <button type="button" class="btn btn-outline-danger btn-lg" id="csv-stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> {{ _('common.stop') }}</button>
     </div>
   </div>
 {% endblock %}
@@ -94,7 +93,7 @@
   {% call job(output=false) %}
   {% endcall %}
   <section class="mc-panel" id="csv-preview-panel" hidden>
-    <h2 class="mc-panel-title mb-2">First rows</h2>
+    <h2 class="mc-panel-title mb-2">{{ _('tools_csv.first_rows') }}</h2>
     <div class="table-responsive"><table class="table table-sm small mb-0" id="csv-preview"></table></div>
   </section>
 {% endblock %}

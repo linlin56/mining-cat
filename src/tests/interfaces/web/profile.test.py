@@ -100,6 +100,15 @@ def test_home_lists_every_language_with_its_words(client):
     assert languages["yue"]["converter"] is True
 
 
+def test_the_language_names_follow_the_interface_language(client):
+    languages = {language["id"]: language for language in client.get("/api/profile").get_json()["languages"]}
+    assert languages["ja"]["name"] == "Japanese"
+    client.post("/api/preferences", json={"ui_language": "fr"}, headers=HEADERS)
+    languages = {language["id"]: language for language in client.get("/api/profile").get_json()["languages"]}
+    assert languages["ja"]["name"] == "Japonais" and languages["nan"]["name"] == "Taïwanais (taigi)"
+    assert choose(client, "ja").get_json()["current"]["name"] == "Japonais"
+
+
 def test_converter_only_offers_the_variants_of_the_language(client):
     choose(client, "zh")
     options = client.get("/api/options").get_json()

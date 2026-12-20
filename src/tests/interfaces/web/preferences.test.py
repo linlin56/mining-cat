@@ -1,7 +1,10 @@
+import re
+
 import pytest
 
 pytest.importorskip("flask")
 
+from miningcat.application import study_language
 from miningcat.interfaces.web import app as web_app
 from miningcat.interfaces.web.jobs import AppState
 
@@ -23,6 +26,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
     res = client.post("/api/preferences", json={"theme": "dark", "highlights": "deutan"}, headers=HEADERS)
@@ -33,6 +37,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
     assert client.get("/api/preferences").get_json() == {
@@ -42,6 +47,7 @@ def test_preferences_api(client):
         "discord": "on",
         "updates": "ask",
         "achievements": "ask",
+        "ui_language": "en",
         "ocr_engine": "auto",
     }
 
@@ -58,3 +64,23 @@ def test_pages_get_the_preferences_before_they_are_drawn(client):
         '<html lang="en" data-mc-theme="light" data-mc-highlights="tritan" data-mc-heatmap="orange" data-mc-achievements="ask">'
         in page
     )
+
+
+def test_the_language_choice_shows_each_language_coverage(client):
+    study_language.set_current("ja")
+    page = client.get("/settings/").get_data(as_text=True)
+    assert '<option value="en">English (100%)</option>' in page
+    # The French percentage moves as its translation follows the English keys: any value is fine here.
+    assert re.search(r'<option value="fr">Français \(\d+%\)</option>', page)
+
+
+def test_the_first_run_offers_the_interface_language(client):
+    page = client.get("/").get_data(as_text=True)
+    assert 'id="picker-ui-language"' in page
+    assert '<option value="en" selected>English (100%)</option>' in page
+    assert re.search(r'<option value="fr">Français \(\d+%\)</option>', page)
+    # Chosen on the first run, the whole page is drawn in that language at the next load.
+    client.post("/api/preferences", json={"ui_language": "fr"}, headers=HEADERS)
+    page = client.get("/").get_data(as_text=True)
+    assert '<html lang="fr"' in page
+    assert re.search(r'<option value="fr" selected>Français \(\d+ %\)</option>', page)

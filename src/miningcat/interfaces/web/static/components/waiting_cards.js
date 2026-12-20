@@ -2,12 +2,21 @@
 "use strict";
 
 window.MiningCatWaitingCards = (() => {
-  const { study, api, pageError, el, dialog, showError } = MiningCatPage;
+  const { translate, study, api, pageError, el, dialog, showError } = MiningCatPage;
 
   async function send() {
     try {
       const result = await api("/api/cards/send-pending", { language: study.id });
-      dialog("Cards", `${result.sent} sent to Anki, ${result.failed} refused, ${result.pending} still waiting.`);
+      dialog(
+        translate("nav.cards"),
+        translate("cards.send_result", {
+          sent: result.sent,
+          failed: result.failed,
+          pending: result.pending,
+          es: result.sent === 1 ? "" : "s",
+          fs: result.failed === 1 ? "" : "s",
+        }),
+      );
     } catch (err) {
       showError(err);
     }
@@ -23,7 +32,7 @@ window.MiningCatWaitingCards = (() => {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw pageError(data.title || "Export", data.error || "Export failed");
+        throw pageError(data.title || translate("common.export"), data.error || translate("cards.export_failed"));
       }
       const name = (res.headers.get("Content-Disposition") || "").match(/filename="?([^";]+)"?/);
       const href = URL.createObjectURL(await res.blob());

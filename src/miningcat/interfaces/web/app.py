@@ -7,7 +7,7 @@ import webbrowser
 from flask import Flask
 from werkzeug.serving import make_server
 
-from miningcat.application import activity, ereader_link, study_language, user_preferences
+from miningcat.application import activity, ereader_link, i18n, study_language, user_preferences
 from miningcat.infrastructure.system.discord_presence import DiscordPresence
 from miningcat.infrastructure.system.updates import UpdateCheck
 from miningcat.interfaces.web import discord_status, errors, security, uploads
@@ -32,6 +32,9 @@ from miningcat.interfaces.web.blueprints import (
     updates,
     videos,
     words,
+)
+from miningcat.interfaces.web.blueprints import (
+    i18n as i18n_blueprint,
 )
 from miningcat.interfaces.web.jobs import AppState
 from miningcat.interfaces.web.lan import LanListener
@@ -58,6 +61,7 @@ BLUEPRINTS = [
     inbox.bp,
     updates.bp,
     components.bp,
+    i18n_blueprint.bp,
 ]
 
 
@@ -78,12 +82,21 @@ def create_app(state: AppState | None = None) -> Flask:
 
     errors.register(app)
 
+    # The translation function for the templates: {{ _("nav.home") }}.
+    app.jinja_env.globals["_"] = i18n.translate
+
     # The language studied, for every page's header, and the user's colours (base.html), set before the page is drawn.
     @app.context_processor
     def _study_language():
         return {
             "study": study_language.describe(study_language.current()),
             "preferences": user_preferences.get_preferences(),
+            "ui_language": i18n.current_language(),
+            # The translations of the interface, embedded in the page so the scripts find them already loaded.
+            "i18n_data": {
+                "language": i18n.current_language(),
+                "translations": i18n.all_translations(),
+            },
         }
 
     return app

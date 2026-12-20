@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, api, el, icon, showError, confirmBox } = MiningCatPage;
+  const { translate, $, api, el, icon, showError, confirmBox } = MiningCatPage;
   const { done, plain, row, showInstallLog } = MiningCatSettings;
 
   let catalog = null; // This is the last answer of /api/components.
@@ -16,11 +16,17 @@
     catalog = data;
     const { pytorch } = data;
     $("pytorch-state").textContent = pytorch.installed
-      ? `PyTorch is installed (${pytorch.installed === "cuda" ? "NVIDIA GPU" : pytorch.installed === "cpu" ? "CPU" : "this Mac's"} build).`
-      : "PyTorch comes with the first component needing it" +
-        (pytorch.nvidia
-          ? ": with an NVIDIA GPU, its CUDA build is much faster (about 3 GB), the CPU one is lighter (about 300 MB)."
-          : ".");
+      ? translate("settings_components.pytorch_installed", {
+          build:
+            pytorch.installed === "cuda"
+              ? "NVIDIA GPU"
+              : pytorch.installed === "cpu"
+                ? translate("settings_components.cpu")
+                : translate("settings_components.this_mac"),
+        })
+      : pytorch.nvidia
+        ? translate("settings_components.pytorch_comes_with_nvidia")
+        : translate("settings_components.pytorch_comes_with");
     for (const group of ["speech", "ocr", "capture"]) {
       $(`components-${group}`).replaceChildren(
         ...data.components.filter((component) => component.group === group).map(componentRow),
@@ -41,18 +47,25 @@
           onclick: () => installComponent(component),
         },
         icon("download"),
-        " Install",
+        " " + translate("common.install"),
       );
     const uninstall = () =>
       ["qwen", "taigi", "omnivoice"].includes(component.id)
         ? null
-        : plain("trash", `Uninstall ${component.label}`, () => uninstallComponent(component), {
-            disabled: busyInstalling,
-          });
+        : plain(
+            "trash",
+            translate("settings_components.uninstall_label", { label: component.label }),
+            () => uninstallComponent(component),
+            {
+              disabled: busyInstalling,
+            },
+          );
     return row(component.label, component.description, [
-      component.online ? el("span", { class: "badge text-bg-warning", text: "online" }) : null,
+      component.online
+        ? el("span", { class: "badge text-bg-warning", text: translate("settings_components.online") })
+        : null,
       el("span", { class: "mc-size", text: size }),
-      ...(component.installed ? [done("Installed"), uninstall()] : [install()]),
+      ...(component.installed ? [done(translate("settings_components.installed")), uninstall()] : [install()]),
     ]);
   }
 
@@ -62,23 +75,29 @@
     const { pytorch } = catalog;
     if (!component.pytorch || pytorch.installed || pytorch.builds.length < 2) {
       const sure = await confirmBox(
-        `Install ${component.label}?`,
-        `${component.description}\n\nIt downloads about ${component.size_mb} MB` +
-          (component.pytorch && !pytorch.installed
-            ? `, and PyTorch (about ${pytorch.sizes_mb[pytorch.builds[0]]} MB)`
-            : "") +
-          ", then installs it on this computer (a few minutes).",
-        "Install",
+        translate("settings_components.install_component", { label: component.label }),
+        translate("settings_components.install_message", {
+          description: component.description,
+          size: component.size_mb,
+          pytorch:
+            component.pytorch && !pytorch.installed
+              ? translate("settings_components.install_message_pytorch", { size: pytorch.sizes_mb[pytorch.builds[0]] })
+              : "",
+        }),
+        translate("common.install"),
       );
       return sure ? "" : null;
     }
     const value = await MiningCatUI.dialog(
-      `Install ${component.label}?`,
-      `${component.description}\n\nIt needs PyTorch. This computer has an NVIDIA GPU: PyTorch's CUDA build uses it (much faster, ` +
-        `about ${pytorch.sizes_mb.cuda} MB to download); the CPU build is lighter (about ${pytorch.sizes_mb.cpu} MB).`,
+      translate("settings_components.install_component", { label: component.label }),
+      translate("settings_components.install_pytorch_message", {
+        description: component.description,
+        cuda: pytorch.sizes_mb.cuda,
+        cpu: pytorch.sizes_mb.cpu,
+      }),
       [
-        { label: "Cancel", value: "" },
-        { label: "CPU", value: "cpu" },
+        { label: translate("common.cancel"), value: "" },
+        { label: translate("settings_components.cpu"), value: "cpu" },
         { label: "NVIDIA GPU (CUDA)", value: "cuda", primary: true },
       ],
     );
@@ -98,9 +117,9 @@
 
   async function uninstallComponent(component) {
     const sure = await confirmBox(
-      `Uninstall ${component.label}?`,
-      "Its packages are removed (PyTorch stays: other components use it).",
-      "Uninstall",
+      translate("settings_components.uninstall_confirm", { label: component.label }),
+      translate("settings_components.packages_removed"),
+      translate("settings_components.uninstall"),
     );
     if (!sure) return;
     try {
@@ -143,10 +162,15 @@
     const select = $("ocr-engine");
     const auto = ocr.engines.find((engine) => engine.auto && engine.installed);
     select.replaceChildren(
-      new Option(`Automatic${auto ? ` (${auto.label})` : " (none installed)"}`, "auto"),
+      new Option(
+        auto
+          ? translate("settings_components.automatic_label", { label: auto.label })
+          : translate("settings_components.automatic_none"),
+        "auto",
+      ),
       ...ocr.engines.map((engine) => {
         const option = new Option(
-          `${engine.label}${engine.online ? " · online" : ""}${engine.installed ? "" : " (not installed)"}`,
+          `${engine.label}${engine.online ? ` · ${translate("settings_components.online")}` : ""}${engine.installed ? "" : ` (${translate("settings_components.not_installed")})`}`,
           engine.name,
         );
         option.disabled = !engine.installed;
@@ -160,16 +184,16 @@
     const gvisionPackages = catalog.components.find((component) => component.id === "gvision");
     $("gvision-key").hidden = !(gvisionPackages && gvisionPackages.installed);
     $("gvision-remove").hidden = !ocr.google_vision_key;
-    $("gvision-state").replaceChildren(...(ocr.google_vision_key ? [done("Saved")] : []));
+    $("gvision-state").replaceChildren(...(ocr.google_vision_key ? [done(translate("common.saved"))] : []));
   }
 
   async function saveOcrEngine() {
     const engine = $("ocr-engine").value;
     if (ONLINE_COMPANIES[engine]) {
       const sure = await confirmBox(
-        "Use an online engine?",
-        `The images MiningCat reads (comic pages, video frames, game captures) will be sent to ${ONLINE_COMPANIES[engine]}.`,
-        "Use it",
+        translate("settings_components.use_online_engine"),
+        translate("settings_components.online_warning_message", { company: ONLINE_COMPANIES[engine] }),
+        translate("settings_components.use_it"),
       );
       if (!sure) {
         $("ocr-engine").value = catalog.ocr.preferred;
@@ -195,19 +219,26 @@
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      return showError({ title: data.title || "Error", message: data.error || `Request failed (${res.status})` });
+      return showError({
+        title: data.title || translate("common.error"),
+        message: data.error || translate("ui.request_failed", { status: res.status }),
+      });
     await loadComponents().catch(showError);
   }
 
   async function removeGoogleVisionKey() {
     const sure = await confirmBox(
-      "Remove the key?",
-      "Google Cloud Vision won't be usable until you give a key again.",
-      "Remove",
+      translate("settings_components.remove_key"),
+      translate("settings_components.gvision_remove_message"),
+      translate("common.remove"),
     );
     if (!sure) return;
     const res = await fetch("/api/ocr/google-vision-key", { method: "DELETE", headers: { "X-MiningCat": "1" } });
-    if (!res.ok) return showError({ title: "Error", message: `Request failed (${res.status})` });
+    if (!res.ok)
+      return showError({
+        title: translate("common.error"),
+        message: translate("ui.request_failed", { status: res.status }),
+      });
     await loadComponents().catch(showError);
   }
 

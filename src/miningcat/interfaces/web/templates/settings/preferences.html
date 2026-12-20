@@ -1,51 +1,59 @@
-{# Settings › Preferences holds the colours, the achievements, Discord and the updates (static/theme.js, static/settings/preferences.js). #}
+{# Settings › Preferences holds the colours, the achievements, Discord, the updates and the interface language
+   (static/theme.js, static/settings/preferences.js). #}
 {% from "components/forms.html" import row, segments, switch_row %}
 <section class="mc-panel">
-  <h2 class="mc-panel-title mb-3" id="theme-title">Theme</h2>
+  <h2 class="mc-panel-title mb-3" id="theme-title">{{ _('settings_preferences.theme') }}</h2>
   <div class="mc-options" role="radiogroup" aria-labelledby="theme-title">
-    {% for value, label in [("light", "Light"), ("dark", "Dark"), ("system", "Same as the system")] %}
+    {% for value, label_key in [("light", "settings_preferences.light"), ("dark", "settings_preferences.dark"), ("system", "settings_preferences.same_as_system")] %}
     <div>
       <input type="radio" class="btn-check" name="theme" id="theme-{{ value }}" data-mc-theme-choice="{{ value }}" autocomplete="off">
-      <label class="mc-option" for="theme-{{ value }}"><strong>{{ label }}</strong><span class="mc-theme-drawing mc-theme-{{ value }}" aria-hidden="true"></span></label>
+      <label class="mc-option" for="theme-{{ value }}"><strong>{{ _(label_key) }}</strong><span class="mc-theme-drawing mc-theme-{{ value }}" aria-hidden="true"></span></label>
     </div>
     {% endfor %}
   </div>
 </section>
 
 <section class="mc-panel">
-  <h2 class="mc-panel-title mb-3" id="highlights-title">Colours of the words</h2>
+  <h2 class="mc-panel-title mb-3" id="highlights-title">{{ _('settings_preferences.colours_of_words') }}</h2>
   <div class="mc-options" role="radiogroup" aria-labelledby="highlights-title">
-    {% for value, label in [("default", "Default"), ("deutan", "Red and green look alike"), ("tritan", "Blue and green look alike")] %}
+    {% for value, label_key in [("default", "settings_preferences.default"), ("deutan", "settings_preferences.red_green_alike"), ("tritan", "settings_preferences.blue_green_alike")] %}
     <div>
       <input type="radio" class="btn-check" name="highlights" id="highlights-{{ value }}" data-mc-highlights-choice="{{ value }}" autocomplete="off">
-      <label class="mc-option" for="highlights-{{ value }}"><strong>{{ label }}</strong>
-        <span class="mc-samples" data-mc-highlights="{{ value }}" aria-hidden="true"><span class="mc-sample-new">new</span><span class="mc-sample-learning">learning</span><span class="mc-sample-lookup">looked up</span><span class="mc-sample-i1">i+1</span></span></label>
+      <label class="mc-option" for="highlights-{{ value }}"><strong>{{ _(label_key) }}</strong>
+        <span class="mc-samples" data-mc-highlights="{{ value }}" aria-hidden="true"><span class="mc-sample-new">{{ _('common.new') }}</span><span class="mc-sample-learning">{{ _('common.learning') }}</span><span class="mc-sample-lookup">{{ _('common.looked_up') }}</span><span class="mc-sample-i1">i+1</span></span></label>
     </div>
     {% endfor %}
   </div>
 </section>
 
 <section class="mc-panel">
-  <h2 class="mc-panel-title mb-3" id="heatmap-title">Colour of your reviews</h2>
+  <h2 class="mc-panel-title mb-3" id="heatmap-title">{{ _('settings_preferences.colour_of_reviews') }}</h2>
   <div class="mc-swatches" role="radiogroup" aria-labelledby="heatmap-title">
     {% for value in ["orange", "green", "blue", "purple", "pink", "rainbow"] %}
     <input type="radio" class="btn-check" name="heatmap" id="heatmap-{{ value }}" data-mc-heatmap-choice="{{ value }}" autocomplete="off">
-    <label class="mc-swatch" for="heatmap-{{ value }}"><span data-mc-heatmap="{{ value }}" aria-hidden="true"></span>{{ value|capitalize }}</label>
+    <label class="mc-swatch" for="heatmap-{{ value }}"><span data-mc-heatmap="{{ value }}" aria-hidden="true"></span>{{ _('settings_preferences.' ~ value) }}</label>
     {% endfor %}
   </div>
 </section>
 
 <section class="mc-panel mc-rows-panel">
-  {{ switch_row("discord", "Show on Discord", "What you read or watch, and the language you study.") }}
-  {{ switch_row("achievements", "Achievements", "A message tells you when you reach one. What you did before counts too.") }}
-  {% call row("Your achievements", "From Bronze to Diamond, and a rank for all of them.") %}
-    <a class="btn btn-outline-secondary" href="/achievements/"><i class="bi bi-trophy" aria-hidden="true"></i> See them</a>
+  {{ switch_row("discord", _('settings_preferences.show_on_discord'), _('settings_preferences.discord_hint')) }}
+  {{ switch_row("achievements", _('settings_preferences.achievements'), _('settings_preferences.achievements_hint')) }}
+  {% call row(_('settings_preferences.your_achievements'), _('settings_preferences.your_achievements_hint')) %}
+    <a class="btn btn-outline-secondary" href="/achievements/"><i class="bi bi-trophy" aria-hidden="true"></i> {{ _('settings_preferences.see_them') }}</a>
   {% endcall %}
-  {% call row("Updates", "MiningCat looks for a new version when it starts. Your library and the components stay.") %}
-    {{ segments("updates", "Updates", [("ask", "", "Ask me on the home page"), ("launch", "", "Update at launch")]) }}
+  {% call row(_('settings_preferences.updates'), _('settings_preferences.updates_hint')) %}
+    {{ segments("updates", _('settings_preferences.updates'), [("ask", "", _('settings_preferences.ask_on_home')), ("launch", "", _('settings_preferences.update_at_launch'))]) }}
   {% endcall %}
-  {% call row("Community", "Ask a question or share an idea.") %}
+  {% call row(_('settings_preferences.community'), _('settings_preferences.community_hint')) %}
     <a class="btn btn-outline-secondary" href="{{ github_url }}" target="_blank" rel="noopener"><i class="bi bi-github" aria-hidden="true"></i> GitHub</a>
-    <a class="btn btn-outline-secondary" href="https://discord.com/invite/w7kRrq6BVS" target="_blank" rel="noopener"><i class="bi bi-discord" aria-hidden="true"></i> Join the Discord server</a>
+    <a class="btn btn-outline-secondary" href="https://discord.com/invite/w7kRrq6BVS" target="_blank" rel="noopener"><i class="bi bi-discord" aria-hidden="true"></i> {{ _('settings_preferences.join_discord') }}</a>
+  {% endcall %}
+  {% call row(_('settings_preferences.interface_language'), _('settings_preferences.interface_language_hint'), control="ui-language") %}
+    <select class="form-select mc-control-wide" id="ui-language">
+      {% for language in ui_languages %}
+      <option value="{{ language.code }}">{{ _('settings_preferences.language_option', name=language.name, percent=language.coverage) }}</option>
+      {% endfor %}
+    </select>
   {% endcall %}
 </section>

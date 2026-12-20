@@ -2,8 +2,17 @@
 "use strict";
 
 window.MiningCatDeletedWords = (() => {
-  const { $, api, showError } = MiningCatHome;
+  const { $, translate, api, showError } = MiningCatHome;
   let onSaved = () => {};
+
+  // The status words are the ones of the words page (common.*), kept here so a server status stays readable.
+  const STATUS_KEYS = {
+    new: "common.new",
+    learning: "common.learning",
+    known: "common.known",
+    ignored: "common.ignored",
+  };
+  const statusWord = (status) => (STATUS_KEYS[status] ? translate(STATUS_KEYS[status]) : status);
 
   // This asks which of the words that lost their status the user knows.
   async function ask() {
@@ -33,7 +42,12 @@ window.MiningCatDeletedWords = (() => {
         });
         const detail = Object.assign(document.createElement("span"), {
           className: "small text-body-secondary flex-grow-1",
-          textContent: [listedWord.reading, `was ${listedWord.status}`].filter(Boolean).join(" · "),
+          textContent: [
+            listedWord.reading,
+            translate("home_deleted_words.was_status", { status: statusWord(listedWord.status) }),
+          ]
+            .filter(Boolean)
+            .join(" · "),
         });
         item.append(box, word, detail);
         return item;

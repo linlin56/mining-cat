@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, showError, confirmBox } = MiningCatPage;
+  const { translate, $, study, api, el, showError, confirmBox } = MiningCatPage;
   const { EMPTY, plain, row } = MiningCatSettings;
 
   // A dictionary that only has word frequencies is listed with the frequency lists, not with the dictionaries.
@@ -35,7 +35,7 @@
       autocomplete: "off",
       checked,
       disabled,
-      "aria-label": `Use ${title}`,
+      "aria-label": translate("ui.use_title", { title }),
       onchange,
     });
     return el("div", { class: "form-check form-switch mc-row-control" }, input);
@@ -51,7 +51,14 @@
   }
 
   async function remove(dictionary, title, message) {
-    if (!(await confirmBox(title, `${message} You can import it again later.`, "Delete"))) return;
+    if (
+      !(await confirmBox(
+        title,
+        `${message} ${translate("settings_dictionaries.import_again")}`,
+        translate("common.delete"),
+      ))
+    )
+      return;
     await change(() => api(`/api/dict/${dictionary.id}/delete`, {}));
     refreshRecommended().catch(showError);
   }
@@ -76,25 +83,25 @@
     box.replaceChildren(
       ...(shown.length
         ? shown.map((dictionary) => dictionaryRow(dictionary, saveOrder))
-        : [el("p", { class: `${EMPTY} py-3`, text: "No dictionary yet. Get some in one click, or import your own." })]),
+        : [el("p", { class: `${EMPTY} py-3`, text: translate("settings_dictionaries.no_dictionary") })]),
     );
   }
 
   function dictionaryRow(dictionary, saveOrder) {
     const details = [
       dictionary.revision,
-      entries(dictionary.term_count, "terms"),
-      entries(dictionary.kanji_count, "characters"),
-      entries(dictionary.stroke_count, "stroke orders"),
+      entries(dictionary.term_count, translate("ui.terms")),
+      entries(dictionary.kanji_count, translate("ui.characters")),
+      entries(dictionary.stroke_count, translate("ui.stroke_orders")),
       // The makers of a stroke order are credited as their licenses ask, such as the Ministry of Education for taiwan-strokes.
       dictionary.stroke_count && dictionary.author ? `© ${dictionary.author}` : "",
-      entries(dictionary.meta_count, "frequency/pitch entries"),
+      entries(dictionary.meta_count, translate("settings_dictionaries.frequency_pitch_entries")),
     ];
     const panel = displayPanel(dictionary);
     panel.hidden = !openDisplays.has(dictionary.id);
     const display = plain(
       "sliders",
-      `What the popup and the cards show of ${dictionary.title}`,
+      translate("settings_dictionaries.display_of", { title: dictionary.title }),
       () => {
         panel.hidden = !panel.hidden;
         display.setAttribute("aria-expanded", String(!panel.hidden));
@@ -107,8 +114,12 @@
       const enabled = event.target.checked;
       change(() => api(`/api/dict/${dictionary.id}`, { enabled }));
     });
-    const bin = plain("trash", `Delete ${dictionary.title}`, () =>
-      remove(dictionary, "Delete dictionary", `Delete “${dictionary.title}”?`),
+    const bin = plain("trash", translate("settings_dictionaries.delete_title", { title: dictionary.title }), () =>
+      remove(
+        dictionary,
+        translate("settings_dictionaries.delete_dictionary"),
+        translate("settings_dictionaries.delete_confirm", { title: dictionary.title }),
+      ),
     );
     const line = row(dictionary.title, details.filter(Boolean).join(" · "), [display, use, bin], panel);
     line.dataset.dictionary = dictionary.id;
@@ -121,7 +132,11 @@
   // The dots of a row move it, dragged or with the arrow keys.
   // The other rows move around the dragged one, which stays in the page and so keeps the pointer.
   function grip(line, dictionary, saveOrder) {
-    const handle = plain("grip-vertical", `Move ${dictionary.title}, with the arrow keys too`, null);
+    const handle = plain(
+      "grip-vertical",
+      translate("settings_dictionaries.move_title", { title: dictionary.title }),
+      null,
+    );
     handle.classList.add("mc-grip");
     let moved = false;
     let beforeMid = null,
@@ -173,12 +188,12 @@
   // These are the parts of a dictionary's definitions (catalog.PARTS) that the popup shows and the card creator ticks at first.
   // The card creator still offers the others.
   const DEFINITION_PARTS = [
-    ["translations", "Translations"],
-    ["monolingual", "Definitions in the word's language"],
-    ["examples", "Examples"],
-    ["forms", "Forms of other words (casa → casar)"],
-    ["notes", "Notes (grammar, etymology, spellings)"],
-    ["source", "Source link"],
+    ["translations", translate("settings_dictionaries.translations")],
+    ["monolingual", translate("settings_dictionaries.monolingual")],
+    ["examples", translate("settings_dictionaries.examples")],
+    ["forms", translate("settings_dictionaries.forms_of_other_words")],
+    ["notes", translate("settings_dictionaries.notes_part")],
+    ["source", translate("settings_dictionaries.source_link")],
   ];
   const openDisplays = new Set(); // These dictionaries keep their panel open when the list is drawn again.
 
@@ -219,11 +234,11 @@
     return el(
       "div",
       { class: "mc-row-panel mc-inset vstack gap-2 small" },
-      choices("popup", "Popup", display.display.popup),
-      choices("card", "Cards: ticked at first", display.display.card || ["translations"]),
+      choices("popup", translate("settings_dictionaries.popup"), display.display.popup),
+      choices("card", translate("settings_dictionaries.cards_ticked_first"), display.display.card || ["translations"]),
       el("p", {
         class: "text-body-secondary m-0",
-        text: "The card creator ticks these parts at first; you can still tick or untick them for each card.",
+        text: translate("settings_dictionaries.card_creator_ticks"),
       }),
     );
   }
@@ -243,7 +258,7 @@
     box.replaceChildren(
       ...(lists.length
         ? lists.map((list) => frequencyRow(list, chosen))
-        : [el("p", { class: `${EMPTY} py-3`, text: "No frequency list yet." })]),
+        : [el("p", { class: `${EMPTY} py-3`, text: translate("settings_dictionaries.no_frequency") })]),
     );
     $("freq-next").hidden = $("freq-known").hidden = !frontier;
     if (frontier) {
@@ -254,8 +269,12 @@
       $("freq-known-progress").setAttribute("aria-valuenow", Math.round(share));
     }
     $("freq-frontier").textContent = frontier
-      ? `Sentences are recommended for words up to number ${frontier.limit.toLocaleString(UI_LOCALE)}: ${base.toLocaleString(UI_LOCALE)}, and ${perWord} more per word you know.`
-      : "Without a frequency list, every sentence with one new word is recommended.";
+      ? translate("settings_dictionaries.frontier_text", {
+          limit: frontier.limit.toLocaleString(UI_LOCALE),
+          base: base.toLocaleString(UI_LOCALE),
+          per_word: perWord,
+        })
+      : translate("settings_dictionaries.without_frequency_list");
   }
 
   function frequencyRow(list, chosen) {
@@ -275,15 +294,22 @@
         ? el("button", {
             class: "btn btn-sm btn-outline-secondary",
             type: "button",
-            text: "Enable",
+            text: translate("common.enable"),
             onclick: () => change(() => api(`/api/dict/${list.id}`, { enabled: true })),
           })
         : null;
     const what = list.has_terms
-      ? `“${list.title}” is a dictionary too: its definitions will be deleted as well.`
-      : `Delete “${list.title}”?`;
-    const bin = plain("trash", `Delete ${list.title}`, () => remove(list, "Delete frequency list", what));
-    const hint = [entries(list.meta_count, "entries"), list.enabled ? "" : "Disabled"].filter(Boolean).join(" · ");
+      ? translate("settings_dictionaries.also_dictionary", { title: list.title })
+      : translate("settings_dictionaries.delete_confirm", { title: list.title });
+    const bin = plain("trash", translate("settings_dictionaries.delete_title", { title: list.title }), () =>
+      remove(list, translate("settings_dictionaries.delete_frequency_list"), what),
+    );
+    const hint = [
+      entries(list.meta_count, translate("settings_dictionaries.entries")),
+      list.enabled ? "" : translate("settings_dictionaries.disabled"),
+    ]
+      .filter(Boolean)
+      .join(" · ");
     const line = row(list.title, hint, [enable, use, bin]);
     line.classList.toggle("mc-row-off", !list.enabled);
     return line;
@@ -298,19 +324,25 @@
     const progress = $(`${kind}-progress`);
     progress.hidden = false;
     $(`${kind}-progress-bar`).style.width = "0%";
-    $(`${kind}-progress-text`).textContent = `Uploading ${file.name}…`;
+    $(`${kind}-progress-text`).textContent = translate("ui.uploading", { name: file.name });
     $(`${kind}-pick`).disabled = true;
     try {
       const res = await fetch("/api/dict/import", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
-      $(`${kind}-progress-text`).textContent = `Importing “${data.title}”…`;
+      $(`${kind}-progress-text`).textContent = translate("settings_dictionaries.importing", { title: data.title });
       // The server adds an imported frequency list to the lists used.
       const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {
         $(`${kind}-progress-bar`).style.width = `${Math.round(fraction * 100)}%`;
-        $(`${kind}-progress-text`).textContent = `Importing “${data.title}”: ${message}`;
+        $(`${kind}-progress-text`).textContent = translate("settings_dictionaries.importing_message", {
+          title: data.title,
+          message,
+        });
       });
-      $(`${kind}-progress-text`).textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(imported)}.`;
+      $(`${kind}-progress-text`).textContent = translate("settings_dictionaries.imported", {
+        title: data.title,
+        count: MiningCatUI.importedCount(imported),
+      });
       loadDictionaries();
       loadFrequency();
       refreshRecommended().catch(showError);

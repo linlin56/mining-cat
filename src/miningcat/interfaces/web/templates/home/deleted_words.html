@@ -3,21 +3,20 @@
   <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 class="modal-title fs-5" id="deleted-title">Cards deleted in Anki</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <h2 class="modal-title fs-5" id="deleted-title">{{ _('home_deleted_words.title') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="modal-body vstack gap-3">
-        <p class="m-0">You deleted these cards in Anki since the last sync, so their words lost their status. Check
-          the ones you know: they'll be marked known. The others will have no status.</p>
+        <p class="m-0">{{ _('home_deleted_words.description') }}</p>
         <label class="form-check m-0">
           <input class="form-check-input" type="checkbox" id="deleted-all">
-          <span class="form-check-label">Select all</span>
+          <span class="form-check-label">{{ _('home_deleted_words.select_all') }}</span>
         </label>
         <div class="list-group" id="deleted-list"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Ask me later</button>
-        <button type="button" class="btn btn-primary" id="deleted-save">Done</button>
+        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('home_deleted_words.ask_later') }}</button>
+        <button type="button" class="btn btn-primary" id="deleted-save">{{ _('home_deleted_words.done') }}</button>
       </div>
     </div>
   </div>

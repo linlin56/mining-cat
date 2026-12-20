@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatRegion = (() => {
-  const { $, showError } = MiningCatPage;
+  const { translate, $, showError } = MiningCatPage;
   const { toolState } = MiningCatTool;
 
   // The subtitle region and the video game areas share this picker, and `open` describes what to load and where to save.
@@ -20,7 +20,10 @@ window.MiningCatRegion = (() => {
 
   function showOcrFrame() {
     $("ocr-frame").src = ocr.frames[ocr.index];
-    $("ocr-nav-label").textContent = `Frame ${ocr.index + 1}/${ocr.frames.length}`;
+    $("ocr-nav-label").textContent = translate("tools_region.frame_count", {
+      index: ocr.index + 1,
+      total: ocr.frames.length,
+    });
   }
 
   // `load()` resolves to {frames, region?}. `onOk(region)` is called with the drawn region.

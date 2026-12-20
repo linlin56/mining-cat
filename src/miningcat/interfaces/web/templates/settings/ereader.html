@@ -1,33 +1,32 @@
 {# Settings › E-reader holds the words sent from KOReader (static/settings/ereader.js). #}
 {% from "components/forms.html" import panel_top, row, switch_row %}
 <section class="mc-panel">
-  {{ panel_top("Words sent from KOReader", "Look up a word on your e-reader, and it comes here with its sentence.") }}
+  {{ panel_top(_('settings_ereader.words_from_koreader'), _('settings_ereader.words_from_koreader_hint')) }}
   <div class="mc-rows">
-    {{ switch_row("ereader-enabled", "Let the e-reader send words", "On the same Wi-Fi as this computer.") }}
-    {% call row("Port", "Change it only if another app uses it.", control="ereader-port") %}
+    {{ switch_row("ereader-enabled", _('settings_ereader.let_ereader_send'), _('settings_ereader.let_ereader_send_hint')) }}
+    {% call row(_('settings_ereader.port'), _('settings_ereader.port_hint'), control="ereader-port") %}
       <input type="number" class="form-control mc-control-number" id="ereader-port" min="1024" max="65535">
     {% endcall %}
   </div>
   <p class="small mt-3 mb-0" id="ereader-state" role="status"></p>
-  <p class="mc-panel-text" id="ereader-firewall" hidden>The first time, your system may ask whether Python can accept
-    incoming connections: allow it, or the e-reader can't reach MiningCat.</p>
+  <p class="mc-panel-text" id="ereader-firewall" hidden>{{ _('settings_ereader.firewall_hint') }}</p>
 </section>
 
 <section class="mc-panel">
-  {% call panel_top("In KOReader", "Open Search, Settings, MiningCat, and enter these.") %}
-    <button type="button" class="btn btn-outline-secondary" id="ereader-token-new"><i class="bi bi-key" aria-hidden="true"></i> New token</button>
+  {% call panel_top(_('settings_ereader.in_koreader'), _('settings_ereader.in_koreader_hint')) %}
+    <button type="button" class="btn btn-outline-secondary" id="ereader-token-new"><i class="bi bi-key" aria-hidden="true"></i> {{ _('settings_ereader.new_token') }}</button>
   {% endcall %}
   <div class="mc-fields mc-fields-two mt-3">
     <div>
-      <span class="form-label d-block">Address</span>
+      <span class="form-label d-block">{{ _('settings_ereader.address') }}</span>
       <div class="vstack gap-2" id="ereader-addresses"></div>
     </div>
     <div>
-      <span class="form-label d-block">Token</span>
+      <span class="form-label d-block">{{ _('settings_ereader.token') }}</span>
       <div class="mc-copy">
         <code id="ereader-token"></code>
-        <button type="button" class="mc-plain" id="ereader-token-show" aria-pressed="false" title="Show the token" aria-label="Show the token"><i class="bi bi-eye" aria-hidden="true"></i></button>
-        <button type="button" class="mc-plain" id="ereader-token-copy" title="Copy" aria-label="Copy the token"><i class="bi bi-copy" aria-hidden="true"></i></button>
+        <button type="button" class="mc-plain" id="ereader-token-show" aria-pressed="false" title="{{ _('settings_ereader.show_token') }}" aria-label="{{ _('settings_ereader.show_token') }}"><i class="bi bi-eye" aria-hidden="true"></i></button>
+        <button type="button" class="mc-plain" id="ereader-token-copy" title="{{ _('settings_ereader.copy') }}" aria-label="{{ _('settings_ereader.copy_token') }}"><i class="bi bi-copy" aria-hidden="true"></i></button>
       </div>
     </div>
   </div>

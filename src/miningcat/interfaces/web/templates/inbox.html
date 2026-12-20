@@ -1,5 +1,5 @@
 {% extends "layouts/app.html" %}
-{% block title %}MiningCat · E-reader{% endblock %}
+{% block title %}{{ _('inbox.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='mining.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
@@ -9,10 +9,10 @@
   <script src="{{ url_for('static', filename='inbox.js') }}" defer></script>
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
-{% block heading %}E-reader{% endblock %}
+{% block heading %}{{ _('inbox.title') }}{% endblock %}
 {% block tools %}
-  <button type="button" class="btn btn-outline-secondary" id="refresh" title="Show the words sent since the page was opened">
-    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> Refresh
+  <button type="button" class="btn btn-outline-secondary" id="refresh" title="{{ _('inbox.refresh_hint') }}">
+    <i class="bi bi-arrow-clockwise" aria-hidden="true"></i> {{ _('inbox.refresh') }}
   </button>
 {% endblock %}
 {% block content %}
@@ -20,14 +20,14 @@
     <div class="mc-panel-header mc-toolbar p-0">
       <div>
         <h2 class="mc-panel-title" id="count" role="status"></h2>
-        <p class="small text-body-secondary m-0" id="inbox-hint" hidden>You can also click another word of a sentence. Once its card is made, the sentence leaves the list.</p>
+        <p class="small text-body-secondary m-0" id="inbox-hint" hidden>{{ _('inbox.hint') }}</p>
       </div>
-      <select class="form-select" id="language" title="Characters" aria-label="Characters" hidden></select>
+      <select class="form-select" id="language" title="{{ _('inbox.characters') }}" aria-label="{{ _('inbox.characters') }}" hidden></select>
     </div>
     <div class="mc-inbox" id="items"></div>
     <div class="text-center text-body-secondary py-5" id="empty" hidden>
       <i class="bi bi-inbox fs-1" aria-hidden="true"></i>
-      <p class="mt-2 mb-0">No word waiting. Send words from KOReader with the MiningCat plugin.</p>
+      <p class="mt-2 mb-0">{{ _('inbox.empty') }}</p>
     </div>
   </section>
 {% endblock %}

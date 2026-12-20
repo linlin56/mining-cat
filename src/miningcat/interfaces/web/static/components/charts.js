@@ -3,8 +3,10 @@
 
 window.MiningCatCharts = (() => {
   const SVG_NS = "http://www.w3.org/2000/svg";
-  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-  const { DAY_MS, isoDay, plural } = MiningCatFormat;
+  const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"].map((month) =>
+    translate(`charts.${month}`),
+  );
+  const { DAY_MS, isoDay, number } = MiningCatFormat;
 
   function svg(tag, attrs, ...children) {
     const node = document.createElementNS(SVG_NS, tag);
@@ -161,7 +163,7 @@ window.MiningCatCharts = (() => {
     const root = svg("svg", {
       viewBox: `-0.5 0 ${weeks * STEP - 2.6} ${TOP + 7 * STEP - 2.6}`,
       role: "img",
-      "aria-label": `Anki reviews per day in ${year}`,
+      "aria-label": translate("charts.reviews_per_day", { year }),
     });
     for (let time = first; time <= last; time += DAY_MS) {
       const index = Math.round((time - start) / DAY_MS),
@@ -188,7 +190,13 @@ window.MiningCatCharts = (() => {
         year: "numeric",
         timeZone: "UTC",
       });
-      cell.append(svg("title", {}, `${count ? plural(count, "review") : "No review"} · ${name}`));
+      cell.append(
+        svg(
+          "title",
+          {},
+          `${count ? translate("charts.reviews_count", { count: number(count), s: count === 1 ? "" : "s" }) : translate("charts.no_review")} · ${name}`,
+        ),
+      );
       root.append(cell);
       if (dayLevel)
         root.append(

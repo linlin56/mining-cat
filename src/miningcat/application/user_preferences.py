@@ -20,6 +20,8 @@ CHOICES = {
     "updates": ("ask", "launch"),  # Updates are offered by the home page, or done at launch.
     # The achievements (application/achievements.py) are off until the user turns them on; "ask": the home page offers them.
     "achievements": ("ask", "on", "off"),
+    # The language of the interface (menus, buttons, messages), not of the languages studied.
+    "ui_language": ("en", "fr"),
     "ocr_engine": (
         AUTO,
         *ENGINES,

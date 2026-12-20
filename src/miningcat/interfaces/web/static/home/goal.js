@@ -2,11 +2,14 @@
 "use strict";
 
 window.MiningCatGoal = (() => {
-  const { $, api } = MiningCatHome;
-  const { longDate, number, plural } = MiningCatFormat;
+  const { $, translate, api } = MiningCatHome;
+  const { longDate, number } = MiningCatFormat;
   const { legendLine, legendPoint, responsive } = MiningCatCharts;
   const { LINE, NEEDED, FORECAST, SUSPENDED, DOTTED, DOTTED_WIDTH, INK, SURFACE } = MiningCatGoalCharts;
   const DETAILS_KEY = "miningcat.goal-details";
+
+  // This builds a counted noun phrase ("5 words", "1 day") with its plural mark translated.
+  const countPhrase = (key, count) => translate(key, { count: number(count), s: count === 1 ? "" : "s" });
 
   // The browser remembers whether the details are folded.
   function showDetails(shown) {
@@ -14,7 +17,9 @@ window.MiningCatGoal = (() => {
     $("goal-more").hidden = !shown;
     button.setAttribute("aria-expanded", String(shown));
     button.querySelector("i").className = `bi bi-chevron-${shown ? "up" : "down"}`;
-    button.querySelector("span").textContent = shown ? "Hide details" : "Show details";
+    button.querySelector("span").textContent = shown
+      ? translate("common.hide_details")
+      : translate("common.show_details");
     try {
       localStorage.setItem(DETAILS_KEY, shown ? "1" : "0");
     } catch {
@@ -38,44 +43,67 @@ window.MiningCatGoal = (() => {
     const [plan] = goals.plans;
     const words = number(plan.goal.words);
     const day = goals.forecast ? plan.deck_eta : plan.eta;
-    if (plan.reached) return `${words} reached`;
-    return day ? `${words} around ${longDate(day)}` : `${words} not in sight yet`;
+    if (plan.reached) return translate("home_goal.words_reached", { words });
+    return day
+      ? translate("home_goal.words_around", { words, date: longDate(day) })
+      : translate("home_goal.words_not_in_sight", { words });
   }
 
   function showFigures(goals, known) {
     const { study } = MiningCatHome;
     const nearestGoal = MiningCatGoalCharts.currentGoal(goals);
     const share = nearestGoal ? Math.min(100, Math.round((100 * known) / nearestGoal.words)) : null;
-    $("goal-title").textContent = `${study.name} words known${share === null ? "" : `, ${share}% of your goal`}`;
+    $("goal-title").textContent = translate("home_goal.words_known_title", {
+      name: study.name,
+      share: share === null ? "" : translate("home_goal.of_your_goal", { share }),
+    });
     $("goal-known").textContent = number(known);
     $("goal-forecast").textContent = nearestGoal ? forecastText(goals) : "";
-    $("goal-week").textContent = `${plural(MiningCatWeek.total(goals), "new word")} in the last 7 days`;
+    $("goal-week").textContent = translate("home_goal.new_words_last_7_days", {
+      count: countPhrase("home_goal.count_new_words", MiningCatWeek.total(goals)),
+    });
   }
 
   function legend(goals, { statuses, deck, suspended }) {
-    const items = [legendLine("Known words", { stroke: LINE })];
+    const items = [legendLine(translate("home_goal.known_words"), { stroke: LINE })];
     if (goals.plans.length) {
       const forecast = { stroke: FORECAST, "stroke-dasharray": "4 3" };
-      const newCards = goals.forecast ? plural(goals.plans[0].deck_new_per_day, "new card") : "";
-      items.push(legendLine(newCards ? `Forecast at ${newCards} a day` : "At your current pace", forecast));
-      if (deck) items.push(legendLine("Then the rest of your decks' cards", { ...forecast, "stroke-opacity": 0.45 }));
+      const newCards = goals.forecast ? countPhrase("home_goal.count_new_cards", goals.plans[0].deck_new_per_day) : "";
+      items.push(
+        legendLine(
+          newCards ? translate("home_goal.forecast_at", { count: newCards }) : translate("home_goal.at_current_pace"),
+          forecast,
+        ),
+      );
+      if (deck)
+        items.push(legendLine(translate("home_goal.then_rest_of_decks"), { ...forecast, "stroke-opacity": 0.45 }));
       if (suspended)
         items.push(
-          legendLine(`With your ${plural(suspended, "suspended new card")} too`, {
-            stroke: SUSPENDED,
-            "stroke-dasharray": DOTTED,
-            "stroke-width": DOTTED_WIDTH,
-          }),
+          legendLine(
+            translate("home_goal.with_suspended", {
+              count: countPhrase("home_goal.count_suspended_new_cards", suspended),
+            }),
+            {
+              stroke: SUSPENDED,
+              "stroke-dasharray": DOTTED,
+              "stroke-width": DOTTED_WIDTH,
+            },
+          ),
         );
       items.push(
-        legendLine(goals.plans.length > 1 ? "The pace your goals take" : "The pace your goal takes", {
-          stroke: NEEDED,
-        }),
+        legendLine(
+          goals.plans.length > 1 ? translate("home_goal.pace_goals_take") : translate("home_goal.pace_goal_takes"),
+          {
+            stroke: NEEDED,
+          },
+        ),
       );
     }
-    if (statuses.has("reached")) items.push(legendPoint("Goal reached", { fill: LINE }));
-    if (statuses.has("missed")) items.push(legendPoint("Goal missed", { fill: SURFACE, stroke: INK }));
-    if (statuses.has("active")) items.push(legendPoint("Next goal", { fill: SURFACE, stroke: LINE }));
+    if (statuses.has("reached")) items.push(legendPoint(translate("home_goal.goal_reached"), { fill: LINE }));
+    if (statuses.has("missed"))
+      items.push(legendPoint(translate("home_goal.goal_missed"), { fill: SURFACE, stroke: INK }));
+    if (statuses.has("active"))
+      items.push(legendPoint(translate("home_goal.next_goal"), { fill: SURFACE, stroke: LINE }));
     return items;
   }
 
@@ -85,11 +113,18 @@ window.MiningCatGoal = (() => {
     const [plan] = goals.plans,
       maturity = goals.maturity;
     const measure = maturity
-      ? `Of your new cards, ${share(maturity.at_once)} are known at once (answered Easy), ${share(maturity.week)} within a week, ${share(maturity.month)} within a month and ${share(maturity.final)} in the end: measured on your Anki cards of the last year.`
-      : `A new card takes about ${plural(plan.lag, "day")} to be known (shaded before the goal's date), and ${share(plan.success)} of them get there: ${
-          plan.measured ? "measured on your Anki cards." : "usual values, until you've reviewed enough cards in Anki."
-        }`;
-    return `${measure} Known words are counted from your words and your Anki reviews.`;
+      ? translate("home_goal.maturity_measure", {
+          at_once: share(maturity.at_once),
+          week: share(maturity.week),
+          month: share(maturity.month),
+          final: share(maturity.final),
+        })
+      : translate("home_goal.lag_measure", {
+          days: countPhrase("home_goal.count_days", plan.lag),
+          success: share(plan.success),
+          source: plan.measured ? translate("home_goal.measured_on_anki") : translate("home_goal.usual_values"),
+        });
+    return translate("home_goal.known_words_counted", { measure });
   }
 
   function show(goals) {

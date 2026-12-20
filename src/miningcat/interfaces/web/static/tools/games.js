@@ -2,17 +2,17 @@
 "use strict";
 
 (() => {
-  const { $, api, showError } = MiningCatPage;
+  const { translate, $, api, showError } = MiningCatPage;
   const { toolState, chooseDialog, fillSelect, onLanguageChange, setRunning, setSelected } = MiningCatTool;
 
   const GAME_AREAS = {
     screenshot: {
-      title: "Select the window's full size (screenshot sent to the page)",
-      help: "Drag a rectangle around the part of the window you want to see in the page.",
+      title: translate("tools_games.select_window_full_size"),
+      help: translate("tools_games.drag_rectangle_window"),
     },
     text: {
-      title: "Select the text area (read by OCR)",
-      help: "Drag a rectangle around the game's dialog box, where the text appears. Only this part is read by OCR.",
+      title: translate("tools_games.select_text_area"),
+      help: translate("tools_games.drag_rectangle_dialog"),
     },
   };
 
@@ -24,49 +24,50 @@
   // This is what the panel's picker selects, by source kind.
   const SOURCE_KINDS = {
     window: {
-      button: "Choose window…",
+      button: translate("tools_games.choose_window"),
       icon: "bi-window",
-      none: "No window selected",
-      title: "Select the game window",
-      hint: "Pick the window to capture (it must be open, and not minimized):",
+      none: translate("tools_games.no_window_selected"),
+      title: translate("tools_games.select_game_window"),
+      hint: translate("tools_games.pick_window_hint"),
     },
     webcam: {
-      button: "Choose camera…",
+      button: translate("tools_games.choose_camera"),
       icon: "bi-camera-video",
-      none: "No camera selected",
-      title: "Select the camera",
-      hint: "Pick the webcam or capture card to capture (it must be plugged in):",
+      none: translate("tools_games.no_camera_selected"),
+      title: translate("tools_games.select_camera"),
+      hint: translate("tools_games.pick_camera_hint"),
     },
     airplay: {
-      button: "Choose device…",
+      button: translate("tools_games.choose_device"),
       icon: "bi-phone",
-      none: "No device selected",
-      title: "Select the phone or tablet",
-      hint: "On the phone or tablet, on the same Wi-Fi: Control Center › Screen Mirroring › MiningCat. Once it mirrors, Refresh and pick it:",
+      none: translate("tools_games.no_device_selected"),
+      title: translate("tools_games.select_phone_tablet"),
+      hint: translate("tools_games.airplay_hint"),
     },
     android: {
-      button: "Choose device…",
+      button: translate("tools_games.choose_device"),
       icon: "bi-android2",
-      none: "No device selected",
-      title: "Select the Android phone or tablet",
-      hint: "Plug it in with USB (USB debugging on, in the Developer options), or pair it over the Wi-Fi below. Then Refresh and pick it:",
+      none: translate("tools_games.no_device_selected"),
+      title: translate("tools_games.select_android"),
+      hint: translate("tools_games.plug_usb_hint"),
     },
     // The folder is picked with the system's folder picker, not in the dialog.
     folder: {
-      button: "Choose folder…",
+      button: translate("tools_games.choose_folder"),
       icon: "bi-folder2-open",
-      none: "No folder selected",
+      none: translate("tools_games.no_folder_selected"),
     },
   };
 
   // This is what the "Record the sound" switch records, by source kind. A camera's sound comes from the audio input chosen with it.
   function audioLabel(kind, settings, selected) {
-    const why = "for the voice of the lines on the cards.";
+    const why = translate("tools_games.audio_why");
     if (kind === SOURCE_KINDS.airplay || kind === SOURCE_KINDS.android)
-      return `The sound of the phone or tablet, ${why}`;
-    if (kind !== SOURCE_KINDS.webcam) return `The sound of the window, ${why}`;
-    if (selected && settings.audio_input) return `The sound of “${settings.audio_input}”, ${why}`;
-    return "No sound input is chosen with the camera yet: choose the camera again to pick one.";
+      return translate("tools_games.sound_phone", { why });
+    if (kind !== SOURCE_KINDS.webcam) return translate("tools_games.sound_window", { why });
+    if (selected && settings.audio_input)
+      return translate("tools_games.sound_input", { input: settings.audio_input, why });
+    return translate("tools_games.no_sound_input");
   }
 
   function sourceKind() {
@@ -104,12 +105,16 @@
     setLabel($("game-window-label"), selected ? settings.window_label || none : none, selected);
     setLabel(
       $("game-screenshot-label"),
-      selected && settings.screenshot_region ? "Selected" : selected ? "Whole capture" : "Not selected",
+      selected && settings.screenshot_region
+        ? translate("common.selected")
+        : selected
+          ? translate("tools_games.whole_capture")
+          : translate("common.not_selected"),
       selected && !!settings.screenshot_region,
     );
     setLabel(
       $("game-text-label"),
-      selected && settings.text_region ? "Selected" : "Not selected",
+      selected && settings.text_region ? translate("common.selected") : translate("common.not_selected"),
       selected && !!settings.text_region,
     );
     const idle = info.supported && !capture.busy;
@@ -131,7 +136,7 @@
     hotkey.disabled = settings.continuous;
     const freeze = $("game-freeze-hotkey");
     if (!freeze.options.length) {
-      freeze.add(new Option("None", ""));
+      freeze.add(new Option(translate("common.none"), ""));
       for (const key of info.hotkeys) freeze.add(new Option(key, key));
     }
     freeze.value = settings.freeze_hotkey;
@@ -144,7 +149,7 @@
     const running = MiningCatJob.isRunning();
     const start = $("game-start");
     start.querySelector("i").className = `bi bi-${running ? "stop-fill" : "play-fill"}`;
-    start.querySelector("span").textContent = running ? "Stop" : "Start";
+    start.querySelector("span").textContent = running ? translate("common.stop") : translate("common.start");
     start.disabled = running
       ? false
       : toolState.running || capture.busy || !(info.supported && selected && settings.is_ready);
@@ -154,7 +159,10 @@
   function renderProfiles() {
     const { profiles, settings } = capture.info;
     const select = $("game-profile");
-    select.replaceChildren(new Option("None", ""), ...profiles.map((profile) => new Option(profile.name, profile.id)));
+    select.replaceChildren(
+      new Option(translate("common.none"), ""),
+      ...profiles.map((profile) => new Option(profile.name, profile.id)),
+    );
     const known = profiles.some((profile) => profile.id === settings.profile);
     select.value = known ? settings.profile : "";
     const locked = capture.busy || MiningCatJob.isRunning();
@@ -164,8 +172,8 @@
     $("game-profile-rename").disabled = capture.busy;
     $("game-profile-delete").disabled = locked;
     $("game-profile-hint").textContent = known
-      ? "The changes you make below are kept for this game."
-      : "A profile keeps the choices below for a game.";
+      ? translate("tools_games.changes_kept")
+      : translate("tools_games.profile_keeps");
   }
 
   async function profileRequest(path, body) {
@@ -197,10 +205,7 @@
 
   function showProfileLanguage(settings) {
     if (!toolState.opts.languages.some((language) => language.id === settings.language)) {
-      MiningCatUI.toast(
-        "This profile's language isn't a variant of the one you study: change it on the home page.",
-        "warning",
-      );
+      MiningCatUI.toast(translate("tools_games.profile_language_mismatch"), "warning");
       return;
     }
     if ($("language").value !== settings.language) {
@@ -235,7 +240,7 @@
 
   function newProfile() {
     askProfileName(
-      "New profile",
+      translate("tools_games.new_profile"),
       capture.info.settings.profile ? "" : capture.info.settings.source_name || "",
       async (name) => {
         await profileRequest("/api/game/profiles", { name, language: toolState.lang.id, convert: $("convert").value });
@@ -245,7 +250,7 @@
 
   function renameProfile() {
     const id = capture.info.settings.profile;
-    askProfileName("Rename the profile", profileName(), (name) =>
+    askProfileName(translate("tools_games.rename_profile"), profileName(), (name) =>
       profileRequest("/api/game/profiles/rename", { id, name }),
     );
   }
@@ -253,11 +258,11 @@
   async function deleteProfile() {
     const id = capture.info.settings.profile;
     const value = await chooseDialog(
-      "Delete the profile?",
-      `“${profileName()}” is deleted. What it captures stays selected.`,
+      translate("tools_games.delete_profile"),
+      translate("tools_games.delete_profile_confirm", { name: profileName() }),
       [
-        { label: "Cancel", value: "" },
-        { label: "Delete", value: "delete", primary: true },
+        { label: translate("common.cancel"), value: "" },
+        { label: translate("common.delete"), value: "delete", primary: true },
       ],
     );
     if (value !== "delete") return;
@@ -274,13 +279,12 @@
     const name = profileName();
     if (!name || !capture.info.settings.has_window) return true;
     const value = await chooseDialog(
-      `Change “${name}”?`,
-      "The window picked replaces the one of this profile, and its areas are selected again. For another game, leave the " +
-        "profile first: you can make a new one afterwards.",
+      translate("tools_games.change_profile", { name }),
+      translate("tools_games.window_replaces_profile"),
       [
-        { label: "Cancel", value: "" },
-        { label: "Another game", value: "leave" },
-        { label: "Change the profile", value: "change", primary: true },
+        { label: translate("common.cancel"), value: "" },
+        { label: translate("tools_games.another_game"), value: "leave" },
+        { label: translate("tools_games.change_the_profile"), value: "change", primary: true },
       ],
     );
     capture.leaveProfile = value === "leave"; // The profile is left once a window is picked.
@@ -324,7 +328,7 @@
     // Cameras have the audio input of their sound, and the capture card's own is picked when a camera is.
     $("window-audio-row").hidden = !audio_inputs;
     $("window-audio").replaceChildren(
-      new Option("No sound", ""),
+      new Option(translate("tools_games.no_sound"), ""),
       ...(audio_inputs || []).map((input) => new Option(input.label, input.id)),
     );
     return system_picker;
@@ -338,16 +342,12 @@
   // These are the components of the sources mirroring a phone, which the downloaded MiningCat doesn't have.
   const SOURCE_COMPONENTS = {
     airplay: {
-      title: "Install the AirPlay receiver?",
-      text:
-        "MiningCat receives the screen and sound of an iPhone or iPad with its AirPlay receiver, which isn't installed " +
-        "yet (about 45 MB; you can also install it from Settings › Components).",
+      title: translate("tools_games.install_airplay"),
+      text: translate("tools_games.airplay_text"),
     },
     android: {
-      title: "Install Android mirroring?",
-      text:
-        "MiningCat mirrors an Android phone or tablet with Google's adb and scrcpy, which aren't installed yet " +
-        "(about 60 MB; you can also install them from Settings › Components).",
+      title: translate("tools_games.install_android"),
+      text: translate("tools_games.android_text"),
     },
   };
 
@@ -357,8 +357,8 @@
     if (!source || source.installed !== false || !SOURCE_COMPONENTS[source.id]) return true;
     const { title, text } = SOURCE_COMPONENTS[source.id];
     const value = await chooseDialog(title, text, [
-      { label: "Not now", value: "" },
-      { label: "Install", value: "install", primary: true },
+      { label: translate("common.not_now"), value: "" },
+      { label: translate("common.install"), value: "install", primary: true },
     ]);
     if (value === "install") {
       try {
@@ -381,9 +381,9 @@
     if (state.ready) return true;
     const box = $("phone-dialog"),
       button = $("phone-start");
-    $("phone-name").textContent = settings.window_label || "the phone or tablet";
+    $("phone-name").textContent = settings.window_label || translate("tools_games.the_phone_or_tablet");
     $("phone-receiver").textContent = state.receiver;
-    $("phone-status").textContent = "Waiting for it…";
+    $("phone-status").textContent = translate("tools_games.waiting_for_it");
     button.hidden = !start;
     button.disabled = true;
     return new Promise((resolve) => {
@@ -396,7 +396,9 @@
           if (!open) return;
           ready = state.ready;
           button.disabled = !ready;
-          $("phone-status").textContent = ready ? `${state.device} is connected.` : "Waiting for it…";
+          $("phone-status").textContent = ready
+            ? translate("tools_games.device_connected", { device: state.device })
+            : translate("tools_games.waiting_for_it");
           if (ready && !start) {
             MiningCatUI.hideModal(box);
             return;
@@ -452,10 +454,10 @@
   async function pairAndroid() {
     const status = $("pair-status");
     $("pair-ok").disabled = true;
-    status.textContent = "Pairing…";
+    status.textContent = translate("tools_games.pairing");
     try {
       await api("/api/game/android/pair", { address: $("pair-address").value, code: $("pair-code").value });
-      status.textContent = "Paired.";
+      status.textContent = translate("tools_games.paired");
       $("pair-code").value = "";
       await loadWindowList();
     } catch (err) {
@@ -487,7 +489,7 @@
     }
     MiningCatRegion.open({
       ...GAME_AREAS[area],
-      loading: "Capturing…",
+      loading: translate("tools_games.capturing"),
       region: [0, 0, 1, 1],
       load: async () => {
         const data = await api("/api/game/frame", { area });
@@ -518,7 +520,7 @@
   async function toggleGame() {
     if (MiningCatJob.isRunning()) {
       $("game-start").disabled = true;
-      MiningCatJob.setStatus("Stopping…", 100);
+      MiningCatJob.setStatus(translate("tools_games.stopping"), 100);
       try {
         await api("/api/game/stop", {});
       } catch (err) {
@@ -568,22 +570,25 @@
     const nameInput = Object.assign(document.createElement("input"), {
       type: "text",
       className: "form-control replacement-name",
-      placeholder: "Name in the game",
+      placeholder: translate("tools_games.name_in_game"),
       value: name,
       spellcheck: false,
     });
-    nameInput.setAttribute("aria-label", "Name to replace");
+    nameInput.setAttribute("aria-label", translate("tools_games.name_to_replace"));
     const choice = document.createElement("select");
     choice.className = "form-select replacement-choice";
-    choice.setAttribute("aria-label", "Replaced by");
-    choice.append(...options.map((option) => new Option(option, option)), new Option("Custom…", CUSTOM_REPLACEMENT));
+    choice.setAttribute("aria-label", translate("tools_games.replaced_by"));
+    choice.append(
+      ...options.map((option) => new Option(option, option)),
+      new Option(translate("tools_games.custom"), CUSTOM_REPLACEMENT),
+    );
     const custom = Object.assign(document.createElement("input"), {
       type: "text",
       className: "form-control replacement-custom",
-      placeholder: "Replaced by",
+      placeholder: translate("tools_games.replaced_by"),
       spellcheck: false,
     });
-    custom.setAttribute("aria-label", "Replaced by (your own text)");
+    custom.setAttribute("aria-label", translate("tools_games.replaced_by_own"));
     const isPronoun = replacement === undefined ? options.length > 0 : options.includes(replacement);
     choice.value = isPronoun ? (replacement ?? options[0]) : CUSTOM_REPLACEMENT;
     custom.value = isPronoun ? "" : replacement || "";
@@ -592,8 +597,8 @@
     remove.type = "button";
     remove.className = "btn btn-outline-secondary";
     remove.innerHTML = '<i class="bi bi-x-lg" aria-hidden="true"></i>';
-    remove.setAttribute("aria-label", "Remove this name");
-    remove.title = "Remove";
+    remove.setAttribute("aria-label", translate("tools_games.remove_this_name"));
+    remove.title = translate("common.remove");
     choice.addEventListener("change", () => {
       custom.hidden = choice.value !== CUSTOM_REPLACEMENT;
       if (!custom.hidden) custom.focus();

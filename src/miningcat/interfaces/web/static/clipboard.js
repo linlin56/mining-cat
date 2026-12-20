@@ -63,7 +63,7 @@ async function post(url, body) {
       body: JSON.stringify(body),
     });
   } catch {
-    throw new Error("MiningCat isn't answering. Is it still running?");
+    throw new Error(translate("ui.server_unreachable_hint"));
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
@@ -115,14 +115,18 @@ function showKnown() {
   }
   $("known").hidden = !state.reading || !totals.total;
   if ($("known").hidden) return;
-  $("known").textContent = `${Math.round((100 * totals.known) / totals.total)}% known`;
-  $("count").textContent = `${totals.new} new words, ${totals.learning} in learning`;
+  $("known").textContent = translate("clipboard.percent_known", {
+    percent: Math.round((100 * totals.known) / totals.total),
+  });
+  $("count").textContent = translate("clipboard.new_and_learning", { new: totals.new, learning: totals.learning });
 }
 
 function showCount() {
   $("known").hidden = true;
   const length = $("editor").value.length;
-  $("count").textContent = length ? `${length.toLocaleString(UI_LOCALE)} character${length > 1 ? "s" : ""}` : "";
+  $("count").textContent = length
+    ? translate("clipboard.characters_count", { count: length.toLocaleString(UI_LOCALE), s: length > 1 ? "s" : "" })
+    : "";
 }
 
 // Paragraphs of the text, those longer than a chunk cut between sentences.
@@ -171,7 +175,10 @@ async function read() {
     shown = await readText();
   } catch (err) {
     if (id !== state.readId) return;
-    MiningCatUI.dialog("Characters", `The text couldn't be converted: ${err.message}`);
+    MiningCatUI.dialog(
+      translate("inbox.characters"),
+      translate("clipboard.text_cant_be_converted", { error: err.message }),
+    );
     shown = { text: $("editor").value, script: null, source: null };
   }
   if (id !== state.readId || !state.reading) return; // An older Read that comes back late is dropped, since the newer one is shown.
@@ -221,11 +228,11 @@ async function pasteText() {
     text = await navigator.clipboard.readText();
   } catch {
     setReading(false);
-    MiningCatUI.toast("Your browser didn't give the text: paste it here with Ctrl+V (⌘V).", "info");
+    MiningCatUI.toast(translate("clipboard.browser_no_clipboard"), "info");
     return;
   }
   if (!text.trim()) {
-    MiningCatUI.toast("There is no text to paste: copy one first.", "info");
+    MiningCatUI.toast(translate("clipboard.no_text_to_paste"), "info");
     return;
   }
   if (state.reading) edit();
@@ -286,7 +293,10 @@ function init() {
         read();
       }
     } catch (err) {
-      MiningCatUI.dialog("Write in…", `The text couldn't be converted: ${err.message}`);
+      MiningCatUI.dialog(
+        translate("clipboard.write_in"),
+        translate("clipboard.text_cant_be_converted", { error: err.message }),
+      );
     } finally {
       convert.disabled = false;
     }
@@ -316,7 +326,7 @@ function init() {
 
   MiningCatMining.attach($("text"), {
     getLanguage: language,
-    getSource: () => "Clipboard",
+    getSource: () => translate("nav.clipboard"),
     getMode: () => "click",
     isVertical: () => false,
   });

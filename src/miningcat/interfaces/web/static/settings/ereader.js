@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, api, el, showError, confirmBox } = MiningCatPage;
+  const { translate, $, api, el, showError, confirmBox } = MiningCatPage;
   const { EMPTY, plain } = MiningCatSettings;
 
   let token = "";
@@ -11,7 +11,7 @@
   async function copyText(text) {
     try {
       await navigator.clipboard.writeText(text);
-      MiningCatUI.toast("Copied", "success");
+      MiningCatUI.toast(translate("settings_ereader.copied"), "success");
     } catch (err) {
       showError(err);
     }
@@ -26,8 +26,8 @@
     state.textContent = ereader.error
       ? ereader.error
       : ereader.listening
-        ? `On: the e-reader can send words to port ${ereader.port}.`
-        : "Off: the e-reader can't reach MiningCat.";
+        ? translate("settings_ereader.state_on", { port: ereader.port })
+        : translate("settings_ereader.state_off");
     $("ereader-addresses").replaceChildren(
       ...(ereader.addresses.length
         ? ereader.addresses.map((address) =>
@@ -35,10 +35,10 @@
               "div",
               { class: "mc-copy" },
               el("code", { text: address }),
-              plain("copy", `Copy ${address}`, () => copyText(address)),
+              plain("copy", translate("settings_ereader.copy_address", { address }), () => copyText(address)),
             ),
           )
-        : [el("p", { class: EMPTY, text: "This computer isn't on a local network." })]),
+        : [el("p", { class: EMPTY, text: translate("settings_ereader.no_local_network") })]),
     );
     token = ereader.token;
     showToken(tokenShown);
@@ -48,7 +48,7 @@
     tokenShown = shown;
     $("ereader-token").textContent = shown ? token : "•".repeat(token.length);
     const button = $("ereader-token-show");
-    button.title = shown ? "Hide the token" : "Show the token";
+    button.title = shown ? translate("settings_ereader.hide_token") : translate("settings_ereader.show_token");
     button.setAttribute("aria-label", button.title);
     button.setAttribute("aria-pressed", String(shown));
     button.querySelector("i").className = `bi bi-eye${shown ? "-slash" : ""}`;
@@ -74,9 +74,9 @@
   async function renewEreaderToken() {
     if (
       !(await confirmBox(
-        "New token",
-        "The e-reader can't send words with the old token anymore: you'll enter the new one in KOReader.",
-        "New token",
+        translate("settings_ereader.new_token"),
+        translate("settings_ereader.new_token_message"),
+        translate("settings_ereader.new_token"),
       ))
     )
       return;

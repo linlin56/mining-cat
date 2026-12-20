@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
 {% block viewport %}, viewport-fit=cover{% endblock %}
-{% block title %}MiningCat Player{% endblock %}
+{% block title %}{{ _('player.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/library.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
@@ -15,23 +15,23 @@
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block app_attrs %}id="library" hidden{% endblock %}
-{% block heading %}Player{% endblock %}
+{% block heading %}{{ _('player.title') }}{% endblock %}
 {% block tools %}
-  <button type="button" class="btn btn-primary" id="add-videos"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add videos</button>
+  <button type="button" class="btn btn-primary" id="add-videos"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('player.add_videos') }}</button>
 {% endblock %}
 {% block content %}
   <form class="mc-toolbar" id="url-form">
-    <input type="url" class="form-control flex-grow-1 w-auto" id="url-input" placeholder="Paste a link: YouTube, Instagram, Bilibili" aria-label="Video URL" required>
-    <select class="form-select" id="url-language" aria-label="Language of the video (for YouTube captions)"></select>
-    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-download" aria-hidden="true"></i> Download</button>
+    <input type="url" class="form-control flex-grow-1 w-auto" id="url-input" placeholder="{{ _('player.paste_link') }}" aria-label="{{ _('player.video_url') }}" required>
+    <select class="form-select" id="url-language" aria-label="{{ _('player.video_language') }}"></select>
+    <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-download" aria-hidden="true"></i> {{ _('player.download') }}</button>
   </form>
   <section class="mc-panel mc-library">
     <div class="mc-drop" id="lib-drop">
       <div class="mc-library-grid" data-shape="wide" id="video-grid"></div>
       <div class="text-center py-5" id="lib-empty" hidden>
         <i class="bi bi-film display-4 text-body-secondary" aria-hidden="true"></i>
-        <p class="fs-5 fw-semibold mt-2 mb-1">No videos yet</p>
-        <p class="text-body-secondary">Drop a video here with its subtitles (.srt, .vtt, .ass), or paste a YouTube link above.</p>
+        <p class="fs-5 fw-semibold mt-2 mb-1">{{ _('player.no_videos') }}</p>
+        <p class="text-body-secondary">{{ _('player.no_videos_hint') }}</p>
       </div>
     </div>
     <p class="small text-body-secondary mc-pre-line mt-3 mb-0" id="lib-status" role="status"></p>
@@ -44,11 +44,11 @@
   <!-- ===================== Watching ===================== -->
   <div id="watch" class="mc-viewer" hidden>
     <header class="mc-viewer-bar mc-watch-bar">
-      <a href="/player/" class="mc-round" id="back" title="Library" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a href="/player/" class="mc-round" id="back" title="{{ _('reader.back_to_library') }}" aria-label="{{ _('reader.back_to_library') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
       <div class="mc-viewer-title"><strong class="text-truncate" id="video-title"></strong></div>
-      <button type="button" class="mc-round" id="list-btn" title="Subtitle list (L)" aria-label="Subtitle list"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="fullscreen-btn" title="Fullscreen (F)" aria-label="Fullscreen"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="settings-btn" title="Settings" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="list-btn" title="{{ _('player.subtitle_list') }} (L)" aria-label="{{ _('player.subtitle_list') }}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="fullscreen-btn" title="{{ _('player.fullscreen') }} (F)" aria-label="{{ _('player.fullscreen') }}"><i class="bi bi-fullscreen" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="{{ _('reader.settings') }}" aria-label="{{ _('reader.settings') }}"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
     <div class="watch-body" id="watch-body">
@@ -58,26 +58,26 @@
           <div class="sub-primary" id="sub-primary"></div>
           <div class="sub-secondary" id="sub-secondary" data-mc-ignore></div>
         </div>
-        <div class="mc-controls" id="controls" role="toolbar" aria-label="Video" data-mc-ignore>
-          <button type="button" id="control-previous" title="Previous subtitle (←)" aria-label="Previous subtitle"><i class="bi bi-skip-start" aria-hidden="true"></i></button>
-          <button type="button" class="mc-control-play" id="control-play" title="Play (Space)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-          <button type="button" id="control-next" title="Next subtitle (→)" aria-label="Next subtitle"><i class="bi bi-skip-end" aria-hidden="true"></i></button>
+        <div class="mc-controls" id="controls" role="toolbar" aria-label="{{ _('player.title') }}" data-mc-ignore>
+          <button type="button" id="control-previous" title="{{ _('player.previous_subtitle') }} (←)" aria-label="{{ _('player.previous_subtitle') }}"><i class="bi bi-skip-start" aria-hidden="true"></i></button>
+          <button type="button" class="mc-control-play" id="control-play" title="{{ _('player.play') }} (Space)" aria-label="{{ _('player.play') }}"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+          <button type="button" id="control-next" title="{{ _('player.next_subtitle') }} (→)" aria-label="{{ _('player.next_subtitle') }}"><i class="bi bi-skip-end" aria-hidden="true"></i></button>
           <span id="control-time">0:00</span>
-          <input type="range" class="mc-track" id="control-seek" min="0" max="0" step="any" value="0" aria-label="Position in the video">
+          <input type="range" class="mc-track" id="control-seek" min="0" max="0" step="any" value="0" aria-label="{{ _('player.position_in_video') }}">
           <span id="control-duration">0:00</span>
           <div class="dropup" id="control-more">
-            <button type="button" id="control-speed" data-bs-toggle="dropdown" aria-expanded="false" title="Speed (− +)" aria-label="Speed">1×</button>
+            <button type="button" id="control-speed" data-bs-toggle="dropdown" aria-expanded="false" title="{{ _('player.speed') }} (− +)" aria-label="{{ _('player.speed') }}">1×</button>
             <ul class="dropdown-menu dropdown-menu-end small">
               {% for speed in [0.5, 0.75, 1, 1.25, 1.5, 2] %}
               <li><button type="button" class="dropdown-item" data-speed="{{ speed }}">{{ speed }}×</button></li>
               {% endfor %}
               <li class="mc-picture"><hr class="dropdown-divider"></li>
-              <li class="mc-picture"><button type="button" class="dropdown-item" id="control-picture"><i class="bi bi-pip me-2" aria-hidden="true"></i>Picture in picture</button></li>
+              <li class="mc-picture"><button type="button" class="dropdown-item" id="control-picture"><i class="bi bi-pip me-2" aria-hidden="true"></i>{{ _('player.picture_in_picture') }}</button></li>
             </ul>
           </div>
-          <button type="button" id="control-mute" title="Mute (M)" aria-label="Mute"><i class="bi bi-volume-up" aria-hidden="true"></i></button>
-          <input type="range" class="mc-track mc-track-volume" id="control-volume" min="0" max="1" step="0.05" value="1" aria-label="Volume">
-          <button type="button" id="control-subtitles" title="Show, blur or hide the subtitles (S)" aria-label="Show, blur or hide the subtitles"><i class="bi bi-badge-cc" aria-hidden="true"></i></button>
+          <button type="button" id="control-mute" title="{{ _('player.mute') }} (M)" aria-label="{{ _('player.mute') }}"><i class="bi bi-volume-up" aria-hidden="true"></i></button>
+          <input type="range" class="mc-track mc-track-volume" id="control-volume" min="0" max="1" step="0.05" value="1" aria-label="{{ _('player.volume') }}">
+          <button type="button" id="control-subtitles" title="{{ _('player.show_blur_hide_subtitles') }} (S)" aria-label="{{ _('player.show_blur_hide_subtitles') }}"><i class="bi bi-badge-cc" aria-hidden="true"></i></button>
         </div>
         <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex flex-column align-items-center justify-content-center gap-3 p-4 text-center text-white bg-black bg-opacity-75" id="screen-msg" hidden>
           <p class="mc-pre-line m-0" id="screen-text"></p>
@@ -85,23 +85,22 @@
         </div>
         <div class="position-absolute top-0 end-0 m-3 badge text-bg-dark fs-6 fw-normal pe-none fade" id="osd" aria-live="polite"></div>
       </div>
-      <aside class="mc-viewer-page cue-panel" id="cue-panel" aria-label="Subtitles">
+      <aside class="mc-viewer-page cue-panel" id="cue-panel" aria-label="{{ _('player.subtitles') }}">
         <div class="cue-summary" id="cue-summary" hidden>
-          <span id="comp-summary" title="Words of these subtitles you know (from your cards and word statuses)"></span>
+          <span id="comp-summary" title="{{ _('player.comp_summary_hint') }}"></span>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="i1-only">
-            <label class="form-check-label" for="i1-only">Only i+1</label>
+            <label class="form-check-label" for="i1-only">{{ _('player.only_i1') }}</label>
           </div>
         </div>
         <div class="cue-selection" id="cue-selection" hidden>
           <span class="flex-grow-1" id="cue-selection-text"></span>
-          <button type="button" class="btn btn-sm btn-outline-secondary" id="cue-selection-clear" title="Clear the selection (Esc)">Clear</button>
+          <button type="button" class="btn btn-sm btn-outline-secondary" id="cue-selection-clear" title="{{ _('player.clear_selection') }} (Esc)">{{ _('player.clear') }}</button>
         </div>
         <ol class="cues list-unstyled m-0" id="cues"></ol>
         <div class="p-3" id="cues-empty" hidden>
-          <p>This video has no subtitles yet.</p>
-          <p class="text-body-secondary">Drop a subtitle file (.srt, .vtt, .ass) on the page, or add one in the settings (<i class="bi bi-sliders" aria-label="Settings"></i>).
-            To make some, use <a href="/subtitles/">Subtitles</a>, then watch the result here.</p>
+          <p>{{ _('player.no_subtitles') }}</p>
+          <p class="text-body-secondary">{{ _('player.no_subtitles_hint') | safe }}</p>
         </div>
       </aside>
     </div>
@@ -109,118 +108,118 @@
     <aside class="offcanvas offcanvas-end" tabindex="-1" id="settings-panel" aria-labelledby="settings-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="settings-title">Settings</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="settings-title">{{ _('reader.settings') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
         <section class="mc-group">
-          <h3 class="mc-group-title">This video</h3>
+          <h3 class="mc-group-title">{{ _('player.this_video') }}</h3>
           <div id="language-setting">
-            <label class="form-label" for="set-language">Characters of the subtitles</label>
+            <label class="form-label" for="set-language">{{ _('player.characters_of_subtitles') }}</label>
             <select class="form-select" id="set-language"></select>
           </div>
           <div>
-            <label class="form-label" for="set-primary">Subtitles</label>
+            <label class="form-label" for="set-primary">{{ _('player.subtitles') }}</label>
             <select class="form-select" id="set-primary"></select>
           </div>
           <div>
-            <label class="form-label" for="set-secondary">Second subtitles <span class="text-body-secondary">(e.g. a translation, not looked up)</span></label>
+            <label class="form-label" for="set-secondary">{{ _('player.second_subtitles') }} <span class="text-body-secondary">{{ _('player.second_subtitles_hint') }}</span></label>
             <select class="form-select" id="set-secondary"></select>
           </div>
           <div class="mb-3 vstack gap-2 border rounded p-2" id="second-generate">
             <div>
-              <label class="form-label" for="second-from">From track:</label>
+              <label class="form-label" for="second-from">{{ _('player.from_track') }}</label>
               <select class="form-select form-select-sm" id="second-from"></select>
             </div>
             <button type="button" class="btn btn-sm btn-outline-secondary align-self-start" id="second-generate-btn">
-              <i class="bi bi-translate" aria-hidden="true"></i> Generate second subtitles
+              <i class="bi bi-translate" aria-hidden="true"></i> {{ _('player.generate_second') }}
             </button>
             <p class="small text-body-secondary mc-pre-line m-0" id="second-generate-status" role="status"></p>
           </div>
           <div>
-            <span class="form-label d-block">Subtitle timing</span>
+            <span class="form-label d-block">{{ _('player.subtitle_timing') }}</span>
             <div class="d-flex flex-wrap align-items-center gap-2" id="timing-primary" role="group" aria-labelledby="timing-primary-label">
-              <span class="small flex-grow-1" id="timing-primary-label">Subtitles <output class="text-body-secondary" id="out-timing-primary"></output></span>
+              <span class="small flex-grow-1" id="timing-primary-label">{{ _('player.subtitles') }} <output class="text-body-secondary" id="out-timing-primary"></output></span>
               <div class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="-0.1" title="Earlier ([)">−0.1 s</button>
-                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0.1" title="Later (])">+0.1 s</button>
-                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0" title="Back to the file's timing">Reset</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="-0.1" title="{{ _('player.earlier') }} ([)">−0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0.1" title="{{ _('player.later') }} (])">+0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="primary" data-offset="0" title="{{ _('player.back_to_file_timing') }}">{{ _('player.reset') }}</button>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="primary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="primary" title="{{ _('player.auto_align_hint') }}"><i class="bi bi-magic" aria-hidden="true"></i> {{ _('player.auto_align') }}</button>
             </div>
             <div class="d-flex flex-wrap align-items-center gap-2" id="timing-secondary" role="group" aria-labelledby="timing-secondary-label">
-              <span class="small flex-grow-1" id="timing-secondary-label">Second subtitles <output class="text-body-secondary" id="out-timing-secondary"></output></span>
+              <span class="small flex-grow-1" id="timing-secondary-label">{{ _('player.second_subtitles') }} <output class="text-body-secondary" id="out-timing-secondary"></output></span>
               <div class="btn-group btn-group-sm">
-                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="-0.1" title="Earlier ({)">−0.1 s</button>
-                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0.1" title="Later (})">+0.1 s</button>
-                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0" title="Back to the file's timing">Reset</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="-0.1" title="{{ _('player.earlier') }} ({)">−0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0.1" title="{{ _('player.later') }} (})">+0.1 s</button>
+                <button type="button" class="btn btn-outline-secondary" data-timing="secondary" data-offset="0" title="{{ _('player.back_to_file_timing') }}">{{ _('player.reset') }}</button>
               </div>
-              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="secondary" title="Time these subtitles on the video's own subtitles"><i class="bi bi-magic" aria-hidden="true"></i> Auto-align</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" data-align="secondary" title="{{ _('player.auto_align_hint') }}"><i class="bi bi-magic" aria-hidden="true"></i> {{ _('player.auto_align') }}</button>
             </div>
             <p class="small text-body-secondary mc-pre-line m-0" id="timing-status" role="status"></p>
           </div>
           <div id="audio-setting" hidden>
-            <label class="form-label" for="set-audio">Audio track</label>
+            <label class="form-label" for="set-audio">{{ _('player.audio_track') }}</label>
             <select class="form-select" id="set-audio"></select>
           </div>
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-subs"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add subtitles…</button>
-            <button type="button" class="btn btn-sm btn-outline-danger" id="remove-subs"><i class="bi bi-trash" aria-hidden="true"></i> Remove these subtitles</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="add-subs"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('player.add_subtitles') }}</button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="remove-subs"><i class="bi bi-trash" aria-hidden="true"></i> {{ _('player.remove_subtitles') }}</button>
           </div>
           <input type="file" id="subs-input" accept=".srt,.vtt,.ass,.ssa" multiple hidden>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Subtitles</h3>
+          <h3 class="mc-group-title">{{ _('player.subtitles') }}</h3>
           <div>
-            <label class="form-label d-flex justify-content-between mb-0" for="set-sub-size">Size <output id="out-sub-size"></output></label>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-sub-size">{{ _('player.size') }} <output id="out-sub-size"></output></label>
             <input type="range" class="form-range" id="set-sub-size" min="14" max="80" step="1">
           </div>
           <div>
-            <span class="form-label d-block" id="set-display-label">Subtitles (S)</span>
+            <span class="form-label d-block" id="set-display-label">{{ _('player.subtitles') }} (S)</span>
             <div class="mc-segments mc-segments-fill" id="set-display" role="group" aria-labelledby="set-display-label">
-              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
-              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
-              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> {{ _('player.shown') }}</button>
+              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{ _('player.blurred') }}</button>
+              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> {{ _('player.hidden') }}</button>
             </div>
           </div>
           <div>
-            <span class="form-label d-block" id="set-second-display-label">Second subtitles (Shift + S)</span>
+            <span class="form-label d-block" id="set-second-display-label">{{ _('player.second_subtitles') }} (Shift + S)</span>
             <div class="mc-segments mc-segments-fill" id="set-second-display" role="group" aria-labelledby="set-second-display-label">
-              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> Shown</button>
-              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> Blurred</button>
-              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> Hidden</button>
+              <button type="button" data-value="shown"><i class="bi bi-eye" aria-hidden="true"></i> {{ _('player.shown') }}</button>
+              <button type="button" data-value="blur"><i class="bi bi-droplet-half" aria-hidden="true"></i> {{ _('player.blurred') }}</button>
+              <button type="button" data-value="hidden"><i class="bi bi-eye-slash" aria-hidden="true"></i> {{ _('player.hidden') }}</button>
             </div>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-auto-pause">
-            <label class="form-check-label" for="set-auto-pause">Pause at the end of each subtitle (P)</label>
+            <label class="form-check-label" for="set-auto-pause">{{ _('player.pause_at_end') }} (P)</label>
           </div>
           <div class="form-check form-switch m-0" id="punctuation-setting">
             <input class="form-check-input" type="checkbox" role="switch" id="set-fullwidth-punctuation">
-            <label class="form-check-label" for="set-fullwidth-punctuation">Chinese / Japanese punctuation <span class="text-body-secondary small">(, → ，)</span></label>
+            <label class="form-check-label" for="set-fullwidth-punctuation">{{ _('player.chinese_japanese_punctuation') }} <span class="text-body-secondary small">(, → ，)</span></label>
           </div>
           <div>
-            <label class="form-label" for="set-colors">Colour words</label>
+            <label class="form-label" for="set-colors">{{ _('reader.colour_words') }}</label>
             <select class="form-select" id="set-colors">
-              <option value="status">By status (new, learning)</option>
-              <option value="off">Off</option>
+              <option value="status">{{ _('reader.by_status') }}</option>
+              <option value="off">{{ _('reader.off') }}</option>
             </select>
           </div>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Cards</h3>
+          <h3 class="mc-group-title">{{ _('player.cards') }}</h3>
           <div>
-            <span class="form-label d-block">Audio margin around the line (ms)</span>
+            <span class="form-label d-block">{{ _('player.audio_margin') }}</span>
             <div class="row g-2">
               <div class="col">
                 <div class="input-group input-group-sm">
-                  <label class="input-group-text" for="set-audio-before">before</label>
+                  <label class="input-group-text" for="set-audio-before">{{ _('player.before') }}</label>
                   <input type="number" class="form-control" id="set-audio-before" min="0" max="3000" step="50">
                 </div>
               </div>
               <div class="col">
                 <div class="input-group input-group-sm">
-                  <label class="input-group-text" for="set-audio-after">after</label>
+                  <label class="input-group-text" for="set-audio-after">{{ _('player.after') }}</label>
                   <input type="number" class="form-control" id="set-audio-after" min="0" max="3000" step="50">
                 </div>
               </div>
@@ -228,21 +227,14 @@
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-secondary-translation">
-            <label class="form-check-label" for="set-secondary-translation">Use secondary subtitles as translation</label>
+            <label class="form-check-label" for="set-secondary-translation">{{ _('player.use_secondary_as_translation') }}</label>
           </div>
-          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+          <p class="small text-body-secondary">{{ _('player.settings_link_hint') | safe }}</p>
         </section>
 
         <section class="mc-group">
 
-          <p class="small text-body-secondary m-0">
-            Space: play / pause · M: mute · ← →: previous / next subtitle · ↓: replay the subtitle ·
-            Shift + ← →: 5 s back / forward · [ ]: subtitle timing · − +: speed ·
-            S: show / blur / hide subtitles · P: auto-pause · L: subtitle list · F: fullscreen ·
-            N: next recommended line (i+1: every word known but one new word).<br>
-            Click a word to look it up: the video pauses, and + Card takes the screenshot and the line's audio.
-            A sentence split across lines? Select its lines in the list (tick them), then click a word in one of them: the card takes them all.
-          </p>
+          <p class="small text-body-secondary m-0">{{ _('player.player_shortcuts') }}</p>
         </section>
       </div>
     </aside>

@@ -2,9 +2,12 @@
 "use strict";
 
 window.MiningCatReviews = (() => {
-  const { $, api } = MiningCatHome;
-  const { number, plural } = MiningCatFormat;
+  const { $, translate, api } = MiningCatHome;
+  const { number } = MiningCatFormat;
   const { element, ring, heatmap } = MiningCatCharts;
+
+  // This builds a counted noun phrase ("5 cards", "1 day") with its plural mark translated.
+  const countPhrase = (key, count) => translate(key, { count: number(count), s: count === 1 ? "" : "s" });
 
   let shown = null; // This keeps the last reviews read ({today, days...}).
   let shownYear = null; // This is the year of the heatmap.
@@ -13,19 +16,20 @@ window.MiningCatReviews = (() => {
   function stateText(reviews) {
     switch (reviews.state) {
       case "not_started":
-        return "Not started yet";
+        return translate("home_reviews.not_started");
       case "in_progress":
-        return `${number(reviews.reviewed)} done`;
+        return translate("home_reviews.done_count", { count: number(reviews.reviewed) });
       case "done":
-        return `All done, ${plural(reviews.reviewed, "card")}`;
+        return translate("home_reviews.all_done", { count: countPhrase("home_reviews.count_cards", reviews.reviewed) });
       default:
-        return "Nothing to review";
+        return translate("home_reviews.nothing_to_review");
     }
   }
 
   function streakText(reviews) {
-    if (!reviews.streak) return reviews.longest ? "No streak right now" : "Review today to start a streak";
-    return `${plural(reviews.streak, "day")} in a row`;
+    if (!reviews.streak)
+      return reviews.longest ? translate("home_reviews.no_streak") : translate("home_reviews.review_to_start");
+    return translate("home_reviews.days_in_a_row", { count: countPhrase("home_reviews.count_days", reviews.streak) });
   }
 
   function showToday(reviews) {
@@ -33,9 +37,12 @@ window.MiningCatReviews = (() => {
     ring($("reviews-ring"), {
       share: total ? reviews.reviewed / total : 0,
       value: number(reviews.due),
-      label: reviews.due === 1 ? "card left" : "cards left",
+      label: reviews.due === 1 ? translate("home_reviews.card_left") : translate("home_reviews.cards_left"),
     });
-    const longest = reviews.longest > reviews.streak ? `Longest: ${plural(reviews.longest, "day")}` : "";
+    const longest =
+      reviews.longest > reviews.streak
+        ? translate("home_reviews.longest", { count: countPhrase("home_reviews.count_days", reviews.longest) })
+        : "";
     $("reviews-state").replaceChildren(
       element("strong", "d-block fw-semibold", stateText(reviews)),
       element("span", "d-block text-body-secondary", streakText(reviews)),
@@ -47,7 +54,7 @@ window.MiningCatReviews = (() => {
   function showYear(year) {
     const thisYear = Number(shown.today.slice(0, 4));
     shownYear = year;
-    $("reviews-history-title").textContent = `Reviews in ${year}`;
+    $("reviews-history-title").textContent = translate("home_reviews.reviews_in_year", { year });
     heatmap($("reviews-heatmap"), { days: shown.days, today: shown.today, year });
     $("reviews-year-prev").disabled = !Object.keys(shown.days).some((day) => day < `${year}-01-01`);
     $("reviews-year-current").disabled = year === thisYear;
@@ -68,17 +75,17 @@ window.MiningCatReviews = (() => {
     try {
       reviews = await api(`/api/anki/reviews?language=${encodeURIComponent(study.id)}`);
     } catch {
-      if (!shown) showNotice("Your reviews couldn't be read from Anki.");
+      if (!shown) showNotice(translate("home_reviews.reviews_couldnt_be_read"));
       return;
     } finally {
       $("reviews-loading").hidden = true;
     }
     if (!reviews.linked) {
-      showNotice(`Link your ${study.name} decks in Settings › Anki to see your reviews and your streak here.`);
+      showNotice(translate("home_reviews.link_decks", { name: study.name }));
       return;
     }
     if (!reviews.connected) {
-      showNotice(`Open Anki (with AnkiConnect) to see your ${study.name} reviews and your streak here.`);
+      showNotice(translate("home_reviews.open_anki", { name: study.name }));
       return;
     }
     shown = reviews;

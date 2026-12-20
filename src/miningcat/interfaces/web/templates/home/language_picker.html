@@ -1,6 +1,14 @@
-{# This is the choice of the language studied (static/home/language_picker.js). #}
+{# This is the choice of the language studied (static/home/language_picker.js), offered once the interface language is chosen. #}
 <section class="mc-panel" id="picker" hidden>
-  <h2 class="h4">Which language do you study?</h2>
-  <p class="text-body-secondary">Every screen then shows only what belongs to it. You can change it at any time from the menu.</p>
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+    <label class="form-label m-0" for="picker-ui-language">{{ _('settings_preferences.interface_language') }}</label>
+    <select class="form-select form-select-sm w-auto" id="picker-ui-language">
+      {% for language in ui_languages %}
+      <option value="{{ language.code }}"{{ " selected" if language.code == preferences.ui_language }}>{{ _('settings_preferences.language_option', name=language.name, percent=language.coverage) }}</option>
+      {% endfor %}
+    </select>
+  </div>
+  <h2 class="h4">{{ _('home_language_picker.title') }}</h2>
+  <p class="text-body-secondary">{{ _('home_language_picker.description') }}</p>
   <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3" id="languages"></div>
 </section>

@@ -2,6 +2,7 @@
 "use strict";
 
 window.MiningCatPage = (() => {
+  const translate = (key, params) => window.MiningCatI18n?.translate(key, params) ?? key;
   const $ = (id) => document.getElementById(id);
 
   // The language studied comes as application/study_language.py describes it.
@@ -22,10 +23,14 @@ window.MiningCatPage = (() => {
     try {
       res = await fetch(path, init);
     } catch {
-      throw pageError("Server unreachable", "MiningCat isn't answering. Is it still running?");
+      throw pageError(translate("ui.server_unreachable"), translate("ui.server_unreachable_hint"));
     }
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw pageError(data.title || "Error", data.error || `Request failed (${res.status})`);
+    if (!res.ok)
+      throw pageError(
+        data.title || translate("common.error"),
+        data.error || translate("ui.request_failed", { status: res.status }),
+      );
     return data;
   }
 
@@ -50,10 +55,10 @@ window.MiningCatPage = (() => {
   // This resolves to whether the button of value true was clicked (ui.js).
   const dialog = (title, message, buttons) =>
     MiningCatUI.dialog(title, message, buttons).then((value) => value === "true");
-  const showError = (err) => dialog(err.title || "Error", err.message || String(err));
+  const showError = (err) => dialog(err.title || translate("common.error"), err.message || String(err));
   const confirmBox = (title, message, label) =>
     dialog(title, message, [
-      { label: "Cancel", value: false },
+      { label: translate("common.cancel"), value: false },
       { label, value: true, primary: true },
     ]);
 
@@ -68,5 +73,5 @@ window.MiningCatPage = (() => {
   // This gives the choice made among radio buttons (mc-segments).
   const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
 
-  return { $, study, api, pageError, el, icon, dialog, showError, confirmBox, options, chosen };
+  return { $, translate, study, api, pageError, el, icon, dialog, showError, confirmBox, options, chosen };
 })();

@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, api, dialog, showError, chosen } = MiningCatPage;
+  const { translate, $, api, dialog, showError, chosen } = MiningCatPage;
   const { toolState, openFolder, setSelected } = MiningCatTool;
 
   let subtitles = null; // This is the path of the last video's subtitles.
@@ -12,7 +12,9 @@
   function render() {
     $("book-field").hidden = $("book-side").hidden = !fromBook();
     $("video-field").hidden = fromBook();
-    $("video-label").textContent = subtitles ? subtitles.split(/[\\/]/).pop() : "No video yet";
+    $("video-label").textContent = subtitles
+      ? subtitles.split(/[\\/]/).pop()
+      : translate("tools_word_lists.no_video_yet");
     setSelected($("video-label"), Boolean(subtitles));
     const ready = fromBook() ? MiningCatBook.chapters().length > 0 : Boolean(subtitles);
     $("word-list").disabled = !ready || working;
@@ -30,9 +32,9 @@
         language: toolState.lang.id,
         ...(fromBook() ? { ebook: MiningCatBook.paths(), chapters: MiningCatBook.chapters() } : {}),
       });
-      const open = await dialog("Done", message, [
-        { label: "Close", value: false },
-        { label: "Open the folder", value: true, primary: true },
+      const open = await dialog(translate("ui.done"), message, [
+        { label: translate("common.close"), value: false },
+        { label: translate("common.open_folder"), value: true, primary: true },
       ]);
       if (open) openFolder("frequency");
     } catch (err) {

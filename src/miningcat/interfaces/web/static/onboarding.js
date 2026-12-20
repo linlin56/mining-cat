@@ -7,11 +7,11 @@ window.MiningCatOnboarding = (() => {
   const box = () => $("onboarding");
   const NOTE_TYPE = "MiningCat"; // This is MiningCat's own note type (domain/cards/note_type).
   const STEPS = [
-    ["dictionary", "Dictionary"],
-    ["frequency", "Frequency list"],
+    ["dictionary", translate("onboarding.step_dictionary")],
+    ["frequency", translate("onboarding.step_frequency")],
     ["anki", "Anki"],
-    ["deck", "Deck"],
-    ["components", "Components"],
+    ["deck", translate("onboarding.step_deck")],
+    ["components", translate("onboarding.step_components")],
   ];
 
   let study = null; // This is the language being set up ({id, name...}).
@@ -35,19 +35,19 @@ window.MiningCatOnboarding = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || `Request failed (${res.status})`), { title: data.title || "Error" });
+      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
+        title: data.title || translate("common.error"),
+      });
     return data;
   }
 
   // Errors are shown in the dialog itself: another modal over this one would be hidden behind its backdrop.
   function showError(err) {
     $("onboarding-error").textContent = err
-      ? `${err.title && err.title !== "Error" ? `${err.title}: ` : ""}${err.message || err}`
+      ? `${err.title && err.title !== translate("common.error") ? `${err.title}: ` : ""}${err.message || err}`
       : "";
     $("onboarding-error").hidden = !err;
   }
-
-  const plural = (count, one, many) => `${count.toLocaleString(UI_LOCALE)} ${count === 1 ? one : many}`;
 
   function setBusy(button, busy) {
     button.disabled = busy;
@@ -64,7 +64,7 @@ window.MiningCatOnboarding = (() => {
         const dot = Object.assign(document.createElement("span"), { className: "mc-step-dot" });
         if (done.has(name) && index !== step) {
           const check = Object.assign(document.createElement("i"), { className: "bi bi-check-lg" });
-          check.setAttribute("aria-label", "done");
+          check.setAttribute("aria-label", translate("onboarding.step_done"));
           dot.append(check);
         } else dot.textContent = index + 1;
         item.append(dot, label);
@@ -109,20 +109,23 @@ window.MiningCatOnboarding = (() => {
 
   function renderDictionary() {
     pickers.dictionary.render(box().querySelector('[data-recommended="dictionary"]'));
-    renderImported("dict", state.dictionaries, ["dictionary", "dictionaries"]);
+    renderImported("dict", state.dictionaries, "onboarding.have_dictionaries");
   }
 
   function renderFrequency() {
     pickers.frequency.render(box().querySelector('[data-recommended="frequency"]'));
-    renderImported("freq", state.frequency_lists, ["frequency list", "frequency lists"]);
+    renderImported("freq", state.frequency_lists, "onboarding.have_frequency_lists");
   }
 
-  function renderImported(kind, count, [one, many]) {
+  function renderImported(kind, count, key) {
     const label = box().querySelector(`[data-state="${kind}"]`);
     label.className = count ? "small text-success-emphasis" : "small text-body-secondary";
     label.replaceChildren(
       ...(count
-        ? [MiningCatUI.icon("check-lg", "me-1"), `You have ${plural(count, one, many)} for ${study.name}.`]
+        ? [
+            MiningCatUI.icon("check-lg", "me-1"),
+            translate(key, { count, y: count === 1 ? "y" : "ies", s: count === 1 ? "" : "s", name: study.name }),
+          ]
         : []),
     );
   }
@@ -140,18 +143,21 @@ window.MiningCatOnboarding = (() => {
     showError(null);
     progress.hidden = false;
     bar.style.width = "0%";
-    text.textContent = `Uploading ${file.name}…`;
+    text.textContent = translate("ui.uploading", { name: file.name });
     pick.disabled = true;
     try {
       const res = await fetch("/api/dict/import", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
       const data = await res.json();
       if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
-      text.textContent = `Importing “${data.title}”…`;
+      text.textContent = translate("onboarding.importing", { title: data.title });
       const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {
-        text.textContent = `Importing “${data.title}”: ${message}`;
+        text.textContent = translate("onboarding.importing_message", { title: data.title, message });
         bar.style.width = `${Math.round(fraction * 100)}%`;
       });
-      text.textContent = `“${data.title}” imported: ${MiningCatUI.importedCount(imported)}.`;
+      text.textContent = translate("onboarding.imported", {
+        title: data.title,
+        count: MiningCatUI.importedCount(imported),
+      });
       state = await api(`/api/onboarding?language=${encodeURIComponent(study.id)}`);
       refreshDone();
       show(step);
@@ -172,7 +178,7 @@ window.MiningCatOnboarding = (() => {
     setBusy(button, true);
     showError(null);
     message.className = "small text-body-secondary m-0";
-    message.textContent = "Checking Anki…";
+    message.textContent = translate("settings_anki.checking");
     try {
       const url = $("onboarding-anki-url").value.trim();
       if (url) await api("/api/anki/config", { url });
@@ -186,16 +192,18 @@ window.MiningCatOnboarding = (() => {
       message.className = "small text-success-emphasis m-0";
       message.replaceChildren(
         MiningCatUI.icon("check-lg", "me-1"),
-        `Connected to Anki (AnkiConnect ${anki.version}): ${plural(anki.decks.length, "deck", "decks")}.`,
+        translate("onboarding.connected_to_anki", {
+          version: anki.version,
+          count: anki.decks.length,
+          s: anki.decks.length === 1 ? "" : "s",
+        }),
       );
       markDone("anki");
     } else {
       done.delete("anki");
       renderSteps();
       message.className = "small text-danger-emphasis m-0";
-      message.textContent =
-        "Anki doesn't answer. Is it open, with AnkiConnect installed and Anki restarted since? " +
-        "You can also skip this step: your cards then wait in MiningCat (Cards, in the menu, exports them as .apkg).";
+      message.textContent = translate("onboarding.anki_no_answer");
     }
   }
 
@@ -244,7 +252,7 @@ window.MiningCatOnboarding = (() => {
     const existing = Boolean(state.deck && state.deck !== state.new_deck && anki.decks.includes(state.deck));
     box().querySelector(`input[name="onboarding-deck"][value="${existing ? "existing" : "new"}"]`).checked = true;
     const models = [
-      [NOTE_TYPE, `${NOTE_TYPE} (recommended)`],
+      [NOTE_TYPE, translate("onboarding.note_type_recommended", { name: NOTE_TYPE })],
       ...anki.models.filter((model) => model !== NOTE_TYPE).map((model) => [model, model]),
     ];
     fillSelect($("onboarding-model"), models, state.model || NOTE_TYPE);
@@ -255,7 +263,9 @@ window.MiningCatOnboarding = (() => {
     const label = $("onboarding-deck-state");
     label.className = "small text-success-emphasis";
     label.replaceChildren(
-      ...(deck ? [MiningCatUI.icon("check-lg", "me-1"), `Your ${study.name} cards go to “${deck}”.`] : []),
+      ...(deck
+        ? [MiningCatUI.icon("check-lg", "me-1"), translate("onboarding.cards_go_to_deck", { name: study.name, deck })]
+        : []),
     );
   }
 
@@ -271,7 +281,7 @@ window.MiningCatOnboarding = (() => {
         choice === "new"
           ? (await api("/api/anki/deck", { language: study.id })).deck
           : $("onboarding-deck-select").value;
-      if (!deck) throw new Error("Choose a deck.");
+      if (!deck) throw new Error(translate("onboarding.choose_deck"));
       const model = $("onboarding-model").value;
       const { config } = await api("/api/anki/config");
       const saved = (config.notes || {})[study.id] || {};
@@ -326,7 +336,7 @@ window.MiningCatOnboarding = (() => {
         const badge = Object.assign(document.createElement("span"), {
           className: component.installed ? "badge text-bg-success" : "small text-body-secondary text-nowrap",
           textContent: component.installed
-            ? "Installed"
+            ? translate("onboarding.installed")
             : component.size_mb >= 1000
               ? `${(component.size_mb / 1000).toFixed(1)} GB`
               : `${component.size_mb} MB`,
@@ -438,7 +448,7 @@ window.MiningCatOnboarding = (() => {
     $("onboarding-code-copy").addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText("2055492159");
-        MiningCatUI.toast("Code copied", "success");
+        MiningCatUI.toast(translate("home_onboarding.code_copied"), "success");
       } catch {
         // The code stays selectable for a manual copy.
       }

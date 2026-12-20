@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-mc-theme="{{ preferences.theme }}" data-mc-highlights="{{ preferences.highlights }}" data-mc-heatmap="{{ preferences.heatmap }}" data-mc-achievements="{{ preferences.achievements }}">
+<html lang="{{ ui_language }}" data-mc-theme="{{ preferences.theme }}" data-mc-highlights="{{ preferences.highlights }}" data-mc-heatmap="{{ preferences.heatmap }}" data-mc-achievements="{{ preferences.achievements }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1{% block viewport %}{% endblock %}">
@@ -13,6 +13,8 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='components/' ~ component ~ '.css') }}">
   {% endfor %}
   {% block styles %}{% endblock %}
+  <script>window.MiningCatI18nData = {{ i18n_data | tojson }};</script>
+  <script src="{{ url_for('static', filename='i18n.js') }}"></script>
   <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}" defer></script>
   <script src="{{ url_for('static', filename='ui.js') }}" defer></script>

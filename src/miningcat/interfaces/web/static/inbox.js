@@ -29,7 +29,7 @@ function store(key, value) {
 }
 
 const api = (path, body) => MiningCatMining.api(path, body);
-const showError = (err) => MiningCatUI.dialog(err.title || "E-reader", err.message || String(err));
+const showError = (err) => MiningCatUI.dialog(err.title || translate("nav.inbox"), err.message || String(err));
 
 function language() {
   return $("language").value || state.study.tag;
@@ -75,14 +75,18 @@ function button(attrs, ...children) {
 function itemNode(item) {
   const sentence = sentenceNode(item);
   const word = sentence.querySelector(".mc-inbox-word");
-  const card = button({ class: "btn btn-outline-secondary text-nowrap", text: "Make a card" });
+  const card = button({ class: "btn btn-outline-secondary text-nowrap", text: translate("mining.make_card") });
   card.hidden = !word;
   card.addEventListener("click", (event) => {
     event.stopPropagation(); // The list would take the click for one beside the words, and close the lookup.
     MiningCatMining.makeCard(word).catch(showError);
   });
   const dismiss = button(
-    { class: "mc-round", title: "Remove it without making a card", "aria-label": "Remove it without making a card" },
+    {
+      class: "mc-round",
+      title: translate("mining.remove_without_card"),
+      "aria-label": translate("mining.remove_without_card"),
+    },
     el("i", { class: "bi bi-x-lg", "aria-hidden": "true" }),
   );
   dismiss.addEventListener("click", () => remove(item.id));
@@ -124,7 +128,7 @@ async function showReadings() {
 
 function showCount() {
   const count = state.items.size;
-  $("count").textContent = count ? `${count} word${count > 1 ? "s" : ""} waiting for a card` : "";
+  $("count").textContent = count ? translate("inbox.words_waiting", { count, s: count > 1 ? "s" : "" }) : "";
   $("inbox-hint").hidden = !count;
   $("empty").hidden = count > 0;
   MiningCatSidebar.setInboxCount(count);
@@ -202,7 +206,7 @@ function init() {
     getLanguage: language,
     getSource: (node) => {
       const item = itemOf(node);
-      return item && item.book ? source(item) : "E-reader";
+      return item && item.book ? source(item) : translate("nav.inbox");
     },
     getMode: () => "click",
     isVertical: () => false,

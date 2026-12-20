@@ -1,6 +1,6 @@
 {% extends "layouts/app.html" %}
 {% block viewport %}, viewport-fit=cover{% endblock %}
-{% block title %}MiningCat Reader{% endblock %}
+{% block title %}{{ _('reader.title') }} · MiningCat{% endblock %}
 {% block styles %}
   <link rel="stylesheet" href="{{ url_for('static', filename='components/library.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='components/viewer.css') }}">
@@ -14,45 +14,45 @@
 {% endblock %}
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block app_attrs %}id="library" hidden{% endblock %}
-{% block heading %}Reader{% endblock %}
+{% block heading %}{{ _('reader.title') }}{% endblock %}
 {% block tools %}
-  <button type="button" class="btn btn-primary text-nowrap" id="add-books"><i class="bi bi-plus-lg" aria-hidden="true"></i> Add books</button>
+  <button type="button" class="btn btn-primary text-nowrap" id="add-books"><i class="bi bi-plus-lg" aria-hidden="true"></i> {{ _('reader.add_books') }}</button>
 {% endblock %}
 {% block content %}
   <div class="mc-toolbar">
-    <div class="mc-segments" id="lib-filter" role="radiogroup" aria-label="Show">
-      {% for value, label in [("all", "All"), ("book", "Books"), ("comic", "Comics")] %}
+    <div class="mc-segments" id="lib-filter" role="radiogroup" aria-label="{{ _('common.filter') }}">
+      {% for value, label_key in [("all", "reader.all"), ("book", "reader.books"), ("comic", "reader.comics")] %}
       <input type="radio" class="btn-check" name="lib-filter" autocomplete="off" id="lib-filter-{{ value }}" value="{{ value }}"{% if loop.first %} checked{% endif %}>
-      <label for="lib-filter-{{ value }}">{{ label }}</label>
+      <label for="lib-filter-{{ value }}">{{ _(label_key) }}</label>
       {% endfor %}
     </div>
     <div class="mc-toolbar-end">
-      <select class="form-select" id="lib-sort" aria-label="Sort by">
-        <option value="recent">Last read</option>
-        <option value="title">Title</option>
+      <select class="form-select" id="lib-sort" aria-label="{{ _('common.sort_by') }}">
+        <option value="recent">{{ _('reader.last_read') }}</option>
+        <option value="title">{{ _('reader.title_sort') }}</option>
       </select>
       <button type="button" class="btn btn-outline-secondary" id="lib-order"><i class="bi" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-outline-secondary text-nowrap" id="new-folder"><i class="bi bi-folder-plus" aria-hidden="true"></i> New folder</button>
-      <button type="button" class="btn btn-outline-secondary text-nowrap" id="add-folder" title="Add a folder: its books, comics and images, its folders too"><i class="bi bi-folder-symlink" aria-hidden="true"></i> Add a folder</button>
+      <button type="button" class="btn btn-outline-secondary text-nowrap" id="new-folder"><i class="bi bi-folder-plus" aria-hidden="true"></i> {{ _('reader.new_folder') }}</button>
+      <button type="button" class="btn btn-outline-secondary text-nowrap" id="add-folder" title="{{ _('reader.add_folder_hint') }}"><i class="bi bi-folder-symlink" aria-hidden="true"></i> {{ _('reader.add_folder') }}</button>
     </div>
   </div>
   <section class="mc-panel mc-library">
     <!-- Inside a folder: where it is (each folder above it takes the books dropped on it), and its buttons -->
-    <nav class="d-flex align-items-center gap-2 mb-4" id="folder-bar" aria-label="Folder" hidden>
+    <nav class="d-flex align-items-center gap-2 mb-4" id="folder-bar" aria-label="{{ _('reader.new_folder') }}" hidden>
       <ol class="breadcrumb m-0 flex-grow-1 flex-nowrap align-items-center overflow-hidden" id="folder-path"></ol>
-      <button type="button" class="btn btn-link link-body-emphasis btn-sm" id="folder-rename" title="Rename the folder" aria-label="Rename the folder"><i class="bi bi-pencil" aria-hidden="true"></i></button>
-      <button type="button" class="btn btn-link link-body-emphasis btn-sm" id="folder-delete" title="Delete the folder" aria-label="Delete the folder"><i class="bi bi-trash" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-link link-body-emphasis btn-sm" id="folder-rename" title="{{ _('common.rename') }}" aria-label="{{ _('common.rename') }}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+      <button type="button" class="btn btn-link link-body-emphasis btn-sm" id="folder-delete" title="{{ _('common.delete') }}" aria-label="{{ _('common.delete') }}"><i class="bi bi-trash" aria-hidden="true"></i></button>
     </nav>
     <div class="mc-drop" id="lib-drop">
       <div class="mc-library-grid" id="book-grid"></div>
       <div class="text-center py-5" id="lib-empty" hidden>
         <i class="bi bi-book display-4 text-body-secondary" aria-hidden="true"></i>
-        <p class="fs-5 fw-semibold mt-2 mb-1">Your library is empty</p>
-        <p class="text-body-secondary">Drop EPUB or TXT files (or folders) here, or use “Add books”. Comics, manga and scans too (.cbz, .cbr, .zip, .pdf…), and images (.png, .jpg…): paste one with Ctrl+V (⌘V).</p>
+        <p class="fs-5 fw-semibold mt-2 mb-1">{{ _('reader.library_empty') }}</p>
+        <p class="text-body-secondary">{{ _('reader.library_empty_hint') }}</p>
       </div>
       <div class="text-center py-5 text-body-secondary" id="folder-empty" hidden>
         <i class="bi bi-folder2-open display-4" aria-hidden="true"></i>
-        <p class="mt-2 mb-0">This folder is empty: drag books here, or drop and paste files here.</p>
+        <p class="mt-2 mb-0">{{ _('reader.folder_empty') }}</p>
       </div>
       <p class="text-center py-5 m-0 text-body-secondary" id="filter-empty" hidden></p>
     </div>
@@ -67,15 +67,15 @@
     <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header">
-          <h2 class="modal-title fs-5" id="move-title">Move to…</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <h2 class="modal-title fs-5" id="move-title">{{ _('reader.move_to') }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('common.close') }}"></button>
         </div>
         <div class="modal-body vstack gap-2">
           <p class="m-0 text-body-secondary text-truncate" id="move-what"></p>
           <div class="list-group" id="move-list"></div>
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('common.cancel') }}</button>
         </div>
       </div>
     </div>
@@ -86,16 +86,16 @@
     <div class="modal-dialog modal-dialog-centered">
       <form class="modal-content" id="folder-form">
         <div class="modal-header">
-          <h2 class="modal-title fs-5" id="folder-modal-title">New folder</h2>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <h2 class="modal-title fs-5" id="folder-modal-title">{{ _('reader.new_folder_title') }}</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{{ _('common.close') }}"></button>
         </div>
         <div class="modal-body">
-          <label class="form-label" for="folder-input">Name</label>
+          <label class="form-label" for="folder-input">{{ _('reader.folder_name') }}</label>
           <input type="text" class="form-control" id="folder-input" maxlength="80" required autocomplete="off">
         </div>
         <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button type="submit" class="btn btn-primary" id="folder-save">Create</button>
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">{{ _('common.cancel') }}</button>
+          <button type="submit" class="btn btn-primary" id="folder-save">{{ _('common.create') }}</button>
         </div>
       </form>
     </div>
@@ -106,15 +106,15 @@
   <!-- ===================== Reading ===================== -->
   <div id="reading" class="mc-viewer" hidden>
     <header class="mc-viewer-bar">
-      <a href="/reader/" class="mc-round" id="back" title="Library (Esc)" aria-label="Back to library"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
+      <a href="/reader/" class="mc-round" id="back" title="{{ _('reader.back_to_library') }} (Esc)" aria-label="{{ _('reader.back_to_library') }}"><i class="bi bi-arrow-left" aria-hidden="true"></i></a>
       <div class="mc-viewer-title">
         <strong class="text-truncate" id="book-title"></strong>
         <span class="text-truncate d-none d-sm-inline" id="chapter-title"></span>
       </div>
-      <button type="button" class="mc-round" id="i1-btn" title="Recommended sentences (R)" aria-label="Recommended sentences">i+1</button>
-      <button type="button" class="mc-round" id="read-btn" title="Read aloud (P)" aria-label="Read aloud" aria-pressed="false"><i class="bi bi-headphones" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="toc-btn" title="Contents (T)" aria-label="Contents"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="settings-btn" title="Settings (S)" aria-label="Settings"><i class="bi bi-sliders" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="i1-btn" title="{{ _('reader.recommended_sentences') }} (R)" aria-label="{{ _('reader.recommended_sentences') }}">i+1</button>
+      <button type="button" class="mc-round" id="read-btn" title="{{ _('reader.read_aloud') }} (P)" aria-label="{{ _('reader.read_aloud') }}" aria-pressed="false"><i class="bi bi-headphones" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="toc-btn" title="{{ _('reader.contents') }} (T)" aria-label="{{ _('reader.contents') }}"><i class="bi bi-list-ul" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="settings-btn" title="{{ _('reader.settings') }} (S)" aria-label="{{ _('reader.settings') }}"><i class="bi bi-sliders" aria-hidden="true"></i></button>
     </header>
 
     <div class="mc-viewer-page stage" id="stage">
@@ -124,35 +124,35 @@
       </div>
       <div class="zone" id="zone-right" aria-hidden="true"></div>
       <div class="position-absolute top-0 bottom-0 start-0 end-0 d-flex align-items-center justify-content-center gap-2 bg-body text-body-secondary rounded-4" id="loading" hidden>
-        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Loading…
+        <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> {{ _('reader.loading') }}
       </div>
     </div>
 
     <!-- Reading aloud (reader.js): the book's own audio or a voice, the sentence read highlighted -->
-    <div class="mc-viewer-bar" id="read-bar" role="toolbar" aria-label="Reading aloud" hidden>
-      <button type="button" class="mc-round" id="read-prev" title="Previous sentence (Shift+←)" aria-label="Previous sentence"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="read-play" title="Play (P)" aria-label="Play"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
-      <button type="button" class="mc-round" id="read-next" title="Next sentence (Shift+→)" aria-label="Next sentence"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
-      <label class="mc-read-rate d-flex align-items-center gap-1 m-0" title="Speed (double-click: 1×)"><input type="range" class="form-range" id="read-rate" min="0.5" max="2" step="0.05" aria-label="Speed"><output id="read-rate-value" class="small text-body-secondary">1×</output></label>
-      <select class="form-select form-select-sm w-auto mc-read-source" id="read-source" title="Who reads" aria-label="Who reads"></select>
+    <div class="mc-viewer-bar" id="read-bar" role="toolbar" aria-label="{{ _('reader.read_aloud') }}" hidden>
+      <button type="button" class="mc-round" id="read-prev" title="{{ _('reader.previous_sentence') }} (Shift+←)" aria-label="{{ _('reader.previous_sentence') }}"><i class="bi bi-skip-start-fill" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="read-play" title="{{ _('reader.play') }} (P)" aria-label="{{ _('reader.play') }}"><i class="bi bi-play-fill" aria-hidden="true"></i></button>
+      <button type="button" class="mc-round" id="read-next" title="{{ _('reader.next_sentence') }} (Shift+→)" aria-label="{{ _('reader.next_sentence') }}"><i class="bi bi-skip-end-fill" aria-hidden="true"></i></button>
+      <label class="mc-read-rate d-flex align-items-center gap-1 m-0" title="{{ _('reader.speed') }} (double-click: 1×)"><input type="range" class="form-range" id="read-rate" min="0.5" max="2" step="0.05" aria-label="{{ _('reader.speed') }}"><output id="read-rate-value" class="small text-body-secondary">1×</output></label>
+      <select class="form-select form-select-sm w-auto mc-read-source" id="read-source" title="{{ _('reader.who_reads') }}" aria-label="{{ _('reader.who_reads') }}"></select>
       <div class="dropdown" id="read-ahead">
-        <button type="button" class="mc-round" data-bs-toggle="dropdown" aria-expanded="false" title="Read ahead of time" aria-label="Read ahead of time"><i class="bi bi-cloud-download" aria-hidden="true"></i></button>
+        <button type="button" class="mc-round" data-bs-toggle="dropdown" aria-expanded="false" title="{{ _('reader.read_ahead') }}" aria-label="{{ _('reader.read_ahead') }}"><i class="bi bi-cloud-download" aria-hidden="true"></i></button>
         <ul class="dropdown-menu dropdown-menu-end small">
-          <li><h3 class="dropdown-header">Read ahead of time, to listen without waiting</h3></li>
-          <li><button type="button" class="dropdown-item" data-ahead="chapter"><i class="bi bi-file-earmark-music me-2" aria-hidden="true"></i>This chapter</button></li>
-          <li><button type="button" class="dropdown-item" data-ahead="book"><i class="bi bi-book me-2" aria-hidden="true"></i>The whole book</button></li>
-          <li><button type="button" class="dropdown-item" data-ahead="stop" id="read-ahead-stop"><i class="bi bi-stop-fill me-2" aria-hidden="true"></i>Stop</button></li>
+          <li><h3 class="dropdown-header">{{ _('reader.read_ahead_hint') }}</h3></li>
+          <li><button type="button" class="dropdown-item" data-ahead="chapter"><i class="bi bi-file-earmark-music me-2" aria-hidden="true"></i>{{ _('reader.this_chapter') }}</button></li>
+          <li><button type="button" class="dropdown-item" data-ahead="book"><i class="bi bi-book me-2" aria-hidden="true"></i>{{ _('reader.whole_book') }}</button></li>
+          <li><button type="button" class="dropdown-item" data-ahead="stop" id="read-ahead-stop"><i class="bi bi-stop-fill me-2" aria-hidden="true"></i>{{ _('common.stop') }}</button></li>
           <li><hr class="dropdown-divider"></li>
-          <li><button type="button" class="dropdown-item text-danger" data-ahead="delete" id="read-ahead-delete"><i class="bi bi-trash me-2" aria-hidden="true"></i>Delete the voices' audio of this book</button></li>
+          <li><button type="button" class="dropdown-item text-danger" data-ahead="delete" id="read-ahead-delete"><i class="bi bi-trash me-2" aria-hidden="true"></i>{{ _('reader.delete_voices_audio') }}</button></li>
         </ul>
       </div>
       <span class="text-body-secondary text-truncate flex-grow-1 ms-1" id="read-status" aria-live="polite"></span>
-      <button type="button" class="btn-close ms-1" id="read-close" title="Stop reading aloud" aria-label="Stop reading aloud"></button>
+      <button type="button" class="btn-close ms-1" id="read-close" title="{{ _('reader.stop_reading') }}" aria-label="{{ _('reader.stop_reading') }}"></button>
     </div>
 
     <footer class="mc-viewer-bar mc-viewer-status">
       <span id="page-info"></span>
-      <span class="text-body-secondary" id="comp-info" title="Words of this chapter you know (from your cards and word statuses)"></span>
+      <span class="text-body-secondary" id="comp-info" title="{{ _('reader.comp_info_hint') }}"></span>
       <div class="progress" aria-hidden="true"><div class="progress-bar" id="progress-fill" style="width: 0%"></div></div>
       <span id="percent-info"></span>
     </footer>
@@ -161,8 +161,8 @@
     <aside class="offcanvas offcanvas-start" tabindex="-1" id="toc-panel" aria-labelledby="toc-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="toc-title">Contents</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="toc-title">{{ _('reader.contents') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
         <nav class="nav nav-pills flex-column" id="toc"></nav>
@@ -173,12 +173,11 @@
     <aside class="offcanvas offcanvas-start" tabindex="-1" id="i1-panel" aria-labelledby="i1-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="i1-title">Recommended sentences</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="i1-title">{{ _('reader.recommended_sentences') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
-        <p class="small text-body-secondary">Sentences of this chapter where you know every word but one new word, a frequent one: the
-          best ones to make a card with (i+1). Click one to go to it, then click its word.</p>
+        <p class="small text-body-secondary">{{ _('reader.i1_description') }}</p>
         <p class="small text-body-secondary" id="i1-summary"></p>
         <div class="list-group list-group-flush" id="i1-list"></div>
       </div>
@@ -188,116 +187,114 @@
     <aside class="offcanvas offcanvas-end" tabindex="-1" id="settings-panel" aria-labelledby="settings-title"
       data-bs-backdrop="false" data-bs-scroll="true" data-bs-keyboard="false">
       <div class="offcanvas-header">
-        <h2 class="offcanvas-title h5" id="settings-title">Settings</h2>
-        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+        <h2 class="offcanvas-title h5" id="settings-title">{{ _('reader.settings') }}</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="{{ _('common.close') }}"></button>
       </div>
       <div class="offcanvas-body pt-0">
         <section class="mc-group">
-          <h3 class="mc-group-title">This book</h3>
+          <h3 class="mc-group-title">{{ _('reader.this_book') }}</h3>
           <div>
-            <label class="form-label" for="set-writing">Text direction</label>
+            <label class="form-label" for="set-writing">{{ _('reader.text_direction') }}</label>
             <select class="form-select" id="set-writing">
-              <option value="auto">Automatic</option>
-              <option value="horizontal">Horizontal</option>
-              <option value="vertical">Vertical (縦書き)</option>
+              <option value="auto">{{ _('reader.automatic') }}</option>
+              <option value="horizontal">{{ _('reader.horizontal') }}</option>
+              <option value="vertical">{{ _('reader.vertical') }} (縦書き)</option>
             </select>
           </div>
           <div id="language-setting">
-            <label class="form-label" for="set-language">Characters</label>
+            <label class="form-label" for="set-language">{{ _('reader.characters') }}</label>
             <select class="form-select" id="set-language"></select>
           </div>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Audio</h3>
+          <h3 class="mc-group-title">{{ _('reader.audio') }}</h3>
           <p class="small text-body-secondary" id="audio-status"></p>
           <div class="d-flex flex-wrap align-items-center gap-2">
-            <button type="button" class="btn btn-sm btn-primary" id="audiobook-add"><i class="bi bi-headphones" aria-hidden="true"></i> Add its audiobook…</button>
-            <select class="form-select form-select-sm w-auto" id="audiobook-precision" title="Precision of the alignment: more precise is slower" aria-label="Precision of the alignment"></select>
-            <button type="button" class="btn btn-sm btn-link px-1" id="audiobook-add-folder" title="A folder of audio files (in folders by CD too)">or a folder</button>
+            <button type="button" class="btn btn-sm btn-primary" id="audiobook-add"><i class="bi bi-headphones" aria-hidden="true"></i> {{ _('reader.add_audiobook') }}</button>
+            <select class="form-select form-select-sm w-auto" id="audiobook-precision" title="{{ _('reader.alignment_precision') }}" aria-label="{{ _('reader.alignment_precision') }}"></select>
+            <button type="button" class="btn btn-sm btn-link px-1" id="audiobook-add-folder" title="{{ _('reader.or_a_folder_hint') }}">{{ _('reader.or_a_folder') }}</button>
             <input type="file" id="audiobook-files" accept="audio/*,.m4b,.opus" multiple hidden>
             <input type="file" id="audiobook-folder" webkitdirectory hidden>
           </div>
-          <p class="small text-body-secondary" id="audiobook-hint">Its audio files (MP3, M4A, M4B...), as they are: MiningCat finds what each one reads in the book, then aligns the book on it.</p>
+          <p class="small text-body-secondary" id="audiobook-hint">{{ _('reader.audiobook_hint') }}</p>
           <div id="audiobook-progress" hidden>
             <div class="d-flex align-items-center gap-2">
               <span class="small flex-grow-1" id="audiobook-status" role="status"></span>
-              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="audiobook-stop">Stop</button>
+              <button type="button" class="btn btn-sm btn-link text-danger p-0" id="audiobook-stop">{{ _('common.stop') }}</button>
             </div>
             <div class="progress mt-1" style="height: 4px"><div class="progress-bar" id="audiobook-bar"></div></div>
           </div>
           <div class="d-flex flex-wrap gap-2">
-            <button type="button" class="btn btn-sm btn-outline-secondary" id="audio-link"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span>Link the last conversion's audio</span></button>
-            <button type="button" class="btn btn-sm btn-outline-danger" id="audio-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> Remove</button>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="audio-link"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span>{{ _('reader.link_audio') }}</span></button>
+            <button type="button" class="btn btn-sm btn-outline-danger" id="audio-remove" hidden><i class="bi bi-trash" aria-hidden="true"></i> {{ _('common.remove') }}</button>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-read-pause">
-            <label class="form-check-label" for="set-read-pause">Pause the reading aloud when looking up a word</label>
+            <label class="form-check-label" for="set-read-pause">{{ _('reader.pause_reading_on_lookup') }}</label>
           </div>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Text</h3>
+          <h3 class="mc-group-title">{{ _('reader.text') }}</h3>
           <div>
-            <label class="form-label d-flex justify-content-between mb-0" for="set-font-size">Font size <output id="out-font-size"></output></label>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-font-size">{{ _('reader.font_size') }} <output id="out-font-size"></output></label>
             <input type="range" class="form-range" id="set-font-size" min="12" max="40" step="1">
           </div>
           <div>
-            <label class="form-label d-flex justify-content-between mb-0" for="set-line-height">Line spacing <output id="out-line-height"></output></label>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-line-height">{{ _('reader.line_spacing') }} <output id="out-line-height"></output></label>
             <input type="range" class="form-range" id="set-line-height" min="1.2" max="2.6" step="0.1">
           </div>
           <div>
-            <label class="form-label d-flex justify-content-between mb-0" for="set-margin">Margins <output id="out-margin"></output></label>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-margin">{{ _('reader.margins') }} <output id="out-margin"></output></label>
             <input type="range" class="form-range" id="set-margin" min="8" max="120" step="4">
           </div>
           <div>
-            <span class="form-label d-block" id="set-font-label">Font</span>
+            <span class="form-label d-block" id="set-font-label">{{ _('reader.font') }}</span>
             <div class="mc-segments mc-segments-fill" id="set-font" role="group" aria-labelledby="set-font-label">
-              <button type="button" data-value="serif">Serif</button>
-              <button type="button" data-value="sans">Sans</button>
+              <button type="button" data-value="serif">{{ _('reader.serif') }}</button>
+              <button type="button" data-value="sans">{{ _('reader.sans') }}</button>
             </div>
           </div>
           <div>
-            <span class="form-label d-block" id="set-theme-label">Theme</span>
+            <span class="form-label d-block" id="set-theme-label">{{ _('reader.theme') }}</span>
             <div class="mc-segments mc-segments-fill" id="set-theme" role="group" aria-labelledby="set-theme-label">
-              <button type="button" data-value="light"><i class="bi bi-sun" aria-hidden="true"></i> Light</button>
-              <button type="button" data-value="sepia"><i class="bi bi-cup-hot" aria-hidden="true"></i> Sepia</button>
-              <button type="button" data-value="dark"><i class="bi bi-moon" aria-hidden="true"></i> Dark</button>
-              <button type="button" data-value="auto"><i class="bi bi-circle-half" aria-hidden="true"></i> Auto</button>
+              <button type="button" data-value="light"><i class="bi bi-sun" aria-hidden="true"></i> {{ _('settings_preferences.light') }}</button>
+              <button type="button" data-value="sepia"><i class="bi bi-cup-hot" aria-hidden="true"></i> {{ _('reader.sepia') }}</button>
+              <button type="button" data-value="dark"><i class="bi bi-moon" aria-hidden="true"></i> {{ _('settings_preferences.dark') }}</button>
+              <button type="button" data-value="auto"><i class="bi bi-circle-half" aria-hidden="true"></i> {{ _('reader.auto') }}</button>
             </div>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-furigana">
-            <label class="form-check-label" for="set-furigana">Show furigana / ruby</label>
+            <label class="form-check-label" for="set-furigana">{{ _('reader.show_furigana') }}</label>
           </div>
         </section>
         <section class="mc-group">
-          <h3 class="mc-group-title">Dictionary</h3>
+          <h3 class="mc-group-title">{{ _('reader.dictionary') }}</h3>
           <div>
-            <label class="form-label" for="set-lookup">Look up words</label>
+            <label class="form-label" for="set-lookup">{{ _('reader.look_up_words') }}</label>
             <select class="form-select" id="set-lookup">
-              <option value="click">Click on a word</option>
-              <option value="shift">Shift + hover (like Yomitan)</option>
-              <option value="off">Off (use Yomitan instead)</option>
+              <option value="click">{{ _('reader.click_on_word') }}</option>
+              <option value="shift">{{ _('reader.shift_hover') }}</option>
+              <option value="off">{{ _('reader.off_use_yomitan') }}</option>
             </select>
           </div>
           <div>
-            <label class="form-label" for="set-colors">Colour words</label>
+            <label class="form-label" for="set-colors">{{ _('reader.colour_words') }}</label>
             <select class="form-select" id="set-colors">
-              <option value="status">By status (new, learning)</option>
-              <option value="off">Off</option>
+              <option value="status">{{ _('reader.by_status') }}</option>
+              <option value="off">{{ _('reader.off') }}</option>
             </select>
           </div>
           <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-i1">
-            <label class="form-check-label" for="set-i1">Underline recommended sentences (i+1)</label>
+            <label class="form-check-label" for="set-i1">{{ _('reader.underline_i1') }}</label>
           </div>
-          <p class="small text-body-secondary">Dictionaries, Anki and the script you learn are set in <a href="/settings/" target="_blank">Settings</a>.</p>
+          <p class="small text-body-secondary">{{ _('reader.settings_link_hint') | safe }}</p>
         </section>
 
         <section class="mc-group">
 
-          <p class="small text-body-secondary m-0">← →: turn pages · Space: turn pages, or pause the reading aloud · T: contents · R: recommended sentences · S: settings · Esc: library.<br>
-            P: read aloud, pause · Shift + ← →: previous, next sentence.<br>
-            Click the side margins or swipe to turn pages; clicks on the text are for the dictionary.</p>
+          <p class="small text-body-secondary m-0">{{ _('reader.shortcuts') }}</p>
         </section>
       </div>
     </aside>

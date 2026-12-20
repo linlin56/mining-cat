@@ -98,7 +98,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.x"
+          python-version: "3.14"
       - run: pip install zensical
       - run: zensical build --clean
       # One artifact per attempt: a re-run job would otherwise find the previous attempts' too, and deploy-pages refuses several.

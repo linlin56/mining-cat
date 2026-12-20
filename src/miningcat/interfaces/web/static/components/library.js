@@ -62,9 +62,9 @@ window.MiningCatLibrary = (() => {
 
   // The state is "New", "62% read" then "Read", with the verb of the library (read, watched).
   function progressText(percent, verb) {
-    if (!percent) return "New";
+    if (!percent) return translate("library.new");
     if (percent >= FINISHED) return verb[0].toUpperCase() + verb.slice(1);
-    return `${Math.max(1, Math.floor(percent))}% ${verb}`;
+    return translate("library.percent_verb", { percent: Math.max(1, Math.floor(percent)), verb });
   }
 
   // The share of known words and the i+1 sentences come later under the picture, with showComprehension.
@@ -110,17 +110,25 @@ window.MiningCatLibrary = (() => {
     }
     const { known, learning, new: unknown, unique_new: different, i1, recommended, frequency } = comprehension;
     const frequent = frequency
-      ? `, ${recommended} of them a frequent one (up to #${frequency.limit.toLocaleString(UI_LOCALE)})`
+      ? translate("library.frequent_part", {
+          count: recommended,
+          limit: frequency.limit.toLocaleString(UI_LOCALE),
+        })
       : "";
     setKnown(
       cover,
-      `${Math.floor(comprehension.percent)}% known`,
-      `${known} known, ${learning} learning and ${unknown} new words (${different} different new words). ` +
-        `${i1} of ${comprehension.sentences} ${sentences} have only one new word${frequent}. ${note}`.trim(),
+      translate("library.percent_known", { percent: Math.floor(comprehension.percent) }),
+      (
+        translate("library.known_summary", { known, learning, unknown, different }) +
+        " " +
+        translate("library.i1_of", { i1, total: comprehension.sentences, sentences, frequent }) +
+        ". " +
+        note
+      ).trim(),
     );
     const part = cover.querySelector('[data-part="i1"]');
-    part.textContent = recommended ? `${recommended} i+1` : "";
-    part.title = recommended ? `Recommended ${sentences}: only one new word` : "";
+    part.textContent = recommended ? translate("library.i1_count", { count: recommended }) : "";
+    part.title = recommended ? translate("library.recommended_title", { sentences }) : "";
   }
 
   return { art, button, details, line, name, node, picture, setKnown, showComprehension, titleArt };

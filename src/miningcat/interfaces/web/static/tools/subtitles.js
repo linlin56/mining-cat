@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, api, el, dialog, showError, chosen } = MiningCatPage;
+  const { translate, $, api, el, dialog, showError, chosen } = MiningCatPage;
   const { toolState, accepted, common, chooseDialog, chosenFiles, dropzone, filePicker } = MiningCatTool;
   const { openFolder, rememberFiles, setRunning, setSelected, skippedFiles, speechReady, upload } = MiningCatTool;
 
@@ -27,8 +27,8 @@
   function render() {
     $("video-web").hidden = isLocal();
     $("video-local").hidden = !isLocal();
-    $("video-file-label").textContent = video.file ? video.file.name : "No video yet";
-    $("video-select").textContent = video.file ? "Change…" : "Choose…";
+    $("video-file-label").textContent = video.file ? video.file.name : translate("tools_subtitles.no_video_yet");
+    $("video-select").textContent = video.file ? translate("common.change") : translate("tools_shared.choose");
     setSelected($("video-file-label"), Boolean(video.file));
     $("audio-track-field").hidden = !(isLocal() && video.tracks.length > 1);
 
@@ -41,10 +41,15 @@
   }
 
   function regionText() {
-    if (!video.region) return "The bottom third of the image is read.";
+    if (!video.region) return translate("tools_subtitles.bottom_third");
     const pct = (fraction) => `${Math.round(fraction * 100)}%`;
     const [left, top, width, height] = video.region;
-    return `${pct(width)} × ${pct(height)} of the image, from ${pct(left)} left and ${pct(top)} top.`;
+    return translate("tools_subtitles.region_summary", {
+      width: pct(width),
+      height: pct(height),
+      left: pct(left),
+      top: pct(top),
+    });
   }
 
   // Second subtitles are a track translated to the language of the settings, from a track of the video or from the generated ones.
@@ -58,19 +63,36 @@
     const settings = (text) => el("a", { href: "/settings/#translation", text });
     const hint = $("second-subs-hint");
     if (!target)
-      hint.replaceChildren("First choose the language you read in ", settings("Settings › Translation"), ".");
+      hint.replaceChildren(
+        translate("tools_subtitles.first_choose_language"),
+        settings(translate("player.settings_translation")),
+        translate("player.first"),
+      );
     else if (!toolState.lang.translatable)
-      hint.textContent = `${toolState.lang.label} subtitles can't be translated to ${target.name}.`;
+      hint.textContent = translate("tools_subtitles.cant_translate", {
+        language: toolState.lang.label,
+        target: target.name,
+      });
     else
-      hint.replaceChildren(`Second subtitles in ${target.name}, made with ${target.model} (`, settings("change"), ").");
+      hint.replaceChildren(
+        translate("tools_subtitles.second_in", { name: target.name, model: target.model }),
+        settings(translate("common.change")),
+        ").",
+      );
 
     const tracks = isLocal() ? video.subtitles : [];
     const values = [...tracks.map((track) => String(track.index)), "main"];
     if (!values.includes(video.secondFrom)) video.secondFrom = values[0];
     const select = $("second-subs-from");
     select.replaceChildren(
-      ...tracks.map((track) => new Option(`Track ${track.index + 1} - ${track.label}`, String(track.index))),
-      new Option("The subtitles made here", "main"),
+      ...tracks.map(
+        (track) =>
+          new Option(
+            translate("tools_subtitles.track_n", { index: track.index + 1, label: track.label }),
+            String(track.index),
+          ),
+      ),
+      new Option(translate("tools_subtitles.subtitles_made_here"), "main"),
     );
     select.value = video.secondFrom;
     $("second-subs-from-field").hidden = !video.second;
@@ -122,9 +144,11 @@
 
   function chooseRegion() {
     MiningCatRegion.open({
-      title: "Where are the subtitles?",
-      help: "Drag a rectangle around the subtitles. Browse frames to find one with dialogue on screen.",
-      loading: isLocal() ? "Loading preview frames…" : "Downloading the video for preview, please wait…",
+      title: translate("tools_subtitles.where_are_subtitles"),
+      help: translate("tools_subtitles.drag_rectangle_subtitles"),
+      loading: isLocal()
+        ? translate("tools_subtitles.loading_preview")
+        : translate("tools_subtitles.downloading_preview"),
       region: video.region || toolState.opts.ocr.default_region,
       load: () => api("/api/ocr/preview", isLocal() ? { path: video.file.path } : { url: video.url }),
       onOk: (region) => {
@@ -136,11 +160,11 @@
 
   async function start() {
     // A video without subtitles from the platform or from OCR is transcribed.
-    if (!video.ocr && !(await speechReady("A video without subtitles is transcribed by Whisper.", true))) return;
+    if (!video.ocr && !(await speechReady(translate("tools_subtitles.whisper_transcribes"), true))) return;
     if (!isLocal() && video.url) {
       try {
         const { error } = await api("/api/video/validate", { url: video.url });
-        if (error) return dialog("This link can't be used", error);
+        if (error) return dialog(translate("tools_subtitles.link_cant_use"), error);
       } catch (err) {
         return showError(err);
       }
@@ -177,15 +201,11 @@
   // A video done can be watched in the player, with its subtitles to mine from.
   async function done(_, replay) {
     if (replay) return;
-    const choice = await chooseDialog(
-      "Done",
-      "The subtitles are ready!\n\nWatch the video in MiningCat's player? Click a word in the subtitles to look it up, and make cards with the screenshot and the line's audio.",
-      [
-        { label: "Close", value: "" },
-        { label: "Open the folder", value: "folder" },
-        { label: "Watch in the Player", value: "player", primary: true },
-      ],
-    );
+    const choice = await chooseDialog(translate("ui.done"), translate("tools_subtitles.subtitles_ready"), [
+      { label: translate("common.close"), value: "" },
+      { label: translate("common.open_folder"), value: "folder" },
+      { label: translate("common.watch_in_player"), value: "player", primary: true },
+    ]);
     if (choice === "folder") openFolder("final");
     if (choice === "player") watch();
   }

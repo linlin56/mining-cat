@@ -2,15 +2,15 @@
 "use strict";
 
 window.MiningCatJob = (() => {
-  const { $, el, showError } = MiningCatPage;
+  const { translate, $, el, showError } = MiningCatPage;
   const { toolState, clearOutput, openFolder, reloadOptions, setRunning } = MiningCatTool;
 
   const LOG_MAX_CHARS = 400_000;
   // Each kind of job has its screen, and goes on when its screen is left.
   const SCREENS = {
-    audiobook: { name: "Audiobooks", href: "/audiobooks/" },
-    video: { name: "Subtitles", href: "/subtitles/" },
-    game: { name: "Games", href: "/games/" },
+    audiobook: { name: translate("tools_job.audiobooks"), href: "/audiobooks/" },
+    video: { name: translate("tools_job.subtitles"), href: "/subtitles/" },
+    game: { name: translate("tools_job.games"), href: "/games/" },
   };
 
   let page = {};
@@ -33,7 +33,7 @@ window.MiningCatJob = (() => {
   }
 
   function setStatus(text, pct) {
-    $("status").textContent = text || "Nothing running.";
+    $("status").textContent = text || translate("tools_job.nothing_running");
     $("job-bar").hidden = !text;
     $("progress-bar").style.width = `${Math.max(0, Math.min(100, pct))}%`;
     if (text.startsWith("Error")) $("job-details").open = true; // The log says what went wrong.
@@ -42,7 +42,9 @@ window.MiningCatJob = (() => {
   function setTitle(kind) {
     const screen = own ? null : SCREENS[kind];
     $("job-title").replaceChildren(
-      ...(screen ? ["Working in ", el("a", { href: screen.href, text: screen.name })] : ["Progress"]),
+      ...(screen
+        ? [translate("tools_job.working_in") + " ", el("a", { href: screen.href, text: screen.name })]
+        : [translate("tools_job.progress")]),
     );
   }
 
@@ -62,7 +64,10 @@ window.MiningCatJob = (() => {
       $("job-results").hidden = !$("job-results").children.length;
       page.done?.(event, replay);
     } else if (!replay) {
-      MiningCatUI.toast(`${SCREENS[event.kind]?.name || "The job"}: done.`, "success");
+      MiningCatUI.toast(
+        `${SCREENS[event.kind]?.name || translate("tools_job.the_job")}: ${translate("tools_job.done")}`,
+        "success",
+      );
     }
   }
 
@@ -100,7 +105,7 @@ window.MiningCatJob = (() => {
       $("connection").textContent = "";
     };
     source.onerror = () => {
-      $("connection").textContent = "Connection lost, retrying…";
+      $("connection").textContent = translate("tools_job.connection_lost");
     };
     source.onmessage = (message) => {
       let event;

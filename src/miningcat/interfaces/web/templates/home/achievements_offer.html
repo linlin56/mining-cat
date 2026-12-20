@@ -2,12 +2,11 @@
 <section class="mc-panel d-flex flex-wrap flex-md-nowrap align-items-center gap-3" id="achievements-offer" aria-labelledby="achievements-offer-title">
   <span class="mc-medal"><i class="bi bi-trophy" aria-hidden="true"></i></span>
   <div class="flex-grow-1" style="min-width: 15rem">
-    <h2 class="mc-panel-title mb-1" id="achievements-offer-title">Do you want achievements?</h2>
-    <p class="small text-body-secondary m-0">Unlock them as you mine, read, watch and review, from Bronze to Diamond.
-      What you did before counts too. You can change your mind in Settings › Preferences.</p>
+    <h2 class="mc-panel-title mb-1" id="achievements-offer-title">{{ _('home_achievements_offer.title') }}</h2>
+    <p class="small text-body-secondary m-0">{{ _('home_achievements_offer.description') }}</p>
   </div>
   <div class="d-flex gap-2 flex-shrink-0">
-    <button type="button" class="btn btn-primary" data-mc-achievements-offer="on">Turn on</button>
-    <button type="button" class="btn btn-outline-secondary" data-mc-achievements-offer="off">No thanks</button>
+    <button type="button" class="btn btn-primary" data-mc-achievements-offer="on">{{ _('home_achievements_offer.turn_on') }}</button>
+    <button type="button" class="btn btn-outline-secondary" data-mc-achievements-offer="off">{{ _('home_achievements_offer.no_thanks') }}</button>
   </div>
 </section>

@@ -44,7 +44,7 @@ function setStatus(text, live = false) {
 function notice(text) {
   setStatus(text);
   statusEl.classList.add("text-warning-emphasis");
-  gameState.noticeTimer = setTimeout(() => setStatus("listening", true), 5000);
+  gameState.noticeTimer = setTimeout(() => setStatus(translate("game.live"), true), 5000);
 }
 
 function resetFeed() {
@@ -54,9 +54,7 @@ function resetFeed() {
   gameState.audio.clear();
   countEl.textContent = "";
   emptyEl.hidden = false;
-  emptyEl.innerHTML =
-    "Waiting for a capture.<br>Press the capture key in the game, or click <b>Capture now</b>.<br>" +
-    "Click a word to look it up, then <b>+ Card</b>: the screenshot goes on the card.";
+  emptyEl.innerHTML = translate("game.waiting_for_capture");
 }
 
 // Colours every line again once captures stop arriving (cheap: segmentations are cached by the server).
@@ -87,7 +85,7 @@ function markRecommended(key) {
   for (const unit of analysis ? analysis.units : []) {
     if (!unit.recommended) continue;
     unit.element.classList.add("i1");
-    unit.element.title = `Recommended: “${unit.targetRange.toString()}” is the only new word`;
+    unit.element.title = translate("mining.recommended_only_new", { range: unit.targetRange.toString() });
   }
 }
 
@@ -135,8 +133,11 @@ function addCapture(data) {
   feed.append(article);
   gameState.count += 1;
   trimFeed(stick);
-  countEl.textContent = `${gameState.count} capture${gameState.count > 1 ? "s" : ""}`;
-  if (gameState.count > FEED_MAX) countEl.textContent += ` (the last ${FEED_MAX} shown)`;
+  countEl.textContent = translate("game.captures_count", {
+    count: gameState.count,
+    s: gameState.count > 1 ? "s" : "",
+  });
+  if (gameState.count > FEED_MAX) countEl.textContent += " " + translate("game.last_shown", { count: FEED_MAX });
   if (stick) requestAnimationFrame(() => (feed.scrollTop = feed.scrollHeight));
   scheduleColours();
 }
@@ -192,10 +193,11 @@ function receive(data, newWord) {
   if (data.type === "clear") resetFeed();
   else if (data.type === "capture") return receiveCapture(data, newWord);
   else if (data.type === "audio" && gameState.audio.has(data.id)) gameState.audio.set(data.id, data);
-  else if (data.type === "skipped") notice(`Nothing captured: ${data.reason}`);
-  else if (data.type === "failed") notice(`Capture failed: ${data.reason}`);
+  else if (data.type === "skipped") notice(translate("game.nothing_captured", { reason: data.reason }));
+  else if (data.type === "failed") notice(translate("game.capture_failed", { reason: data.reason }));
   // A capture that is not shown (no new word in it) gets no notice.
-  else if (data.type === "silent" && (!data.id || gameState.audio.has(data.id))) notice(`No sound: ${data.reason}`);
+  else if (data.type === "silent" && (!data.id || gameState.audio.has(data.id)))
+    notice(translate("game.no_sound_reason", { reason: data.reason }));
 }
 
 // The messages are handled in the order they came: a capture waits for its words' statuses, and its sound with it.
@@ -204,14 +206,14 @@ let arrivals = Promise.resolve();
 function connect() {
   const socket = new WebSocket(`${gameState.pageUrl.replace(/^http/, "ws")}ws`);
   gameState.socket = socket;
-  socket.onopen = () => setStatus("listening", true);
+  socket.onopen = () => setStatus(translate("game.live"), true);
   socket.onmessage = (event) => {
     const data = JSON.parse(event.data);
     const newWord = data.type === "capture" && (data.live || data.auto) ? hasNewWord(data.text) : null;
     arrivals = arrivals.then(() => receive(data, newWord)).catch((err) => console.error(err));
   };
   socket.onclose = () => {
-    setStatus("capture stopped - waiting for it to start again");
+    setStatus(translate("game.capture_stopped"));
     setTimeout(waitForCapture, 2000);
   };
 }
@@ -220,10 +222,10 @@ function connect() {
 function showCapture(state) {
   const { settings } = state;
   $("game-facts").hidden = !settings.has_window;
-  $("fact-window").textContent = settings.window_label || "Selected";
+  $("fact-window").textContent = settings.window_label || translate("game.selected");
   $("fact-window").title = settings.window_label;
-  $("fact-trigger").textContent = settings.continuous ? "When the text changes" : settings.hotkey;
-  $("fact-area").textContent = settings.text_region ? "Selected" : "Not selected";
+  $("fact-trigger").textContent = settings.continuous ? translate("game.when_text_changes") : settings.hotkey;
+  $("fact-area").textContent = settings.text_region ? translate("game.selected") : translate("game.not_selected");
   stopEl.hidden = !state.running;
 }
 
@@ -253,13 +255,13 @@ async function waitForCapture() {
     $("live-toggle").hidden = $("capture").hidden = Boolean(source && source.folder);
     if (state.running && state.language_tag) {
       gameState.language = state.language_tag;
-      setStatus("connecting…");
+      setStatus(translate("game.connecting"));
       connect();
       return;
     }
-    setStatus("the capture isn't running: press Start in Games");
+    setStatus(translate("game.capture_not_running"));
   } catch {
-    setStatus("MiningCat isn't answering");
+    setStatus(translate("game.miningcat_not_answering"));
   }
   setTimeout(waitForCapture, 2000);
 }
@@ -312,7 +314,7 @@ async function replay(id, button) {
     button.disabled = false;
   } catch (err) {
     // Gone for good: older than the last captures kept, or the capture stopped.
-    button.title = err && err.message ? err.message : "This line's sound is gone.";
+    button.title = err && err.message ? err.message : translate("game.sound_is_gone");
   }
 }
 
@@ -331,12 +333,12 @@ function captureButton(name, icon, title, action) {
 }
 
 const replayButton = (id) =>
-  captureButton("mc-replay", "volume-up", "Play the line again", (button) => replay(id, button));
+  captureButton("mc-replay", "volume-up", translate("mining.play_sentence"), (button) => replay(id, button));
 
 const imageButton = (article) =>
-  captureButton("mc-capture-image", "image", "Show the screenshot", (button) => {
+  captureButton("mc-capture-image", "image", translate("common.show_screenshot"), (button) => {
     const open = article.classList.toggle("open");
-    button.title = open ? "Hide the screenshot" : "Show the screenshot";
+    button.title = open ? translate("common.hide_screenshot") : translate("common.show_screenshot");
     button.setAttribute("aria-label", button.title);
     if (open) article.scrollIntoView({ block: "nearest" });
   });
@@ -398,7 +400,7 @@ function init() {
   $("game").addEventListener("pointerdown", cutClip, true);
   MiningCatMining.attach($("game"), {
     getLanguage: () => gameState.language || "und",
-    getSource: () => gameState.sourceName || "Video game",
+    getSource: () => gameState.sourceName || translate("tools_games.source_name_placeholder"),
     getMode: () => "click",
     isVertical: () => false,
     hasAudio: () => gameState.audio.size > 0,

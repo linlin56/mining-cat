@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, options, showError, chosen } = MiningCatPage;
+  const { translate, $, study, api, el, options, showError, chosen } = MiningCatPage;
   const { EMPTY, done, plain } = MiningCatSettings;
 
   const ankiState = {
@@ -21,13 +21,15 @@
     $("known-interval").value = config.known_interval;
     renderCardAudio();
     loadWaitingCards().catch(showError);
-    $("anki-badge").replaceChildren(el("span", { class: "small text-body-secondary", text: "Checking Anki…" }));
+    $("anki-badge").replaceChildren(
+      el("span", { class: "small text-body-secondary", text: translate("settings_anki.checking") }),
+    );
     ankiState.anki = await api("/api/anki/status");
     const { connected, version, decks, models, error } = ankiState.anki;
     $("anki-state").textContent = connected ? "" : error;
-    $("anki-badge").replaceChildren(...(connected ? [done("Connected")] : []));
+    $("anki-badge").replaceChildren(...(connected ? [done(translate("settings_anki.connected"))] : []));
     $("anki-badge").title = connected
-      ? `AnkiConnect ${version}: ${decks.length} decks, ${models.length} note types`
+      ? translate("settings_anki.connection_badge", { version, decks: decks.length, models: models.length })
       : "";
     renderNoteSetup();
     renderSyncSources();
@@ -36,7 +38,10 @@
   async function loadWaitingCards() {
     const { count } = await api(`/api/cards/waiting?language=${encodeURIComponent(study.id)}`);
     $("cards-waiting").hidden = !count;
-    $("cards-waiting").querySelector("strong").textContent = `${MiningCatFormat.plural(count, "card")} waiting`;
+    $("cards-waiting").querySelector("strong").textContent = translate("settings_anki.cards_waiting", {
+      count: count.toLocaleString(UI_LOCALE),
+      s: count === 1 ? "" : "s",
+    });
   }
 
   // The cards were sent or exported, so the counts change.
@@ -66,12 +71,14 @@
     const deck = selectWith(
       ankiState.anki.decks,
       setup.deck,
-      ankiState.anki.connected ? "Choose a deck" : "Open Anki to list decks",
+      ankiState.anki.connected ? translate("settings_anki.choose_deck") : translate("settings_anki.open_anki_decks"),
     );
     const model = selectWith(
       ankiState.anki.models,
       setup.model,
-      ankiState.anki.connected ? "Choose a note type" : "Open Anki to list note types",
+      ankiState.anki.connected
+        ? translate("settings_anki.choose_note_type")
+        : translate("settings_anki.open_anki_note_types"),
     );
     deck.id = "note-deck";
     model.id = "note-model";
@@ -98,8 +105,8 @@
       if (![...select.options].some((option) => option.value === deck)) select.add(new Option(deck, deck));
       select.value = deck;
       $("note-saved").textContent = $("note-model").value
-        ? `${deck} is ready in Anki: Save to use it.`
-        : `${deck} is ready in Anki: choose a note type, then Save.`;
+        ? translate("settings_anki.deck_ready_save", { deck })
+        : translate("settings_anki.deck_ready_choose_model", { deck });
     } catch (err) {
       showError(err);
     }
@@ -112,13 +119,15 @@
   function renderNoteTypeOffer() {
     const installed = ankiState.anki.models.includes(NOTE_TYPE);
     $("note-type-install").disabled = !ankiState.anki.connected;
-    $("note-type-install-label").textContent = installed ? `Update ${NOTE_TYPE}'s` : `Create ${NOTE_TYPE}'s`;
+    $("note-type-install-label").textContent = installed
+      ? translate("settings_anki.update_note_type")
+      : translate("settings_anki.create_note_type");
     $("note-type-install").title = installed
-      ? `Update the ${NOTE_TYPE} note type in Anki`
-      : `Create ${NOTE_TYPE}'s note type in Anki`;
+      ? translate("settings_anki.update_note_type_title")
+      : translate("settings_anki.create_note_type_title");
     $("note-type-help").textContent = installed
-      ? "Updating it brings its templates up to date (Mandarin readings: in the pinyin or zhuyin of Settings › Characters). Changes you made to its templates in Anki are replaced, your fields and notes are kept."
-      : "No note type of your own? MiningCat's works for every language: the sentence on the front, the word, its definition and audio on the back, and the readings written in brackets (字[zi4], 日本[にほん]) shown above their words.";
+      ? translate("settings_anki.updating_note_type")
+      : translate("settings_anki.no_note_type");
   }
 
   async function installNoteType() {
@@ -132,8 +141,8 @@
       showFields(true);
       await renderMapping(model, templates);
       $("note-saved").textContent = $("note-deck").value
-        ? `${model} is ready in Anki: Save to use it.`
-        : `${model} is ready in Anki: choose a deck, then Save.`;
+        ? translate("settings_anki.model_ready_save", { model })
+        : translate("settings_anki.model_ready_choose_deck", { model });
     } catch (err) {
       showError(err);
     }
@@ -148,7 +157,12 @@
       options(
         select,
         [
-          ["", answer.voices.length ? "None: generate by hand" : "No voice for this language"],
+          [
+            "",
+            answer.voices.length
+              ? translate("settings_anki.none_generate_by_hand")
+              : translate("settings_anki.no_voice_for_language"),
+          ],
           ...answer.voices.map((voice) => [voice.id, voice.label]),
         ],
         answer.chosen,
@@ -169,7 +183,7 @@
       $("audio-bitrate"),
       bitrates.map((bitrate) => [
         String(bitrate),
-        bitrate === standard ? `${bitrate} kb/s (default)` : `${bitrate} kb/s`,
+        bitrate === standard ? translate("settings_anki.bitrate_default", { bitrate }) : `${bitrate} kb/s`,
       ]),
       String(ankiState.config.audio_bitrate),
     );
@@ -207,7 +221,7 @@
       }
     }
     const markers = [
-      ["", "(leave empty)"],
+      ["", translate("settings_anki.leave_empty")],
       ...Object.entries(ankiState.cardFields).map(([key, value]) => [`{${key}}`, value]),
     ];
     const rows = fields.flatMap((name, index) => {
@@ -224,7 +238,7 @@
     box.replaceChildren(
       rows.length
         ? el("div", { class: "mc-field-map" }, ...rows)
-        : el("p", { class: EMPTY, text: "Open Anki to see the fields of this note type." }),
+        : el("p", { class: EMPTY, text: translate("settings_anki.open_anki_fields") }),
     );
   }
 
@@ -242,7 +256,7 @@
         ...($("note-voice").disabled ? {} : { tts_voices: { [language]: $("note-voice").value } }),
       });
       ankiState.config = config;
-      $("note-saved").textContent = "Saved.";
+      $("note-saved").textContent = translate("common.saved");
       setTimeout(() => {
         $("note-saved").textContent = "";
       }, 3000);
@@ -260,25 +274,31 @@
       box.append(
         el("p", {
           class: `${EMPTY} sync-empty`,
-          text: "No deck yet: add the decks that hold the words you already study.",
+          text: translate("settings_anki.no_deck_yet"),
         }),
       );
   }
 
   function syncRow(source = {}) {
-    const deck = selectWith(ankiState.anki.decks, source.deck, "Deck");
+    const deck = selectWith(ankiState.anki.decks, source.deck, translate("settings_anki.deck"));
     deck.dataset.role = "deck";
     const labelled = (text, control) => el("label", {}, el("span", { class: "form-label d-block", text }), control);
     const fieldSelects = (fields, field, reading) => {
-      const pick = selectWith(fields, field, fields.length || !deck.value ? "Field" : "Open Anki to list fields");
-      const pickReading = selectWith(fields, reading, "(none)");
+      const pick = selectWith(
+        fields,
+        field,
+        fields.length || !deck.value
+          ? translate("settings_anki.field")
+          : translate("settings_anki.open_anki_fields_list"),
+      );
+      const pickReading = selectWith(fields, reading, translate("settings_anki.no_reading_field"));
       pick.dataset.role = "field";
       pickReading.dataset.role = "reading";
       return [pick, pickReading];
     };
     const [pick, pickReading] = fieldSelects([], source.field, source.reading_field);
-    const fieldLabel = labelled("Word field", pick);
-    const readingLabel = labelled("Reading field", pickReading);
+    const fieldLabel = labelled(translate("settings_anki.word_field"), pick);
+    const readingLabel = labelled(translate("settings_anki.reading_field"), pickReading);
     // The field lists follow the deck chosen, the values chosen being kept when the new deck has them too.
     const renderFields = async (field, reading, deckChanged = false) => {
       const fields = deck.value && ankiState.anki.connected ? await deckFields(deck.value) : [];
@@ -294,10 +314,10 @@
     const row = el(
       "div",
       { class: "sync-source" },
-      labelled("Deck", deck),
+      labelled(translate("settings_anki.deck"), deck),
       fieldLabel,
       readingLabel,
-      plain("trash", "Remove this deck", () => row.remove()),
+      plain("trash", translate("settings_anki.remove_deck"), () => row.remove()),
     );
     renderFields(source.field, source.reading_field);
     return row;
@@ -337,15 +357,21 @@
     const report = $("sync-report");
     try {
       await saveSync();
-      report.textContent = "Syncing…";
+      report.textContent = translate("settings_anki.syncing");
       const result = await api("/api/anki/sync", {});
       const parts = [
-        `Cards sent: ${result.cards.sent}${result.cards.failed ? `, refused: ${result.cards.failed}` : ""}`,
+        translate("settings_anki.cards_sent", { sent: result.cards.sent }) +
+          (result.cards.failed ? translate("settings_anki.cards_refused", { count: result.cards.failed }) : ""),
       ];
       const languageResult = result.languages[study.id];
       if (languageResult) {
         parts.push(
-          `${study.name}: ${languageResult.notes} notes read, ${languageResult.known} known, ${languageResult.learning} learning${languageResult.kept ? `, ${languageResult.kept} kept as you set them` : ""}`,
+          translate("settings_anki.sync_language", {
+            name: study.name,
+            notes: languageResult.notes,
+            known: languageResult.known,
+            learning: languageResult.learning,
+          }) + (languageResult.kept ? translate("settings_anki.sync_kept", { count: languageResult.kept }) : ""),
         );
       }
       report.textContent = parts.join(" · ");
@@ -389,7 +415,7 @@
     $("sync-save").addEventListener("click", async () => {
       try {
         await saveSync();
-        $("sync-report").textContent = "Saved.";
+        $("sync-report").textContent = translate("common.saved");
       } catch (err) {
         showError(err);
       }

@@ -39,6 +39,8 @@ ignore = [
 [lint.per-file-ignores]
 # Tests import after setting up fakes (sys.modules, environment), and use defaults built once (sentinels, dates).
 "src/tests/**" = ["E402", "B008"]
+# The package refuses interpreters older than the target version, with a clear message instead of a SyntaxError.
+"src/miningcat/__init__.py" = ["UP036"]
 
 [lint.isort]
 known-first-party = ["miningcat"]

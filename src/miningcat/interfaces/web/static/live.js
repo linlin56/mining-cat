@@ -49,9 +49,9 @@ const MiningCatLive = (() => {
   function notRunning() {
     const link = document.createElement("a");
     link.href = "/games/";
-    link.textContent = "Open Games";
+    link.textContent = translate("live.open_games");
     liveScreenEl.hidden = livePillEl.hidden = true;
-    liveMessageEl.replaceChildren("The capture isn't running: press Start in Games. ", link);
+    liveMessageEl.replaceChildren(translate("live.capture_not_running") + " ", link);
   }
 
   function stats(at) {
@@ -94,7 +94,7 @@ const MiningCatLive = (() => {
   function connect() {
     clearTimeout(retry);
     if (!wanted) return;
-    if (!liveMessageEl.textContent) say("Connecting…");
+    if (!liveMessageEl.textContent) say(translate("live.connecting"));
     if (!options.pageUrl()) {
       retry = setTimeout(connect, 1000);
       return;
@@ -149,7 +149,7 @@ const MiningCatLive = (() => {
         setPaused(false);
         unfreeze();
         if (!opened) notRunning();
-        else if (!failed) say("The live view stopped: connecting again…");
+        else if (!failed) say(translate("live.reconnecting"));
         socket = null;
         retry = setTimeout(connect, 2000);
       }
@@ -285,7 +285,7 @@ const MiningCatLive = (() => {
     for (const unit of analysis ? analysis.units : []) {
       if (!unit.recommended) continue;
       unit.element.classList.add("i1");
-      unit.element.title = `Recommended: “${unit.targetRange.toString()}” is the only new word`;
+      unit.element.title = translate("mining.recommended_only_new", { range: unit.targetRange.toString() });
     }
   }
 
@@ -484,7 +484,7 @@ const MiningCatLive = (() => {
     const target = document.elementFromPoint(at.x, at.y);
     if (!target || !target.closest("#live-text .cb")) {
       unfreeze();
-      notice(message.error || "No text there");
+      notice(message.error || translate("live.no_text_there"));
       return;
     }
     const where = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 0 };

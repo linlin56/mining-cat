@@ -2,8 +2,12 @@
 "use strict";
 
 window.MiningCatGoalFigures = (() => {
-  const { DAY_MS, isoDay, dayMs, longDate, number, plural } = MiningCatFormat;
+  const { translate } = MiningCatHome;
+  const { DAY_MS, isoDay, dayMs, longDate, number } = MiningCatFormat;
   const { currentGoal } = MiningCatGoalCharts;
+
+  // This builds a counted noun phrase ("5 words", "1 day") with its plural mark translated.
+  const countPhrase = (key, count) => translate(key, { count: number(count), s: count === 1 ? "" : "s" });
 
   // A goal tile shows a label, a value, a sentence when there is something to tell (else ""), and its figures as [label, value] rows.
   // A row without a value is not shown.
@@ -47,11 +51,21 @@ window.MiningCatGoalFigures = (() => {
       anki = goals.anki,
       needs = goals.needs,
       several = goals.plans.length > 1;
-    const goalName = (plan) => `${plural(plan.goal.words, "word")} by ${longDate(plan.goal.by)}`;
-    const forGoal = (planIndex) => (several ? `For your goal of ${goalName(goals.plans[planIndex])}.` : "");
-    const shortName = (plan) => `${number(plan.goal.words)} by ${longDate(plan.goal.by)}`;
+    const goalName = (plan) =>
+      translate("home_goal.words_by_date", {
+        words: countPhrase("home_goal.count_words", plan.goal.words),
+        date: longDate(plan.goal.by),
+      });
+    const forGoal = (planIndex) =>
+      several ? translate("home_goal.for_your_goal", { goal: goalName(goals.plans[planIndex]) }) : "";
+    const shortName = (plan) =>
+      translate("home_goal.short_by_date", { words: number(plan.goal.words), date: longDate(plan.goal.by) });
     const late = needs.too_late.map((planIndex) => goals.plans[planIndex]);
-    const enough = late.length ? "your other goals" : several ? "all your goals" : "your goal";
+    const enough = late.length
+      ? translate("home_goal.your_other_goals")
+      : several
+        ? translate("home_goal.all_your_goals")
+        : translate("home_goal.your_goal");
     const sentence = (...parts) => parts.filter(Boolean).join(" ");
     // Each unreached goal has its own daily count (`key` of its plan), and the highest one is shown.
     const perGoal = (key) =>
@@ -59,13 +73,16 @@ window.MiningCatGoalFigures = (() => {
         ? goals.plans
             .filter((plan) => !plan.reached)
             .map((plan) => [
-              `For ${shortName(plan)}`,
-              plan.too_late ? "too late" : plan[key] === null ? null : number(plan[key]),
+              translate("home_goal.for_short", { name: shortName(plan) }),
+              plan.too_late ? translate("home_goal.too_late") : plan[key] === null ? null : number(plan[key]),
             ])
         : [];
     const lateDates = late.map((plan) => longDate(plan.goal.by)).join(", ");
     const tooLate = late.length
-      ? `A card takes about ${plural(firstPlan.lag, "day")} to be known: new cards won't be by ${lateDates}.`
+      ? translate("home_goal.card_takes_days", {
+          days: countPhrase("home_goal.count_days", firstPlan.lag),
+          dates: lateDates,
+        })
       : "";
 
     // The forecast comes from Anki when available (words in learning and the decks' new card limit), else from the current pace.
@@ -77,93 +94,129 @@ window.MiningCatGoalFigures = (() => {
       ...goals.plans
         .filter((plan) => plan !== next)
         .map((plan) => [
-          `${number(plan.goal.words)} words`,
-          etaOf(plan) ? longDate(etaOf(plan)) : plan.reached ? "already known" : "not yet",
+          translate("home_goal.words_count", { count: number(plan.goal.words) }),
+          etaOf(plan)
+            ? longDate(etaOf(plan))
+            : plan.reached
+              ? translate("home_goal.already_known")
+              : translate("home_goal.not_yet"),
         ]),
-      ["Words known a day (last 30 days)", firstPlan.pace.toLocaleString(UI_LOCALE)],
+      [translate("home_goal.words_known_a_day"), firstPlan.pace.toLocaleString(UI_LOCALE)],
       [
-        `Words to know a day for ${shortName(goals.plans[needs.pace_for ?? 0])}`,
+        translate("home_goal.words_to_know_a_day_for", { name: shortName(goals.plans[needs.pace_for ?? 0]) }),
         needs.needed_pace !== null ? needs.needed_pace.toLocaleString(UI_LOCALE) : null,
       ],
     ];
     const assuming = forecast
-      ? `If you see ${plural(firstPlan.deck_new_per_day, "new card")} a day, your decks' limit.`
+      ? translate("home_goal.if_you_see_cards", {
+          count: countPhrase("home_goal.count_new_cards", firstPlan.deck_new_per_day),
+        })
       : "";
-    const title = forecast ? "Forecast" : "At your current pace";
+    const title = forecast ? translate("home_goal.forecast") : translate("home_goal.at_current_pace");
     let eta;
-    if (!next) eta = statTile(title, "Reached", `You already know enough words for ${enough}.`, paceRows);
+    if (!next)
+      eta = statTile(
+        title,
+        translate("home_goal.reached"),
+        translate("home_goal.already_know_enough_for", { enough }),
+        paceRows,
+      );
     else {
-      const which = next !== firstPlan ? `For ${goalName(next)}.` : "";
+      const which = next !== firstPlan ? translate("home_goal.for_goal", { goal: goalName(next) }) : "";
       const why = etaOf(next)
         ? ""
         : forecast
-          ? "More than a century that way."
+          ? translate("home_goal.more_than_century")
           : firstPlan.pace > 0
-            ? "More than a century at this pace."
-            : "No word became known in the last 30 days.";
-      eta = statTile(title, etaOf(next) ? longDate(etaOf(next)) : "Not yet", sentence(which, why, assuming), paceRows);
+            ? translate("home_goal.more_than_century_pace")
+            : translate("home_goal.no_word_became_known");
+      eta = statTile(
+        title,
+        etaOf(next) ? longDate(etaOf(next)) : translate("home_goal.not_yet"),
+        sentence(which, why, assuming),
+        paceRows,
+      );
     }
 
     let cards;
     const deckRows =
       firstPlan.deck_new_per_day !== null
         ? [
-            ["Your decks' limit", number(firstPlan.deck_new_per_day)],
+            [translate("home_goal.your_decks_limit"), number(firstPlan.deck_new_per_day)],
             [
-              "Seen a day (last 30 days)",
+              translate("home_goal.seen_a_day"),
               firstPlan.seen_per_day !== null ? firstPlan.seen_per_day.toLocaleString(UI_LOCALE) : null,
             ],
           ]
         : [];
     const noDeck =
       firstPlan.deck_new_per_day === null
-        ? `To compare with your decks, ${anki.linked ? "open Anki." : "link them in Settings › Anki."}`
+        ? translate("home_goal.to_compare_decks", {
+            action: anki.linked ? translate("home_goal.open_anki") : translate("home_goal.link_in_settings"),
+          })
         : "";
     if (needs.new_per_day === null) {
       cards = statTile(
-        "New cards a day",
-        late.length ? "Too late" : "–",
-        tooLate || `You already know enough words for ${enough}.`,
+        translate("home_goal.new_cards_a_day"),
+        late.length ? translate("home_goal.too_late") : "–",
+        tooLate || translate("home_goal.already_know_enough_for", { enough }),
         deckRows,
       );
     } else {
       const plan = goals.plans[needs.new_for];
-      const raise = needs.raise_limit ? "More than your decks' limit: raise it in Anki." : "";
+      const raise = needs.raise_limit ? translate("home_goal.more_than_decks_limit") : "";
       const note =
         needs.new_per_day === 0
-          ? `Your cards in learning are enough for ${enough}.`
+          ? translate("home_goal.cards_in_learning_enough", { enough })
           : several
-            ? `For ${goalName(plan)}, from tomorrow on.`
-            : "From tomorrow on.";
-      cards = statTile("New cards a day", number(needs.new_per_day), sentence(note, raise, tooLate, noDeck), [
-        ...perGoal("new_per_day"),
-        // The count relies on the words in learning, and the hard and recent ones will not all be known by then.
-        [`Words in learning known by ${longDate(plan.goal.by)}`, number(plan.learning)],
-        ["Words in learning known later", plan.learning_later ? number(plan.learning_later) : null],
-        ...deckRows,
-      ]);
+            ? translate("home_goal.for_goal_from_tomorrow", { goal: goalName(plan) })
+            : translate("home_goal.from_tomorrow_on");
+      cards = statTile(
+        translate("home_goal.new_cards_a_day"),
+        number(needs.new_per_day),
+        sentence(note, raise, tooLate, noDeck),
+        [
+          ...perGoal("new_per_day"),
+          // The count relies on the words in learning, and the hard and recent ones will not all be known by then.
+          [translate("home_goal.words_in_learning_by", { date: longDate(plan.goal.by) }), number(plan.learning)],
+          [
+            translate("home_goal.words_in_learning_known_later"),
+            plan.learning_later ? number(plan.learning_later) : null,
+          ],
+          ...deckRows,
+        ],
+      );
     }
 
     let mine;
     if (firstPlan.backlog === null) {
       mine = statTile(
-        "Cards to mine a day",
+        translate("home_goal.cards_to_mine_a_day"),
         "–",
-        anki.linked
-          ? "Open Anki (with AnkiConnect) to count the new cards waiting."
-          : "Link your decks in Settings › Anki to count the new cards waiting.",
+        anki.linked ? translate("home_goal.open_anki_to_count") : translate("home_goal.link_decks_to_count"),
       );
     } else {
-      const lateFor = late.length ? `Too late for new cards by ${lateDates}.` : "";
+      const lateFor = late.length ? translate("home_goal.too_late_for_new_cards", { dates: lateDates }) : "";
       const why =
         needs.mine_per_day === null
-          ? lateFor || "You already know enough words."
-          : sentence(needs.mine_per_day === 0 ? `Enough for ${enough}.` : forGoal(needs.mine_for), lateFor);
-      mine = statTile("Cards to mine a day", needs.mine_per_day === null ? "–" : number(needs.mine_per_day), why, [
-        ...perGoal("mine_per_day"),
-        ["New cards waiting", number(firstPlan.backlog)],
-        ["Days of them at your decks' limit", firstPlan.backlog_days !== null ? number(firstPlan.backlog_days) : null],
-      ]);
+          ? lateFor || translate("home_goal.already_know_enough")
+          : sentence(
+              needs.mine_per_day === 0 ? translate("home_goal.enough_for", { enough }) : forGoal(needs.mine_for),
+              lateFor,
+            );
+      mine = statTile(
+        translate("home_goal.cards_to_mine_a_day"),
+        needs.mine_per_day === null ? "–" : number(needs.mine_per_day),
+        why,
+        [
+          ...perGoal("mine_per_day"),
+          [translate("home_goal.new_cards_waiting"), number(firstPlan.backlog)],
+          [
+            translate("home_goal.days_at_decks_limit"),
+            firstPlan.backlog_days !== null ? number(firstPlan.backlog_days) : null,
+          ],
+        ],
+      );
     }
     return [eta, cards, mine];
   }
@@ -180,7 +233,12 @@ window.MiningCatGoalFigures = (() => {
     const recent = goals.goals
       .filter(news)
       .sort((left, right) => (right.status === "reached") - (left.status === "reached"))[0];
-    const next = nearestGoal ? ` Next: ${plural(nearestGoal.words, "word")} by ${longDate(nearestGoal.by)}.` : null;
+    const next = nearestGoal
+      ? translate("home_goal.next_goal_banner", {
+          words: countPhrase("home_goal.count_words", nearestGoal.words),
+          date: longDate(nearestGoal.by),
+        })
+      : null;
     const link = (text) =>
       Object.assign(document.createElement("a"), {
         href: "/settings/#goals",
@@ -193,8 +251,12 @@ window.MiningCatGoalFigures = (() => {
         "alert-success",
         "trophy",
         [
-          `You reached your goal of ${plural(recent.words, "word")} today${early > 0 ? `, ${plural(early, "day")} early` : ""}! `,
-          next || link("Set your next goal"),
+          translate("home_goal.reached_goal_today", {
+            words: countPhrase("home_goal.count_words", recent.words),
+            early:
+              early > 0 ? translate("home_goal.days_early", { days: countPhrase("home_goal.count_days", early) }) : "",
+          }),
+          next || link(translate("home_goal.set_next_goal")),
         ],
       ];
     }
@@ -202,20 +264,33 @@ window.MiningCatGoalFigures = (() => {
       const share = Math.round((100 * recent.missed_known) / recent.words);
       const since =
         known >= recent.words
-          ? "You've got there since."
+          ? translate("home_goal.got_there_since")
           : goals.pace > 0
-            ? `At your current pace, you'll get there around ${longDate(isoDay(today + Math.ceil((recent.words - known) / goals.pace) * DAY_MS))}.`
+            ? translate("home_goal.at_pace_get_there", {
+                date: longDate(isoDay(today + Math.ceil((recent.words - known) / goals.pace) * DAY_MS)),
+              })
             : "";
       return [
         "alert-secondary",
         "hourglass-bottom",
         [
-          `Your goal of ${plural(recent.words, "word")} by ${longDate(recent.by)} wasn't reached: you knew ${number(recent.missed_known)} that day (${share}%). ${since} `,
-          next || link("Set a new goal"),
+          translate("home_goal.goal_wasnt_reached", {
+            words: countPhrase("home_goal.count_words", recent.words),
+            date: longDate(recent.by),
+            known: number(recent.missed_known),
+            share,
+            since,
+          }),
+          next || link(translate("home_goal.set_new_goal")),
         ],
       ];
     }
-    if (!nearestGoal) return ["alert-secondary", "flag", ["No goal in progress. ", link("Set your next goal")]];
+    if (!nearestGoal)
+      return [
+        "alert-secondary",
+        "flag",
+        [translate("home_goal.no_goal_in_progress"), link(translate("home_goal.set_next_goal"))],
+      ];
     return null;
   }
 

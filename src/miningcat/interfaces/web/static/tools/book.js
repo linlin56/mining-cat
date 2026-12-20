@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatBook = (() => {
-  const { $, api, el, dialog, showError } = MiningCatPage;
+  const { translate, $, api, el, dialog, showError } = MiningCatPage;
   const { accepted, chosenFiles, dropzone, filePicker, rememberFiles, setSelected, skippedFiles, upload } =
     MiningCatTool;
 
@@ -14,8 +14,13 @@ window.MiningCatBook = (() => {
 
   function renderCount() {
     $("chapter-count").textContent = loading
-      ? "Reading the book…"
-      : `${selected.size} of ${chapters.length} chapter${chapters.length === 1 ? "" : "s"} selected`;
+      ? translate("tools_book.reading_book")
+      : translate("tools_book.chapters_selected", {
+          selected: selected.size,
+          total: chapters.length,
+          st: chapters.length === 1 ? "" : "s",
+          ss: selected.size === 1 ? "" : "s",
+        });
     changed();
   }
 
@@ -46,13 +51,13 @@ window.MiningCatBook = (() => {
   function render() {
     const label = $("ebook-label");
     label.textContent = !files.length
-      ? "No book yet"
+      ? translate("tools_book.no_book_yet")
       : files.length === 1
         ? files[0].name
-        : `${files.length} TXT files selected`;
+        : translate("tools_book.txt_files_selected", { count: files.length, s: files.length === 1 ? "" : "s" });
     label.title = files.map((file) => file.name).join("\n");
     setSelected(label, files.length > 0);
-    $("ebook-select").textContent = files.length ? "Change…" : "Choose…";
+    $("ebook-select").textContent = files.length ? translate("common.change") : translate("tools_shared.choose");
     $("chapter-list").replaceChildren(...(loading ? [] : chapters.map(chapterRow)));
     $("chapters-panel").hidden = !loading && !chapters.length;
     renderCount();
@@ -70,7 +75,7 @@ window.MiningCatBook = (() => {
       files = data.files;
       chapters = data.chapters;
       selected = new Set(chapters.map((chapter) => chapter.index));
-      if (data.error) dialog("Could not read the book", data.error);
+      if (data.error) dialog(translate("tools_book.could_not_read"), data.error);
     } catch (err) {
       showError(err);
     } finally {

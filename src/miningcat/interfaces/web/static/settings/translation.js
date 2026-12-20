@@ -3,13 +3,13 @@
 "use strict";
 
 (() => {
-  const { $, study, api, el, icon, options, dialog, showError, confirmBox, chosen } = MiningCatPage;
+  const { translate, $, study, api, el, icon, options, dialog, showError, confirmBox, chosen } = MiningCatPage;
   const { done, plain, row } = MiningCatSettings;
 
   const ABOUT = {
-    "nllb-600m": "Fast.",
-    "nllb-1.3b": "More accurate, slower.",
-    "qwen3-4b": "The best for spoken language.",
+    "nllb-600m": translate("settings_translation.fast"),
+    "nllb-1.3b": translate("settings_translation.more_accurate"),
+    "qwen3-4b": translate("settings_translation.qwen3_best"),
   };
 
   const translationState = { models: [], model: null, job: "", cardsWithContext: undefined };
@@ -22,7 +22,10 @@
       const targets = languages.filter((language) => language.id !== study.id || language.id === target);
       options(
         $("translation-language"),
-        [["", "None: no translation"], ...targets.map((language) => [language.id, language.name])],
+        [
+          ["", translate("settings_translation.no_translation")],
+          ...targets.map((language) => [language.id, language.name]),
+        ],
         target,
       );
       translationState.model = null;
@@ -56,7 +59,12 @@
           model.label,
           megabytes(model.size),
           model.installed
-            ? [done("Ready"), plain("trash", `Remove ${model.label}`, () => removeModel(model))]
+            ? [
+                done(translate("settings_translation.ready")),
+                plain("trash", translate("settings_translation.remove_model", { label: model.label }), () =>
+                  removeModel(model),
+                ),
+              ]
             : [
                 el(
                   "button",
@@ -67,7 +75,7 @@
                     onclick: () => installModel(model),
                   },
                   icon("download"),
-                  " Download",
+                  " " + translate("settings_translation.download"),
                 ),
               ],
         ),
@@ -78,16 +86,19 @@
     if (running) {
       const label = (models.find((model) => model.id === job.model) || { label: job.model }).label;
       $("model-progress-bar").style.width = `${job.total ? (100 * job.done) / job.total : 0}%`;
-      $("model-progress-text").textContent = `${label}: ${
+      $("model-progress-text").textContent =
         job.step === "packages"
-          ? "installing its packages (see the terminal)…"
+          ? translate("settings_translation.progress_packages", { label })
           : job.total
-            ? `${megabytes(job.done)} / ${megabytes(job.total)}`
-            : "starting…"
-      }`;
+            ? translate("settings_translation.progress_downloading", {
+                label,
+                done: megabytes(job.done),
+                total: megabytes(job.total),
+              })
+            : translate("settings_translation.progress_starting", { label });
     } else if (job.state === "error") {
       $("model-progress-bar").style.width = "0%";
-      $("model-progress-text").textContent = `Download failed: ${job.error}`;
+      $("model-progress-text").textContent = translate("settings_translation.download_failed", { error: job.error });
     }
     clearTimeout(modelPoll);
     if (running)
@@ -98,7 +109,8 @@
           showError(err);
         }
       }, 700);
-    else if (wasRunning && job.state === "done") dialog("Downloaded", "The translation model is downloaded.");
+    else if (wasRunning && job.state === "done")
+      dialog(translate("settings_translation.downloaded"), translate("settings_translation.downloaded_message"));
   }
 
   // Each model is a card to choose (components/forms.html has the same markup).
@@ -149,14 +161,18 @@
   // A model is downloaded once, in the background (with the packages of its engine, when they're missing).
   async function installModel(model) {
     const about = model.context
-      ? "It translates subtitles with the lines before them as context, better but slower. It needs an NVIDIA GPU or an " +
-        "Apple Silicon Mac, with 16 GB of memory."
-      : "Its license (CC-BY-NC 4.0) only allows non-commercial use.";
+      ? translate("settings_translation.about_context")
+      : translate("settings_translation.about_license");
     const install = await confirmBox(
-      `Download ${model.label}?`,
-      `${model.label} is downloaded once (${megabytes(model.size)}) and translates every language, on your computer. ${about}` +
-        `\n\nYou can also run \`make install-translation TRANSLATION=${model.id}\`.`,
-      "Download",
+      translate("settings_translation.download_model", { label: model.label }),
+      translate("settings_translation.download_message", {
+        label: model.label,
+        size: megabytes(model.size),
+        about,
+      }) +
+        "\n\n" +
+        translate("settings_translation.download_make_hint", { id: model.id }),
+      translate("settings_translation.download"),
     );
     if (!install) return false;
     try {
@@ -191,10 +207,7 @@
       // The cards' sentences need an NLLB model.
       const nllb = translationState.models.filter((model) => !model.context);
       if (target && model.context && !$("cards-context").checked && !nllb.some((model) => model.installed)) {
-        dialog(
-          "Cards",
-          `The cards' sentences are translated with ${nllb[0].label}, which isn't downloaded yet: download it under On this computer.`,
-        );
+        dialog(translate("nav.cards"), translate("settings_translation.cards_need_nllb", { label: nllb[0].label }));
       }
     } catch (err) {
       showError(err);

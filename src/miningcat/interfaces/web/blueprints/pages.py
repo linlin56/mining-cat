@@ -1,5 +1,6 @@
 from flask import Blueprint, redirect, render_template
 
+from miningcat.application import i18n
 from miningcat.config.app_info import GITHUB_URL
 
 bp = Blueprint("pages", __name__)
@@ -8,7 +9,7 @@ bp = Blueprint("pages", __name__)
 # Home: the user chooses the language they study, then a screen.
 @bp.get("/")
 def home():
-    return render_template("home.html")
+    return render_template("home.html", ui_languages=i18n.describe_languages())
 
 
 @bp.get("/words/")
@@ -74,7 +75,7 @@ def inbox_page():
 
 @bp.get("/settings/")
 def settings_page():
-    return render_template("settings.html", github_url=GITHUB_URL)
+    return render_template("settings.html", github_url=GITHUB_URL, ui_languages=i18n.describe_languages())
 
 
 # The user may have bookmarked these old addresses.

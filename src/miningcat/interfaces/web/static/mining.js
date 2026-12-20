@@ -16,10 +16,10 @@
 
 (() => {
   const STATUSES = [
-    ["new", "New"],
-    ["learning", "Learning"],
-    ["known", "Known"],
-    ["ignored", "Ignored"],
+    ["new", translate("words.status_new")],
+    ["learning", translate("words.status_learning")],
+    ["known", translate("words.status_known")],
+    ["ignored", translate("words.status_ignored")],
   ];
   const SCAN_CHARS = 40;
   const SELECTION_CHARS = 100; // This is the longest selection looked up with Shift.
@@ -48,8 +48,8 @@
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || `Request failed (${res.status})`), {
-        title: data.title || "Error",
+      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
+        title: data.title || translate("common.error"),
         unavailable: data.unavailable,
       });
     return data;
@@ -615,19 +615,19 @@
   // A block lists senses {tags, text | sc | items, dictId, subs} and {reading} markers, after which senses are of that pronunciation.
   // Each dictionary says which blocks the popup shows and which ones its cards take (definition.display, Settings › Dictionaries).
   const BLOCKS = [
-    ["translations", "Translations"],
-    ["monolingual", "Definitions"],
-    ["examples", "Examples"],
-    ["forms", "Forms of other words"],
-    ["notes", "Notes"],
-    ["source", "Source"],
+    ["translations", translate("mining.block_translations")],
+    ["monolingual", translate("mining.block_definitions")],
+    ["examples", translate("mining.block_examples")],
+    ["forms", translate("mining.forms_of_other_words")],
+    ["notes", translate("mining.block_notes")],
+    ["source", translate("mining.block_source")],
   ];
   const ALL_BLOCKS = BLOCKS.map(([key]) => key);
   const MONOLINGUAL = {
-    zh: "Chinese definitions",
-    yue: "Cantonese definitions",
-    ja: "Japanese definitions",
-    ko: "Korean definitions",
+    zh: translate("mining.chinese_definitions"),
+    yue: translate("mining.cantonese_definitions"),
+    ja: translate("mining.japanese_definitions"),
+    ko: translate("mining.korean_definitions"),
   };
   const SCRIPTS = {
     zh: /[\u3400-\u9fff\uf900-\ufaff]/gu,
@@ -857,7 +857,7 @@
       }
       const span = await options.sentenceAudio(text, node);
       if (!span) {
-        toast("This sentence wasn't found in the book's audio.", "info");
+        toast(translate("mining.sentence_not_found_audio"), "info");
         return;
       }
       if (!player) {
@@ -871,7 +871,7 @@
       player.currentTime = span.start;
       await player.play();
     } catch (err) {
-      toast(err.message || "Couldn't play the audio.", "error");
+      toast(err.message || translate("mining.couldnt_play_audio"), "error");
     } finally {
       if (button) button.disabled = false;
     }
@@ -936,12 +936,12 @@
     try {
       const sources = await wordAudio(entry, language);
       if (!sources.length) {
-        toast("No recording found for this word.", "info");
+        toast(translate("mining.no_recording_found"), "info");
         return;
       }
       const index = (Number(button.dataset.next) || 0) % sources.length;
       button.dataset.next = String(index + 1);
-      button.title = `${sources[index].name}${sources.length > 1 ? ` (${index + 1}/${sources.length}, click for the next one)` : ""}`;
+      button.title = `${sources[index].name}${sources.length > 1 ? translate("mining.next_source", { index: index + 1, total: sources.length }) : ""}`;
       if (!player) {
         player = new Audio();
         player.addEventListener("timeupdate", () => {
@@ -952,7 +952,7 @@
       player.src = sources[index].url;
       await player.play();
     } catch (err) {
-      toast(err.message || "Couldn't play the recording.", "error");
+      toast(err.message || translate("mining.couldnt_play_recording"), "error");
     } finally {
       button.disabled = false;
     }
@@ -966,7 +966,7 @@
       class: "mc-popup p-3",
       id: "mc-popup",
       role: "dialog",
-      "aria-label": "Dictionary",
+      "aria-label": translate("mining.dictionary"),
       hidden: true,
     });
     popup.addEventListener("click", (event) => {
@@ -1014,7 +1014,7 @@
     const group = el("div", {
       class: "mc-segments mc-status",
       role: "radiogroup",
-      "aria-label": "Word status",
+      "aria-label": translate("words.word_status"),
     });
     const render = () => {
       for (const button of group.children) {
@@ -1132,15 +1132,19 @@
     const list = entry.frequency_list;
     if (!list) return null;
     if (!entry.frequency_rank)
-      return { text: "Not in your frequency list", frequent: false, title: `Not in “${list.title}”: a rare word` };
+      return {
+        text: translate("mining.not_in_frequency"),
+        frequent: false,
+        title: translate("mining.not_in_list_rare", { title: list.title }),
+      };
     const frequent = entry.frequency_rank <= list.limit;
     return {
       text: `#${entry.frequency_rank.toLocaleString(UI_LOCALE)}`,
       frequent,
       title:
-        `Rank in “${list.title}” (1 = most frequent). You know ${list.known.toLocaleString(UI_LOCALE)} of their words: ` +
-        `sentences are recommended for words up to #${list.limit.toLocaleString(UI_LOCALE)}` +
-        (frequent ? ", like this one." : ", this one is further down the list."),
+        translate("mining.rank_in_list", { title: list.title, known: list.known.toLocaleString(UI_LOCALE) }) +
+        translate("mining.rank_sentences_recommended", { limit: list.limit.toLocaleString(UI_LOCALE) }) +
+        translate(frequent ? "mining.rank_like_this_one" : "mining.rank_further_down"),
     };
   }
 
@@ -1154,7 +1158,7 @@
       ? el("span", {
           class: `${CHIP} bg-success-subtle text-success-emphasis fw-semibold`,
           title: frequency.title,
-          text: `Frequent, ${frequency.text}`,
+          text: translate("mining.frequent_text", { text: frequency.text }),
         })
       : el("span", { class: `${CHIP} bg-body-secondary text-body`, title: frequency.title, text: frequency.text });
   }
@@ -1164,19 +1168,15 @@
     const taiwan = entry.taiwan_reading;
     if (!taiwan) return null;
     const tip = taiwan.replaced
-      ? [
-          "Taiwanese pronunciation forced. The struck one is your dictionaries' reading.",
-          el("br"),
-          "Settings → Words to turn it off.",
-        ]
-      : ["Taiwanese pronunciation forced.", el("br"), "Settings → Words to turn it off."];
+      ? [translate("mining.taiwanese_forced"), el("br"), translate("mining.settings_words_turn_off")]
+      : [translate("mining.taiwanese_forced_short"), el("br"), translate("mining.settings_words_turn_off")];
     return el(
       "span",
       { class: `${CHIP} mc-tw-chip` },
-      "TW reading ",
+      translate("mining.tw_reading") + " ",
       el(
         "span",
-        { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": "Taiwanese pronunciation forced" },
+        { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": translate("mining.taiwanese_forced_aria") },
         "?",
         el("span", { class: "mc-tw-tip" }, ...tip),
       ),
@@ -1194,12 +1194,17 @@
       " ",
       el(
         "span",
-        { class: "mc-tw-help", tabindex: "0", role: "note", "aria-label": `Written ${entry.written}` },
+        {
+          class: "mc-tw-help",
+          tabindex: "0",
+          role: "note",
+          "aria-label": translate("mining.written", { entry: entry.written }),
+        },
         "?",
         el(
           "span",
           { class: "mc-tw-tip", lang: "en" },
-          `The word as written in the text. Your dictionary defines it under its kana reading, ${entry.expression}.`,
+          translate("mining.written_explanation", { expression: entry.expression }),
         ),
       ),
     );
@@ -1220,15 +1225,15 @@
     const close = el("button", {
       type: "button",
       class: "btn-close",
-      "aria-label": "Close",
+      "aria-label": translate("common.close"),
       onclick: hidePopup,
     });
     const noDictionary = () =>
       el(
         "p",
         { class: "text-body-secondary my-1" },
-        "No dictionary for this language yet. ",
-        el("a", { href: "/settings/#dictionaries", target: "_blank", text: "Import one in Settings" }),
+        translate("mining.no_dictionary_yet") + " ",
+        el("a", { href: "/settings/#dictionaries", target: "_blank", text: translate("mining.import_in_settings") }),
         ".",
       );
     if (!data.dictionaries && !data.entries.length) {
@@ -1240,7 +1245,7 @@
         el(
           "div",
           { class: "mc-popup-head" },
-          el("p", { class: "text-body-secondary my-1", text: "No results." }),
+          el("p", { class: "text-body-secondary my-1", text: translate("mining.no_results") }),
           close,
         ),
       );
@@ -1250,10 +1255,14 @@
     const canPlay = options.canPlaySentence ? options.canPlaySentence() : options.hasAudio && options.hasAudio();
     let play = null;
     if (sentence && (options.sentenceAudio || options.playSentence) && canPlay) {
-      const label = options.playSentenceLabel ? options.playSentenceLabel() : "Sentence";
+      const label = options.playSentenceLabel ? options.playSentenceLabel() : translate("mining.sentence_label");
       play = el(
         "button",
-        { type: "button", class: "btn btn-sm btn-outline-secondary mc-play", title: "Play the sentence" },
+        {
+          type: "button",
+          class: "btn btn-sm btn-outline-secondary mc-play",
+          title: translate("mining.play_sentence_title"),
+        },
         ...withIcon("play-fill", label),
       );
       const node = current.node;
@@ -1311,7 +1320,7 @@
       if (entry.free)
         notes.push(
           data.dictionaries
-            ? el("p", { class: "text-body-secondary my-1", text: "Not in your dictionaries." })
+            ? el("p", { class: "text-body-secondary my-1", text: translate("mining.not_in_dictionaries") })
             : noDictionary(),
         );
       if (entry.form !== entry.expression)
@@ -1319,9 +1328,9 @@
           el(
             "p",
             { class: "small text-body-secondary my-1" },
-            "Saved as ",
+            translate("mining.saved_as") + " ",
             el("strong", { lang: displayLang(language), text: entry.form }),
-            " (the script you learn).",
+            translate("mining.script_you_learn"),
           ),
         );
       if (entry.status.linked) {
@@ -1330,7 +1339,11 @@
           el(
             "p",
             { class: "mc-inset small px-3 py-2 my-1" },
-            `You ${linked.status === "known" ? "know" : "are learning"} this word in ${linked.script === "traditional" ? "Traditional" : "Simplified"}: `,
+            translate(linked.status === "known" ? "mining.linked_known" : "mining.linked_learning", {
+              script: translate(
+                linked.script === "traditional" ? "mining.script_traditional" : "mining.script_simplified",
+              ),
+            }),
             el("strong", { lang: displayLang(language), text: linked.expression }),
           ),
         );
@@ -1349,15 +1362,15 @@
           class: "btn btn-primary flex-shrink-0 mc-add",
           onclick: () => openCreator(entry, language),
         },
-        ...withIcon("plus-lg", "Card"),
+        ...withIcon("plus-lg", translate("mining.card")),
       );
       const listen = el(
         "button",
         {
           type: "button",
           class: "mc-round mc-listen",
-          title: "Play the word (online recordings)",
-          "aria-label": "Play the word",
+          title: translate("mining.play_word_online"),
+          "aria-label": translate("mining.play_word"),
         },
         icon("volume-up"),
       );
@@ -1387,7 +1400,7 @@
               class: "mc-char",
               role: "button",
               tabindex: "0",
-              title: `${character}: readings and meanings`,
+              title: translate("mining.readings_meanings", { character }),
               onclick: (event) => {
                 // The popup's content changes under the click, so the reader must not take it for a click outside.
                 event.stopPropagation();
@@ -1421,7 +1434,7 @@
           popup.scrollTop = scroll;
         },
       },
-      ...withIcon("chevron-left", "Back"),
+      ...withIcon("chevron-left", translate("common.back")),
     );
     popup.replaceChildren(back, characterSheet(sheet, language));
     popup.scrollTop = 0;
@@ -1431,8 +1444,8 @@
   // KANJIDIC's JLPT levels are those before 2010 (4 the easiest): today's nearest ones.
   const OLD_JLPT = { 4: "N5", 3: "N4", 2: "N3–N2", 1: "N1" };
   const HANJA_LISTS = {
-    basic: ["Basic hanja", "One of the 1,800 hanja taught at school (漢文敎育用基礎漢字)"],
-    names: ["Name hanja", "A hanja of given names (人名用漢字)"],
+    basic: [translate("mining.basic_hanja"), translate("mining.basic_hanja_hint")],
+    names: [translate("mining.name_hanja"), translate("mining.name_hanja_hint")],
   };
 
   // From the character dictionaries (lookup.py, _character_sheet): its readings and meanings, its figures and forms.
@@ -1470,10 +1483,10 @@
     const st = sheet.stats;
     const hanja = HANJA_LISTS[st.hanja];
     const chips = [
-      st.strokes && [`${st.strokes} strokes`],
-      st.grade && [`Grade ${st.grade}`, "Japanese school grade (KANJIDIC)"],
-      st.jlpt && [`JLPT ${OLD_JLPT[st.jlpt] || st.jlpt}`, `Level ${st.jlpt} of the JLPT before 2010 (KANJIDIC)`],
-      st.freq && [`#${st.freq}`, "Frequency rank in newspapers (KANJIDIC)"],
+      st.strokes && [translate("mining.strokes_n", { n: st.strokes })],
+      st.grade && [translate("mining.grade_n", { n: st.grade }), translate("mining.japanese_grade_hint")],
+      st.jlpt && [`JLPT ${OLD_JLPT[st.jlpt] || st.jlpt}`, translate("mining.jlpt_level_hint", { n: st.jlpt })],
+      st.freq && [`#${st.freq}`, translate("mining.freq_rank_hint")],
       hanja,
       ...sheet.frequencies.map((frequency) => [frequency]),
     ].filter(Boolean);
@@ -1486,8 +1499,8 @@
         ),
       );
     for (const [key, label] of [
-      ["traditional", "Traditional"],
-      ["simplified", "Simplified"],
+      ["traditional", translate("mining.script_traditional")],
+      ["simplified", translate("mining.script_simplified")],
     ])
       if (st[key])
         body.append(
@@ -1520,7 +1533,11 @@
     const plain = () => el("span", { class: "mc-sheet-char", lang, text: sheet.character });
     const box = el(
       "div",
-      { class: "mc-strokes", role: "img", "aria-label": `${sheet.character}: stroke order` },
+      {
+        class: "mc-strokes",
+        role: "img",
+        "aria-label": translate("mining.stroke_order_aria", { character: sheet.character }),
+      },
       plain(),
     );
     const replay = el(
@@ -1528,15 +1545,15 @@
       {
         type: "button",
         class: "btn btn-sm btn-link link-secondary p-0",
-        title: "Draw it again",
-        "aria-label": "Draw the strokes again",
+        title: translate("mining.draw_again"),
+        "aria-label": translate("mining.draw_strokes_again"),
         hidden: true,
       },
       icon("arrow-clockwise"),
     );
     const drawing = el("div", { class: "d-flex flex-column align-items-center flex-shrink-0" }, box, replay);
     const ready = (play, credit) => {
-      replay.title = `Draw it again (stroke order: ${credit})`;
+      replay.title = translate("mining.draw_again_credit", { credit });
       replay.hidden = false;
       replay.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -1595,7 +1612,7 @@
         onload: () => resolve(window.HanziWriter),
         onerror: () => {
           hanziWriter = null;
-          reject(new Error("Hanzi Writer couldn't be loaded."));
+          reject(new Error(translate("mining.hanzi_writer_not_loaded")));
         },
       });
       document.head.append(script);
@@ -1659,7 +1676,7 @@
     if (typeof position !== "number") return el("span", { class: "text-nowrap", text: `${reading} ${position}` });
     const box = el("span", {
       class: `text-nowrap${pattern ? ` mc-pitch-${pattern}` : ""}`,
-      title: `Pitch accent [${position}]${pattern ? `: ${pattern}` : ""}`,
+      title: `${translate("mining.pitch_accent")} [${position}]${pattern ? `: ${pattern}` : ""}`,
       lang: "ja",
     });
     morae(reading).forEach((mora, index) => {
@@ -1689,7 +1706,11 @@
     }
     if (!choices.length) return null;
     const name = `mc-pitch-choice-${++pitchPickers}`;
-    const root = el("div", { class: "d-flex flex-wrap gap-2", role: "radiogroup", "aria-label": "Pitch accent" });
+    const root = el("div", {
+      class: "d-flex flex-wrap gap-2",
+      role: "radiogroup",
+      "aria-label": translate("mining.pitch_accent"),
+    });
     let value = "";
     const option = (marker, label, title, checked) => {
       const id = `${name}-${marker || "none"}`;
@@ -1710,7 +1731,12 @@
       if (choice.pattern) label.push(el("span", { class: "small text-body-secondary ms-2", text: choice.pattern }));
       option(marker, label, choice.dictionary, index === 0);
     });
-    option("", el("span", { class: "text-body-secondary", text: "None" }), "No pitch accent on the card", false);
+    option(
+      "",
+      el("span", { class: "text-body-secondary", text: translate("common.none") }),
+      translate("mining.no_pitch_accent"),
+      false,
+    );
     return { root, value: () => value };
   }
 
@@ -1853,7 +1879,7 @@
     const audio = el("audio", { src });
     const button = el(
       "button",
-      { type: "button", class: "mc-round mc-audio-play", "aria-label": "Play" },
+      { type: "button", class: "mc-round mc-audio-play", "aria-label": translate("mining.play") },
       icon("play-fill"),
     );
     const track = el("input", {
@@ -1863,7 +1889,7 @@
       max: "0",
       step: "any",
       value: "0",
-      "aria-label": "Position in the recording",
+      "aria-label": translate("live.position_in_recording"),
     });
     const length = el("span", { class: "mc-audio-length" });
     const show = () => {
@@ -1874,11 +1900,11 @@
       const seconds = Math.round(audio.paused && !audio.currentTime ? duration : audio.currentTime);
       length.textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
       button.firstChild.className = `bi bi-${audio.paused ? "play-fill" : "pause-fill"}`;
-      button.setAttribute("aria-label", audio.paused ? "Play" : "Pause");
+      button.setAttribute("aria-label", audio.paused ? translate("mining.play") : translate("mining.pause"));
     };
     for (const type of ["loadedmetadata", "timeupdate", "play", "pause", "ended"]) audio.addEventListener(type, show);
     audio.addEventListener("error", () => {
-      length.textContent = "This audio can't be played.";
+      length.textContent = translate("mining.audio_cant_play");
     });
     button.addEventListener("click", () => {
       if (audio.paused) audio.play().catch((err) => toast(err.message, "error"));
@@ -1897,9 +1923,9 @@
     const input = el("input", { type: "file", accept, hidden: true });
     const url = el("input", {
       type: "url",
-      placeholder: "or paste a link (https://…)",
+      placeholder: translate("mining.or_paste_link"),
       class: "form-control form-control-sm",
-      "aria-label": `${label}: link`,
+      "aria-label": translate("mining.link_aria", { label }),
     });
     // An empty image slot shows where to drop one.
     const empty =
@@ -1908,7 +1934,7 @@
             "button",
             { type: "button", class: "mc-media-empty", onclick: () => input.click() },
             icon("image"),
-            "Drop or paste an image",
+            translate("mining.drop_or_paste_image"),
           )
         : null;
     const render = () => {
@@ -1920,10 +1946,15 @@
       const src = state.value.data || state.value.url;
       // A recording found online shows its origin, which goes away when the recording is removed or replaced.
       if (state.value.source)
-        preview.append(el("span", { class: "form-text m-0", text: `Found audio from ${state.value.source}` }));
+        preview.append(
+          el("span", {
+            class: "form-text m-0",
+            text: translate("mining.found_audio_from", { source: state.value.source }),
+          }),
+        );
       preview.append(
         state.value.wave
-          ? el("span", { class: "form-text m-0", text: "The span chosen on the waveform." })
+          ? el("span", { class: "form-text m-0", text: translate("mining.span_chosen") })
           : kind === "image"
             ? el("img", { src, alt: "", class: "img-fluid" })
             : audioPlayer(src),
@@ -1938,13 +1969,13 @@
               render();
             },
           },
-          ...withIcon("x-lg", "Remove"),
+          ...withIcon("x-lg", translate("common.remove")),
         ),
       );
     };
     const set = async (file) => {
       if (!file) return;
-      if (file.size > 30 * 1024 * 1024) return toast("Files are limited to 30 MB.", "error");
+      if (file.size > 30 * 1024 * 1024) return toast(translate("mining.files_limited"), "error");
       state.value = await readFile(file);
       render();
     };
@@ -1971,7 +2002,7 @@
         el(
           "button",
           { type: "button", class: "btn btn-sm btn-outline-secondary", onclick: () => input.click() },
-          "Choose a file…",
+          translate("mining.choose_file"),
         ),
         input,
       ),
@@ -2003,17 +2034,21 @@
   // A voice reading the card's sentence (Edge-TTS), for sentences without audio (and words without a recording).
   // The voice set in the settings is picked first; ready resolves to it ("" when sentences aren't read automatically).
   function ttsRow(language, getText, slot) {
-    const select = el("select", { class: "form-select form-select-sm", "aria-label": "Voice", disabled: true });
+    const select = el("select", {
+      class: "form-select form-select-sm",
+      "aria-label": translate("mining.voice"),
+      disabled: true,
+    });
     const button = el("button", {
       type: "button",
       class: "btn btn-sm btn-outline-secondary text-nowrap",
-      text: "Generate",
+      text: translate("mining.generate"),
       disabled: true,
     });
     const row = el(
       "div",
       { class: "d-flex align-items-center gap-2" },
-      el("span", { class: `${LABEL} text-nowrap`, text: "Read by" }),
+      el("span", { class: `${LABEL} text-nowrap`, text: translate("mining.read_by") }),
       select,
       button,
     );
@@ -2036,9 +2071,9 @@
       });
     const generate = async () => {
       const text = getText().trim();
-      if (!text) return toast("There's nothing to read.", "info");
+      if (!text) return toast(translate("mining.nothing_to_read"), "info");
       button.disabled = true;
-      button.textContent = "Generating…";
+      button.textContent = translate("mining.generating");
       try {
         const audio = await api("/api/tts", { language, text, voice: select.value });
         if (row.isConnected) slot.setValue({ data: audio.data, name: audio.name });
@@ -2047,7 +2082,7 @@
         toast(err.message, "error");
       } finally {
         button.disabled = false;
-        button.textContent = "Generate";
+        button.textContent = translate("mining.generate");
       }
     };
     button.addEventListener("click", generate);
@@ -2128,35 +2163,35 @@
     const canvas = el("canvas", { class: "mc-wave-canvas", "aria-hidden": "true" });
     const handle = (label) =>
       el("div", { class: "mc-wave-handle", role: "slider", tabindex: "0", "aria-label": label });
-    const startHandle = handle("Start of the sentence's audio");
-    const endHandle = handle("End of the sentence's audio");
+    const startHandle = handle(translate("mining.audio_start"));
+    const endHandle = handle(translate("mining.audio_end"));
     const box = el(
       "div",
-      { class: "mc-wave-box loading", title: "Drag the edges, or drag a new span. A click plays from there." },
+      { class: "mc-wave-box loading", title: translate("mining.wave_hint") },
       canvas,
       startHandle,
       endHandle,
     );
-    const message = el("p", { class: "form-text m-0", text: "Loading the waveform…" });
+    const message = el("p", { class: "form-text m-0", text: translate("mining.loading_waveform") });
     const play = el(
       "button",
       { type: "button", class: "btn btn-sm btn-outline-secondary", disabled: true },
-      ...withIcon("play-fill", "Play"),
+      ...withIcon("play-fill", translate("mining.play")),
     );
     const info = el("span", { class: "small text-body-secondary flex-grow-1 font-monospace" });
     const reset = el("button", {
       type: "button",
       class: "btn btn-sm btn-outline-secondary",
-      text: "Reset",
+      text: translate("player.reset"),
       disabled: true,
-      title: "The subtitles' span with the settings' margins",
+      title: translate("mining.subtitles_span_margins"),
     });
     const wider = el("button", {
       type: "button",
       class: "btn btn-sm btn-outline-secondary",
-      text: "More context",
+      text: translate("mining.more_context"),
       disabled: true,
-      title: `${WAVE_CONTEXT_S} s more on each side`,
+      title: translate("mining.more_each_side", { count: WAVE_CONTEXT_S }),
     });
     const root = el(
       "div",
@@ -2290,7 +2325,7 @@
       cancelAnimationFrame(playing.frame);
       playing = null;
       media.pause();
-      play.replaceChildren(...withIcon("play-fill", "Play"));
+      play.replaceChildren(...withIcon("play-fill", translate("mining.play")));
       draw();
     }
 
@@ -2301,7 +2336,7 @@
       const zero = win.start;
       const run = { frame: 0 };
       playing = run;
-      play.replaceChildren(...withIcon("stop-fill", "Stop"));
+      play.replaceChildren(...withIcon("stop-fill", translate("common.stop")));
       media.currentTime = from - zero;
       media.play().catch(() => {
         if (playing === run) stop();
@@ -2445,7 +2480,7 @@
         draw();
       } catch (err) {
         if (buffer) return toast(err.message, "error");
-        message.textContent = `No waveform: ${err.message}`;
+        message.textContent = translate("mining.no_waveform", { error: err.message });
         box.hidden = true;
         return false;
       } finally {
@@ -2474,7 +2509,7 @@
     const box = el("div", {
       class: "form-control mc-readings",
       lang: displayLang(language),
-      "data-empty": "Reading the sentence…",
+      "data-empty": translate("mining.reading_sentence"),
     });
     const picked = new Map(); // This maps "start:text" to the reading the user picked.
     let data = null,
@@ -2499,7 +2534,9 @@
             {
               type: "button",
               class: picked.has(key(token)) ? "mc-changed" : null,
-              title: `${token.choices.map((choice) => choice.display).join(" · ")}: click for the next reading`,
+              title: translate("mining.click_next_reading", {
+                readings: token.choices.map((choice) => choice.display).join(" · "),
+              }),
             },
             node,
           );
@@ -2528,7 +2565,7 @@
         if (id !== request) return;
         data = result;
         stale = false;
-        box.dataset.empty = "No sentence";
+        box.dataset.empty = translate("mining.no_sentence");
       } catch (err) {
         if (id !== request) return;
         data = null;
@@ -2603,14 +2640,14 @@
     const readings =
       language === "zh" ? sentenceReadings(language, sentenceBox, () => reading.value.trim() || entry.reading) : null;
     if (readings) reading.addEventListener("input", readings.schedule);
-    const translation = el("textarea", { class: "form-control", rows: "2", placeholder: "Optional" });
-    const notes = el("textarea", { class: "form-control", rows: "2", placeholder: "Optional" });
+    const translation = el("textarea", { class: "form-control", rows: "2", placeholder: translate("mining.optional") });
+    const notes = el("textarea", { class: "form-control", rows: "2", placeholder: translate("mining.optional") });
     const freq = frequencyText(entry);
     const frequencyInput = el("input", {
       type: "text",
       class: "form-control",
       value: entry.frequency_rank ? String(entry.frequency_rank) : "",
-      placeholder: entry.frequency_list ? "Not in the list" : "No frequency list",
+      placeholder: entry.frequency_list ? translate("mining.not_in_the_list") : translate("mining.no_frequency_list"),
       title: freq ? freq.title : "",
     });
     const pitch = language === "ja" ? pitchPicker(entry) : null;
@@ -2619,13 +2656,13 @@
       class: "form-control",
       value: options.getSource ? options.getSource(ctx && ctx.node) : "",
     });
-    const tags = el("input", { type: "text", class: "form-control", placeholder: "space separated" });
-    const image = mediaSlot("image", "Image", "image/*");
-    const audio = mediaSlot("audio", "Word audio", "audio/*");
+    const tags = el("input", { type: "text", class: "form-control", placeholder: translate("mining.space_separated") });
+    const image = mediaSlot("image", translate("mining.image"), "image/*");
+    const audio = mediaSlot("audio", translate("mining.word_audio"), "audio/*");
     const wordTts = ttsRow(language, () => word.value, audio);
     wordTts.row.hidden = true; // The row is shown once the recordings are looked up.
     audio.zone.insertBefore(wordTts.row, audio.preview);
-    const sentenceAudio = mediaSlot("sentence_audio", "Sentence audio", "audio/*,video/*");
+    const sentenceAudio = mediaSlot("sentence_audio", translate("mining.sentence_audio"), "audio/*,video/*");
     const range = sentence.text && ctx && ctx.node && hasWave() ? options.sentenceRange(sentence.text, ctx.node) : null;
     const wave = range ? waveEditor(range, sentenceAudio) : null;
     if (wave) {
@@ -2665,9 +2702,9 @@
             : el(
                 "span",
                 {},
-                "No Anki note type set for this language yet: ",
-                el("a", { href: "/settings/#anki", target: "_blank", text: "set it up" }),
-                ". The card will wait until then.",
+                translate("mining.no_note_type") + " ",
+                el("a", { href: "/settings/#anki", target: "_blank", text: translate("common.set_it_up") }),
+                translate("mining.card_will_wait"),
               ),
         );
       })
@@ -2677,13 +2714,21 @@
       el("span", { class: LABEL }, text, hint ? el("small", { class: "fw-normal", text: hint }) : null);
     const field = (text, control, hint) => el("label", { class: "d-block" }, caption(text, hint), control);
     const status = el("p", { class: "small text-body-secondary me-auto my-0", role: "status" });
-    const send = el("button", { type: "button", class: "btn btn-primary" }, ...withIcon("send", "Add to Anki"));
-    const later = el("button", { type: "button", class: "btn btn-outline-secondary", text: "Save for later" });
+    const send = el(
+      "button",
+      { type: "button", class: "btn btn-primary" },
+      ...withIcon("send", translate("mining.add_to_anki")),
+    );
+    const later = el("button", {
+      type: "button",
+      class: "btn btn-outline-secondary",
+      text: translate("common.save_for_later"),
+    });
     const cancel = el("button", {
       type: "button",
       class: "btn btn-outline-secondary",
       "data-bs-dismiss": "modal",
-      text: "Cancel",
+      text: translate("common.cancel"),
     });
 
     const dialog = el(
@@ -2698,8 +2743,18 @@
           el(
             "div",
             { class: "modal-header" },
-            el("div", {}, el("h2", { class: "modal-title", id: "mc-creator-title", text: "New card" }), target),
-            el("button", { type: "button", class: "btn-close", "data-bs-dismiss": "modal", "aria-label": "Close" }),
+            el(
+              "div",
+              {},
+              el("h2", { class: "modal-title", id: "mc-creator-title", text: translate("mining.new_card") }),
+              target,
+            ),
+            el("button", {
+              type: "button",
+              class: "btn-close",
+              "data-bs-dismiss": "modal",
+              "aria-label": translate("common.close"),
+            }),
           ),
           el(
             "div",
@@ -2713,27 +2768,43 @@
                 el(
                   "div",
                   { class: "row g-2" },
-                  el("div", { class: "col-sm" }, field("Word", word)),
-                  el("div", { class: "col-sm" }, field("Reading", reading)),
+                  el("div", { class: "col-sm" }, field(translate("mining.field_word"), word)),
+                  el("div", { class: "col-sm" }, field(translate("mining.field_reading"), reading)),
                   el(
                     "div",
                     { class: "col-sm-3" },
-                    field("Frequency", frequencyInput, freq && freq.frequent ? "★ frequent" : "rank"),
+                    field(
+                      translate("mining.field_frequency"),
+                      frequencyInput,
+                      freq && freq.frequent ? translate("mining.star_frequent") : translate("mining.rank_hint"),
+                    ),
                   ),
                 ),
-                pitch ? el("div", {}, caption("Pitch accent", "the card's"), pitch.root) : null,
-                el("div", {}, field("Definition", definition), dictChoice.childNodes.length > 1 ? dictChoice : null),
-                field("Sentence", sentenceBox),
-                readings
-                  ? el("div", {}, caption("Readings", "click a dotted word to change its reading"), readings.box)
+                pitch
+                  ? el("div", {}, caption(translate("mining.pitch_accent"), translate("mining.the_cards")), pitch.root)
                   : null,
-                field("Sentence translation", translation),
-                field("Notes", notes),
+                el(
+                  "div",
+                  {},
+                  field(translate("mining.field_definition"), definition),
+                  dictChoice.childNodes.length > 1 ? dictChoice : null,
+                ),
+                field(translate("mining.field_sentence"), sentenceBox),
+                readings
+                  ? el(
+                      "div",
+                      {},
+                      caption(translate("mining.field_readings"), translate("mining.readings_hint")),
+                      readings.box,
+                    )
+                  : null,
+                field(translate("mining.field_sentence_translation"), translation),
+                field(translate("mining.field_notes"), notes),
                 el(
                   "div",
                   { class: "row g-2" },
-                  el("div", { class: "col-sm" }, field("Source", source)),
-                  el("div", { class: "col-sm" }, field("Tags", tags)),
+                  el("div", { class: "col-sm" }, field(translate("mining.field_source"), source)),
+                  el("div", { class: "col-sm" }, field(translate("mining.field_tags"), tags)),
                 ),
               ),
               el("div", { class: "col-lg-5 vstack gap-3" }, image.zone, audio.zone, sentenceAudio.zone),
@@ -2780,7 +2851,7 @@
 
     const submit = async (sendNow) => {
       send.disabled = later.disabled = true;
-      status.textContent = sendNow ? "Sending to Anki…" : "Saving…";
+      status.textContent = sendNow ? translate("mining.sending_to_anki") : translate("mining.saving");
       const media = {};
       if (image.state.value) media.image = image.state.value;
       if (audio.state.value) media.audio = audio.state.value;
@@ -2824,17 +2895,12 @@
         if (options.onStatusChange) options.onStatusChange(card.expression, wordStatus);
         if (options.onCard) options.onCard(card, ctx && ctx.node);
         if (card.status === "sent" && card.duplicate)
-          toast(`Added to Anki ✓ You already had a card for ${card.expression}.`, "warning");
-        else if (card.status === "sent") toast("Added to Anki ✓", "success");
-        else if (card.status === "failed") toast(`Anki refused the card: ${card.error}`, "error");
-        else if (card.error && !/reachable/.test(card.error)) toast(`Saved, not sent yet: ${card.error}`, "info");
-        else
-          toast(
-            sendNow
-              ? "Anki isn't reachable: the card will be sent at the next sync."
-              : "Saved: the card will be sent at the next sync.",
-            "info",
-          );
+          toast(translate("mining.added_duplicate", { expression: card.expression }), "warning");
+        else if (card.status === "sent") toast(translate("mining.added_to_anki"), "success");
+        else if (card.status === "failed") toast(translate("mining.anki_refused", { error: card.error }), "error");
+        else if (card.error && !/reachable/.test(card.error))
+          toast(translate("mining.saved_not_sent", { error: card.error }), "info");
+        else toast(sendNow ? translate("mining.anki_unreachable") : translate("mining.saved_next_sync"), "info");
       } catch (err) {
         status.textContent = err.message;
         send.disabled = later.disabled = false;
@@ -2870,7 +2936,7 @@
         const recording = (source) => ({ url: source.url, source: source.name });
         if (!audio.state.value) audio.setValue(recording(sources[0]));
         if (sources.length < 2) return;
-        const pick = el("select", { class: "form-select form-select-sm", "aria-label": "Recording" });
+        const pick = el("select", { class: "form-select form-select-sm", "aria-label": translate("mining.recording") });
         sources.forEach((source, index) => {
           pick.append(el("option", { value: String(index), text: `${index + 1}. ${source.name}` }));
         });
@@ -2885,7 +2951,7 @@
           el(
             "div",
             { class: "d-flex align-items-center gap-2" },
-            el("span", { class: LABEL, text: "Recording" }),
+            el("span", { class: LABEL, text: translate("mining.recording") }),
             pick,
           ),
           audio.preview,
@@ -2897,15 +2963,15 @@
     const given = sentence.text ? givenTranslation(ctx && ctx.node) : null;
     if (given !== null) translation.value = given;
     else if (sentence.text) {
-      translation.placeholder = "Translating…";
+      translation.placeholder = translate("mining.translating");
       const text = boxText(sentenceBox);
       translateSentence(language, text)
         .then((text) => {
           if (text && !translation.value) translation.value = text;
-          translation.placeholder = "Optional";
+          translation.placeholder = translate("mining.optional");
         })
         .catch((err) => {
-          translation.placeholder = `Optional (no translation: ${err.message})`;
+          translation.placeholder = translate("mining.optional_no_translation", { error: err.message });
         });
     }
 
@@ -2919,7 +2985,7 @@
         })
       : sentence.text && options.sentenceClip && options.hasAudio && options.hasAudio()
         ? (() => {
-            const wait = el("p", { class: "form-text m-0", text: "Cutting the sentence's audio…" });
+            const wait = el("p", { class: "form-text m-0", text: translate("mining.cutting_audio") });
             sentenceAudio.preview.append(wait);
             return options
               .sentenceClip(sentence.text, ctx && ctx.node)
@@ -2928,7 +2994,7 @@
                 if (clipped && !sentenceAudio.state.value) sentenceAudio.setValue(clipped);
                 else if (!clipped)
                   sentenceAudio.preview.append(
-                    el("p", { class: "form-text m-0", text: "This sentence wasn't found in the audio." }),
+                    el("p", { class: "form-text m-0", text: translate("mining.sentence_not_found_in_audio") }),
                   );
                 return clipped;
               })

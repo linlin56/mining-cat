@@ -4,7 +4,7 @@
     "words": "Mes mots",
     "cards": "Cartes",
     "achievements": "Succès",
-    "reader": "Lecteur",
+    "reader": "Lecteur de livres",
     "player": "Lecteur vidéo",
     "games": "Jeux",
     "clipboard": "Presse-papiers",
@@ -61,8 +61,8 @@
     "optional": "optionnel",
     "new": "nouveau",
     "learning": "en cours",
-    "known": "connu",
-    "ignored": "ignoré",
+    "known": "connus",
+    "ignored": "ignorés",
     "looked_up": "consulté",
     "try_again": "Réessayer",
     "saved": "Enregistré.",
@@ -76,7 +76,7 @@
     "dismiss": "Ignorer",
     "install": "Installer",
     "set_it_up": "le configurer",
-    "watch_in_player": "Regarder dans le Lecteur",
+    "watch_in_player": "Regarder dans le Lecteur vidéo",
     "read_it": "Le lire",
     "read_with_audio": "Lire avec l'audio",
     "save_for_later": "Garder pour plus tard",
@@ -88,7 +88,7 @@
     "exported": "Exportée",
     "not_sent": "Non envoyée",
     "delete_card": "Supprimer la carte",
-    "no_cards_yet": "Pas encore de carte. Cliquez sur un mot dans le Lecteur ou le Lecteur vidéo, puis + Carte.",
+    "no_cards_yet": "Pas encore de carte. Cliquez sur un mot dans le Lecteur de livres ou le Lecteur vidéo, puis + Carte.",
     "nothing_here_yet": "Rien ici pour le moment.",
     "not_unlocked_yet": "Pas encore débloqué",
     "every_tier_unlocked": "Tous les niveaux débloqués",
@@ -124,9 +124,9 @@
   "words": {
     "title": "Mes mots",
     "next": "Prochains mots à apprendre",
-    "known": "Connu",
+    "known": "Connus",
     "learning": "En cours",
-    "ignored": "Ignoré",
+    "ignored": "Ignorés",
     "all": "Tous",
     "word": "Mot",
     "reading": "Lecture",
@@ -142,15 +142,15 @@
     "new": "Nouveau",
     "word_status": "Statut du mot",
     "status_learning": "En cours",
-    "status_known": "Connu",
-    "status_new": "Nouveau",
-    "status_ignored": "Ignoré",
+    "status_known": "Connus",
+    "status_new": "Nouveaux",
+    "status_ignored": "Ignorés",
     "source_you": "Vous",
     "source_card": "Carte",
     "forget_this_word": "Oublier ce mot",
     "forget_word": "Oublier {expression}",
     "no_words_here": "Pas de mots ici.",
-    "no_words_yet": "Pas encore de mots. Consultez des mots dans le Lecteur ou le Lecteur vidéo, marquez-les ou créez des cartes."
+    "no_words_yet": "Pas encore de mots. Consultez des mots dans le Lecteur de livres ou le Lecteur vidéo, marquez-les ou créez des cartes."
   },
   "next_words": {
     "title": "Prochains mots à apprendre",
@@ -383,18 +383,18 @@
     "sync_kept": ", {count} conservés comme vous les avez définis"
   },
   "reader": {
-    "title": "Lecteur",
+    "title": "Lecteur de livres",
     "add_books": "Ajouter des livres",
     "all": "Tous",
     "books": "Livres",
-    "comics": "Bandes dessinées",
+    "comics": "Comics",
     "last_read": "Dernière lecture",
     "title_sort": "Titre",
     "new_folder": "Nouveau dossier",
     "add_folder": "Ajouter un dossier",
-    "add_folder_hint": "Ajouter un dossier : ses livres, bandes dessinées et images, ses dossiers aussi",
+    "add_folder_hint": "Ajouter un dossier : ses livres, comics et images, ses dossiers aussi",
     "library_empty": "Votre bibliothèque est vide",
-    "library_empty_hint": "Déposez des fichiers EPUB ou TXT (ou des dossiers) ici, ou utilisez \"Ajouter des livres\". Bandes dessinées, manga et scans aussi (.cbz, .cbr, .zip, .pdf...), et images (.png, .jpg...) : collez-en une avec Ctrl+V (Cmd+V).",
+    "library_empty_hint": "Déposez des fichiers EPUB ou TXT (ou des dossiers) ici, ou utilisez \"Ajouter des livres\". Comics, manga et scans aussi (.cbz, .cbr, .zip, .pdf...), et images (.png, .jpg...) : collez-en une avec Ctrl+V (Cmd+V).",
     "folder_empty": "Ce dossier est vide : glissez des livres ici, ou déposez et collez des fichiers ici.",
     "move_to": "Déplacer vers...",
     "new_folder_title": "Nouveau dossier",
@@ -458,10 +458,10 @@
     "stopped_not_added": "Arrêté : le livre audio n'a pas été ajouté.",
     "book_audio": "Audio du livre",
     "read_it": "Le lire",
-    "no_comics_here": "Pas de BD ici.",
+    "no_comics_here": "Pas de comics ici.",
     "no_books_here": "Pas de livres ici.",
     "drop_book_to_move": "Déposez un livre ici pour le déplacer",
-    "supported_formats": "Formats pris en charge : {formats} ; BD et manga : {comics} ; images : {images} (leur texte est lu par OCR). Les livres sont stockés dans le dossier my-data/library/ du projet.",
+    "supported_formats": "Formats pris en charge : {formats} ; comics et manga : {comics} ; images : {images} (leur texte est lu par OCR). Les livres sont stockés dans le dossier my-data/library/ du projet.",
     "books_stored": "Les livres sont stockés dans le dossier my-data/library/ du projet.",
     "making_album": "Création de l'album {title}…",
     "audiobook_cant_be_added": "Le livre audio n'a pas pu être ajouté : {error}",
@@ -493,12 +493,12 @@
     "remove_book_confirm": "Retirer « {title} » et sa progression de lecture de la bibliothèque ?",
     "kind_album": "Album",
     "kind_document": "Document",
-    "kind_comic": "BD",
+    "kind_comic": "Comics",
     "pages_kind": "{count} page{s} · {kind}",
     "remove_image": "Retirer l'image",
     "remove_album": "Supprimer l'album",
     "remove_document": "Supprimer le document",
-    "remove_comic": "Supprimer la BD",
+    "remove_comic": "Supprimer le comics",
     "remove_image_confirm": "Retirer « {title} » et le texte qui y a été lu de la bibliothèque ?",
     "remove_comic_confirm": "Retirer « {title} », le texte lu sur ses pages et sa progression de lecture de la bibliothèque ?",
     "reading_pages": "Lecture du texte des pages ({read} sur {pages})…",
@@ -511,7 +511,7 @@
     "some_files_not_imported": "Certains fichiers n'ont pas pu être importés",
     "books_other_language_hint": "Ces livres ont été importés dans la bibliothèque d'une autre langue : choisissez-la sur la page d'accueil pour les lire.\n\n{books}",
     "already_in_library": "Déjà dans votre bibliothèque : {titles}",
-    "nothing_to_import": "Rien à importer dans ce dossier : pas de livres, de BD ou d'images.",
+    "nothing_to_import": "Rien à importer dans ce dossier : pas de livres, de comics ou d'images.",
     "percent_known": "{percent} % connus",
     "i1_count": "{count} i+1",
     "no_dictionary_words": "Pas de mots du dictionnaire dans ce chapitre (importez un dictionnaire dans les Réglages).",
@@ -692,7 +692,7 @@
   },
   "tools": {
     "not_available": "Pas encore disponible",
-    "not_available_hint": "Cet écran ne fonctionne pas encore avec {name}. Le <a href=\"/reader/\">Lecteur</a> et le <a href=\"/player/\">Lecteur vidéo</a>, si : ajoutez des livres, ou des vidéos avec leurs sous-titres.",
+    "not_available_hint": "Cet écran ne fonctionne pas encore avec {name}. Le <a href=\"/reader/\">Lecteur de livres</a> et le <a href=\"/player/\">Lecteur vidéo</a>, si : ajoutez des livres, ou des vidéos avec leurs sous-titres.",
     "progress": "Progression",
     "nothing_running": "Rien en cours.",
     "open_folder": "Ouvrir le dossier",
@@ -722,7 +722,7 @@
     "add_translation": "Ajouter une traduction",
     "translated_from": "Traduit depuis",
     "make_subtitles_button": "Créer les sous-titres",
-    "watch_in_player": "Regarder dans le Lecteur",
+    "watch_in_player": "Regarder dans le Lecteur vidéo",
     "made_here": "Les sous-titres créés ici",
     "where_are": "Où sont les sous-titres ?",
     "link_cant_use": "Ce lien ne peut pas être utilisé.",
@@ -1005,7 +1005,7 @@
     "no_sound_reason": "Pas de son : {reason}"
   },
   "comic": {
-    "title": "MiningCat Bandes dessinées",
+    "title": "MiningCat Comics",
     "back_to_library": "Retour à la bibliothèque",
     "recommended_sentences": "Phrases recommandées",
     "zoom_out": "Dézoomer",
@@ -1134,7 +1134,7 @@
     "speech": "Parole",
     "speech_hint": "N'installez que ce que vous utilisez. Cela reste installé lors des mises à jour.",
     "text_in_images": "Texte dans les images",
-    "text_in_images_hint": "Pour les bandes dessinées, les jeux et les sous-titres dans l'image. Automatique prend le meilleur moteur de cet ordinateur, jamais en ligne.",
+    "text_in_images_hint": "Pour les comics, les jeux et les sous-titres dans l'image. Automatique prend le meilleur moteur de cet ordinateur, jamais en ligne.",
     "engine": "Moteur",
     "online_warning": "Ce moteur envoie les images qu'il lit à",
     "gvision_key": "Clé de Google Cloud Vision",
@@ -1163,7 +1163,7 @@
     "automatic_label": "Automatique ({label})",
     "automatic_none": "Automatique (aucun installé)",
     "not_installed": "non installé",
-    "online_warning_message": "Les images que MiningCat lit (pages de BD, images de vidéo, captures de jeu) seront envoyées à {company}.",
+    "online_warning_message": "Les images que MiningCat lit (pages de comics, images de vidéo, captures de jeu) seront envoyées à {company}.",
     "use_it": "Utiliser",
     "gvision_remove_message": "Google Cloud Vision ne sera plus utilisable tant que vous n'aurez pas fourni une clé à nouveau.",
     "uninstall_confirm": "Désinstaller {label} ?"
@@ -1318,10 +1318,10 @@
     "no_thanks": "Non merci"
   },
   "home_continue": {
-    "title": "Continuer",
+    "title": "Continuer à lire",
     "empty": "Les livres et vidéos que vous ouvrez apparaissent ici.",
     "book_detail": "Livre, {percent} % lu",
-    "comic_detail": "BD, {percent} % lue",
+    "comic_detail": "comics, {percent} % lue",
     "video_watched": "Vidéo, {percent} % vue",
     "video_soon": "Vidéo, moins d’une minute restante",
     "video_minutes_left": "Vidéo, {minutes} min restantes"
@@ -1380,7 +1380,7 @@
     "goal_reached": "Objectif atteint",
     "goal_missed": "Objectif manqué",
     "next_goal": "Prochain objectif",
-    "maturity_measure": "De vos nouvelles cartes, {at_once} sont connues immédiatement (réponse Facile), {week} en une semaine, {month} en un mois et {final} à la fin : mesuré sur vos cartes Anki de l'année dernière.",
+    "maturity_measure": "Concernant vos nouvelles cartes : {at_once} sont connues immédiatement (réponse Facile), {week} en une semaine, {month} en un mois et {final} au final. Mesuré sur vos cartes Anki de l'année dernière.",
     "lag_measure": "Une nouvelle carte prend environ {days} pour être connue (grisé avant la date de l'objectif), et {success} d'entre elles y arrivent : {source}",
     "measured_on_anki": "mesuré sur vos cartes Anki.",
     "usual_values": "valeurs usuelles, jusqu'à ce que vous ayez révisé assez de cartes dans Anki.",
@@ -1819,10 +1819,10 @@
       "Legend": "Légende"
     },
     "origin": {
-      "reader": "le Lecteur",
+      "reader": "le Lecteur de livres",
       "player": "le Lecteur vidéo",
       "game": "les jeux vidéo",
-      "comic": "les BD",
+      "comic": "les comics",
       "clipboard": "le Presse-papiers",
       "inbox": "la liseuse"
     },
@@ -1896,7 +1896,7 @@
         "description": "Révise chaque jour d'une année civile"
       },
       "reviews_done": {
-        "title": "Tout fait",
+        "title": "C'est bouclé",
         "description": "Termine les révisions du jour {n} jour{|s}"
       },
       "goals": {
@@ -1912,12 +1912,12 @@
         "description": "Atteins un objectif de vocabulaire 30 jours avant sa date"
       },
       "goal_rebound": {
-        "title": "Rebond",
+        "title": "Revenant",
         "description": "Atteins un objectif de vocabulaire après en avoir manqué un"
       },
       "origin_reader": {
-        "title": "Lecteur",
-        "description": "Crée {n} carte{|s} dans le Lecteur"
+        "title": "Bibliophile",
+        "description": "Crée {n} carte{|s} dans le Lecteur de livres"
       },
       "origin_player": {
         "title": "Cinéphile",
@@ -1925,11 +1925,11 @@
       },
       "origin_game": {
         "title": "Gamer",
-        "description": "Crée {n} carte{|s} dans les jeux vidéo"
+        "description": "Crée {n} carte{|s} depuis des jeux vidéo"
       },
       "origin_comic": {
-        "title": "Lecteur de manga",
-        "description": "Crée {n} carte{|s} dans les BD"
+        "title": "Lecteur de comics",
+        "description": "Crée {n} carte{|s} dans le lecteur de comics"
       },
       "origin_clipboard": {
         "title": "Copier-coller",
@@ -1937,7 +1937,7 @@
       },
       "origin_inbox": {
         "title": "Liseuse",
-        "description": "Crée {n} carte{|s} depuis la liseuse"
+        "description": "Crée {n} carte{|s} importée depuis la liseuse"
       },
       "origins": {
         "title": "Touche-à-tout",
@@ -1952,16 +1952,16 @@
         "description": "Ajoute {n} livre{|s}"
       },
       "books_read": {
-        "title": "Le bout",
+        "title": "Lecteur assidu",
         "description": "Termine {n} livre{|s}"
       },
       "characters": {
-        "title": "Gros lecteur",
+        "title": "Dévoreur de caractères",
         "description": "Lis {n} caractères de livres"
       },
       "comics_read": {
         "title": "Tome après tome",
-        "description": "Termine {n} BD{|s}"
+        "description": "Termine {n} comics{|s}"
       },
       "videos_watched": {
         "title": "Binge-watcher",
@@ -1973,31 +1973,31 @@
       },
       "read_along": {
         "title": "Lecture accompagnée",
-        "description": "Écoute le livre audio ou la voix d'un livre dans le Lecteur"
+        "description": "Écoute le livre audio ou la voix d'un livre dans le Lecteur de livres"
       },
       "folders": {
-        "title": "Rangé",
-        "description": "Crée {n} dossier{|s} dans le Lecteur"
+        "title": "Bien organisé",
+        "description": "Crée {n} dossier{|s} dans le Lecteur de livres"
       },
       "conversions": {
-        "title": "Usine",
+        "title": "Usine à contenus",
         "description": "Convertis {n} livre{|s} audio{|s}, livre{|s} numérique{|s} ou vidéo{|s}"
       },
       "transcriptions": {
-        "title": "Chuchoteur",
-        "description": "Crée des sous-titres depuis la parole {n} fois"
+        "title": "Transcripteur",
+        "description": "Génére des sous-titres {n} fois"
       },
       "alignments": {
-        "title": "Synchronisé",
+        "title": "Synchronisateur",
         "description": "Aligne {n} livre{|s} numérique{|s} sur {son|leur} livre audio"
       },
       "narrations": {
         "title": "Narrateur",
-        "description": "Crée l'audio de {n} livre{|s} avec une voix"
+        "description": "Crée l'audio de {n} livre{|s} avec une voix synthétique"
       },
       "burned_subtitles": {
-        "title": "Incrusté",
-        "description": "Lis les sous-titres de {n} vidéo{|s} avec l'OCR"
+        "title": "Extracteur de sous-titres",
+        "description": "Récupère des sous-titres de {n} vidéo{|s} avec l'OCR"
       },
       "platforms": {
         "title": "Streamer",
@@ -2032,15 +2032,15 @@
         "description": "Lis des jeux avec {n} moteurs OCR différents"
       },
       "game_audio": {
-        "title": "Doublage",
+        "title": "Doublage de jeux",
         "description": "Crée {n} carte{|s} d'un jeu avec l'audio de la ligne"
       },
       "dictionaries": {
-        "title": "Lexicographe",
+        "title": "Collectionneur de dictionnaires",
         "description": "Importe {n} dictionnar{y|ies}"
       },
       "terms": {
-        "title": "Grosses volumes",
+        "title": "Montagnes de mots",
         "description": "Aie {n} termes dans tes dictionnaires"
       },
       "lookups": {
@@ -2056,7 +2056,7 @@
         "description": "Crée {n} carte{|s} depuis des phrases recommandées"
       },
       "comprehension": {
-        "title": "Compris",
+        "title": "J'ai compris !",
         "description": "Ouvre un texte que tu comprends à {n} %"
       },
       "polyglot": {
@@ -2072,95 +2072,95 @@
         "description": "Connais {n} mots en Mandarin"
       },
       "known_yue": {
-        "title": "Cantonese",
-        "description": "Connais {n} mots en Cantonese"
+        "title": "Cantonais",
+        "description": "Connais {n} mots en Cantonais"
       },
       "known_ja": {
-        "title": "Japanese",
-        "description": "Connais {n} mots en Japanese"
+        "title": "Japonais",
+        "description": "Connais {n} mots en Japonais"
       },
       "known_ko": {
-        "title": "Korean",
-        "description": "Connais {n} mots en Korean"
+        "title": "Coréen",
+        "description": "Connais {n} mots en Coréen"
       },
       "known_en": {
-        "title": "English",
-        "description": "Connais {n} mots en English"
+        "title": "Anglais",
+        "description": "Connais {n} mots en Anglais"
       },
       "known_fr": {
-        "title": "French",
-        "description": "Connais {n} mots en French"
+        "title": "Français",
+        "description": "Connais {n} mots en Français"
       },
       "known_de": {
-        "title": "German",
-        "description": "Connais {n} mots en German"
+        "title": "Allemand",
+        "description": "Connais {n} mots en Allemand"
       },
       "known_nl": {
-        "title": "Dutch",
-        "description": "Connais {n} mots en Dutch"
+        "title": "Néerlandais",
+        "description": "Connais {n} mots en Néerlandais"
       },
       "known_es": {
-        "title": "Spanish",
-        "description": "Connais {n} mots en Spanish"
+        "title": "Espagnol",
+        "description": "Connais {n} mots en Espagnol"
       },
       "known_it": {
-        "title": "Italian",
-        "description": "Connais {n} mots en Italian"
+        "title": "Italien",
+        "description": "Connais {n} mots en Italien"
       },
       "known_pt": {
-        "title": "Portuguese",
-        "description": "Connais {n} mots en Portuguese"
+        "title": "Portugais",
+        "description": "Connais {n} mots en Portugais"
       },
       "known_pl": {
-        "title": "Polish",
-        "description": "Connais {n} mots en Polish"
+        "title": "Polonais",
+        "description": "Connais {n} mots en Polonais"
       },
       "known_cs": {
-        "title": "Czech",
-        "description": "Connais {n} mots en Czech"
+        "title": "Tchèque",
+        "description": "Connais {n} mots en Tchèque"
       },
       "known_vi": {
-        "title": "Vietnamese",
-        "description": "Connais {n} mots en Vietnamese"
+        "title": "Vietnamien",
+        "description": "Connais {n} mots en Vietnamien"
       },
       "known_ru": {
-        "title": "Russian",
-        "description": "Connais {n} mots en Russian"
+        "title": "Russe",
+        "description": "Connais {n} mots en Russe"
       },
       "known_uk": {
-        "title": "Ukrainian",
-        "description": "Connais {n} mots en Ukrainian"
+        "title": "Ukrainien",
+        "description": "Connais {n} mots en Ukrained"
       },
       "known_nan": {
-        "title": "Taiwanese Hokkien (Taigi)",
-        "description": "Connais {n} mots en Taiwanese Hokkien (Taigi)"
+        "title": "Hokkien Taïwanais (Taigi)",
+        "description": "Connais {n} mots en Hokkien Taïwanais (Taigi)"
       },
       "voices": {
         "title": "Voix multiples",
-        "description": "Entends {n} {voix|voix différentes}"
+        "description": "Écoute {n} {voix|voix différentes}"
       },
       "elevenlabs": {
-        "title": "Studio",
+        "title": "Voix Studio",
         "description": "Configure ElevenLabs"
       },
       "omnivoice": {
         "title": "Voix locale",
-        "description": "Entends une voix d'OmniVoice"
+        "description": "Écoute une voix d'OmniVoice"
       },
       "word_audio": {
         "title": "Prononciation",
         "description": "Crée {n} carte{|s} avec l'audio du mot"
       },
       "welcome": {
-        "title": "Bienvenue",
+        "title": "Bienvenue !",
         "description": "Termine la configuration guidée d'une langue"
       },
       "anki": {
-        "title": "Connecté",
+        "title": "Connexion établie",
         "description": "Choisis ton paquet Anki"
       },
       "components": {
-        "title": "Équipé",
+        "title": "Je veux tout !",
         "description": "Installe {n} composant{|s} optionnel{|s}"
       },
       "translation": {
@@ -2168,15 +2168,15 @@
         "description": "Installe un modèle de traduction"
       },
       "ereader": {
-        "title": "Lié",
+        "title": "Adepte de la liseuse",
         "description": "Lie une liseuse"
       },
       "discord": {
-        "title": "On air",
+        "title": "Ça tourne !",
         "description": "Affiche ton statut sur Discord"
       },
       "update": {
-        "title": "À jour",
+        "title": "Tout beau, tout neuf",
         "description": "Mets à jour MiningCat"
       },
       "portable": {
@@ -2184,19 +2184,19 @@
         "description": "Importe les données de la version portable"
       },
       "colours": {
-        "title": "Tes couleurs",
+        "title": "Artiste",
         "description": "Change le thème ou les couleurs"
       },
       "cli": {
-        "title": "Terminal",
+        "title": "Expert en ligne de commande",
         "description": "Lance une commande MiningCat dans un terminal"
       },
       "tour": {
-        "title": "Grand tour",
+        "title": "Tour du propriétaire",
         "description": "Ouvre chaque page de MiningCat"
       },
       "night_owl": {
-        "title": "Oiseau de nuit",
+        "title": "Couche-tard",
         "description": "Crée une carte entre 2 h et 5 h du matin"
       },
       "early_bird": {
@@ -2204,15 +2204,15 @@
         "description": "Crée une carte entre 5 h et 7 h du matin"
       },
       "new_year": {
-        "title": "Nouvel An",
+        "title": "Bonne année !",
         "description": "Révise dans Anki le 1er janvier"
       },
       "comeback": {
-        "title": "Retour",
-        "description": "Crée à nouveau des cartes après 30 jours sans"
+        "title": "Le retour du Roi",
+        "description": "Crée à nouveau des cartes après 30 jours d'inactivité"
       },
       "marathon": {
-        "title": "Marathon",
+        "title": "Marathonien",
         "description": "Crée 50 cartes depuis la même source en une journée"
       }
     }

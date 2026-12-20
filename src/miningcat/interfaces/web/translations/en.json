@@ -1455,6 +1455,25 @@
     "frequency_lists_count": "{count} frequency list{s}",
     "words_count": "{count} words"
   },
+  "languages": {
+    "zh": "Mandarin",
+    "yue": "Cantonese",
+    "ja": "Japanese",
+    "ko": "Korean",
+    "en": "English",
+    "fr": "French",
+    "de": "German",
+    "nl": "Dutch",
+    "es": "Spanish",
+    "it": "Italian",
+    "pt": "Portuguese",
+    "pl": "Polish",
+    "cs": "Czech",
+    "vi": "Vietnamese",
+    "ru": "Russian",
+    "uk": "Ukrainian",
+    "nan": "Taiwanese Hokkien (Taigi)"
+  },
   "home_onboarding": {
     "setup": "Set up",
     "steps": "Steps",

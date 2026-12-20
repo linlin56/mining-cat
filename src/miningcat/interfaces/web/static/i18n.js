@@ -2,10 +2,10 @@
 // Pages call translate("nav.home") for a translated string.
 "use strict";
 
-// These two are defined once here, as globals: classic scripts share the global scope, so a page script must
-// never redeclare them (a second `const translate` would be a SyntaxError killing the whole script).
-// i18n.js is included first in base.html, before theme.js and the deferred page scripts.
-window.translate = (key, params) => window.MiningCatI18n.t(key, params);
+// These two globals are defined once here: classic scripts share the global scope, so no page script may redeclare them.
+// A second `const translate` would be a SyntaxError that kills the whole script.
+// This file is included first in base.html, before theme.js and the deferred page scripts.
+window.translate = (key, params) => window.MiningCatI18n.translate(key, params);
 window.UI_LOCALE = "en";
 
 window.MiningCatI18n = (() => {
@@ -40,7 +40,7 @@ window.MiningCatI18n = (() => {
   }
 
   // The translation of `key`, with {name} placeholders replaced from `params`. Falls back to the key itself.
-  function t(key, params = {}) {
+  function translate(key, params = {}) {
     let text = translations[key] || key;
     for (const [name, value] of Object.entries(params)) {
       text = text.replaceAll(`{${name}}`, String(value));
@@ -52,5 +52,5 @@ window.MiningCatI18n = (() => {
 
   load();
 
-  return { load, t, locale };
+  return { load, translate, locale };
 })();

@@ -3,7 +3,7 @@
 
 window.MiningCatHome = (() => {
   const $ = (id) => document.getElementById(id);
-  const translate = (key, params) => window.MiningCatI18n?.t(key, params) ?? key;
+  const translate = (key, params) => window.MiningCatI18n?.translate(key, params) ?? key;
 
   async function api(path, body) {
     const init =

@@ -2,7 +2,7 @@
 "use strict";
 
 window.MiningCatPage = (() => {
-  const translate = (key, params) => window.MiningCatI18n?.t(key, params) ?? key;
+  const translate = (key, params) => window.MiningCatI18n?.translate(key, params) ?? key;
   const $ = (id) => document.getElementById(id);
 
   // The language studied comes as application/study_language.py describes it.

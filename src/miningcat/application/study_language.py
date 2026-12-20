@@ -59,12 +59,19 @@ def default_tag(language: str | None) -> str:
     return tags(language)[0][0] if language else "und"
 
 
+def _name(language: str) -> str:
+    """The language's name in the interface language, or its English name when it has no translation key."""
+    key = f"languages.{language}"
+    translated = i18n.translate(key)
+    return translated if translated != key else LANGUAGES[language]
+
+
 def describe(language: str | None) -> dict | None:
     if not language:
         return None
     return {
         "id": language,
-        "name": LANGUAGES[language],
+        "name": _name(language),
         "native": NATIVE_NAMES.get(language, ""),
         "chinese": language in CHINESE_LANGUAGES,
         "two_scripts": language in TWO_SCRIPT_LANGUAGES,

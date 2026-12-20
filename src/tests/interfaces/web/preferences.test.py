@@ -72,3 +72,15 @@ def test_the_language_choice_shows_each_language_coverage(client):
     assert '<option value="en">English (100%)</option>' in page
     # The French percentage moves as its translation follows the English keys: any value is fine here.
     assert re.search(r'<option value="fr">Français \(\d+%\)</option>', page)
+
+
+def test_the_first_run_offers_the_interface_language(client):
+    page = client.get("/").get_data(as_text=True)
+    assert 'id="picker-ui-language"' in page
+    assert '<option value="en" selected>English (100%)</option>' in page
+    assert re.search(r'<option value="fr">Français \(\d+%\)</option>', page)
+    # Chosen on the first run, the whole page is drawn in that language at the next load.
+    client.post("/api/preferences", json={"ui_language": "fr"}, headers=HEADERS)
+    page = client.get("/").get_data(as_text=True)
+    assert '<html lang="fr"' in page
+    assert re.search(r'<option value="fr" selected>Français \(\d+ %\)</option>', page)

@@ -4,6 +4,16 @@
 window.MiningCatLanguagePicker = (() => {
   const { $, translate, api, showError } = MiningCatHome;
 
+  // The interface language is offered first: the page is drawn again in the chosen one.
+  $("picker-ui-language")?.addEventListener("change", async () => {
+    try {
+      await api("/api/preferences", { ui_language: $("picker-ui-language").value });
+      location.reload();
+    } catch (err) {
+      showError(err);
+    }
+  });
+
   // This is the page that sent the user here to choose a language first (see application/study_language.py).
   function nextPage() {
     const next = new URLSearchParams(location.search).get("next") || "";

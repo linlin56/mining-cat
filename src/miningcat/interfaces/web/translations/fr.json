@@ -1455,6 +1455,25 @@
     "frequency_lists_count": "{count} liste{s} de fréquence",
     "words_count": "{count} mot{s}"
   },
+  "languages": {
+    "zh": "Mandarin",
+    "yue": "Cantonais",
+    "ja": "Japonais",
+    "ko": "Coréen",
+    "en": "Anglais",
+    "fr": "Français",
+    "de": "Allemand",
+    "nl": "Néerlandais",
+    "es": "Espagnol",
+    "it": "Italien",
+    "pt": "Portugais",
+    "pl": "Polonais",
+    "cs": "Tchèque",
+    "vi": "Vietnamien",
+    "ru": "Russe",
+    "uk": "Ukrainien",
+    "nan": "Taïwanais (taigi)"
+  },
   "home_onboarding": {
     "setup": "Configurer",
     "steps": "Étapes",

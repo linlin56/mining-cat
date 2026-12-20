@@ -9,7 +9,7 @@ bp = Blueprint("pages", __name__)
 # Home: the user chooses the language they study, then a screen.
 @bp.get("/")
 def home():
-    return render_template("home.html")
+    return render_template("home.html", ui_languages=i18n.describe_languages())
 
 
 @bp.get("/words/")

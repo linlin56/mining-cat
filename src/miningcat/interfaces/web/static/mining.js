@@ -833,8 +833,18 @@
       let content;
       if (typeof item === "string") content = document.createTextNode(item);
       else if (item && item.type === "senses") content = renderSenses(item);
-      else if (Array.isArray(item)) content = document.createTextNode(`→ ${item[0]}`);
-      else if (item && item.type === "text") content = document.createTextNode(item.text || "");
+      else if (Array.isArray(item)) {
+        // A link to another word, with its dictionary's grammatical tags as badges.
+        const labels = (Array.isArray(item[1]) ? item[1] : [item[1]]).filter(
+          (label) => typeof label === "string" && label,
+        );
+        content = el(
+          "span",
+          {},
+          document.createTextNode(`→ ${item[0]}`),
+          labels.length ? el("span", { class: "mc-inflection-badges" }, ...inflectionBadges(labels)) : null,
+        );
+      } else if (item && item.type === "text") content = document.createTextNode(item.text || "");
       else if (item && item.type === "image") content = imageNode(item, dictId);
       else if (item && item.type === "structured-content") content = renderSC(item.content, dictId);
       else continue;
@@ -1151,6 +1161,60 @@
   const CHIP = "badge rounded-pill fw-normal";
   const TAG = "badge bg-body-tertiary text-body-secondary border fw-normal";
 
+  // The wiktionary-to-yomitan dictionaries write a form's grammatical tags as one label, its alternatives joined with "/" and sharing an affix.
+  // The inflectionTags helper expands such a label into atomic tags.
+  // The inflectionBadges helper shows each tag translated by the interface, with its full term as its tooltip when the badge is short.
+  function inflectionTags(label) {
+    const tags = [];
+    for (const word of label.split(/[\s,]+/)) {
+      if (!word) continue;
+      // A roman numeral on its own ("subjunctive I") extends the previous tag into "subjunctive-i".
+      if (/^[IVXLCDM]+$/.test(word) && tags.length) {
+        const merged = `${tags[tags.length - 1]}-${word.toLowerCase()}`;
+        if (!tags.includes(merged)) tags[tags.length - 1] = merged;
+        continue;
+      }
+      const parts = word.split("/");
+      const last = parts[parts.length - 1];
+      let expanded = parts;
+      if (parts.length > 1 && last.includes("-")) {
+        // "first/second-person": the earlier parts share the last part's suffix.
+        const suffix = last.slice(last.indexOf("-"));
+        expanded = [...parts.slice(0, -1).map((part) => part + suffix), last];
+      } else if (parts.length > 1 && parts[0].includes("-")) {
+        // "subjunctive-i/ii": the later parts share the first part's prefix.
+        const prefix = parts[0].slice(0, parts[0].lastIndexOf("-") + 1);
+        expanded = [parts[0], ...parts.slice(1).map((part) => prefix + part)];
+      }
+      for (const tag of expanded) if (!tags.includes(tag)) tags.push(tag);
+    }
+    return tags;
+  }
+
+  function inflectionBadges(labels) {
+    const tags = [];
+    for (const label of labels) for (const tag of inflectionTags(label)) if (!tags.includes(tag)) tags.push(tag);
+    return tags.map((tag) => {
+      const key = `inflection.${tag.toLowerCase()}`;
+      const text = translate(key);
+      // A tag missing from the translation files is shown raw, as the dictionaries write it.
+      if (text === key) return el("span", { class: TAG, text: tag });
+      const fullKey = `inflection_full.${tag.toLowerCase()}`;
+      const full = translate(fullKey);
+      const title = full !== fullKey && full !== text ? full : null;
+      return el("span", { class: TAG, text, title });
+    });
+  }
+
+  // A deinflection trace name becomes translated badges when all its words are known tags, and stays raw text otherwise.
+  function inflectionNameBadges(name) {
+    const allKnown = inflectionTags(name).every((tag) => {
+      const key = `inflection.${tag.toLowerCase()}`;
+      return translate(key) !== key;
+    });
+    return allKnown ? [el("span", { class: "mc-inflection-badges" }, ...inflectionBadges([name]))] : [name];
+  }
+
   function frequencyChip(entry) {
     const frequency = frequencyText(entry);
     if (!frequency) return null;
@@ -1280,7 +1344,10 @@
                 .map((inflection) => `${inflection.name}: ${inflection.description || ""}`)
                 .join("\n"),
             },
-            `« ${entry.inflections.map((inflection) => inflection.name).join(" « ")}`,
+            ...entry.inflections.flatMap((inflection, index) => [
+              index ? " « " : "« ",
+              ...inflectionNameBadges(inflection.name),
+            ]),
           ),
         );
       }
@@ -1331,6 +1398,16 @@
             translate("mining.saved_as") + " ",
             el("strong", { lang: displayLang(language), text: entry.form }),
             translate("mining.script_you_learn"),
+          ),
+        );
+      // The forms this entry was clicked under (lookup.py keeps a hidden link's labels on the word it points to).
+      for (const form of entry.linked_forms || [])
+        notes.push(
+          el(
+            "p",
+            { class: "small my-1" },
+            el("strong", { lang: displayLang(language), text: form.expression }),
+            form.labels.length ? el("span", { class: "mc-inflection-badges" }, ...inflectionBadges(form.labels)) : null,
           ),
         );
       if (entry.status.linked) {

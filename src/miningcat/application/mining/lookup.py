@@ -129,23 +129,70 @@ def _taigi_readings(entries: list[dict]) -> None:
             group["reading"] = taigi.reading(group["expression"]) or group["reading"]
 
 
-def _links(group: dict) -> set[str] | None:
-    """The words an entry only links to ("→ たべる", Wiktionary's "non-lemma"), or None when it defines the word."""
-    targets: set[str] = set()
+def _link_targets(group: dict) -> dict[str, list[str]] | None:
+    """The words an entry only links to, with the labels their links carry (wiktionary-to-yomitan's
+    "first-person singular present"), or None when the entry defines the word."""
+    targets: dict[str, list[str]] = {}
     for definition in group["definitions"]:
         if glossary.has_definition(definition["glossary"]):
             return None
-        targets |= {
-            item[0] for item in definition["glossary"] if isinstance(item, list) and item and isinstance(item[0], str)
-        }
+        for item in definition["glossary"]:
+            if not (isinstance(item, list) and item and isinstance(item[0], str)):
+                continue
+            labels = item[1] if len(item) > 1 and isinstance(item[1], list) else []
+            found = targets.setdefault(item[0], [])
+            found.extend(label for label in labels if isinstance(label, str) and label not in found)
     return targets
 
 
-def _without_shown_links(groups: dict[tuple, dict]) -> dict[tuple, dict]:
+def _links(group: dict) -> set[str] | None:
+    """The words an entry only links to, or None when it defines the word."""
+    targets = _link_targets(group)
+    return None if targets is None else set(targets)
+
+
+def _without_shown_links(
+    groups: dict[tuple, dict], resolved: dict[str, list[tuple]] | None = None
+) -> dict[tuple, dict]:
     """The entries without those that only link to words the results already show (食べる → たべる when たべる,
-    found by its reading, is there). A link to a word that isn't shown stays: it's the way to it (parlo → parlare)."""
-    shown = {group["expression"] for group in groups.values() if _links(group) is None}
-    return {key: group for key, group in groups.items() if (targets := _links(group)) is None or not targets <= shown}
+    found by its reading, is there), whether directly or through _resolve_linked_lemmas. A link to a word that
+    isn't shown stays: it's the way to it (parlo → parlare). A hidden link leaves its labels on the word it points
+    to, as the form that word was clicked under (manger keeps "mangeais: first/second-person singular imperfect
+    indicative"). `resolved` maps a link's target to the groups it was looked up as."""
+    resolved = resolved or {}
+    kept = {}
+    for key, group in groups.items():
+        targets = _link_targets(group)
+        if targets is None:
+            kept[key] = group
+            continue
+        destinations: dict[str, list[dict]] = {}
+        for target in targets:
+            found = [other for other in groups.values() if other["expression"] == target and _links(other) is None]
+            for other_key in resolved.get(target, ()):
+                other = groups.get(other_key)
+                if other is not None and _links(other) is None and all(other is not seen for seen in found):
+                    found.append(other)
+            if found:
+                destinations[target] = found
+        if len(destinations) < len(targets):
+            kept[key] = group
+            continue
+        for target, others in destinations.items():
+            for other in others:
+                forms = other.setdefault("linked_forms", [])
+                form = next((form for form in forms if form["expression"] == group["expression"]), None)
+                if form is None:
+                    forms.append(
+                        {
+                            "expression": group["expression"],
+                            "reading": group["reading"],
+                            "labels": list(targets[target]),
+                        }
+                    )
+                else:
+                    form["labels"].extend(label for label in targets[target] if label not in form["labels"])
+    return kept
 
 
 class DictionaryLookup:
@@ -170,7 +217,8 @@ class DictionaryLookup:
             if not dicts:
                 return self._result([], 0)
             groups = self._group(self._best_matches(queries, dicts, candidates), dicts)
-            groups = _without_shown_links(groups)
+            resolved = self._resolve_linked_lemmas(queries, dicts, groups)
+            groups = _without_shown_links(groups, resolved)
             if self.language in CHINESE_LANGUAGES:
                 move_other_readings(groups, self.language)
             # Frequencies and pronunciations come first, because they go with the dictionaries' readings.
@@ -303,6 +351,57 @@ class DictionaryLookup:
             if self.language == "ja" and pitch_accent.conjugated(row["rules"].split()):
                 group["conjugated"] = True
         return groups
+
+    def _resolve_linked_lemmas(
+        self, queries: DictionaryQueries, dicts: dict[int, dict], groups: dict[tuple, dict]
+    ) -> dict[str, list[tuple]]:
+        """The lemmas of the entries that only link to them (a conjugated form's link to its infinitive) are looked
+        up as candidates of their own, so that clicking the form shows the lemma's entry; _without_shown_links then
+        hides the link and keeps its labels on the lemma. A lemma already shown (by a deinflection, say) is not
+        looked up again, and a target matches a row by its headword first, by its reading when no headword does
+        (wiktionary-to-yomitan links to спасти́, the reading of its спасти row). Returns each target with the groups
+        it was looked up as."""
+        shown = {group["expression"] for group in groups.values()}
+        wanted: dict[str, str] = {}  # The lemma and the source text that led to it.
+        for group in groups.values():
+            targets = _link_targets(group)
+            if targets is None:
+                continue
+            for target in targets:
+                if target not in shown:
+                    wanted.setdefault(target, group["source"])
+        if not wanted:
+            return {}
+        by_headword: dict[str, list] = {}
+        by_pronunciation: dict[str, list] = {}
+        for row in queries.terms(list(dicts), list(wanted)):
+            if row["expression"] in wanted:
+                by_headword.setdefault(row["expression"], []).append(row)
+            if row["reading"] in wanted:
+                by_pronunciation.setdefault(row["reading"], []).append(row)
+        matches: dict[int, tuple] = {}
+        rows_of: dict[str, list] = {target: [] for target in wanted}
+        for target, source in wanted.items():
+            for row in by_headword.get(target) or by_pronunciation.get(target, []):
+                # One step away from the text, like a deinflection, so the lemma sorts after the direct matches.
+                rank = (len(source), True, -1, True)
+                best = matches.get(row["id"])
+                if best is None or rank > best[0]:
+                    matches[row["id"]] = (rank, source, Deinflection(target, 0, ()), row)
+                rows_of[target].append(row)
+        for key, group in self._group(matches, dicts).items():
+            groups.setdefault(key, group)
+        resolved: dict[str, list[tuple]] = {}
+        for target, rows in rows_of.items():
+            keys = []
+            for row in rows:
+                reading = (row["reading"] or row["expression"]).replace("ɡ", "g")
+                key = (row["expression"], reading_key(reading, self.language))
+                if key in groups and key not in keys:
+                    keys.append(key)
+            if keys:
+                resolved[target] = keys
+        return resolved
 
     def _same_reading(self, item: dict, group: dict) -> bool:
         return not item["reading"] or reading_key(item["reading"], self.language) == reading_key(

@@ -1,7 +1,10 @@
 import base64
 import io
 import json
+import re
 import sqlite3
+import threading
+import time
 import types
 import urllib.error
 import zipfile
@@ -548,7 +551,8 @@ def test_card_is_sent_with_media(fake_anki):
     assert note["fields"]["Hanzi"] == "公園"
     assert note["fields"]["Sentence"] == "去<b>公園</b>散步"
     assert note["fields"]["Picture"].startswith('<img src="miningcat_')
-    assert note["tags"] == ["mc", "book"]
+    assert note["tags"][:2] == ["mc", "book"]
+    assert re.fullmatch(r"mining-cat-card::[0-9a-f]{32}", note["tags"][2])
     filename = card["media"]["image"]["filename"]
     assert filename in fake_anki.media
     assert words.status_of("zh", "公園", "gōngyuán")["status"] == "learning"
@@ -687,6 +691,64 @@ def test_duplicate_check_failing_doesnt_stop_the_card(fake_anki, monkeypatch):
     assert card["status"] == "sent" and not card["duplicate"]
 
 
+def test_concurrent_sends_add_one_note(fake_anki):
+    setup_chinese_notes()
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {}, send=False)
+    handle = fake_anki.handle
+
+    def slow_handle(action, params):
+        if action == "addNote":
+            time.sleep(0.3)
+        return handle(action, params)
+
+    fake_anki.handle = slow_handle
+    senders = [threading.Thread(target=anki.send_card, args=(card["id"],)) for _ in range(2)]
+    for sender in senders:
+        sender.start()
+    for sender in senders:
+        sender.join()
+    assert list(fake_anki.notes) == [anki.get_card(card["id"])["anki_note_id"]]
+
+
+def test_resend_after_a_timeout_adds_one_note(fake_anki, monkeypatch):
+    setup_chinese_notes()
+    # Another note of the deck must not be taken for the card's.
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "公園"})
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {}, send=False)
+    invoke = AnkiConnect.invoke
+
+    def lost_answer(client, action, timeout=10, **params):
+        result = invoke(client, action, timeout=timeout, **params)
+        if action == "addNote":
+            raise anki.AnkiUnavailable("Anki isn't reachable (timed out).")
+        return result
+
+    monkeypatch.setattr(AnkiConnect, "invoke", lost_answer)
+    assert anki.send_card(card["id"])["status"] == "pending"
+    added = max(fake_anki.notes)
+    monkeypatch.setattr(AnkiConnect, "invoke", invoke)
+    assert anki.send_pending() == {"sent": 1, "failed": 0, "pending": 0}
+    assert len(fake_anki.notes) == 2
+    assert anki.get_card(card["id"])["anki_note_id"] == added
+
+
+def test_a_card_that_never_reached_anki_is_added_later(fake_anki, monkeypatch):
+    setup_chinese_notes()
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {}, send=False)
+    invoke = AnkiConnect.invoke
+
+    def lost_request(client, action, timeout=10, **params):
+        if action == "addNote":
+            raise anki.AnkiUnavailable("Anki isn't reachable (refused).")
+        return invoke(client, action, timeout=timeout, **params)
+
+    monkeypatch.setattr(AnkiConnect, "invoke", lost_request)
+    assert anki.send_card(card["id"])["status"] == "pending"
+    monkeypatch.setattr(AnkiConnect, "invoke", invoke)
+    assert anki.send_card(card["id"])["status"] == "sent"
+    assert len(fake_anki.notes) == 1
+
+
 def test_card_waits_while_anki_is_closed(fake_anki):
     setup_chinese_notes()
     anki.save_config({"url": "http://127.0.0.1:9"})
@@ -726,6 +788,74 @@ def test_sync_sends_pending_cards_and_reads_statuses(fake_anki):
             card["interval"] = 25
     anki.sync()
     assert words.status_of("zh", "散步")["status"] == "known"
+
+
+def set_interval(fake_anki, note_id, interval):
+    for card in fake_anki.cards.values():
+        if card["note"] == note_id:
+            card.update(interval=interval, queue=2)
+
+
+def test_sync_follows_the_sent_cards_after_the_first_sync(fake_anki):
+    setup_chinese_notes()
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    anki.sync()
+    assert words.status_of("zh", "公園") == {"status": "learning", "source": "anki"}
+    set_interval(fake_anki, card["anki_note_id"], 60)
+    anki.sync()
+    assert words.status_of("zh", "公園")["status"] == "known"
+    set_interval(fake_anki, card["anki_note_id"], 2)
+    anki.sync()
+    assert words.status_of("zh", "公園")["status"] == "learning"
+
+
+@pytest.mark.parametrize("status", ["known", "ignored", "learning"])
+def test_sync_of_the_sent_cards_leaves_the_words_marked_by_hand(fake_anki, status):
+    setup_chinese_notes()
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    anki.sync()
+    words.set_status("zh", "公園", "", status)
+    set_interval(fake_anki, card["anki_note_id"], 60 if status != "known" else 1)
+    anki.sync()
+    assert words.status_of("zh", "公園") == {"status": status, "source": "manual"}
+
+
+@pytest.mark.parametrize(("deck_interval", "card_interval"), [(60, 3), (3, 60)])
+def test_sync_word_in_a_deck_and_on_a_sent_card_takes_the_longest_interval(fake_anki, deck_interval, card_interval):
+    setup_chinese_notes()
+    anki.save_config({"sync": {"zh": [{"deck": "Default", "field": "Hanzi"}]}})
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    fake_anki.add_existing("Default", "Chinese (MiningCat test)", {"Hanzi": "公園"}, interval=deck_interval)
+    set_interval(fake_anki, card["anki_note_id"], card_interval)
+    anki.sync()
+    [first] = words.list_words("zh")
+    assert first["status"] == "known" and first["anki_interval"] == 60
+    anki.sync()
+    # The word isn't written again, so the two notes don't take it in turn.
+    assert words.list_words("zh") == [first]
+
+
+def test_sync_word_no_longer_on_its_note_doesnt_take_its_interval(fake_anki):
+    setup_chinese_notes()
+    anki.save_config({"sync": {"zh": [{"deck": "Mining::Chinese", "field": "Hanzi"}]}})
+    card = anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    anki.sync()
+    # The card's note now holds a word that another note has with a longer interval.
+    fake_anki.add_existing("Mining::Chinese", "Chinese (MiningCat test)", {"Hanzi": "天氣"}, interval=90)
+    fake_anki.notes[card["anki_note_id"]]["fields"]["Hanzi"] = "天氣"
+    set_interval(fake_anki, card["anki_note_id"], 60)
+    anki.sync()
+    assert words.status_of("zh", "天氣")["status"] == "known"
+    assert words.status_of("zh", "公園")["status"] != "known"
+
+
+def test_sync_word_with_several_sent_cards_takes_the_longest_interval(fake_anki):
+    setup_chinese_notes()
+    anki.create_card("zh", {"word": "公園", "definition": "park"}, {})
+    second = anki.create_card("zh", {"word": "公園", "definition": "garden"}, {})
+    set_interval(fake_anki, second["anki_note_id"], 60)
+    anki.sync()
+    assert words.status_of("zh", "公園")["status"] == "known"
 
 
 def test_sync_word_with_several_notes_takes_the_longest_interval(fake_anki):
@@ -1037,7 +1167,7 @@ def test_apkg_export(tmp_path):
         {"audio": {"data": "data:audio/mpeg;base64,SUQz", "name": "a.mp3"}},
         send=False,
     )
-    path = anki.export_apkg()
+    path = anki.export_apkg().path
     with zipfile.ZipFile(path) as archive:
         names = archive.namelist()
         assert "collection.anki2" in names
@@ -1055,6 +1185,48 @@ def test_apkg_export(tmp_path):
     assert anki.get_card(card["id"])["status"] == "exported"
     with pytest.raises(anki.AnkiError, match="no cards"):
         anki.export_apkg()
+
+
+@pytest.fixture
+def offline(monkeypatch):
+    def refuse(*_args, **_kwargs):
+        raise urllib.error.URLError("offline")
+
+    monkeypatch.setattr(http, "get", refuse)
+
+
+LINKED_AUDIO = {"audio": {"url": "https://example.org/weather.mp3"}}
+
+
+def test_export_keeps_a_card_whose_media_is_unavailable(offline):
+    pytest.importorskip("genanki")
+    ready = anki.create_card("zh", {"word": "公園"}, {}, send=False)
+    missing = anki.create_card("zh", {"word": "天氣"}, LINKED_AUDIO, send=False)
+    export = anki.export_apkg()
+    assert export.left_out == 1
+    with zipfile.ZipFile(export.path) as archive:
+        assert json.loads(archive.read("media")) == {}
+        assert "天氣".encode() not in archive.read("collection.anki2")
+    assert anki.get_card(ready["id"])["status"] == "exported"
+    left = anki.get_card(missing["id"])
+    assert left["status"] == "pending" and "offline" in left["error"]
+
+
+def test_export_without_any_card_ready_fails(offline):
+    pytest.importorskip("genanki")
+    anki.create_card("zh", {"word": "天氣"}, LINKED_AUDIO, send=False)
+    with pytest.raises(anki.AnkiError, match="offline"):
+        anki.export_apkg()
+
+
+def test_export_leaves_out_a_card_whose_media_file_is_gone():
+    pytest.importorskip("genanki")
+    sound = {"audio": {"data": "data:audio/mpeg;base64,SUQz", "name": "a.mp3"}}
+    card = anki.create_card("zh", {"word": "公園"}, sound, send=False)
+    (anki.card_media_dir() / card["media"]["audio"]["filename"]).unlink()
+    with pytest.raises(anki.AnkiError, match="missing"):
+        anki.export_apkg()
+    assert anki.get_card(card["id"])["status"] == "pending"
 
 
 # These tests cover the HTTP API.
@@ -1127,6 +1299,26 @@ def test_http_lookup_status_and_cards(client, zh_dict, fake_anki):
     assert client.get("/settings/").status_code == 302  # No language is studied yet, so the home page asks for it.
     client.post("/api/profile", json={"language": "zh"}, headers=HEADERS)
     assert client.get("/settings/").status_code == 200
+
+
+def test_http_words_limit(client):
+    for word in ("公園", "天氣"):
+        words.set_status("zh", word, "", "known")
+    assert len(client.get("/api/words?limit=1").get_json()["words"]) == 1
+    assert client.get("/api/words?limit=-1").get_json()["words"] == []
+    res = client.get("/api/words?limit=abc")
+    assert res.status_code == 400 and "number" in res.get_json()["error"]
+
+
+def test_http_export_tells_how_many_cards_were_left_out(client, offline):
+    pytest.importorskip("genanki")
+    anki.create_card("zh", {"word": "公園"}, {}, send=False)
+    anki.create_card("zh", {"word": "天氣"}, LINKED_AUDIO, send=False)
+    res = client.post("/api/cards/export", json={"language": "zh"}, headers=HEADERS)
+    assert res.status_code == 200 and res.headers["X-MiningCat-Left-Out"] == "1"
+    # Only the card without its media is left.
+    res = client.post("/api/cards/export", json={}, headers=HEADERS)
+    assert res.status_code == 400 and "offline" in res.get_json()["error"]
 
 
 def test_http_anki_unavailable(client):

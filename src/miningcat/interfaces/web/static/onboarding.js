@@ -35,16 +35,19 @@ window.MiningCatOnboarding = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
-        title: data.title || translate("common.error"),
-      });
+      throw Object.assign(
+        new Error(MiningCatI18n.message(data.error) || translate("ui.request_failed", { status: res.status })),
+        {
+          title: data.title || translate("common.error"),
+        },
+      );
     return data;
   }
 
   // Errors are shown in the dialog itself: another modal over this one would be hidden behind its backdrop.
   function showError(err) {
     $("onboarding-error").textContent = err
-      ? `${err.title && err.title !== translate("common.error") ? `${err.title}: ` : ""}${err.message || err}`
+      ? `${err.title && err.title !== translate("common.error") ? `${MiningCatI18n.message(err.title)}: ` : ""}${MiningCatI18n.message(err.message || String(err))}`
       : "";
     $("onboarding-error").hidden = !err;
   }
@@ -148,7 +151,7 @@ window.MiningCatOnboarding = (() => {
     try {
       const res = await fetch("/api/dict/import", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
       const data = await res.json();
-      if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
+      if (!res.ok) throw Object.assign(new Error(MiningCatI18n.message(data.error)), { title: data.title });
       text.textContent = translate("onboarding.importing", { title: data.title });
       const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {
         text.textContent = translate("onboarding.importing_message", { title: data.title, message });
@@ -327,19 +330,20 @@ window.MiningCatOnboarding = (() => {
         });
         const text = Object.assign(document.createElement("div"), { className: "me-auto" });
         text.append(
-          Object.assign(document.createElement("div"), { className: "fw-medium", textContent: component.label }),
+          Object.assign(document.createElement("div"), {
+            className: "fw-medium",
+            textContent: MiningCatI18n.message(component.label),
+          }),
           Object.assign(document.createElement("div"), {
             className: "small text-body-secondary",
-            textContent: component.description,
+            textContent: MiningCatI18n.message(component.description),
           }),
         );
         const badge = Object.assign(document.createElement("span"), {
           className: component.installed ? "badge text-bg-success" : "small text-body-secondary text-nowrap",
           textContent: component.installed
             ? translate("onboarding.installed")
-            : component.size_mb >= 1000
-              ? `${(component.size_mb / 1000).toFixed(1)} GB`
-              : `${component.size_mb} MB`,
+            : MiningCatI18n.megabytes(component.size_mb),
         });
         row.append(text, badge);
         return row;

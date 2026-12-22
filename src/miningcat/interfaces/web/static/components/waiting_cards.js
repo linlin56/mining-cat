@@ -40,6 +40,8 @@ window.MiningCatWaitingCards = (() => {
       document.body.append(link);
       link.click();
       link.remove();
+      const leftOut = Number(res.headers.get("X-MiningCat-Left-Out"));
+      if (leftOut) dialog(translate("nav.cards"), translate("cards.export_left_out", { count: leftOut }));
     } catch (err) {
       showError(err);
     }

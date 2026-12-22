@@ -36,8 +36,8 @@ window.MiningCatUI = (() => {
           const box = messageModal();
           const instance = bootstrap.Modal.getOrCreateInstance(box);
           let value = "";
-          box.querySelector(".modal-title").textContent = title;
-          box.querySelector(".modal-body p").textContent = message;
+          box.querySelector(".modal-title").textContent = MiningCatI18n.message(title);
+          box.querySelector(".modal-body p").textContent = MiningCatI18n.message(message);
           box.querySelector(".modal-footer").replaceChildren(
             ...buttons.map((spec) => {
               const button = document.createElement("button");
@@ -88,7 +88,7 @@ window.MiningCatUI = (() => {
       document.body.append(container);
     }
     toastBox.className = `toast align-items-center border-0 ${TOAST_COLOURS[kind] || TOAST_COLOURS.info}`;
-    toastBox.querySelector(".toast-body").textContent = message;
+    toastBox.querySelector(".toast-body").textContent = MiningCatI18n.message(message);
     toastBox.querySelector(".btn-close").classList.toggle("btn-close-white", kind !== "warning"); // Warnings use dark text on yellow.
     // A toast already up is shown again from the start, for the whole delay.
     bootstrap.Toast.getOrCreateInstance(toastBox, { delay: 3500 }).show();
@@ -102,11 +102,15 @@ window.MiningCatUI = (() => {
       const res = await fetch(`/api/dict/import/${job}`);
       const status = await res.json().catch(() => ({}));
       if (!res.ok)
-        throw Object.assign(new Error(status.error || translate("ui.request_failed", { status: res.status })), {
-          title: translate("common.error"),
-        });
-      if (status.error) throw Object.assign(new Error(status.error), { title: translate("ui.import_failed") });
-      report(status.message, status.progress);
+        throw Object.assign(
+          new Error(MiningCatI18n.message(status.error) || translate("ui.request_failed", { status: res.status })),
+          {
+            title: translate("common.error"),
+          },
+        );
+      if (status.error)
+        throw Object.assign(new Error(MiningCatI18n.message(status.error)), { title: translate("ui.import_failed") });
+      report(MiningCatI18n.message(status.message), status.progress);
       if (status.done) return status.dictionary;
     }
   }

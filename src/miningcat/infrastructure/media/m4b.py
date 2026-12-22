@@ -44,10 +44,13 @@ def extract_chapter(m4b_path: Path, chapter: Chapter, output_dir: Path) -> Path:
     out_path = output_dir / f"{chapter.slug}.{AUDIO_FORMAT}"
     if out_path.exists():
         return out_path
+    # A chapter cut short must not pass for one already done.
+    partial = out_path.with_name(out_path.name + ".part")
     (
         ffmpeg.input(str(m4b_path), ss=chapter.start_time, to=chapter.end_time)
-        .output(str(out_path), acodec="libmp3lame", audio_bitrate=AUDIO_BITRATE, vn=None)
+        .output(str(partial), format=AUDIO_FORMAT, acodec="libmp3lame", audio_bitrate=AUDIO_BITRATE, vn=None)
         .overwrite_output()
         .run(quiet=True)
     )
+    partial.replace(out_path)
     return out_path

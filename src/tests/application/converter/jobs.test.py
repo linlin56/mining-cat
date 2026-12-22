@@ -8,9 +8,11 @@ from miningcat.application.converter.audiobook_request import AudiobookRequest, 
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.jobs import AudiobookJob, InstallJob, VideoJob, find_video_srt, run_job
 from miningcat.application.converter.modes import ConversionMode
+from miningcat.application.converter.steps import audio_preparation
 from miningcat.application.converter.video_request import VideoRequestBuilder
 from miningcat.config.paths import paths
 from miningcat.domain.languages import Language
+from miningcat.interfaces.cli.main import build_parser
 
 
 class Listener:
@@ -157,20 +159,32 @@ def test_audiobook_job_runs_the_steps_of_its_mode(monkeypatch):
     )
     assert run_job(AudiobookJob(request), Listener())[0]
     assert commands == [
-        ["epub", "--chapters", "1,3"],
+        ["epub", "--sources", str(paths.job_sources), "--chapters", "1,3"],
         ["tts", "--voice", "zh-TW-YunJheNeural", "--language", "mandarin_tw"],
-        ["export", "--all", "--language", "mandarin_tw"],
+        ["export", "--sources", str(paths.job_sources), "--all", "--language", "mandarin_tw"],
     ]
     assert converted == [("tw", "s")]
 
 
-def test_audiobook_job_copies_the_picked_files_to_sources(tmp_path, monkeypatch):
-    monkeypatch.setattr(jobs.processes, "run", lambda args, on_line: 0)
+def test_audiobook_job_only_converts_the_picked_files(tmp_path, monkeypatch):
+    # The steps run here, in the test's folders, and not in a process of their own.
+    def run_step(args, on_line):
+        if args[3] == "audio":
+            options = build_parser().parse_args(args[3:])
+            audio_preparation.run(folder=options.sources / "audiobook")
+        return 0
+
+    monkeypatch.setattr(jobs.processes, "run", run_step)
+    paths.audiobook.mkdir(parents=True)
+    paths.chapters_audio.mkdir(parents=True)
+    (paths.audiobook / "own.mp3").write_bytes(b"own")
+    (paths.chapters_audio / "earlier.mp3").write_bytes(b"earlier")
     audio = tmp_path / "picked.mp3"
     audio.write_bytes(b"audio")
     request = AudiobookRequest(ConversionMode.GENERATE_SUBTITLES, Language.FRENCH, audio_files=[audio])
-    run_job(AudiobookJob(request), Listener())
-    assert (paths.audiobook / "picked.mp3").read_bytes() == b"audio"
+    assert run_job(AudiobookJob(request), Listener())[0]
+    assert [file.name for file in paths.chapters_audio.iterdir()] == ["picked.mp3"]
+    assert [file.name for file in paths.audiobook.iterdir()] == ["own.mp3"]
 
 
 def test_audiobook_request_checks_what_the_mode_needs(tmp_path):

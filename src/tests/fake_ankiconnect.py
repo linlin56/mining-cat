@@ -140,6 +140,10 @@ class FakeAnki:
                 return [
                     int(note_fields) for note_fields in params["query"][4:].split(",") if int(note_fields) in self.notes
                 ]
+            if action == "findNotes" and (tag_search := re.fullmatch(r'"tag:([^"]+)"', params["query"])):
+                # Anki ignores the case of tags.
+                tag = _unescape(tag_search.group(1)).lower()
+                return [nid for nid, note in self.notes.items() if tag in (own.lower() for own in note["tags"])]
             if action == "findNotes":
                 match = re.search(r'deck:((?:\\.|[^"])+)', params["query"])
                 deck = _unescape(match.group(1)) if match else None

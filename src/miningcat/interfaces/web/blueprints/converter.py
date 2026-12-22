@@ -106,8 +106,8 @@ def api_run_audiobook():
         .build()
     )
     state = current_state()
-    # The page may show another book when the job ends, so the event tells the job's own, as copied to sources/ebook.
-    ebook = [paths.to_ref(paths.ebook / file.name) for file in request_.ebook_files]
+    # The page may show another book when the job ends, so the event tells the job's own.
+    ebook = [paths.to_ref(paths.job_sources / "ebook" / file.name) for file in request_.ebook_files]
     return start(
         AudiobookJob(request_), lambda _: state.bus.publish({"type": "done", "kind": "audiobook", "ebook": ebook})
     )

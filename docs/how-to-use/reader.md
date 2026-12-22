@@ -17,7 +17,7 @@ Click **Add books** or drop files on the page. Supported formats:
 | Format          | Notes                                                                                                                        |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | EPUB            | Chapters, table of contents, images, furigana (ruby), notes and cross references. DRM-protected files can't be opened.       |
-| TXT             | UTF-8, UTF-16, Big5, GB18030, Shift-JIS and EUC-KR are detected. Chapters are found from headings like `第1章`, `Chapter 1`, `제1장`. |
+| TXT             | UTF-8, UTF-16, Big5, GB18030, Shift-JIS, EUC-KR and the Windows encodings (Western, Central European, Cyrillic) are detected. Chapters are found from headings like `第1章`, `Chapter 1`, `제1장`. |
 | HTML, Markdown  | Read as a single chapter.                                                                                                     |
 
 Books are copied into the `my-data/library/` folder of the project, with their reading progress. Removing a book from the library deletes this copy, not your original file.

@@ -51,9 +51,12 @@ async function api(path, body) {
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || translate("comic.request_failed", { status: res.status })), {
-      title: data.title || translate("common.error"),
-    });
+    throw Object.assign(
+      new Error(MiningCatI18n.message(data.error) || translate("comic.request_failed", { status: res.status })),
+      {
+        title: data.title || translate("common.error"),
+      },
+    );
   return data;
 }
 
@@ -183,7 +186,7 @@ function showPosition(pages) {
     pages: pages.join(translate("comic.and")),
     total: pageCount(),
   });
-  $("percent-info").textContent = `${Math.round((pages.at(-1) / pageCount()) * 100)}%`;
+  $("percent-info").textContent = MiningCatI18n.percent(pages.at(-1) / pageCount());
 }
 
 function updateBar() {
@@ -259,7 +262,7 @@ function setZoom(level, clientX, clientY) {
 
 function zoomBy(factor, clientX, clientY) {
   setZoom(state.zoom * factor, clientX, clientY);
-  osd(zoomed() ? `${Math.round(state.zoom * 100)}%` : translate("comic.fit_to_screen"));
+  osd(zoomed() ? MiningCatI18n.percent(state.zoom) : translate("comic.fit_to_screen"));
 }
 
 // A page turned zoomed in is shown from its top, on the side it's read from.
@@ -498,7 +501,7 @@ function colourText() {
 const percentText = (percent) =>
   percent === null || percent === undefined
     ? ""
-    : translate("comic.percent_known", { percent: percent >= 99.95 ? 100 : percent.toFixed(1) });
+    : translate("comic.percent_known", { percent: percent >= 99.95 ? 100 : MiningCatI18n.decimal(percent, 1) });
 
 // Recomputed whenever the words of the pages shown or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {

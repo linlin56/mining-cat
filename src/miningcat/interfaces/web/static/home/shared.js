@@ -17,9 +17,12 @@ window.MiningCatHome = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
-        title: data.title || translate("common.error"),
-      });
+      throw Object.assign(
+        new Error(MiningCatI18n.message(data.error) || translate("ui.request_failed", { status: res.status })),
+        {
+          title: data.title || translate("common.error"),
+        },
+      );
     return data;
   }
 

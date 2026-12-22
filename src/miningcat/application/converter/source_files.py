@@ -5,8 +5,9 @@ import threading
 from collections.abc import Callable
 from pathlib import Path
 
+from miningcat.application.converter.ebook_source import read_chapters
 from miningcat.config.paths import paths
-from miningcat.infrastructure.ebooks.epub_book import EpubBook
+from miningcat.infrastructure.files.links import hard_link_or_copy
 from miningcat.infrastructure.media.audio_files import glob_audio_files
 
 Chapters = list[tuple[str, str]]
@@ -26,21 +27,6 @@ def normalize_ebook_selection(files: list[Path]) -> list[Path]:
     if epubs:
         return [epubs[0]]
     return sorted(files)
-
-
-def read_chapters(ebook_files: list[Path]) -> Chapters:
-    """(title, text) of the chapters of an EPUB, of a text file (one chapter), or of several text files."""
-    if len(ebook_files) > 1:
-        chapters = []
-        for path in ebook_files:
-            text = path.read_text(encoding="utf-8").strip()
-            if text:
-                chapters.append((path.stem, text))
-        return chapters
-    first_file = ebook_files[0]
-    if first_file.suffix.lower() == ".txt":
-        return [(first_file.stem, first_file.read_text(encoding="utf-8"))]
-    return EpubBook.open(first_file).chapters()
 
 
 class ChapterCache:
@@ -72,29 +58,23 @@ def load_chapters(ebook_files: list[Path]) -> Chapters:
     return _chapters.load(ebook_files)
 
 
-def _replace_files(files: list[Path], folder: Path, label: str, in_place: str, log: Callable[[str], None]) -> None:
-    """Makes a sources/ folder hold these files only: those already there stay, and the others are copied to it."""
-    folder.mkdir(parents=True, exist_ok=True)
-    kept = {file.resolve() for file in files if file.resolve().parent == folder.resolve()}
-    added = [file for file in files if file.resolve() not in kept]
-    if not added:
-        log(f"  {label} : {in_place}\n")
-        return
-    for file in folder.iterdir():
-        if file.is_file() and file.resolve() not in kept:
-            file.unlink()
-    for file in added:
-        shutil.copy2(file, folder / file.name)
+def _gather(files: list[Path], folder: Path, label: str, log: Callable[[str], None]) -> None:
+    folder.mkdir(parents=True)
+    for file in files:
+        target = folder / file.name
+        target.unlink(missing_ok=True)
+        hard_link_or_copy(file, target)
         log(f"  {label} : {file.name}\n")
 
 
-def copy_sources(audio_files: list[Path], ebook_files: list[Path], log: Callable[[str], None]) -> None:
-    """Puts the files picked by the user in sources/audiobook and sources/ebook, where the steps read them."""
-    log("Copying source files\n")
-    if audio_files:
-        _replace_files(audio_files, paths.audiobook, "audio", "files already in place", log)
-    if ebook_files:
-        _replace_files(ebook_files, paths.ebook, "ebook", "file(s) already in place", log)
+def gather_sources(audio_files: list[Path], ebook_files: list[Path], log: Callable[[str], None]) -> None:
+    """Puts the files picked by the user in a folder of their own (audiobook/ and ebook/), where the steps read them:
+    the conversion takes these files only, and sources/audiobook and sources/ebook stay as the user left them."""
+    log("Preparing source files\n")
+    if paths.job_sources.exists():
+        shutil.rmtree(paths.job_sources)
+    _gather(audio_files, paths.job_sources / "audiobook", "audio", log)
+    _gather(ebook_files, paths.job_sources / "ebook", "ebook", log)
 
 
 def clear_output() -> None:

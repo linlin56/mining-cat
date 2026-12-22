@@ -1,5 +1,5 @@
-"""Files picked in the browser: a browser can't give a file's path, so they're uploaded to sources/.staging/, then the
-pipeline copies them where it needs them. The page refers to files by their path under the project's root."""
+"""Files picked in the browser: a browser can't give a file's path, so they're uploaded to sources/.staging/, then
+each conversion takes its own from there. The page refers to files by their path under the project's root."""
 
 import shutil
 from pathlib import Path
@@ -80,6 +80,8 @@ def save_uploads(kind: str, uploads, extensions) -> tuple[list[dict], list[str]]
             rejected.append(upload.filename or "?")
             continue
         path = target / name
+        # A running conversion may be reading the previous file of that name, so it is replaced and not written over.
+        path.unlink(missing_ok=True)
         upload.save(path)
         saved.append(describe(path))
     return saved, rejected

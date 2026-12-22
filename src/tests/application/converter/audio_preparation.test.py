@@ -105,6 +105,17 @@ def test_run_multi_mp3_copies_files():
     assert (paths.chapters_audio / "ch2.mp3").exists()
 
 
+def test_run_sets_the_chapters_of_earlier_runs_aside():
+    paths.chapters_audio.mkdir(parents=True)
+    audiobook("ch1.mp3")
+    for voice in (b"first", b"second"):
+        (paths.chapters_audio / "chapter_001.mp3").write_bytes(voice)
+        audio_preparation.run()
+        assert [file.name for file in paths.chapters_audio.iterdir()] == ["ch1.mp3"]
+    # Two chapters of the same name are both kept.
+    assert {file.read_bytes() for file in paths.earlier.glob("*/chapter_001.mp3")} == {b"first", b"second"}
+
+
 def test_run_single_mp3_copies_file():
     audiobook("audio.mp3")
     audio_preparation.run(dry_run=False)

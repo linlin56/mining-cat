@@ -89,7 +89,9 @@
     renderProfiles();
     const source = $("game-source");
     if (source.options.length !== info.sources.length) {
-      source.replaceChildren(...info.sources.map((sourceInfo) => new Option(sourceInfo.label, sourceInfo.id)));
+      source.replaceChildren(
+        ...info.sources.map((sourceInfo) => new Option(MiningCatI18n.message(sourceInfo.label), sourceInfo.id)),
+      );
     }
     if (!info.sources.some((candidate) => candidate.id === capture.source)) {
       capture.source = info.sources.some((candidate) => candidate.id === settings.source)

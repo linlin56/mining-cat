@@ -3,6 +3,7 @@ import time
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
+from operator import itemgetter
 
 from miningcat.application.anki.cards import _search_text, send_pending
 from miningcat.application.anki.config import anki, get_config
@@ -14,6 +15,7 @@ from miningcat.domain.cards.reviews import anki_day
 from miningcat.domain.text.readings import normalize_reading
 from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
 from miningcat.infrastructure.persistence.anki_note_repository import AnkiNoteRepository
+from miningcat.infrastructure.persistence.card_repository import CardRepository
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
@@ -52,6 +54,12 @@ class _SyncState:
     read: set[int] = field(default_factory=set)
     # The notes Anki gave this sync, from the synced decks and the cards sent.
     found: set[int] = field(default_factory=set)
+    # The words the synced decks tell of their notes, as {(language, note id): words}: a card's word may be an older one.
+    told: dict[tuple[str, int], set[str]] = field(default_factory=dict)
+    # The interval of the notes of the cards sent from MiningCat.
+    sent_intervals: dict[int, int] = field(default_factory=dict)
+    # The same notes, as {(language, expression, reading): [(note id, interval)]}.
+    sent_notes: dict[tuple[str, str, str], list[tuple[int, int]]] = field(default_factory=dict)
     # The cards with an interval of Anki's own, read once a sync (None until read).
     scheduled: set[int] | None = None
     # The open Anki profile, or None with an AnkiConnect too old to tell. Empty until read.
@@ -78,6 +86,7 @@ class AnkiSync:
             dict.fromkeys(source["deck"] for language_sources in sources.values() for source in language_sources)
         )
         deck_notes, intervals = self._read_decks(decks) if decks else ({}, {})
+        self._read_sent_cards(intervals)
         for language, language_sources in sources.items():
             report["languages"][language] = self._sync_decks(language, language_sources, deck_notes, intervals)
         with database.session() as conn:
@@ -240,6 +249,31 @@ class AnkiSync:
                 intervals[info["cardId"]] = int(info.get("interval") or 0)
         return {card: max(0, int(interval)) for card, interval in intervals.items()}
 
+    def _read_sent_cards(self, deck_intervals: dict[int, int]) -> None:
+        """Reads the intervals of the cards sent from MiningCat, whatever their deck (`deck_intervals`: the ones the
+        synced decks gave already)."""
+        with database.session() as conn:
+            cards = CardRepository(conn).sent_notes()
+            linked = [row["anki_note_id"] for row in WordRepository(conn).sent_card_words()]
+        note_ids = list(dict.fromkeys([*linked, *(card["anki_note_id"] for card in cards)]))
+        intervals = {note_id: deck_intervals[note_id] for note_id in note_ids if note_id in deck_intervals}
+        unread = [note_id for note_id in note_ids if note_id not in intervals]
+        # AnkiConnect answers an empty note for a deleted one.
+        notes = [
+            note
+            for note in self.client.in_batches("notesInfo", "notes", unread, NOTES_PER_REQUEST)
+            if note.get("noteId")
+        ]
+        if notes:
+            self._state.found.update(note["noteId"] for note in notes)
+            intervals.update(self._intervals(notes, suspended=set()))
+        self._state.sent_intervals = intervals
+        for card in cards:
+            note_id = card["anki_note_id"]
+            if note_id in intervals:
+                key = (card["language"], card["expression"], normalize_reading(card["reading"], card["language"]))
+                self._state.sent_notes.setdefault(key, []).append((note_id, intervals[note_id]))
+
     # Section: updating word statuses.
 
     def _sync_decks(
@@ -278,35 +312,44 @@ class AnkiSync:
                     continue
                 reading = plain_field_text(fields.get(source["reading_field"], "")) if source["reading_field"] else ""
                 updated["notes"] += 1
+                self._state.told.setdefault((language, note["noteId"]), set()).add(expression)
                 key = (expression, normalize_reading(reading, language))
                 interval = intervals.get(note["noteId"], 0)
                 if key not in longest or interval > longest[key][1]:
                     longest[key] = (note["noteId"], interval)
+        for key, deck_note in longest.items():
+            longest[key] = max([deck_note, *self._other_sent_notes(language, *key)], key=itemgetter(1))
         return longest
 
+    def _other_sent_notes(self, language: str, expression: str, reading: str) -> list[tuple[int, int]]:
+        """(note id, interval) of the cards sent for a word whose note no synced deck tells the word of."""
+        return [
+            (note_id, interval)
+            for note_id, interval in self._state.sent_notes.get((language, expression, reading), [])
+            if (language, note_id) not in self._state.told
+        ]
+
     def _sync_sent_cards(self) -> None:
-        """The words of the cards sent from MiningCat, whatever their deck."""
-        with database.session() as conn:
-            rows = WordRepository(conn).sent_card_words()
-        if not rows:
-            return
-        intervals: dict[int, int] = {}
-        for query in _nid_queries([row["anki_note_id"] for row in rows]):
-            notes = self.client.invoke("notesInfo", notes=self.client.invoke("findNotes", query=query))
-            self._state.found.update(note["noteId"] for note in notes if note.get("noteId"))
-            intervals.update(self._intervals([note for note in notes if note.get("noteId")], suspended=set()))
+        """The words of the cards sent from MiningCat that no synced deck updated: a word with several cards takes the
+        longest interval of them all."""
         with database.session() as conn:
             repository = WordRepository(conn)
+            # A note that gave its word to another row was edited in Anki, so this row is an old word of it.
+            rows = [
+                row
+                for row in repository.sent_card_words()
+                if row["id"] not in self._state.kept and (row["language"], row["anki_note_id"]) not in self._state.notes
+            ]
             for row in rows:
-                if row["anki_note_id"] in intervals:
-                    self._apply(
-                        row["language"],
-                        row["expression"],
-                        row["reading"],
-                        row["anki_note_id"],
-                        intervals[row["anki_note_id"]],
-                        repository,
-                    )
+                word = (row["language"], row["expression"], row["reading"])
+                note_id = row["anki_note_id"]
+                notes = self._other_sent_notes(*word)
+                # The note may hold another word since an edit in Anki, and then its interval is not this word's.
+                told = self._state.told.get((row["language"], note_id), {row["expression"]})
+                if note_id in self._state.sent_intervals and row["expression"] in told:
+                    notes.insert(0, (note_id, self._state.sent_intervals[note_id]))
+                if notes:
+                    self._apply(*word, *max(notes, key=itemgetter(1)), repository)
 
     def _apply(
         self, language: str, expression: str, reading: str, note_id: int, interval: int, repository: WordRepository

@@ -346,7 +346,7 @@ The **Settings** have a tab per topic: **Dictionaries** (dictionaries and freque
 
 While MiningCat runs, your Discord profile shows what you do in it ("Reading a book", "Watching a video", "Playing" and the [source name](video-game.md) of a game...) and the language you study, with your Anki streak once the home page got it ("Japanese · 🔥 12-day streak"), if the Discord app is open on the same computer. Turn it off in **Settings › Preferences › Discord**.
 
-You can drop your files on the audio, book, video and CSV fields. The files you pick are copied into the project's `my-data/sources/` folder, like before.
+You can drop your files on the audio, book, video and CSV fields. The files you pick are copied into the project's `my-data/sources/.staging/` folder until the next start.
 
 **Subtitles**, **Audiobooks** and **Games** share two options:
 

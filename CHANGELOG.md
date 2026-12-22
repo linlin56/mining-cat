@@ -10,6 +10,20 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 
+- **Words from your cards become known.** A word mined with MiningCat stayed in learning after its first sync, unless its deck was in Words you know. It now follows its Anki card at each sync, and the words already stuck are fixed at the next one.
+- **A card is no longer added twice to Anki.** This happened when a card was sent twice at once, or when Anki answered too late. Each note now gets a mining-cat-card tag, so MiningCat can find it again.
+- **The .apkg export no longer loses media.** A card whose picture or sound can't be downloaded stays waiting, and MiningCat tells you how many were left out.
+- **Older text files are read correctly.** Books and subtitles in Russian, Ukrainian, Polish, Czech, German, Japanese or Korean that are not in UTF-8 no longer turn into Chinese characters.
+- **Audiobooks accept text files that are not in UTF-8.** They were refused with "Could not read the book".
+- **A conversion only takes the audio files of its list.** A file you removed from the list could still be converted. Your own files in the audiobook and ebook folders are never deleted any more.
+- **An audiobook whose videos fail says so.** The page said Done even when no video was made. A chapter without speech now gets its video, without subtitles.
+- **A short failure of the Edge voice no longer stops a book.** When Edge fails on a chapter, MiningCat now tries twice more before using OmniVoice or stopping. Reading a book ahead of time in the reader also tries again, even with OmniVoice installed.
+- **More of the interface is in French.** The error messages, the steps of a conversion, the voices, the components and the dictionaries to install stayed in English. Sizes and percentages are written the French way too. Three mistakes are fixed, in Cards, in the dictionary settings and in the popup.
+- **Looking up a word no longer causes a hidden error.** Without a translation model, each word you clicked asked for a translation that was refused.
+- **A second audiobook no longer gets the audio of the first.** A book read by a voice took the chapters already in `output`, even those of another book, another voice or another language. The files of an earlier audiobook are now moved to `output/earlier`. The same conversion started again still goes on where it stopped.
+- **Settings and reading progress are always saved.** Saving the same file twice at once could fail.
+- **Sentences are no longer cut at abbreviations.** "Mr. Smith", "M. Dupont" and "z. B." stay in one sentence, and so does an ellipsis followed by a small letter.
+
 ## 0.13.1 (2026-12-20)
 
 ### Fixed

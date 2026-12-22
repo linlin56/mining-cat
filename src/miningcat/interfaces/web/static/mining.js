@@ -24,9 +24,6 @@
   const SCAN_CHARS = 40;
   const SELECTION_CHARS = 100; // This is the longest selection looked up with Shift.
   const CJK = /^(ja|zh|yue|nan)/;
-  // A sentence ends at a line break, or at final punctuation with its closing quotes, as in domain/text/sentences.py.
-  // A period only counts before a space or the end, so 3.5 is not cut.
-  const SENTENCE_BREAK = /(?:[。！？!?…]+|\.+(?=\s|$))[」』）)】〉》”’"']*|\n/g;
 
   let options = null;
   let popup = null;
@@ -48,10 +45,15 @@
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
-        title: data.title || translate("common.error"),
-        unavailable: data.unavailable,
-      });
+      throw Object.assign(
+        new Error(
+          data.error ? MiningCatI18n.message(data.error) : translate("ui.request_failed", { status: res.status }),
+        ),
+        {
+          title: data.title || translate("common.error"),
+          unavailable: data.unavailable,
+        },
+      );
     return data;
   }
 
@@ -129,24 +131,7 @@
     return { text, chars };
   }
 
-  // [start, end] of each sentence of a text, surrounding spaces excluded (sentence_spans() of domain/text/sentences.py).
-  function sentenceSpans(text) {
-    const spans = [];
-    const add = (from, to) => {
-      const piece = text.slice(from, to);
-      const stripped = piece.trim();
-      if (!stripped) return;
-      const start = from + piece.length - piece.trimStart().length;
-      spans.push([start, start + stripped.length]);
-    };
-    let from = 0;
-    for (const match of text.matchAll(SENTENCE_BREAK)) {
-      add(from, match.index + match[0].length);
-      from = match.index + match[0].length;
-    }
-    add(from, text.length);
-    return spans;
-  }
+  const sentenceSpans = MiningCatSentences.spans;
 
   function sentenceAround(text, start, length) {
     if (options.blockSentence) {
@@ -912,11 +897,14 @@
 
   // A sentence's translation, made once: ahead of time, at the lookup; the card creator asks again when that failed.
   const translationCache = new Map();
-  function translateSentence(language, text) {
+  function translateSentence(language, text, ahead = false) {
     const key = `${language}|${text}`;
     if (!translationCache.has(key)) {
       if (translationCache.size >= 20) translationCache.delete(translationCache.keys().next().value);
-      const result = api("/api/translate", { language, text }).then((data) => data.translation);
+      const result = api("/api/translate", { language, text, ahead }).then((data) => {
+        if (data.error) throw new Error(MiningCatI18n.message(data.error));
+        return data.translation;
+      });
       result.catch(() => translationCache.delete(key));
       translationCache.set(key, result);
     }
@@ -936,7 +924,8 @@
   function prefetchCard(language, entries, sentence, node) {
     if (entries.length) wordAudio(entries[0], language).catch(() => {});
     const text = `${sentence.before}${sentence.word}${sentence.after}`;
-    if (sentence.text && text.trim() && !givenTranslation(node)) translateSentence(language, text).catch(() => {});
+    if (sentence.text && text.trim() && !givenTranslation(node))
+      translateSentence(language, text, true).catch(() => {});
     prefetchWave(sentence, node);
   }
 
@@ -2137,7 +2126,8 @@
           return "";
         }
         available = true;
-        for (const voice of voices) select.append(el("option", { value: voice.id, text: voice.label }));
+        for (const voice of voices)
+          select.append(el("option", { value: voice.id, text: MiningCatI18n.message(voice.label) }));
         select.value = chosen || fallback;
         select.disabled = button.disabled = false;
         return chosen;
@@ -2374,7 +2364,7 @@
         handle.setAttribute("aria-valuenow", time.toFixed(2));
         handle.setAttribute("aria-valuetext", clock(time));
       }
-      info.textContent = `${clock(sel.start)} – ${clock(sel.end)} · ${(sel.end - sel.start).toFixed(1)} s`;
+      info.textContent = `${clock(sel.start)} – ${clock(sel.end)} · ${MiningCatI18n.decimal(sel.end - sel.start, 1)} s`;
     }
 
     // At most one frame per screen refresh while dragging.
@@ -2974,9 +2964,10 @@
         if (card.status === "sent" && card.duplicate)
           toast(translate("mining.added_duplicate", { expression: card.expression }), "warning");
         else if (card.status === "sent") toast(translate("mining.added_to_anki"), "success");
-        else if (card.status === "failed") toast(translate("mining.anki_refused", { error: card.error }), "error");
+        else if (card.status === "failed")
+          toast(translate("mining.anki_refused", { error: MiningCatI18n.message(card.error) }), "error");
         else if (card.error && !/reachable/.test(card.error))
-          toast(translate("mining.saved_not_sent", { error: card.error }), "info");
+          toast(translate("mining.saved_not_sent", { error: MiningCatI18n.message(card.error) }), "info");
         else toast(sendNow ? translate("mining.anki_unreachable") : translate("mining.saved_next_sync"), "info");
       } catch (err) {
         status.textContent = err.message;

@@ -15,8 +15,6 @@ window.MiningCatRecommended = (() => {
   const shownPickers = {};
 
   const plural = (count, one, many) => `${count.toLocaleString(UI_LOCALE)} ${count === 1 ? one : many}`;
-  const megabytes = (mb) =>
-    mb < 1 ? "< 1 MB" : `${mb.toLocaleString(UI_LOCALE, { maximumFractionDigits: mb < 10 ? 1 : 0 })} MB`;
   const element = (tag, className, text) =>
     Object.assign(document.createElement(tag), { className, ...(text === undefined ? {} : { textContent: text }) });
 
@@ -34,9 +32,12 @@ window.MiningCatRecommended = (() => {
     const res = await fetch(path, init);
     const data = await res.json().catch(() => ({}));
     if (!res.ok)
-      throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
-        title: data.title || translate("common.error"),
-      });
+      throw Object.assign(
+        new Error(MiningCatI18n.message(data.error) || translate("ui.request_failed", { status: res.status })),
+        {
+          title: data.title || translate("common.error"),
+        },
+      );
     return data;
   }
 
@@ -96,15 +97,15 @@ window.MiningCatRecommended = (() => {
       const label = element("label", "form-check-label d-flex flex-wrap align-items-baseline gap-2");
       label.htmlFor = input.id;
       label.append(
-        element("span", "fw-medium", source.title),
+        element("span", "fw-medium", MiningCatI18n.message(source.title)),
         source.installed
           ? element("span", "badge text-bg-success", translate("recommended.installed"))
-          : element("span", "badge text-bg-light border", megabytes(source.size_mb)),
+          : element("span", "badge text-bg-light border", MiningCatI18n.megabytes(source.size_mb)),
       );
       const origin = element("div", "small");
       origin.append(sourceLink(source.source_url));
-      row.append(input, label, element("div", "small", source.description), origin);
-      if (source.note) row.append(element("div", "small text-warning-emphasis", source.note));
+      row.append(input, label, element("div", "small", MiningCatI18n.message(source.description)), origin);
+      if (source.note) row.append(element("div", "small text-warning-emphasis", MiningCatI18n.message(source.note)));
       return row;
     }
 
@@ -117,7 +118,7 @@ window.MiningCatRecommended = (() => {
       button.querySelector("[data-label]").textContent = list.length
         ? translate("recommended.install_count", {
             count: plural(list.length, LABELS[kind].one, LABELS[kind].many),
-            size: megabytes(total),
+            size: MiningCatI18n.megabytes(total),
           })
         : translate("common.install");
     }
@@ -180,20 +181,28 @@ window.MiningCatRecommended = (() => {
       const failed = [];
       for (const [index, source] of list.entries()) {
         const counter = list.length > 1 ? ` (${index + 1}/${list.length})` : "";
-        report(translate("recommended.starting", { title: source.title, counter }), 0);
+        report(translate("recommended.starting", { title: MiningCatI18n.message(source.title), counter }), 0);
         try {
           const { job } = await api("/api/dict/recommended/install", { language: language.id, id: source.id });
           await MiningCatUI.followImport(job, (message, fraction) =>
-            report(translate("recommended.progress", { title: source.title, counter, message }), fraction),
+            report(
+              translate("recommended.progress", { title: MiningCatI18n.message(source.title), counter, message }),
+              fraction,
+            ),
           );
           source.installed = true;
           ticked.delete(source.id);
         } catch (err) {
-          failed.push(translate("recommended.failed_item", { title: source.title, error: err.message }));
+          failed.push(
+            translate("recommended.failed_item", {
+              title: MiningCatI18n.message(source.title),
+              error: MiningCatI18n.message(err.message),
+            }),
+          );
         }
       }
       installing.delete(key);
-      const done = list.filter((source) => source.installed).map((source) => source.title);
+      const done = list.filter((source) => source.installed).map((source) => MiningCatI18n.message(source.title));
       results[key] = [
         done.length ? translate("recommended.installed_list", { list: done.join(", ") }) : "",
         ...(failed.length ? [translate("recommended.not_installed"), ...failed] : []),

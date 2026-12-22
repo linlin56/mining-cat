@@ -24,7 +24,7 @@
     const state = $("ereader-state");
     state.className = `small mt-3 mb-0 ${ereader.error ? "text-danger" : ereader.listening ? "text-success" : "text-body-secondary"}`;
     state.textContent = ereader.error
-      ? ereader.error
+      ? MiningCatI18n.message(ereader.error)
       : ereader.listening
         ? translate("settings_ereader.state_on", { port: ereader.port })
         : translate("settings_ereader.state_off");

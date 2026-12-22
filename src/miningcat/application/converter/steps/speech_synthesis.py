@@ -2,6 +2,7 @@
 ElevenLabs voice, with its subtitles."""
 
 import asyncio
+import time
 from pathlib import Path
 
 from tqdm import tqdm
@@ -21,6 +22,10 @@ from miningcat.infrastructure.speech.elevenlabs_tts import ElevenLabsError
 
 # Gap left between a subtitle and the next one.
 _SUBTITLE_GAP_S = 0.05
+
+# Edge sometimes sends no audio for a text that it reads fine a moment later.
+_EDGE_RETRIES = 2
+_EDGE_RETRY_PAUSE_S = 1
 
 
 def sentence_segments(events: list[dict]) -> list[Segment]:
@@ -79,6 +84,17 @@ def _save_timed(timed: list[tuple[float, float, str]], srt_path: Path) -> int:
     return len(timed)
 
 
+def _synthesize_edge(text: str, voice: str, lang: Language, audio_path: Path, srt_path: Path) -> int:
+    """Reads a chapter with Edge, trying again when it fails. Raises the last error when every try failed."""
+    for retry in range(1, _EDGE_RETRIES + 1):
+        try:
+            return asyncio.run(_synthesize(text, voice, audio_path, srt_path, lang))
+        except Exception as exc:  # Network errors or Edge refusing the request end up here.
+            tqdm.write(f"  Edge failed ({exc}): trying again ({retry}/{_EDGE_RETRIES})")
+            time.sleep(_EDGE_RETRY_PAUSE_S)
+    return asyncio.run(_synthesize(text, voice, audio_path, srt_path, lang))
+
+
 def _synthesize_chapter(text: str, voice: str, lang: Language, audio_path: Path, srt_path: Path, config: dict) -> int:
     """Reads a chapter with the voice: MMS's, OmniVoice's, ElevenLabs' or Edge's (OmniVoice taking over when Edge
     fails). Returns the number of subtitles."""
@@ -90,8 +106,8 @@ def _synthesize_chapter(text: str, voice: str, lang: Language, audio_path: Path,
     if omnivoice_tts.is_voice(voice):
         return _synthesize_omnivoice(text, lang, audio_path, srt_path, steps)
     try:
-        return asyncio.run(_synthesize(text, voice, audio_path, srt_path, lang))
-    except Exception as exc:  # Network errors or Edge refusing the request end up here.
+        return _synthesize_edge(text, voice, lang, audio_path, srt_path)
+    except Exception as exc:  # The error of the last try ends up here.
         if not (omnivoice_tts.installed() and omnivoice_tts.supports(lang.profile.key)):
             raise
         tqdm.write(f"  Edge failed ({exc}): OmniVoice reads the chapter")

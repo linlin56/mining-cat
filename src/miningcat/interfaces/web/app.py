@@ -93,10 +93,7 @@ def create_app(state: AppState | None = None) -> Flask:
             "preferences": user_preferences.get_preferences(),
             "ui_language": i18n.current_language(),
             # The translations of the interface, embedded in the page so the scripts find them already loaded.
-            "i18n_data": {
-                "language": i18n.current_language(),
-                "translations": i18n.all_translations(),
-            },
+            "i18n_data": i18n.page_data(),
         }
 
     return app

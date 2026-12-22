@@ -11,6 +11,14 @@ from miningcat.domain.languages import Language
 from miningcat.infrastructure.speech import omnivoice_tts
 
 
+@pytest.fixture(autouse=True)
+def pauses(monkeypatch):
+    """The pauses made between two tries of Edge, without waiting for them."""
+    made = []
+    monkeypatch.setattr(speech_synthesis.time, "sleep", made.append)
+    return made
+
+
 def test_run_exits_if_no_text_dir(tmp_path, monkeypatch):
     with pytest.raises(ConverterError):
         speech_synthesis.run(voice="TestVoice")
@@ -163,12 +171,36 @@ def test_omnivoice_reads_the_chapters(fake_omnivoice):
 def test_omnivoice_takes_over_when_edge_fails(fake_omnivoice):
     _one_chapter()
     save_config({"tts_steps": 16})
-    with patch("edge_tts.Communicate", side_effect=RuntimeError("403, message='Invalid response status'")):
+    with patch("edge_tts.Communicate", side_effect=RuntimeError("403, message='Invalid response status'")) as edge:
         speech_synthesis.run(voice="fr-FR-DeniseNeural", lang=Language.FRENCH)
+    assert edge.call_count == 3
     assert fake_omnivoice == [(["Hello world.", "Bye."], "fr", 16)]
 
 
 def test_edge_failure_without_omnivoice(monkeypatch):
     _one_chapter()
-    with patch("edge_tts.Communicate", side_effect=RuntimeError("403")), pytest.raises(RuntimeError, match="403"):
+    monkeypatch.setattr(omnivoice_tts, "installed", lambda: False)
+    with (
+        patch("edge_tts.Communicate", side_effect=RuntimeError("403")) as edge,
+        pytest.raises(RuntimeError, match="403"),
+    ):
         speech_synthesis.run(voice="fr-FR-DeniseNeural", lang=Language.FRENCH)
+    assert edge.call_count == 3
+    assert not list(paths.chapters_audio.iterdir())
+
+
+@pytest.mark.parametrize("failures", [1, 2])
+def test_edge_is_tried_again_before_another_voice(fake_omnivoice, pauses, failures):
+    async def fake_stream():
+        yield {"type": "audio", "data": b"edge"}
+        yield {"type": "SentenceBoundary", "offset": 0, "duration": 10_000_000, "text": "Hello world."}
+
+    _one_chapter("Hello world.")
+    working = MagicMock(stream=fake_stream)
+    with patch("edge_tts.Communicate", side_effect=[RuntimeError("No audio")] * failures + [working]) as edge:
+        speech_synthesis.run(voice="fr-FR-DeniseNeural", lang=Language.FRENCH)
+    assert edge.call_count == failures + 1
+    assert len(pauses) == failures
+    assert fake_omnivoice == []
+    assert (paths.chapters_audio / "chapter_001.mp3").read_bytes() == b"edge"
+    assert "Hello world." in (paths.srt / "chapter_001.srt").read_text(encoding="utf-8")

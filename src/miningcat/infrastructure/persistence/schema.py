@@ -129,6 +129,7 @@ CREATE TABLE IF NOT EXISTS cards (
     status       TEXT NOT NULL DEFAULT 'pending',
     error        TEXT,
     anki_note_id INTEGER,
+    send_uid     TEXT NOT NULL DEFAULT '',  -- random id tagged on its note, set before the first try to add it
     created      REAL NOT NULL,
     updated      REAL NOT NULL
 );
@@ -201,4 +202,5 @@ ADDED_COLUMNS = [
     ("dictionaries", "freq_mode", "TEXT NOT NULL DEFAULT ''"),
     ("dictionaries", "stroke_count", "INTEGER NOT NULL DEFAULT 0"),
     ("dictionaries", "stroke_standard", "TEXT NOT NULL DEFAULT ''"),
+    ("cards", "send_uid", "TEXT NOT NULL DEFAULT ''"),
 ]

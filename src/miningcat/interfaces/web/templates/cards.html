@@ -15,7 +15,7 @@
 {% block content %}
   <section class="mc-panel mc-panel-solid flex-grow-1">
     <div class="mc-toolbar mb-3">
-      {{ segments("status", _('cards.cards_shown'), [("pending", "", _('cards.waiting')), ("failed", "", _('cards.refused')), ("sent", "", _('cards.in_anki')), ("exported", "", _('cards.exported')), ("", "", _('common.all'))]) }}
+      {{ segments("status", _('cards.cards_shown'), [("pending", "", _('cards.waiting')), ("failed", "", _('cards.refused')), ("sent", "", _('cards.in_anki')), ("exported", "", _('cards.exported')), ("", "", _('cards.all_cards'))]) }}
     </div>
     <p class="small text-body-secondary px-1">{{ _('cards.waiting_hint') }}</p>
     <div class="table-responsive">

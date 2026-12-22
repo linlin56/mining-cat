@@ -33,7 +33,7 @@ class FakeVoice:
         monkeypatch.setattr(sentence_tts, "default_voice", lambda language: PAID)
         monkeypatch.setattr(sentence_tts, "synthesize", self.synthesize)
 
-    def synthesize(self, language, text, voice):
+    def synthesize(self, language, text, voice, takeover=True):
         if voice == PAID:
             raise AssertionError("ElevenLabs must never be called by the tests")
         if self.fail:
@@ -47,6 +47,7 @@ class FakeVoice:
 def _no_generation_left(monkeypatch):
     # A book imported again by another test has the same id.
     monkeypatch.setattr(book_speech, "_generations", {})
+    monkeypatch.setattr(book_speech, "RETRY_PAUSE_S", 0)
 
 
 @pytest.fixture
@@ -113,8 +114,55 @@ def test_reading_ahead_of_time_tries_again_then_stops(book, voice):
     voice.fail = 10
     failed = book_speech.generate(book, "zh", EDGE, [0], wait=True)
     assert failed["state"] == "error" and "Edge is down" in failed["error"]
-    voice.fail, voice.notice = 0, "OmniVoice read it instead."
-    assert book_speech.generate(book, "zh", EDGE, [0], wait=True)["state"] == "error"
+    assert voice.fail == 7
+
+
+@pytest.fixture
+def failing_edge(monkeypatch):
+    """Edge, whose next calls fail (as many as the list's first number), with OmniVoice installed (its readings)."""
+    failures, taken_over = [0], []
+
+    def edge(text, voice):
+        if failures[0]:
+            failures[0] -= 1
+            raise RuntimeError("No audio was received")
+        return b"edge"
+
+    def omnivoice(text, language, steps):
+        taken_over.append(text)
+        return b"omnivoice"
+
+    monkeypatch.setattr(sentence_tts, "voices", lambda language: {"voices": [{"id": EDGE, "label": "HsiaoChen"}]})
+    monkeypatch.setattr(sentence_tts.tts, "synthesize", edge)
+    monkeypatch.setattr(sentence_tts.omnivoice_tts, "installed", lambda: True)
+    monkeypatch.setattr(sentence_tts.omnivoice_tts, "synthesize_mp3", omnivoice)
+    return failures, taken_over
+
+
+@pytest.mark.parametrize("count,state", [(2, "done"), (3, "error")])
+def test_reading_ahead_of_time_tries_edge_again_even_with_omnivoice(book, failing_edge, count, state):
+    failures, taken_over = failing_edge
+    failures[0] = count
+    job = book_speech.generate(book, "zh", EDGE, [1], wait=True)
+    assert job["state"] == state and taken_over == []
+    assert book_speech.is_stored(book, EDGE, "夜市很熱鬧。") == (state == "done")
+    assert ("No audio was received" in job["error"]) == (state == "error")
+
+
+def test_omnivoice_takes_over_at_once_for_a_sentence_heard_now(book, failing_edge):
+    failures, taken_over = failing_edge
+    failures[0] = 1
+    speech = book_speech.sentence(book, "zh", EDGE, "夜市很熱鬧。")
+    assert speech.audio == b"omnivoice" and speech.notice and taken_over == ["夜市很熱鬧。"]
+
+
+def test_reading_ahead_of_time_can_be_stopped_between_two_tries(book, voice, monkeypatch):
+    def stop_then_fail(language, text, voice, takeover):
+        book_speech.cancel(book)
+        raise sentence_tts.TtsError("Edge is down")
+
+    monkeypatch.setattr(sentence_tts, "synthesize", stop_then_fail)
+    assert book_speech.generate(book, "zh", EDGE, wait=True)["state"] == "cancelled"
 
 
 def test_reading_ahead_of_time_needs_a_voice_and_chapters(book, voice):
@@ -125,7 +173,7 @@ def test_reading_ahead_of_time_needs_a_voice_and_chapters(book, voice):
 
 
 def test_reading_ahead_of_time_can_be_stopped(book, voice, monkeypatch):
-    def stop_after_first(language, text, voice):
+    def stop_after_first(language, text, voice, takeover):
         book_speech.cancel(book)
         return sentence_tts.Speech(b"MP3")
 

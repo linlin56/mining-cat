@@ -57,7 +57,7 @@
         {},
         el("span", { class: `badge rounded-pill ${color}`, text: label }),
         card.error && card.status !== "sent"
-          ? el("div", { class: "small text-danger-emphasis mt-1", text: card.error })
+          ? el("div", { class: "small text-danger-emphasis mt-1", text: MiningCatI18n.message(card.error) })
           : null,
       ),
       el(

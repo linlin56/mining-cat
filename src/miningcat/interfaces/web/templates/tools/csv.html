@@ -8,6 +8,7 @@
 {% block title %}{{ _('tools_csv.title') }} · MiningCat{% endblock %}
 {% block heading %}{{ _('tools_csv.title') }}{% endblock %}
 {% block tool_scripts %}
+  <script src="{{ url_for('static', filename='components/sentences.js') }}" defer></script>
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='tools/csv.js') }}" defer></script>
 {% endblock %}

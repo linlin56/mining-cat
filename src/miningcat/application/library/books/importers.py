@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from urllib.parse import quote
 
+from miningcat.application import study_language
 from miningcat.domain.library.errors import BookError
 from miningcat.domain.text.decoding import decode_text
 from miningcat.domain.text.language_detection import detect_language, pick_language, script_family
@@ -148,7 +149,7 @@ class TextImporter(BookImporter):
         self.markdown = markdown
 
     def import_book(self, source: Path, book_dir: Path, book_id: str, name: str) -> dict:
-        text = decode_text(source.read_bytes())
+        text = decode_text(source.read_bytes(), study_language.current())
         chapters, toc = [], []
         for index, (heading, lines) in enumerate(split_text_chapters(text)):
             if self.markdown:

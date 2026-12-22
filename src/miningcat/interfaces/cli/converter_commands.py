@@ -1,8 +1,10 @@
 """The steps of the converter, run one by one (the GUI runs them as subprocesses), or all at once."""
 
 import argparse
+from pathlib import Path
 
 from miningcat.application.converter import source_files, video_subtitles
+from miningcat.application.converter.earlier_output import start_conversion
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.steps import (
     audio_preparation,
@@ -13,6 +15,7 @@ from miningcat.application.converter.steps import (
 )
 from miningcat.application.converter.steps.subtitles import Alignment, Transcription
 from miningcat.application.converter.video_request import VideoRequestBuilder
+from miningcat.config.paths import paths
 from miningcat.domain.languages import Language
 from miningcat.domain.ocr.regions import valid_region
 from miningcat.domain.ocr.sampling import OCR_FPS_DEFAULT, OCR_FPS_MAX, OCR_FPS_MIN
@@ -40,14 +43,25 @@ def _add_chapter_options(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--only", dest="only_ch", type=int, default=None, help="Process only chapter N")
 
 
+def _add_sources(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--sources",
+        type=Path,
+        default=paths.sources,
+        metavar="DIR",
+        help="Folder holding audiobook/ and ebook/ (default: my-data/sources/)",
+    )
+
+
 class AudioCommand(Command):
     name, help = "audio", "Prepare audio chapters"
 
     def configure(self, parser):
         parser.add_argument("--dry-run", action="store_true", help="Show detected chapters without extracting")
+        _add_sources(parser)
 
     def run(self, args):
-        audio_preparation.run(dry_run=args.dry_run)
+        audio_preparation.run(dry_run=args.dry_run, folder=args.sources / "audiobook")
 
 
 class EpubCommand(Command):
@@ -58,10 +72,15 @@ class EpubCommand(Command):
         parser.add_argument("--range", dest="range_str", metavar="A-B", help="Extract only chapters A to B (e.g. 4-9)")
         parser.add_argument("--chapters", dest="chapters_str", metavar="N,M,...", help="Manual selection (e.g. 3,4,5)")
         parser.add_argument("--preview", action="store_true", help="Print a text excerpt for each chapter")
+        _add_sources(parser)
 
     def run(self, args):
         ebook_extraction.run(
-            list_only=args.list, range_str=args.range_str, chapters_str=args.chapters_str, preview=args.preview
+            list_only=args.list,
+            range_str=args.range_str,
+            chapters_str=args.chapters_str,
+            preview=args.preview,
+            folder=args.sources / "ebook",
         )
 
 
@@ -121,6 +140,7 @@ class ExportCommand(Command):
         parser.add_argument(
             "--preset", default="ultrafast", choices=["ultrafast", "superfast", "veryfast", "faster", "fast", "medium"]
         )
+        _add_sources(parser)
 
     def run(self, args):
         mp4_export.run(
@@ -128,6 +148,7 @@ class ExportCommand(Command):
             all_chapters=args.all,
             preset=args.preset,
             subtitle_lang=Language.from_id(args.language).profile.iso639_2,
+            ebook_folder=args.sources / "ebook",
         )
 
 
@@ -164,6 +185,8 @@ class RunCommand(Command):
         parser.add_argument("--range", dest="range_str", metavar="A-B", help="Epub chapter range (e.g. 4-9)")
 
     def run(self, args):
+        found = source_files.sources()
+        start_conversion({"mode": "run", "range": args.range_str}, found["audio"], found["ebook"])
         print("=== Step 1: audio ===")
         audio_preparation.run()
         print("\n=== Step 2: ebook ===")

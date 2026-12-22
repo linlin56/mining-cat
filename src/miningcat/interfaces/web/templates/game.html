@@ -5,6 +5,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='game.css') }}">
 {% endblock %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='components/sentences.js') }}" defer></script>
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='ocr_layer.js') }}" defer></script>
   <script src="{{ url_for('static', filename='live.js') }}" defer></script>

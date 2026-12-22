@@ -77,9 +77,9 @@ class Speech:
     notice: str = ""  # This tells the user why another voice than the one asked for read it.
 
 
-def synthesize(language: str, text: str, voice: str) -> Speech:
+def synthesize(language: str, text: str, voice: str, takeover: bool = True) -> Speech:
     """The text read by the voice: OmniVoice's, MMS's, ElevenLabs' or Edge's (OmniVoice taking over when Edge fails,
-    with a notice)."""
+    with a notice, unless `takeover` is False)."""
     text = re.sub(r"\s+", " ", text or "").strip()
     if not text:
         raise TtsError("There's no sentence to read.")
@@ -107,7 +107,7 @@ def synthesize(language: str, text: str, voice: str) -> Speech:
     try:
         return Speech(_edge(text, voice))
     except TtsError as edge_error:
-        if not (omnivoice_tts.installed() and omnivoice_tts.supports(language)):
+        if not (takeover and omnivoice_tts.installed() and omnivoice_tts.supports(language)):
             raise
         try:  # Edge is down or offline, so the local voice takes over.
             audio = _omnivoice(language, text)

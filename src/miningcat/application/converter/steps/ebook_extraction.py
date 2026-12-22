@@ -1,6 +1,7 @@
 """Step 2 of an audiobook: the text of its book, one file per chapter in output/chapters_text."""
 
 import json
+from pathlib import Path
 
 from miningcat.application.converter.ebook_source import EbookSource, find_ebook
 from miningcat.application.converter.errors import ConverterError
@@ -51,11 +52,15 @@ def _describe(source: EbookSource, chapters: list[tuple[str, str]]) -> None:
 
 
 def run(
-    list_only: bool = False, range_str: str | None = None, chapters_str: str | None = None, preview: bool = False
+    list_only: bool = False,
+    range_str: str | None = None,
+    chapters_str: str | None = None,
+    preview: bool = False,
+    folder: Path | None = None,
 ) -> None:
-    """Extracts the chapters of the book of sources/ebook (all of them, or a range or list of them)."""
+    """Extracts the chapters of the book of a folder, sources/ebook by default (all of them, or a range or list)."""
     try:
-        source = find_ebook()
+        source = find_ebook(folder)
     except FileNotFoundError as exc:
         raise ConverterError(str(exc))
     chapters = source.chapters()

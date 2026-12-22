@@ -210,7 +210,7 @@ Once it is in Anki, the same button **updates** it: after a new MiningCat versio
 
 ### When Anki is closed
 
-Cards wait in **Cards**, in the side menu (with a counter), and are sent at the next sync, or with **Send to Anki**. You can also export them as an `.apkg` file and open it in Anki, AnkiDroid or AnkiMobile. Exported cards use the “MiningCat” note type described above.
+Cards wait in **Cards**, in the side menu (with a counter), and are sent at the next sync, or with **Send to Anki**. You can also export them as an `.apkg` file and open it in Anki, AnkiDroid or AnkiMobile. Exported cards use the “MiningCat” note type described above. A card whose picture or sound can't be downloaded is left out of the file and keeps waiting.
 
 ![Cards: a card waiting for Anki](../assets/screenshots/cards.png)
 

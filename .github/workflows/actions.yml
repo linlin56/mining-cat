@@ -1,10 +1,10 @@
 name: Actions
 
+# A branch is checked by its pull request, and main again once merged, so nothing runs twice.
 on:
   push:
-    branches: ["**"]
+    branches: [main]
   pull_request:
-    branches: ["**"]
 
 jobs:
   build:

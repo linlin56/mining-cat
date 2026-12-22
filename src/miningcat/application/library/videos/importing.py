@@ -1,5 +1,4 @@
 """Videos imported into the player's library: uploaded, or already on disk (downloads, conversions)."""
-import hashlib
 import os
 import shutil
 import tempfile
@@ -10,24 +9,11 @@ from miningcat.application.library.videos import store
 from miningcat.application.library.videos.preparation import get_meta, start_prepare
 from miningcat.application.library.videos.subtitles import add_subtitles
 from miningcat.domain.library.errors import VideoError
+from miningcat.infrastructure.files.fingerprint import fingerprint
 from miningcat.infrastructure.files.json_files import write_json
+from miningcat.infrastructure.files.links import hard_link_or_copy
 
 VIDEO_EXTENSIONS = ("mp4", "mkv", "webm", "mov", "m4v", "avi", "ts", "flv", "wmv", "mpg", "mpeg")
-
-# A video's id comes from its size and its first and last bytes: hashing a whole movie would take too long.
-FINGERPRINT_BYTES = 4 * 1024 * 1024
-
-
-def fingerprint(path: Path) -> str:
-    size = path.stat().st_size
-    digest = hashlib.sha256(str(size).encode())
-    with path.open("rb") as file:
-        digest.update(file.read(FINGERPRINT_BYTES))
-        if size > FINGERPRINT_BYTES:
-            file.seek(max(FINGERPRINT_BYTES, size - FINGERPRINT_BYTES))
-            digest.update(file.read())
-    return digest.hexdigest()[:16]
-
 
 def _extension(filename: str) -> str:
     ext = Path(filename).suffix.lower().lstrip(".")
@@ -65,14 +51,6 @@ def import_file(path: Path, title: str | None = None, language: str | None = Non
     return get_meta(meta["id"])
 
 
-def _link_or_copy(source: Path, target: Path) -> None:
-    """A hard link (no copy of a whole movie) when the file is on the same disk."""
-    try:
-        os.link(source, target)
-    except OSError:
-        shutil.copy2(source, target)
-
-
 def _add(file: Path, ext: str, filename: str, move: bool, title: str | None = None, language: str | None = None) -> dict:
     video_id = fingerprint(file)
     folder = store.video_folder(video_id)
@@ -85,7 +63,7 @@ def _add(file: Path, ext: str, filename: str, move: bool, title: str | None = No
         if move:
             file.replace(target)
         else:
-            _link_or_copy(file, target)
+            hard_link_or_copy(file, target)
         if language:
             write_json(folder / "prefs.json", {"language": language})
         write_json(folder / "meta.json", {

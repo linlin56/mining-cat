@@ -29,7 +29,7 @@ window.MiningCatPage = (() => {
     if (!res.ok)
       throw pageError(
         data.title || translate("common.error"),
-        data.error || translate("ui.request_failed", { status: res.status }),
+        data.error ? MiningCatI18n.message(data.error) : translate("ui.request_failed", { status: res.status }),
       );
     return data;
   }

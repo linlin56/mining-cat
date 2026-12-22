@@ -50,7 +50,12 @@ window.MiningCatTool = (() => {
         }
         if (xhr.status >= 200 && xhr.status < 300) resolve(data);
         else
-          reject(pageError(data.title || translate("ui.upload_failed"), data.error || translate("ui.upload_failed")));
+          reject(
+            pageError(
+              data.title || translate("ui.upload_failed"),
+              MiningCatI18n.message(data.error) || translate("ui.upload_failed"),
+            ),
+          );
       };
       xhr.onerror = () => reject(pageError(translate("ui.upload_failed"), translate("ui.upload_failed_hint")));
       xhr.send(form);
@@ -138,7 +143,13 @@ window.MiningCatTool = (() => {
 
   function fillSelect(select, values, value) {
     select.replaceChildren(
-      ...values.map((item) => new Option(CONVERT_LABEL_KEYS[item] ? translate(CONVERT_LABEL_KEYS[item]) : item, item)),
+      ...values.map(
+        (item) =>
+          new Option(
+            CONVERT_LABEL_KEYS[item] ? translate(CONVERT_LABEL_KEYS[item]) : MiningCatI18n.message(item),
+            item,
+          ),
+      ),
     );
     select.value = values.includes(value) ? value : values[0];
   }
@@ -218,7 +229,10 @@ window.MiningCatTool = (() => {
     const engines = toolState.lang.needs_install;
     const wanted = await dialog(
       translate("ui.install_speech_engines"),
-      translate("tools_shared.engine_is", { label: toolState.lang.label, description: INSTALL_ENGINES[engines] }) +
+      translate("tools_shared.engine_is", {
+        label: MiningCatI18n.message(toolState.lang.label),
+        description: INSTALL_ENGINES[engines],
+      }) +
         " " +
         translate("tools_shared.install_large") +
         translate("tools_shared.install_now", { engines }),
@@ -295,7 +309,9 @@ window.MiningCatTool = (() => {
       page.wire?.(toolState.opts);
       const variants = toolState.opts.languages;
       if ($("language") && variants.length) {
-        $("language").replaceChildren(...variants.map((language) => new Option(language.label, language.id)));
+        $("language").replaceChildren(
+          ...variants.map((language) => new Option(MiningCatI18n.message(language.label), language.id)),
+        );
         $("language").value = variants.some((language) => language.id === savedVariant())
           ? savedVariant()
           : toolState.opts.default_language;

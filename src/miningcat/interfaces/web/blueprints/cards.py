@@ -172,18 +172,15 @@ def api_delete_card(card_id: int):
 @bp.post("/api/cards/export")
 def api_export_cards():
     body = json_body()
-    ids = body.get("ids")
-    if not ids and body.get("language"):
-        language = study_language(body["language"])
-        ids = [
-            card["id"]
-            for status in ("pending", "failed")
-            for card in anki.list_cards(status, 10_000, language=language)
-        ]
-        if not ids:
-            raise anki.AnkiError("There are no cards to export.")
-    path = anki.export_apkg([int(card_id) for card_id in ids] if ids else None)
-    return send_file(path, as_attachment=True, download_name=path.name, mimetype="application/octet-stream")
+    ids = [int(card_id) for card_id in body.get("ids") or []]
+    language = study_language(body["language"]) if body.get("language") and not ids else None
+    export = anki.export_apkg(ids, language=language)
+    response = send_file(
+        export.path, as_attachment=True, download_name=export.path.name, mimetype="application/octet-stream"
+    )
+    # The answer is the file itself, so a header tells how many cards it lacks.
+    response.headers["X-MiningCat-Left-Out"] = str(export.left_out)
+    return response
 
 
 @bp.get("/api/cards/media/<path:name>")

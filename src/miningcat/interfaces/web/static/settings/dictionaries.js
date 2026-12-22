@@ -263,8 +263,10 @@
     $("freq-next").hidden = $("freq-known").hidden = !frontier;
     if (frontier) {
       const share = frontier.words ? (100 * frontier.known) / frontier.words : 0;
-      const of = `${frontier.known.toLocaleString(UI_LOCALE)} of ${frontier.words.toLocaleString(UI_LOCALE)}`;
-      $("freq-known-count").textContent = of;
+      $("freq-known-count").textContent = translate("settings_dictionaries.known_of_words", {
+        known: frontier.known.toLocaleString(UI_LOCALE),
+        words: frontier.words.toLocaleString(UI_LOCALE),
+      });
       $("freq-known-bar").style.width = `${share}%`;
       $("freq-known-progress").setAttribute("aria-valuenow", Math.round(share));
     }
@@ -329,7 +331,7 @@
     try {
       const res = await fetch("/api/dict/import", { method: "POST", headers: { "X-MiningCat": "1" }, body: form });
       const data = await res.json();
-      if (!res.ok) throw Object.assign(new Error(data.error), { title: data.title });
+      if (!res.ok) throw Object.assign(new Error(MiningCatI18n.message(data.error)), { title: data.title });
       $(`${kind}-progress-text`).textContent = translate("settings_dictionaries.importing", { title: data.title });
       // The server adds an imported frequency list to the lists used.
       const imported = await MiningCatUI.followImport(data.job, (message, fraction) => {

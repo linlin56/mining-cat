@@ -1,13 +1,17 @@
 import json
+import wave
 from unittest.mock import patch
 
+import ffmpeg
 import pytest
 from PIL import Image
 from shared import redirect_path
 
 from miningcat.application.converter.errors import ConverterError
 from miningcat.application.converter.steps import mp4_export as export
+from miningcat.config.paths import paths
 from miningcat.infrastructure.media import fonts, still_video
+from miningcat.infrastructure.media.still_video import export_still_video
 from miningcat.infrastructure.media.title_card import TitleCardRenderer
 
 
@@ -197,23 +201,54 @@ def test_run_single_chapter_no_srt(tmp_path, monkeypatch):
         patch.object(export, "export_chapter", return_value=False),
         patch.object(export, "epub_title", return_value=None),
     ):
-        export.run(chapter_num=1)
+        with pytest.raises(ConverterError, match="Chapter 1"):
+            export.run(chapter_num=1)
 
 
-def test_run_all_chapters(tmp_path, monkeypatch):
-    audio_dir = tmp_path / "audio"
-    audio_dir.mkdir()
-    (audio_dir / "ch001.mp3").touch()
-    (audio_dir / "ch002.mp3").touch()
-    redirect_path(monkeypatch, "chapters_audio", audio_dir)
-    redirect_path(monkeypatch, "final", tmp_path / "final")
-    redirect_path(monkeypatch, "temp", tmp_path)
-    frame = tmp_path / "frame.png"
-    Image.new("RGB", (10, 10)).save(frame)
+@pytest.fixture
+def two_chapters(monkeypatch):
+    """Two chapters, only the first one having subtitles, and the names of the ones exported."""
+    paths.chapters_audio.mkdir(parents=True)
+    paths.srt.mkdir(parents=True)
+    for name in ("ch001", "ch002"):
+        (paths.chapters_audio / f"{name}.mp3").touch()
+    (paths.srt / "ch001.srt").write_text("1\n", encoding="utf-8")
+    exported = []
+    monkeypatch.setattr(export, "video_frame", lambda **_options: None)
+    monkeypatch.setattr(export, "export_chapter", lambda audio, *_options: exported.append(audio.stem) or True)
+    return exported
 
-    with (
-        patch.object(export, "video_frame", return_value=frame),
-        patch.object(export, "export_chapter", return_value=False),
-        patch.object(export, "epub_title", return_value=None),
-    ):
+
+def test_run_all_skips_the_chapters_without_subtitles(two_chapters):
+    export.run(all_chapters=True)
+    assert two_chapters == ["ch001"]
+
+
+def test_run_all_exports_the_others_then_fails_when_a_chapter_fails(two_chapters, monkeypatch):
+    (paths.srt / "ch002.srt").write_text("1\n", encoding="utf-8")
+    tried = []
+    monkeypatch.setattr(
+        export, "export_chapter", lambda audio, *_options: tried.append(audio.stem) or audio.stem != "ch001"
+    )
+    with pytest.raises(ConverterError, match=r"ch001\.mp3.* 1 exported"):
         export.run(all_chapters=True)
+    assert tried == ["ch001", "ch002"]
+
+
+def test_run_all_fails_without_any_subtitles(two_chapters):
+    (paths.srt / "ch001.srt").unlink()
+    with pytest.raises(ConverterError, match="No chapter has subtitles"):
+        export.run(all_chapters=True)
+
+
+@pytest.mark.parametrize(("subtitles", "tracks"), [("", 0), ("1\n00:00:00,000 --> 00:00:01,000\nHi\n", 1)])
+def test_a_chapter_without_speech_is_exported_without_subtitles(tmp_path, subtitles, tracks):
+    image, audio, srt, video = (tmp_path / name for name in ("frame.png", "a.wav", "a.srt", "a.mp4"))
+    Image.new("RGB", (64, 64)).save(image)
+    with wave.open(str(audio), "wb") as sound:
+        sound.setparams((1, 2, 8000, 8000, "NONE", ""))
+        sound.writeframes(bytes(16000))
+    srt.write_text(subtitles, encoding="utf-8")
+    assert export_still_video(image, audio, srt, video, tmp_path)
+    streams = [stream["codec_type"] for stream in ffmpeg.probe(str(video))["streams"]]
+    assert streams.count("subtitle") == tracks and {"video", "audio"} <= set(streams)

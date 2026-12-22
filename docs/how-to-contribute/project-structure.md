@@ -125,7 +125,7 @@ server only answers to `localhost`, and mutating requests need an `X-MiningCat: 
 the browser can't drive it) and the error handlers of `errors.py` (each error of the app becomes a dialog).
 
 - `jobs.py` and `event_bus.py`: the running job (one at a time) and the events the page follows (`/api/events`).
-- `uploads.py`: files picked in the browser are uploaded to `my-data/sources/.staging/`, then the pipeline copies them where it needs them.
+- `uploads.py`: files picked in the browser are uploaded to `my-data/sources/.staging/`, then each conversion gathers its own in `my-data/sources/.staging/job/`.
 - `blueprints/pages.py`: the address of each screen. `blueprints/converter*.py`: the tools' options, jobs, files and results; `words.py`, `dictionaries.py`,
   `cards.py`, `sentence_tools.py`: the dictionary popup and the card creator; `books.py`, `book_audio.py`, `comics.py`:
   the reader; `videos.py`: the player; `game.py`: the video game capture.

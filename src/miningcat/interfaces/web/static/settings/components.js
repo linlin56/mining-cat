@@ -36,7 +36,7 @@
   }
 
   function componentRow(component) {
-    const size = `${component.size_mb >= 1000 ? `${(component.size_mb / 1000).toFixed(1)} GB` : `${component.size_mb} MB`}${component.pytorch ? " + PyTorch" : ""}`;
+    const size = `${MiningCatI18n.megabytes(component.size_mb)}${component.pytorch ? " + PyTorch" : ""}`;
     const install = () =>
       el(
         "button",
@@ -54,13 +54,13 @@
         ? null
         : plain(
             "trash",
-            translate("settings_components.uninstall_label", { label: component.label }),
+            translate("settings_components.uninstall_label", { label: MiningCatI18n.message(component.label) }),
             () => uninstallComponent(component),
             {
               disabled: busyInstalling,
             },
           );
-    return row(component.label, component.description, [
+    return row(MiningCatI18n.message(component.label), MiningCatI18n.message(component.description), [
       component.online
         ? el("span", { class: "badge text-bg-warning", text: translate("settings_components.online") })
         : null,
@@ -75,9 +75,9 @@
     const { pytorch } = catalog;
     if (!component.pytorch || pytorch.installed || pytorch.builds.length < 2) {
       const sure = await confirmBox(
-        translate("settings_components.install_component", { label: component.label }),
+        translate("settings_components.install_component", { label: MiningCatI18n.message(component.label) }),
         translate("settings_components.install_message", {
-          description: component.description,
+          description: MiningCatI18n.message(component.description),
           size: component.size_mb,
           pytorch:
             component.pytorch && !pytorch.installed
@@ -89,9 +89,9 @@
       return sure ? "" : null;
     }
     const value = await MiningCatUI.dialog(
-      translate("settings_components.install_component", { label: component.label }),
+      translate("settings_components.install_component", { label: MiningCatI18n.message(component.label) }),
       translate("settings_components.install_pytorch_message", {
-        description: component.description,
+        description: MiningCatI18n.message(component.description),
         cuda: pytorch.sizes_mb.cuda,
         cpu: pytorch.sizes_mb.cpu,
       }),
@@ -117,7 +117,7 @@
 
   async function uninstallComponent(component) {
     const sure = await confirmBox(
-      translate("settings_components.uninstall_confirm", { label: component.label }),
+      translate("settings_components.uninstall_confirm", { label: MiningCatI18n.message(component.label) }),
       translate("settings_components.packages_removed"),
       translate("settings_components.uninstall"),
     );
@@ -221,7 +221,7 @@
     if (!res.ok)
       return showError({
         title: data.title || translate("common.error"),
-        message: data.error || translate("ui.request_failed", { status: res.status }),
+        message: MiningCatI18n.message(data.error) || translate("ui.request_failed", { status: res.status }),
       });
     await loadComponents().catch(showError);
   }

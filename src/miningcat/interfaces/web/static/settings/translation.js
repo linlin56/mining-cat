@@ -35,7 +35,6 @@
     }
   }
 
-  const megabytes = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} GB` : `${Math.round(bytes / 1e6)} MB`);
   const chosenModel = () =>
     translationState.models.find((translationModel) => translationModel.id === translationState.model) ||
     translationState.models[0];
@@ -56,13 +55,15 @@
     $("model-list").replaceChildren(
       ...models.map((model) =>
         row(
-          model.label,
-          megabytes(model.size),
+          MiningCatI18n.message(model.label),
+          MiningCatI18n.megabytes(model.size / 1e6),
           model.installed
             ? [
                 done(translate("settings_translation.ready")),
-                plain("trash", translate("settings_translation.remove_model", { label: model.label }), () =>
-                  removeModel(model),
+                plain(
+                  "trash",
+                  translate("settings_translation.remove_model", { label: MiningCatI18n.message(model.label) }),
+                  () => removeModel(model),
                 ),
               ]
             : [
@@ -84,7 +85,8 @@
 
     $("model-progress").hidden = !running && job.state !== "error";
     if (running) {
-      const label = (models.find((model) => model.id === job.model) || { label: job.model }).label;
+      const downloading = models.find((model) => model.id === job.model);
+      const label = downloading ? MiningCatI18n.message(downloading.label) : job.model;
       $("model-progress-bar").style.width = `${job.total ? (100 * job.done) / job.total : 0}%`;
       $("model-progress-text").textContent =
         job.step === "packages"
@@ -92,13 +94,15 @@
           : job.total
             ? translate("settings_translation.progress_downloading", {
                 label,
-                done: megabytes(job.done),
-                total: megabytes(job.total),
+                done: MiningCatI18n.megabytes(job.done / 1e6),
+                total: MiningCatI18n.megabytes(job.total / 1e6),
               })
             : translate("settings_translation.progress_starting", { label });
     } else if (job.state === "error") {
       $("model-progress-bar").style.width = "0%";
-      $("model-progress-text").textContent = translate("settings_translation.download_failed", { error: job.error });
+      $("model-progress-text").textContent = translate("settings_translation.download_failed", {
+        error: MiningCatI18n.message(job.error),
+      });
     }
     clearTimeout(modelPoll);
     if (running)
@@ -136,8 +140,8 @@
             el(
               "label",
               { class: "mc-option", for: id },
-              el("strong", { text: model.label }),
-              el("small", { text: `${ABOUT[model.id] || ""} ${megabytes(model.size)}.`.trim() }),
+              el("strong", { text: MiningCatI18n.message(model.label) }),
+              el("small", { text: `${ABOUT[model.id] || ""} ${MiningCatI18n.megabytes(model.size / 1e6)}.`.trim() }),
             ),
           );
         }),
@@ -164,10 +168,10 @@
       ? translate("settings_translation.about_context")
       : translate("settings_translation.about_license");
     const install = await confirmBox(
-      translate("settings_translation.download_model", { label: model.label }),
+      translate("settings_translation.download_model", { label: MiningCatI18n.message(model.label) }),
       translate("settings_translation.download_message", {
-        label: model.label,
-        size: megabytes(model.size),
+        label: MiningCatI18n.message(model.label),
+        size: MiningCatI18n.megabytes(model.size / 1e6),
         about,
       }) +
         "\n\n" +

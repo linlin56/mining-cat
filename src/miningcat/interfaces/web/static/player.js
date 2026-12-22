@@ -56,9 +56,12 @@ async function api(path, body) {
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || translate("player.request_failed", { status: res.status })), {
-      title: data.title || translate("common.error"),
-    });
+    throw Object.assign(
+      new Error(MiningCatI18n.message(data.error) || translate("player.request_failed", { status: res.status })),
+      {
+        title: data.title || translate("common.error"),
+      },
+    );
   return data;
 }
 
@@ -145,7 +148,7 @@ function videoCard(video) {
   if (video.thumb) layers.push(MiningCatLibrary.picture(`/player/api/videos/${video.id}/thumb?v=${video.added}`));
   if (video.status !== "ready") {
     const overlay = thumbnailState(unreadyText(video), video.status === "error");
-    if (video.error) overlay.title = video.error;
+    if (video.error) overlay.title = MiningCatI18n.message(video.error);
     layers.push(overlay);
   }
   if (video.duration) layers.push(node("span", "mc-cover-length", formatTime(video.duration)));
@@ -204,7 +207,7 @@ function downloadCard(job) {
       await api(`/player/api/downloads/${job.id}/dismiss`, {}).catch(() => {});
       showLibrary();
     });
-    card.append(node("div", "small text-danger text-break", job.error), dismiss);
+    card.append(node("div", "small text-danger text-break", MiningCatI18n.message(job.error)), dismiss);
   }
   return card;
 }
@@ -259,9 +262,14 @@ function uploadVideo(file, onProgress) {
       if (xhr.status >= 200 && xhr.status < 300) resolve(data.video);
       else
         reject(
-          Object.assign(new Error(data.error || translate("player.upload_failed_status", { status: xhr.status })), {
-            title: data.title || translate("player.upload"),
-          }),
+          Object.assign(
+            new Error(
+              MiningCatI18n.message(data.error) || translate("player.upload_failed_status", { status: xhr.status }),
+            ),
+            {
+              title: data.title || translate("player.upload"),
+            },
+          ),
         );
     });
     xhr.addEventListener("error", () => reject(new Error(translate("player.upload_failed_network"))));
@@ -279,7 +287,7 @@ async function uploadSubtitles(videoId, files) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || translate("player.upload_failed")), {
+    throw Object.assign(new Error(MiningCatI18n.message(data.error) || translate("player.upload_failed")), {
       title: data.title || translate("player.subtitles"),
     });
   return data;
@@ -327,7 +335,9 @@ async function fillUrlLanguages() {
   try {
     // The converter's variants of the language studied: only worth a choice when there are several.
     const { languages, default_language: fallback } = await api("/api/options");
-    select.replaceChildren(...languages.map((language) => new Option(language.label, language.id)));
+    select.replaceChildren(
+      ...languages.map((language) => new Option(MiningCatI18n.message(language.label), language.id)),
+    );
     const saved = storageGet("miningcat-player-language");
     select.value = languages.some((language) => language.id === saved) ? saved : fallback || "";
     select.hidden = languages.length <= 1;
@@ -445,7 +455,7 @@ function closeVideo() {
 
 function preparationText(video) {
   if (video.status === "queued") return translate("player.preparing_video");
-  const pct = `${Math.round(video.progress || 0)}%`;
+  const pct = MiningCatI18n.percent((video.progress || 0) / 100);
   const left = video.eta
     ? " · " +
       translate("player.about_left", { time: video.eta >= 90 ? `${Math.round(video.eta / 60)} min` : `${video.eta} s` })
@@ -475,7 +485,9 @@ function waitUntilReady(token) {
   }
   if (video.status === "error") {
     screenMessage(
-      translate("player.video_cant_be_prepared", { error: video.error || translate("player.unknown_error") }),
+      translate("player.video_cant_be_prepared", {
+        error: MiningCatI18n.message(video.error) || translate("player.unknown_error"),
+      }),
       {
         label: translate("common.try_again"),
         run: () => prepareAgain(null),
@@ -656,7 +668,7 @@ function colourList() {
 const percentText = (percent) =>
   percent === null || percent === undefined
     ? ""
-    : translate("player.percent_known", { percent: percent >= 99.95 ? 100 : percent.toFixed(1) });
+    : translate("player.percent_known", { percent: percent >= 99.95 ? 100 : MiningCatI18n.decimal(percent, 1) });
 
 // Each subtitle line is a sentence: it's recommended (i+1) when every word but one new word is known.
 // Recomputed whenever the list's words or their statuses change (a card made, a word marked known...).
@@ -919,7 +931,7 @@ function renderSelection() {
     $("cue-selection-text").textContent =
       translate("player.lines_for_next_card", { count, s: count > 1 ? "s" : "" }) +
       " · " +
-      `${formatTime(start)}–${formatTime(end)} (${(end - start).toFixed(1)} s)`;
+      `${formatTime(start)}–${formatTime(end)} (${MiningCatI18n.decimal(end - start, 1)} s)`;
   }
   playerState.active = null; // Clearing the active line marks the selected lines over the video too.
   update();
@@ -1106,7 +1118,7 @@ function syncSecondGenerate(job = null) {
         })
       : translate("player.preparing_model", { model: job.model });
   } else if (job && job.state === "error") {
-    status.textContent = translate("player.subtitles_cant_be_translated", { error: job.error });
+    status.textContent = translate("player.subtitles_cant_be_translated", { error: MiningCatI18n.message(job.error) });
   } else if (!target) {
     status.replaceChildren(
       translate("player.choose_translation_language") + " ",
@@ -1213,8 +1225,10 @@ const trackName = (which) => translate(which === "primary" ? "player.subtitles" 
 const trackOf = (which) => (which === "primary" ? playerState.primaryId : playerState.secondaryId);
 
 function timingText(timing) {
-  const text = `${timing.offset >= 0 ? "+" : "−"}${Math.abs(timing.offset).toFixed(2)} s`;
-  return timing.scale === 1 ? text : `${text}, ${translate("player.speed_x", { scale: timing.scale.toFixed(4) })}`;
+  const text = `${timing.offset >= 0 ? "+" : "−"}${MiningCatI18n.decimal(Math.abs(timing.offset), 2)} s`;
+  return timing.scale === 1
+    ? text
+    : `${text}, ${translate("player.speed_x", { scale: MiningCatI18n.decimal(timing.scale, 4) })}`;
 }
 
 function syncTimings() {

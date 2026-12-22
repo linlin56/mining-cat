@@ -33,7 +33,7 @@ window.MiningCatJob = (() => {
   }
 
   function setStatus(text, pct) {
-    $("status").textContent = text || translate("tools_job.nothing_running");
+    $("status").textContent = text ? MiningCatI18n.message(text) : translate("tools_job.nothing_running");
     $("job-bar").hidden = !text;
     $("progress-bar").style.width = `${Math.max(0, Math.min(100, pct))}%`;
     if (text.startsWith("Error")) $("job-details").open = true; // The log says what went wrong.

@@ -85,6 +85,18 @@ def translate(key: str, language: str | None = None, **kwargs: object) -> str:
     return text
 
 
+def page_data() -> dict:
+    """What the scripts of the pages need to speak the current language. `messages`: the server's own messages, always
+    in English, each with its translation ([] in English)."""
+    language = current_language()
+    messages = [
+        [text, translate(key, language)]
+        for key, text in _flat("en").items()
+        if language != "en" and key.startswith("messages.")
+    ]
+    return {"language": language, "translations": all_translations(language), "messages": messages}
+
+
 def all_translations(language: str | None = None) -> dict[str, str]:
     """Every translation of `language` (the current one by default) as a flat dict, for the web pages."""
     lang = language or current_language()

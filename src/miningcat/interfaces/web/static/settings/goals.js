@@ -35,7 +35,7 @@
     const status = {
       reached: () => done(translate("home_goal.reached")),
       missed: () => el("span", { class: "mc-size", text: translate("settings_goals.missed") }),
-      active: () => el("span", { class: "mc-size", text: share === null ? "" : `${share}%` }),
+      active: () => el("span", { class: "mc-size", text: share === null ? "" : MiningCatI18n.percent(share / 100) }),
     }[goal.status]();
     const bar = el("div", { class: "progress-bar" });
     bar.style.width = `${share ?? 0}%`;

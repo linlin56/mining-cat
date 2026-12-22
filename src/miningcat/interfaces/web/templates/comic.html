@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='comic.css') }}">
 {% endblock %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='components/sentences.js') }}" defer></script>
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='ocr_layer.js') }}" defer></script>
   <script src="{{ url_for('static', filename='comic.js') }}" defer></script>

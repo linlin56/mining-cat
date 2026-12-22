@@ -5,6 +5,7 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='inbox.css') }}">
 {% endblock %}
 {% block scripts %}
+  <script src="{{ url_for('static', filename='components/sentences.js') }}" defer></script>
   <script src="{{ url_for('static', filename='mining.js') }}" defer></script>
   <script src="{{ url_for('static', filename='inbox.js') }}" defer></script>
 {% endblock %}

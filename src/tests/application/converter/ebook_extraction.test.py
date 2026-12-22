@@ -806,3 +806,10 @@ def test_srt_yue_hk_timecodes():
     for tc in timecodes:
         start, end = tc.split(" --> ")
         assert start < end
+
+
+def test_text_file_in_big5():
+    paths.ebook.mkdir(parents=True)
+    (paths.ebook / "book.txt").write_bytes("他們說這個國家很漂亮。".encode("big5"))
+    ebook_extraction.run()
+    assert (paths.chapters_text / "chapter_001.txt").read_text(encoding="utf-8") == "他們說這個國家很漂亮。"

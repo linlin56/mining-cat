@@ -213,7 +213,9 @@
         default: fallback,
         chosen,
       } = await api(`/api/tts/voices?language=${encodeURIComponent(language)}`);
-      $("csv-voice").replaceChildren(...voices.map((voice) => new Option(voice.label, voice.id)));
+      $("csv-voice").replaceChildren(
+        ...voices.map((voice) => new Option(MiningCatI18n.message(voice.label), voice.id)),
+      );
       $("csv-voice").value = chosen || fallback;
       if (!voices.length) {
         $("csv-voice-field").hidden = true;
@@ -443,10 +445,10 @@
             const state =
               {
                 sent: translate("tools_csv.state_sent"),
-                failed: translate("tools_csv.state_refused", { error: card.error }),
+                failed: translate("tools_csv.state_refused", { error: MiningCatI18n.message(card.error) }),
                 pending:
                   send && card.error && !unreachable
-                    ? translate("tools_csv.state_waiting", { error: card.error })
+                    ? translate("tools_csv.state_waiting", { error: MiningCatI18n.message(card.error) })
                     : translate("tools_csv.state_saved"),
               }[card.status] || card.status;
             MiningCatJob.appendLog(
@@ -460,7 +462,9 @@
             );
             if (send && unreachable && !ankiWarned) {
               ankiWarned = true;
-              MiningCatJob.appendLog(`  ${card.error} ${translate("tools_csv.send_next_sync")}\n`);
+              MiningCatJob.appendLog(
+                `  ${MiningCatI18n.message(card.error)} ${translate("tools_csv.send_next_sync")}\n`,
+              );
             }
           } catch (err) {
             counts.errors++;

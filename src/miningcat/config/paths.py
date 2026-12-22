@@ -52,6 +52,11 @@ class ProjectPaths:
         return self.sources / ".staging"
 
     @property
+    def job_sources(self) -> Path:
+        """The files of the last conversion run by the GUI (audiobook/ and ebook/), apart from the user's own."""
+        return self.staging / "job"
+
+    @property
     def game_ocr_settings(self) -> Path:
         """The window and areas of the video game capture. Kept in sources/, so that "Clear output" keeps them."""
         return self.sources / "game_ocr.json"
@@ -70,6 +75,16 @@ class ProjectPaths:
     @property
     def chapters_audio(self) -> Path:
         return self.output / "chapters_audio"
+
+    @property
+    def earlier(self) -> Path:
+        """The chapters of earlier conversions, one folder per conversion that replaced them."""
+        return self.output / "earlier"
+
+    @property
+    def conversion(self) -> Path:
+        """What the last conversion was made from (application/converter/earlier_output.py)."""
+        return self.output / "conversion.json"
 
     @property
     def chapters_text(self) -> Path:

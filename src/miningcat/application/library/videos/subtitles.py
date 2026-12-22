@@ -4,6 +4,7 @@ import re
 import tempfile
 from pathlib import Path
 
+from miningcat.application import study_language
 from miningcat.application.library.videos.store import (
     lock,
     read_file,
@@ -42,7 +43,9 @@ def add_subtitles(video_id: str, filename: str, data: bytes, origin: str = "file
     ext = Path(filename).suffix.lower().lstrip(".")
     if ext not in SUBTITLE_EXTENSIONS:
         raise VideoError(f"Unsupported subtitles: .{ext or '?'} (supported: {', '.join(SUBTITLE_EXTENSIONS)})")
-    text = decode_text(data) if ext == "srt" else convert_to_srt(decode_text(data), ext)
+    text = decode_text(data, study_language.current())
+    if ext != "srt":
+        text = convert_to_srt(text, ext)
     found = parse_subtitles(text)
     if not found:
         raise VideoError(f"No subtitles found in {filename}.")

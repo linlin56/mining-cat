@@ -52,6 +52,13 @@ class CardRepository:
         params.append(limit)
         return [_card(row) for row in self._conn.execute(query, params).fetchall()]
 
+    def sent_notes(self) -> list[sqlite3.Row]:
+        """The word and the Anki note of each card sent."""
+        return self._conn.execute(
+            "SELECT language, expression, reading, anki_note_id FROM cards"
+            " WHERE status = 'sent' AND anki_note_id IS NOT NULL ORDER BY id"
+        ).fetchall()
+
     def count(self, status: str, language: str) -> int:
         return self._conn.execute(
             "SELECT COUNT(*) FROM cards WHERE status = ? AND language = ?", (status, language)

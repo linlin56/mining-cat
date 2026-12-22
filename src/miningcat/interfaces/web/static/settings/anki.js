@@ -163,7 +163,7 @@
               ? translate("settings_anki.none_generate_by_hand")
               : translate("settings_anki.no_voice_for_language"),
           ],
-          ...answer.voices.map((voice) => [voice.id, voice.label]),
+          ...answer.voices.map((voice) => [voice.id, MiningCatI18n.message(voice.label)]),
         ],
         answer.chosen,
       );

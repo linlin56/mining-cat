@@ -3,7 +3,7 @@
 Each sentence is read once (when it's first heard, or ahead of time for a chapter or the whole book) and kept in the
 book's folder, by voice: reading it again, at any speed, costs nothing.
 The reader and the generation ahead of time cut the chapters into the same sentences (domain/text/sentences.py, and
-sentenceSpans() of mining.js), so that the sentences generated ahead of time are the ones the reader asks for."""
+static/components/sentences.js), so that the sentences generated ahead of time are the ones the reader asks for."""
 
 import hashlib
 import re
@@ -22,6 +22,7 @@ from miningcat.infrastructure.speech import elevenlabs_tts
 SPEECH_DIR_NAME = "speech"
 # A failed sentence is tried again this many times while generating ahead of time (edge-tts fails now and then).
 RETRIES = 2
+RETRY_PAUSE_S = 1
 
 
 def _clean(text: str) -> str:
@@ -91,8 +92,8 @@ def _lock_of(path: Path) -> threading.Lock:
     return _locks[hash(path) % len(_locks)]
 
 
-def sentence(book_id: str, language: str, voice: str, text: str) -> Speech:
-    """The sentence read by the voice: read once, then kept."""
+def sentence(book_id: str, language: str, voice: str, text: str, takeover: bool = True) -> Speech:
+    """The sentence read by the voice: read once, then kept. `takeover`: another voice may read it when this one fails."""
     get_meta(book_id)
     text = _clean(text)
     if not readable(text, language):
@@ -103,7 +104,7 @@ def sentence(book_id: str, language: str, voice: str, text: str) -> Speech:
             return Speech(path.read_bytes())
         audio, notice = b"", ""
         for piece in _pieces(text):
-            speech = sentence_tts.synthesize(language, piece, voice)
+            speech = sentence_tts.synthesize(language, piece, voice, takeover)
             audio += speech.audio
             notice = notice or speech.notice
         if notice:  # Another voice read it, so it is not kept as this voice's.
@@ -200,18 +201,18 @@ def _run(book_id: str, language: str, job: Generation) -> None:
         todo = [todo_sentence for chapter in job.chapters for todo_sentence in chapter_sentences(book_id, chapter, language)]
         job.total = len(todo)
         for text in todo:
-            if job.stop.is_set():
-                job.state = "cancelled"
-                return
             for attempt in range(RETRIES + 1):
+                if job.stop.is_set():
+                    job.state = "cancelled"
+                    return
                 try:
-                    speech = sentence(book_id, language, job.voice, text)
+                    # What another voice reads isn't kept, so only this voice is of use here.
+                    sentence(book_id, language, job.voice, text, takeover=False)
                     break
                 except TtsError:
                     if attempt == RETRIES:
                         raise
-            if speech.notice:  # Another voice took over, so nothing would be kept.
-                raise TtsError(speech.notice)
+                    job.stop.wait(RETRY_PAUSE_S)
             job.done += 1
         job.state = "done"
     except Exception as exc:  # The voice may fail, or the book may be removed meanwhile.

@@ -10,10 +10,10 @@ import time
 import zipfile
 from pathlib import Path
 
-from miningcat.application.library.videos.importing import fingerprint
 from miningcat.config.paths import paths
 from miningcat.domain.library.errors import ComicError
 from miningcat.infrastructure.files.archives import ArchiveError, untar, unzip
+from miningcat.infrastructure.files.fingerprint import fingerprint
 from miningcat.infrastructure.files.json_files import read_json, write_json
 from miningcat.infrastructure.media.images import CONVERTED_EXTENSIONS, add_page, make_thumbnail
 from miningcat.infrastructure.media.pdf_pages import render_pages

@@ -124,7 +124,7 @@ const MiningCatLive = (() => {
         }
         if (message.type === "error") {
           failed = Boolean(message.message);
-          say(message.message);
+          say(MiningCatI18n.message(message.message));
           return; // Only images and "idle" get an answer.
         }
       } else {
@@ -478,13 +478,13 @@ const MiningCatLive = (() => {
     hold();
     showText(withTextArea(message.blocks));
     if (at.x === null) {
-      if (message.error) notice(message.error);
+      if (message.error) notice(MiningCatI18n.message(message.error));
       return;
     }
     const target = document.elementFromPoint(at.x, at.y);
     if (!target || !target.closest("#live-text .cb")) {
       unfreeze();
-      notice(message.error || translate("live.no_text_there"));
+      notice(MiningCatI18n.message(message.error) || translate("live.no_text_there"));
       return;
     }
     const where = { bubbles: true, cancelable: true, clientX: at.x, clientY: at.y, button: 0 };

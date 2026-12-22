@@ -78,11 +78,15 @@ def api_word_status():
 @bp.get("/api/words")
 def api_words():
     language = request.args.get("language")
+    try:
+        limit = int(request.args.get("limit", 500))
+    except ValueError:
+        raise UserError("Words", "The number of words must be a number.")
     return jsonify(
         words=words.list_words(
             study_language(language) if language else None,
             request.args.get("status") or None,
-            limit=min(int(request.args.get("limit", 500)), 5000),
+            limit=max(0, min(limit, 5000)),  # SQLite reads a negative limit as no limit.
             order=request.args.get("order") or "updated",
         )
     )

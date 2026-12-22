@@ -6,10 +6,11 @@ from pathlib import Path
 from miningcat.application import activity
 from miningcat.application.converter.audiobook_request import AudiobookRequest
 from miningcat.application.converter.cli_command import CliCommand
+from miningcat.application.converter.earlier_output import start_conversion
 from miningcat.application.converter.errors import ConverterError
-from miningcat.application.converter.modes import Step
+from miningcat.application.converter.modes import ConversionMode, Step
 from miningcat.application.converter.progress import ProgressListener
-from miningcat.application.converter.source_files import copy_sources
+from miningcat.application.converter.source_files import gather_sources
 from miningcat.application.converter.steps.script_conversion import convert_srt_dir
 from miningcat.application.converter.video_request import VideoRequest
 from miningcat.config.paths import paths
@@ -60,6 +61,9 @@ class AudiobookJob(Job):
     def command(self, step: Step) -> list[str]:
         request = self.request
         command = CliCommand(step.command)
+        # A mode without a book keeps the cover and the title of the one in sources/ebook.
+        if step.command in ("audio", "epub") or (step.command == "export" and request.mode.needs_ebook):
+            command.option("--sources", paths.job_sources)
         if step.command == "epub":
             command.option("--chapters", request.chapter_numbers)
         elif step.command in ("align", "transcribe"):
@@ -76,11 +80,17 @@ class AudiobookJob(Job):
 
     def run(self, listener: ProgressListener) -> None:
         request = self.request
-        copy_sources(
-            request.audio_files if request.mode.needs_audio else [],
-            request.ebook_files if request.mode.needs_ebook else [],
-            listener.log,
-        )
+        audio_files = request.audio_files if request.mode.needs_audio else []
+        ebook_files = request.ebook_files if request.mode.needs_ebook else []
+        by_voice = request.mode is ConversionMode.GENERATE_AUDIO
+        options = {
+            "mode": request.mode.name,
+            "language": request.language.id,
+            "engine": request.voice_id if by_voice else request.model_name,
+            "chapters": request.chapter_numbers,
+        }
+        gather_sources(audio_files, ebook_files, listener.log)
+        start_conversion(options, audio_files, ebook_files, request.convert_target, listener.log)
         for step in request.mode.steps:
             listener.status(step.label + "…", step.pct)
             listener.log(f"\n{step.label}\n")

@@ -109,7 +109,7 @@ window.MiningCatGoal = (() => {
 
   // This tells whether the figures come from the user's own cards or from usual values.
   function noteText(goals) {
-    const share = (fraction) => `${Math.round(fraction * 100)}%`;
+    const share = MiningCatI18n.percent;
     const [plan] = goals.plans,
       maturity = goals.maturity;
     const measure = maturity

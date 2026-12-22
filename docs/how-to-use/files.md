@@ -15,6 +15,7 @@ my-data/
 │   └── game_ocr.json        #   the video game window and areas you selected
 ├── output/                  # everything the tools generate (Subtitles, Audiobooks, Word lists)
 │   ├── chapters_audio/      #   one audio file per chapter
+│   ├── earlier/             #   the audio, subtitles and videos of earlier audiobooks, set aside
 │   ├── chapters_text/       #   one text file per chapter (chapter_001.txt...)
 │   ├── srt/                 #   generated subtitles (.srt)
 │   ├── videos/              #   downloaded online videos
@@ -30,10 +31,10 @@ my-data/
     └── secret.key           #   encrypts the API keys kept in the database (ElevenLabs'): keep it with library/
 ```
 
-When you pick files in the GUI, they're copied into `my-data/sources/` for you. With the [CLI](cli.md), put them there yourself.
+When you pick files in the GUI, they're kept in `my-data/sources/.staging/` until the next start. A conversion only takes the files in its list, and never changes your own files in `audiobook/` and `ebook/`. With the [CLI](cli.md), put them there yourself.
 
 !!! warning "Start from a clean slate"
-    Each run overwrites the files of the previous one. Move the videos you want to keep out of `my-data/output/final/` before processing another book, and run `make clean` to delete everything generated.
+    Converting another audiobook moves the files of the previous one to `my-data/output/earlier/`. They take room: run `make clean` (or **Clear output**) to delete everything generated. Move the videos you want to keep out of `my-data/output/` first. The [CLI](cli.md) steps run one by one don't do this: run `make clean` between two books.
 
 !!! note "Copyright"
     `my-data/sources/` is ignored by git so that copyrighted books and audiobooks never end up in the repository. Don't commit them!

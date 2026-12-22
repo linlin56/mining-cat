@@ -1,8 +1,24 @@
 from dataclasses import dataclass
 from pathlib import Path
 
+from miningcat.application import study_language
 from miningcat.config.paths import paths
+from miningcat.domain.text.decoding import decode_text
 from miningcat.infrastructure.ebooks.epub_book import EpubBook
+
+
+def read_text_file(path: Path) -> str:
+    """The text of a text file, whatever its encoding, with the same line ends whatever the system it comes from."""
+    text = decode_text(path.read_bytes(), study_language.current())
+    return text.replace("\r\n", "\n").replace("\r", "\n")
+
+
+def read_chapters(files: list[Path]) -> list[tuple[str, str]]:
+    """(title, text) of the chapters of an EPUB, or of text files: one chapter each, named after the file."""
+    if files[0].suffix.lower() != ".txt":
+        return EpubBook.open(files[0]).chapters()
+    texts = [(path.stem, read_text_file(path).strip()) for path in files]
+    return [(title, text) for title, text in texts if text]
 
 
 @dataclass
@@ -13,50 +29,43 @@ class EbookSource:
     files: list[Path]
 
     def chapters(self) -> list[tuple[str, str]]:
-        """(title, text) of each chapter. A text file is one chapter, named after the file."""
-        if self.kind == "epub":
-            return EpubBook.open(self.files[0]).chapters()
-        chapters = []
-        for path in self.files:
-            text = path.read_text(encoding="utf-8").strip()
-            if text:
-                chapters.append((path.stem, text))
-        return chapters
+        return read_chapters(self.files)
 
 
-def find_ebook() -> EbookSource:
-    """The book of sources/ebook. Raises FileNotFoundError without any."""
-    epubs = sorted(paths.ebook.glob("*.epub"))
+def find_ebook(folder: Path | None = None) -> EbookSource:
+    """The book of a folder (sources/ebook by default). Raises FileNotFoundError without any."""
+    folder = folder or paths.ebook
+    epubs = sorted(folder.glob("*.epub"))
     if epubs:
         if len(epubs) > 1:
             print(f"Warning: multiple .epub files found, using: {epubs[0].name}")
         return EbookSource("epub", epubs[:1])
-    txts = sorted(paths.ebook.glob("*.txt"))
+    txts = sorted(folder.glob("*.txt"))
     if not txts:
-        raise FileNotFoundError(f"No .epub or .txt found in {paths.ebook}")
+        raise FileNotFoundError(f"No .epub or .txt found in {folder}")
     return EbookSource("txt" if len(txts) == 1 else "multi_txt", txts)
 
 
-def _epub() -> EpubBook | None:
+def _epub(folder: Path | None) -> EpubBook | None:
     try:
-        source = find_ebook()
+        source = find_ebook(folder)
     except FileNotFoundError:
         return None
     return EpubBook.open(source.files[0]) if source.kind == "epub" else None
 
 
-def epub_title() -> str | None:
-    """The title of the EPUB of sources/ebook, if any."""
+def epub_title(folder: Path | None = None) -> str | None:
+    """The title of the EPUB of a folder (sources/ebook by default), if any."""
     try:
-        book = _epub()
+        book = _epub(folder)
         return book.title if book else None
     except Exception:
         return None
 
 
-def epub_cover() -> Path | None:
-    """The cover of the EPUB of sources/ebook, saved in output/temp (for the videos' background)."""
-    book = _epub()
+def epub_cover(folder: Path | None = None) -> Path | None:
+    """The cover of the EPUB of a folder (sources/ebook by default), saved in output/temp (for the videos' background)."""
+    book = _epub(folder)
     content = book.cover() if book else None
     if not content:
         return None

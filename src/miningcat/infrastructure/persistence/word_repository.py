@@ -171,9 +171,12 @@ class WordRepository:
         ]
 
     def sent_card_words(self) -> list[sqlite3.Row]:
-        """Words of the cards sent to Anki from MiningCat (they have the id of their note)."""
+        """Words of the cards sent to Anki from MiningCat (they have the id of their note), but the ones set by hand."""
+        # A sync gives these words the source "anki", so their cards tell where they come from.
         return self._conn.execute(
-            "SELECT language, expression, reading, anki_note_id FROM words WHERE source = 'card' AND anki_note_id IS NOT NULL"
+            "SELECT id, language, expression, reading, anki_note_id FROM words"
+            " WHERE anki_note_id IS NOT NULL AND (source = 'card' OR (source != 'manual'"
+            " AND anki_note_id IN (SELECT anki_note_id FROM cards WHERE status = 'sent')))"
         ).fetchall()
 
     def anki_linked_words(self) -> list[dict]:

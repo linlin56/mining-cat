@@ -66,7 +66,7 @@ async function post(url, body) {
     throw new Error(translate("ui.server_unreachable_hint"));
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.error || `${res.status} ${res.statusText}`);
+  if (!res.ok) throw new Error(MiningCatI18n.message(data.error) || `${res.status} ${res.statusText}`);
   return data;
 }
 

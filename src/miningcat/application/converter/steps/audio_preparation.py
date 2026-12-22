@@ -6,6 +6,7 @@ from pathlib import Path
 
 from tqdm import tqdm
 
+from miningcat.application.converter.earlier_output import set_aside
 from miningcat.application.converter.errors import ConverterError
 from miningcat.config.paths import paths
 from miningcat.domain.audiobook.chapter import Chapter, format_timestamp
@@ -14,11 +15,12 @@ from miningcat.infrastructure.media.audio_files import glob_audio_files
 from miningcat.infrastructure.media.m4b import extract_chapter, probe_chapters
 
 
-def detect_audio_mode() -> tuple[AudioSourceMode, list[Path]]:
-    """How the files of sources/audiobook are split into chapters."""
-    files = glob_audio_files(paths.audiobook)
+def detect_audio_mode(folder: Path | None = None) -> tuple[AudioSourceMode, list[Path]]:
+    """How the files of a folder (sources/audiobook by default) are split into chapters."""
+    folder = folder or paths.audiobook
+    files = glob_audio_files(folder)
     if not files:
-        raise ConverterError(f"No audio file found in {paths.audiobook}")
+        raise ConverterError(f"No audio file found in {folder}")
     return AudioSourceMode.of(files), files
 
 
@@ -68,12 +70,24 @@ def copy_audio_chapters(audio_files: list[Path], output_dir: Path) -> list[Path]
     for src in audio_files:
         dst = output_dir / src.name
         if not dst.exists():
-            shutil.copy2(src, dst)
+            # A copy cut short must not pass for a chapter already done.
+            partial = dst.with_name(dst.name + ".part")
+            shutil.copy2(src, partial)
+            partial.replace(dst)
             print(f"  Copied: {src.name}")
         else:
             print(f"  Already present: {src.name}")
         copied.append(dst)
     return copied
+
+
+def _set_aside_other_chapters(chapters: list[Path]) -> None:
+    """Moves the chapters of an earlier run out of output/chapters_audio, where the next steps take every file."""
+    names = {chapter.name for chapter in chapters}
+    others = [file for file in glob_audio_files(paths.chapters_audio) if file.name not in names]
+    folder = set_aside(others)
+    if folder:
+        print(f"  {len(others)} audio file(s) of an earlier run moved to {folder}")
 
 
 def _copy_files(mode: AudioSourceMode, audio_files: list[Path], dry_run: bool) -> None:
@@ -88,6 +102,7 @@ def _copy_files(mode: AudioSourceMode, audio_files: list[Path], dry_run: bool) -
         print("Dry-run: no files copied.")
         return
     copied = copy_audio_chapters(audio_files, paths.chapters_audio)
+    _set_aside_other_chapters(copied)
     print(
         f"\n{len(copied)} {'chapters' if mode is AudioSourceMode.MULTI_AUDIO else 'chapter'} ready in {paths.chapters_audio}/"
     )
@@ -106,12 +121,14 @@ def _split_m4b(m4b_path: Path, dry_run: bool) -> None:
     paths.temp.mkdir(parents=True, exist_ok=True)
     save_chapters_json(chapters, paths.temp)
     extracted = extract_all_chapters(m4b_path, chapters, paths.chapters_audio)
+    _set_aside_other_chapters(extracted)
     print(f"\n{len(extracted)} chapters extracted to {paths.chapters_audio}/")
 
 
-def run(dry_run: bool = False) -> None:
-    """Copies the audio files of sources/audiobook, or cuts its .m4b file by chapter, into output/chapters_audio."""
-    mode, audio_files = detect_audio_mode()
+def run(dry_run: bool = False, folder: Path | None = None) -> None:
+    """Copies the audio files of a folder (sources/audiobook by default), or cuts its .m4b file by chapter, into
+    output/chapters_audio."""
+    mode, audio_files = detect_audio_mode(folder)
     if mode is AudioSourceMode.SINGLE_M4B:
         _split_m4b(audio_files[0], dry_run)
     else:

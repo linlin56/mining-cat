@@ -18,7 +18,7 @@
 </div>
 {% endmacro %}
 <section class="mc-panel">
-  {% call panel_top(study.name ~ " " ~ _('settings_dictionaries.dictionaries'), _('settings_dictionaries.results_order')) %}
+  {% call panel_top(_('settings_dictionaries.dictionaries_of', name=study.name), _('settings_dictionaries.results_order')) %}
     <button type="button" class="btn btn-outline-secondary" id="dict-pick" title="{{ _('settings_dictionaries.import_zip_hint') }}">{{ _('settings_dictionaries.import_zip') }}</button>
     <input type="file" id="dict-file" accept=".zip" hidden>
     <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#dictionary-get"><i class="bi bi-download" aria-hidden="true"></i> {{ _('settings_dictionaries.get_dictionaries') }}</button>

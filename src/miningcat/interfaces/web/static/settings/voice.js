@@ -68,13 +68,13 @@
         type: "button",
         class: "btn btn-outline-secondary",
         text: translate("settings_voice.use"),
-        "aria-label": translate("ui.use_voice", { voice: voice.label }),
+        "aria-label": translate("ui.use_voice", { voice: MiningCatI18n.message(voice.label) }),
         onclick: () => chooseVoice(voice),
       });
     $("voice-list").replaceChildren(
       ...(voices.length
         ? voices.map((voice) =>
-            row(voice.label, voicePlace(voice), [
+            row(MiningCatI18n.message(voice.label), voicePlace(voice), [
               voice.id === chosen ? done(translate("settings_voice.main_voice")) : use(voice),
             ]),
           )
@@ -264,7 +264,7 @@
       seen ||= installing;
       if (installing && !closeLog) closeLog = showInstallLog("install-log");
       for (const button of buttons) button.disabled = installing;
-      state.textContent = installing ? job.status || translate("settings_voice.installing") : "";
+      state.textContent = installing ? MiningCatI18n.message(job.status) || translate("settings_voice.installing") : "";
       if (installing) return;
       clearInterval(installPoll);
       installPoll = null;

@@ -56,9 +56,12 @@ async function api(path, body) {
   const res = await fetch(path, init);
   const data = await res.json().catch(() => ({}));
   if (!res.ok)
-    throw Object.assign(new Error(data.error || translate("ui.request_failed", { status: res.status })), {
-      title: data.title || translate("common.error"),
-    });
+    throw Object.assign(
+      new Error(MiningCatI18n.message(data.error) || translate("ui.request_failed", { status: res.status })),
+      {
+        title: data.title || translate("common.error"),
+      },
+    );
   return data;
 }
 
@@ -588,7 +591,7 @@ async function addComic(file, status) {
     throw new Error(
       translate("reader.import_error", {
         name: file.name,
-        error: data.error || translate("reader.import_failed_status", { status: res.status }),
+        error: MiningCatI18n.message(data.error) || translate("reader.import_failed_status", { status: res.status }),
       }),
     );
   return data.comic;
@@ -968,7 +971,7 @@ function colourWords() {
 const percentText = (percent) =>
   percent === null || percent === undefined
     ? ""
-    : translate("reader.percent_known", { percent: percent >= 99.95 ? 100 : percent.toFixed(1) });
+    : translate("reader.percent_known", { percent: percent >= 99.95 ? 100 : MiningCatI18n.decimal(percent, 1) });
 
 // Recomputed whenever the chapter's words or their statuses change (a card made, a word marked known...).
 function showComprehension(key) {
@@ -1173,7 +1176,7 @@ function updateStatus() {
   $("chapter-title").lang = effectiveLanguage();
   $("page-info").textContent = translate("reader.page_of", { page: state.page + 1, pages: state.pages });
   const pct = percent();
-  $("percent-info").textContent = `${Math.round(pct)}%`;
+  $("percent-info").textContent = MiningCatI18n.percent(pct / 100);
   $("progress-fill").style.width = `${pct}%`;
   for (const link of document.querySelectorAll("#toc a")) {
     const current = Number(link.dataset.chapter) === state.chapter;
@@ -1309,7 +1312,7 @@ function syncSettingsForm() {
   $("set-font-size").value = settings.font_size;
   $("out-font-size").textContent = `${settings.font_size}px`;
   $("set-line-height").value = settings.line_height;
-  $("out-line-height").textContent = Number(settings.line_height).toFixed(1);
+  $("out-line-height").textContent = MiningCatI18n.decimal(Number(settings.line_height), 1);
   $("set-margin").value = settings.margin;
   $("out-margin").textContent = `${settings.margin}px`;
   $("set-furigana").checked = settings.furigana;
@@ -1518,7 +1521,7 @@ function showAudiobook(addition, quiet = false) {
     return;
   }
   if (addition.state === "error")
-    status.textContent = translate("reader.audiobook_cant_be_added", { error: addition.error });
+    status.textContent = translate("reader.audiobook_cant_be_added", { error: MiningCatI18n.message(addition.error) });
   else if (addition.state === "cancelled") status.textContent = translate("reader.stopped_not_added");
   else {
     const transcribed = addition.transcribed;
@@ -1588,7 +1591,7 @@ async function addAudiobook(files) {
     showAudiobook(null);
     showError({
       title: data.title || translate("reader.audio"),
-      message: data.error || translate("reader.files_cant_be_sent"),
+      message: MiningCatI18n.message(data.error) || translate("reader.files_cant_be_sent"),
     });
     return;
   }
@@ -1845,9 +1848,16 @@ function readSpeech(text, voice = readVoice()) {
     }).then(async (res) => {
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw Object.assign(new Error(data.error || translate("reader.voice_cant_read", { status: res.status })), {
-          title: data.title || translate("reader.text_to_speech"),
-        });
+        throw Object.assign(
+          new Error(
+            data.error
+              ? MiningCatI18n.message(data.error)
+              : translate("reader.voice_cant_read", { status: res.status }),
+          ),
+          {
+            title: data.title || translate("reader.text_to_speech"),
+          },
+        );
       }
       const notice = res.headers.get("X-MiningCat-Notice");
       if (notice) MiningCatUI.toast(notice);
@@ -1891,7 +1901,7 @@ function readRate() {
 function renderReadRate() {
   const rate = readRate();
   $("read-rate").value = String(rate);
-  $("read-rate-value").textContent = `${Number(rate.toFixed(2))}×`;
+  $("read-rate-value").textContent = `${rate.toLocaleString(UI_LOCALE, { maximumFractionDigits: 2 })}×`;
 }
 
 // The sentence read by the voice, for the card creator: the audio heard, as a data URL (read now if it wasn't yet).
@@ -2256,7 +2266,9 @@ function renderReadSources() {
     for (const voice of READ.voices.voices) {
       options.push(
         new Option(
-          voice.paid ? translate("reader.uses_credits", { voice: voice.label }) : voice.label,
+          voice.paid
+            ? translate("reader.uses_credits", { voice: MiningCatI18n.message(voice.label) })
+            : MiningCatI18n.message(voice.label),
           `voice:${voice.id}`,
         ),
       );
@@ -2290,7 +2302,7 @@ function renderReadBar() {
   if (!status && running)
     status = translate("reader.reading_ahead", { done: generation.done, total: generation.total || "…" });
   else if (!status && generation && generation.state === "error")
-    status = translate("reader.reading_ahead_stopped", { error: generation.error });
+    status = translate("reader.reading_ahead_stopped", { error: MiningCatI18n.message(generation.error) });
   else if (!status && !source && READ.voices) status = translate("reader.no_voice_no_audio");
   $("read-status").textContent = status;
   $("read-status").title = status;
@@ -2325,7 +2337,7 @@ async function readAheadOfTime(what) {
     const ok = await showDialog(
       translate("reader.read_ahead_of_time"),
       translate(what === "chapter" ? "reader.read_ahead_chapter_credits" : "reader.read_ahead_book_credits", {
-        voice: info.label,
+        voice: MiningCatI18n.message(info.label),
         chars: chars.toLocaleString(UI_LOCALE),
       }),
       [
@@ -2350,7 +2362,7 @@ async function readDeleteSpeech() {
     translate("reader.delete_speech_title"),
     translate("reader.delete_speech_confirm", {
       count: READ.stored.sentences.toLocaleString(UI_LOCALE),
-      mb: (READ.stored.bytes / 1e6).toFixed(1),
+      size: MiningCatI18n.megabytes(READ.stored.bytes / 1e6),
     }),
     [
       { label: translate("common.cancel"), value: false },

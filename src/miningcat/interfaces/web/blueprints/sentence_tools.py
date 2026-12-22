@@ -147,10 +147,13 @@ def api_translate_languages():
 
 @bp.post("/api/translate")
 def api_translate():
+    """`ahead`: the page asks before the user does, so having no translation to give isn't a failure."""
     body = json_body()
     try:
         translated = translation.translate(study_language(body.get("language")), str(body.get("text") or ""))
     except translation.TranslateError as exc:
+        if body.get("ahead"):
+            return jsonify(translation=None, error=str(exc))
         raise UserError("Translation", str(exc))
     return jsonify(translation=translated, target=translation.target_language())
 

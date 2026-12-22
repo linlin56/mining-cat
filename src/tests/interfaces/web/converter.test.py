@@ -254,7 +254,7 @@ def test_audiobook_runs_a_job(client, state, sync_jobs, fake_jobs):
     assert types == ["start", "status", "log", "status", "done", "finish"]
     # The reader opens the book of the job, and not the one the page shows by then.
     done = next(event for event in events(state) if event["type"] == "done")
-    assert done["ebook"] == ["sources/ebook/a.txt", "sources/ebook/b.txt"]
+    assert done["ebook"] == ["sources/.staging/job/ebook/a.txt", "sources/.staging/job/ebook/b.txt"]
     assert state.running is False
 
 

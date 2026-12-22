@@ -1,6 +1,8 @@
 """The card queue: cards made in the card creator wait in the database until Anki takes them."""
 
 import re
+import threading
+import uuid
 
 from miningcat.application.anki.card_media import anki_payload, card_media_dir, store_media
 from miningcat.application.anki.config import anki, note_setup
@@ -14,6 +16,11 @@ from miningcat.domain.text.readings import normalize_reading
 from miningcat.infrastructure.persistence.card_repository import CardRepository
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.word_repository import WordRepository
+
+# Each card has its own lock, so that a card sent twice at once is only added once.
+_send_locks: dict[int, threading.Lock] = {}
+# The tag of a note tells which card it was made from, and Anki groups these tags under one parent.
+_CARD_TAG = "mining-cat-card"
 
 
 def create_card(
@@ -108,9 +115,38 @@ def _word_in_deck(client, setup: dict, expression: str) -> bool:
     return any(plain_field_text(note["fields"].get(field, {}).get("value", "")) == expression for note in notes)
 
 
+def _note_already_added(client, card: dict) -> int | None:
+    """The note an earlier try added although its answer never came (a timeout), None without any."""
+    if not card["send_uid"]:
+        return None
+    note_ids = client.invoke("findNotes", query=f'"tag:{_CARD_TAG}::{card["send_uid"]}"')
+    return note_ids[0] if note_ids else None
+
+
+def _add_note(client, card: dict, setup: dict) -> int:
+    # The id is saved before the request, because the answer may never come.
+    # It is not the card's row id, which SQLite gives again once the card is deleted.
+    uid = card["send_uid"] or uuid.uuid4().hex
+    set_card(card["id"], send_uid=uid)
+    tags = [tag for tag in re.split(r"[\s,]+", f"{setup.get('tags', '')} {card['tags']}") if tag]
+    note = {
+        "deckName": setup["deck"],
+        "modelName": setup["model"],
+        "fields": note_fields(setup, card["fields"], card["media"], card["language"]),
+        "tags": [*tags, f"{_CARD_TAG}::{uid}"],
+        "options": {"allowDuplicate": True},
+    }
+    return client.invoke("addNote", note=note)
+
+
 def send_card(card_id: int) -> dict:
     """Sends one card to Anki. If Anki is closed the card stays pending; if Anki refuses it, it fails. A word can have
     several cards (meanings, examples): the card is sent anyway, with duplicate=True when the deck had one already."""
+    with _send_locks.setdefault(card_id, threading.Lock()):
+        return _send_card(card_id)
+
+
+def _send_card(card_id: int) -> dict:
     card = get_card(card_id)
     if card["status"] == "sent":
         return card
@@ -121,17 +157,13 @@ def send_card(card_id: int) -> dict:
         return get_card(card_id)
     try:
         client = anki()
-        duplicate = _word_in_deck(client, setup, card["expression"])
-        for media in card["media"].values():
-            client.invoke("storeMediaFile", **anki_payload(media))
-        note = {
-            "deckName": setup["deck"],
-            "modelName": setup["model"],
-            "fields": note_fields(setup, card["fields"], card["media"], card["language"]),
-            "tags": [tag for tag in re.split(r"[\s,]+", f"{setup.get('tags', '')} {card['tags']}") if tag],
-            "options": {"allowDuplicate": True},
-        }
-        note_id = client.invoke("addNote", note=note)
+        duplicate = False
+        note_id = _note_already_added(client, card)
+        if note_id is None:
+            duplicate = _word_in_deck(client, setup, card["expression"])
+            for media in card["media"].values():
+                client.invoke("storeMediaFile", **anki_payload(media))
+            note_id = _add_note(client, card, setup)
     except (AnkiUnavailable, MediaUnavailable) as exc:
         set_card(card_id, status="pending", error=str(exc))
         return get_card(card_id)

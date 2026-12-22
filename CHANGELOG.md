@@ -10,6 +10,10 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 
+## 0.13.2 (2026-12-22)
+
+### Fixed
+
 - **Words from your cards become known.** A word mined with MiningCat stayed in learning after its first sync, unless its deck was in Words you know. It now follows its Anki card at each sync, and the words already stuck are fixed at the next one.
 - **A card is no longer added twice to Anki.** This happened when a card was sent twice at once, or when Anki answered too late. Each note now gets a mining-cat-card tag, so MiningCat can find it again.
 - **The .apkg export no longer loses media.** A card whose picture or sound can't be downloaded stays waiting, and MiningCat tells you how many were left out.

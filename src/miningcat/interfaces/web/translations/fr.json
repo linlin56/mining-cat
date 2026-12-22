@@ -187,7 +187,9 @@
     "sentence": "Phrase",
     "status": "Statut",
     "not_sent": "Non envoyée",
-    "no_card_waiting": "Aucune carte en attente pour Anki.",
+    "no_card_waiting": "Aucune carte en attente",
+    "make_a_card": "Cliquez sur un mot dans un livre ou une vidéo pour en faire une carte.",
+    "open_reader": "Ouvrir le lecteur",
     "anki_refused_none": "Anki n'a refusé aucune carte.",
     "no_card_in_anki": "Pas encore de carte dans Anki.",
     "no_card_exported": "Pas encore de carte exportée.",
@@ -970,7 +972,8 @@
     "refresh_hint": "Afficher les mots envoyés depuis l'ouverture de la page",
     "hint": "Vous pouvez aussi cliquer sur un autre mot d'une phrase. Une fois sa carte créée, la phrase quitte la liste.",
     "characters": "Caractères",
-    "empty": "Aucun mot en attente. Envoyez des mots depuis KOReader avec le plugin MiningCat.",
+    "empty": "Aucun mot en attente",
+    "send_words": "Envoyez des mots depuis KOReader avec le plugin MiningCat.",
     "words_waiting": "{count} mot{s} en attente d'une fiche"
   },
   "game": {
@@ -1522,7 +1525,8 @@
   },
   "home_today": {
     "title": "Aujourd'hui dans Anki",
-    "loading": "Chargement de vos révisions Anki…"
+    "loading": "Chargement de vos révisions Anki…",
+    "anki_asleep": "Anki dort encore"
   },
   "home_update": {
     "title": "Une nouvelle version de MiningCat est disponible",
@@ -1708,7 +1712,6 @@
     "rank_further_down": ", celle-ci est plus bas dans la liste.",
     "frequent_text": "Fréquent, {text}",
     "written_explanation": "Le mot tel qu'écrit dans le texte. Votre dictionnaire le définit sous sa lecture kana, {expression}.",
-    "sentence_label": "Phrase",
     "script_you_learn": " (le script que vous apprenez).",
     "linked_known": "Vous connaissez ce mot en {script} : ",
     "linked_learning": "Vous apprenez ce mot en {script} : ",
@@ -1734,6 +1737,8 @@
   "tools_job": {
     "connection_lost": "Connexion perdue, nouvelle tentative…",
     "nothing_running": "Rien en cours.",
+    "digging": "Ça creuse…",
+    "you_can_leave": "Vous pouvez quitter cette page, le travail continue.",
     "working_in": "Travail dans",
     "progress": "Progression",
     "the_job": "La tâche",

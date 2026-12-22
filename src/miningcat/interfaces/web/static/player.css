@@ -40,7 +40,7 @@ body.bar-shown .screen .mc-controls, .mc-controls:is(:hover, :has(:focus-visible
 .subs p {
   pointer-events: auto; margin: 0; padding: .22em .7em; max-width: 100%;
   background: rgba(22, 14, 20, .72); color: #fff; border-radius: 14px;
-  font-family: var(--bs-body-font-family); text-align: center; line-height: 1.4;
+  font-family: var(--mc-system-font); text-align: center; line-height: 1.4;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .8);
 }
 .sub-primary { display: flex; flex-direction: column; align-items: center; gap: 4px; }

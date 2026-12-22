@@ -53,7 +53,7 @@ a.mc-cover:hover .mc-cover-art { transform: translateY(-2px); }
 .mc-cover-line { display: flex; justify-content: space-between; gap: .5rem; min-height: 1.2rem; color: var(--bs-secondary-color); font-size: .8125rem; }
 .mc-cover-line > :first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mc-cover-line > :last-child { flex: none; }
-.mc-cover .progress { height: 5px; margin: 5px 0; }
+.mc-cover .progress { height: 10px; margin: 5px 0; }
 .mc-cover-i1 { color: var(--bs-success-text-emphasis); }
 
 /* The round buttons on a cover show on hover, and always on touch screens. */

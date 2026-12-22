@@ -187,7 +187,9 @@
     "sentence": "Sentence",
     "status": "Status",
     "not_sent": "Not sent",
-    "no_card_waiting": "No card is waiting for Anki.",
+    "no_card_waiting": "No card waiting",
+    "make_a_card": "Click a word in a book or a video to make a card of it.",
+    "open_reader": "Open the reader",
     "anki_refused_none": "Anki refused no card.",
     "no_card_in_anki": "No card in Anki yet.",
     "no_card_exported": "No card exported yet.",
@@ -970,7 +972,8 @@
     "refresh_hint": "Show the words sent since the page was opened",
     "hint": "You can also click another word of a sentence. Once its card is made, the sentence leaves the list.",
     "characters": "Characters",
-    "empty": "No word waiting. Send words from KOReader with the MiningCat plugin.",
+    "empty": "No word waiting",
+    "send_words": "Send words from KOReader with the MiningCat plugin.",
     "words_waiting": "{count} word{s} waiting for a card"
   },
   "game": {
@@ -1522,7 +1525,8 @@
   },
   "home_today": {
     "title": "Today in Anki",
-    "loading": "Loading your Anki reviews…"
+    "loading": "Loading your Anki reviews…",
+    "anki_asleep": "Anki is still asleep"
   },
   "home_update": {
     "title": "A new version of MiningCat is available",
@@ -1708,7 +1712,6 @@
     "rank_further_down": ", this one is further down the list.",
     "frequent_text": "Frequent, {text}",
     "written_explanation": "The word as written in the text. Your dictionary defines it under its kana reading, {expression}.",
-    "sentence_label": "Sentence",
     "script_you_learn": " (the script you learn).",
     "linked_known": "You know this word in {script}: ",
     "linked_learning": "You are learning this word in {script}: ",
@@ -1734,6 +1737,8 @@
   "tools_job": {
     "connection_lost": "Connection lost, retrying…",
     "nothing_running": "Nothing running.",
+    "digging": "Digging…",
+    "you_can_leave": "You can leave this page, the work goes on.",
     "working_in": "Working in",
     "progress": "Progress",
     "the_job": "The job",

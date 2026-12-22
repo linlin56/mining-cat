@@ -11,7 +11,6 @@
     exported: [translate("common.exported"), "bg-info-subtle text-info-emphasis"],
   };
   const NONE = {
-    pending: translate("cards.no_card_waiting"),
     failed: translate("cards.anki_refused_none"),
     sent: translate("cards.no_card_in_anki"),
     exported: translate("cards.no_card_exported"),
@@ -93,10 +92,15 @@
     if (status) params.set("status", status);
     const { cards } = await api(`/api/cards?${params}`);
     if (current !== loads) return;
+    // The mascot sleeps when no card is waiting, and the other lists only say that they are empty.
+    const noneWaiting = status === "pending" && !cards.length;
+    $("none-waiting").hidden = !noneWaiting;
+    $("waiting-hint").hidden = noneWaiting;
+    $("cards-table").hidden = noneWaiting;
     const none = el(
       "tr",
       {},
-      el("td", { colspan: "4", class: "text-body-secondary text-center py-5", text: NONE[status] }),
+      el("td", { colspan: "4", class: "text-body-secondary text-center py-5", text: NONE[status] || "" }),
     );
     $("cards").replaceChildren(...(cards.length ? cards.map(row) : [none]));
   }

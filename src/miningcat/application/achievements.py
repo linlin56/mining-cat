@@ -356,6 +356,8 @@ def _describe(achievement: domain.Achievement, tier: int) -> dict:
         "key": achievement.key,
         "title": _translated_title(achievement),
         "tier": tier,
+        # The key is the same in every interface language, so the pages choose the medal with it.
+        "tier_key": achievement.tier_name(tier),
         "tier_name": _translated_tier_name(achievement, tier),
         "text": _translated_text(achievement, tier),
         "icon": achievement.icon,
@@ -399,6 +401,7 @@ def overview() -> dict:
                 "icon": achievement.icon,
                 "tiered": achievement.tiered,
                 "tier": have,
+                "tier_key": achievement.tier_name(have) if have else "",
                 "tier_name": _translated_tier_name(achievement, have) if have else "",
                 "tiers": len(achievement.goals),
                 "text": _translated_text(achievement, have if done else have + 1),

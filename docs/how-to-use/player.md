@@ -36,7 +36,7 @@ Chrome plays the most formats (HEVC included on a Mac), so it rarely needs step 
 
 ![A video with its subtitles over the picture and in the list beside it](../assets/screenshots/player-watch.png)
 
-Click a word in the subtitles, over the video or in the list: the video pauses and the [dictionary popup](mining.md#2-look-up-words-in-the-reader) opens, with the same keys as in the reader. **▶ Sentence** (or `P` in the popup) plays the line again in the video.
+Click a word in the subtitles, over the video or in the list: the video pauses and the [dictionary popup](mining.md#2-look-up-words-in-the-reader) opens, with the same keys as in the reader. The speaker with lines of text (or `P` in the popup) plays the line again in the video.
 
 ![A word of the subtitles looked up in the player](../assets/screenshots/player-lookup.png)
 

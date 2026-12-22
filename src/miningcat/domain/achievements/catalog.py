@@ -180,7 +180,7 @@ def _reviews() -> list[Achievement]:
             "Finish the day's reviews on {n} day{|s}",
             "reviews_done_days",
             (1, 30, 100, 365),
-            "check2-all",
+            "check-lg",
         ),
     ]
 
@@ -572,7 +572,7 @@ def _languages() -> list[Achievement]:
                 f"Know {{n}} words of {language.name}",
                 f"known:{language.key}",
                 (100, 500, 1_000, 5_000, 10_000),
-                "translate",
+                f"letter-{language.key}",
             )
             for language in STUDY_LANGUAGES
         ),

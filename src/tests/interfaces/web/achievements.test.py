@@ -44,6 +44,7 @@ def test_turned_on_the_past_counts_and_only_the_highest_tier_pops_up(client):
     assert b'id="achievements-offer"' not in client.get("/").data
     popups = {item["key"]: item for item in new_popups(client)}
     assert popups["cards"]["tier"] == 1 and popups["cards"]["tier_name"] == "Bronze"
+    assert popups["cards"]["tier_key"] == "Bronze"
     assert new_popups(client) == []  # Each popup is shown once.
 
     with database.session() as conn:
@@ -68,6 +69,20 @@ def test_a_card_counts_its_origin_and_stays_counted_once_deleted(client):
     )
     assert (miner["tier"], miner["value"]) == (1, 1)
     assert overview["rank"]["points"] > 0
+
+
+def test_the_tier_key_stays_in_english_in_every_interface_language(client):
+    client.post("/api/preferences", json={"achievements": "on", "ui_language": "fr"}, headers=HEADERS)
+    make_card(client)
+    with database.session() as conn:
+        repository = AchievementRepository(conn)
+        for _ in range(100):
+            repository.record("card", "zh", "clipboard")
+    overview = client.get("/api/achievements").get_json()
+    miner = next(
+        item for category in overview["categories"] for item in category["achievements"] if item.get("key") == "cards"
+    )
+    assert (miner["tier_key"], miner["tier_name"]) == ("Silver", "Argent")
 
 
 def test_once_records_a_detail_a_single_time(client):

@@ -6,3 +6,6 @@
 .mc-home-row > .mc-home-week { flex: 1.5 1 340px; }
 
 .mc-today { display: flex; align-items: center; gap: 22px; }
+/* The mascot is above the text once the day's reviews are done, in a panel as tall as before. */
+.mc-today:has(.mc-mascot:not([hidden])) { gap: 12px; font-size: .9375rem; line-height: 1.25; }
+.mc-today .mc-mascot { height: 76px; margin-bottom: 4px; }

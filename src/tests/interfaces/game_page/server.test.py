@@ -194,7 +194,7 @@ def test_page_gets_bootstrap_from_the_web_gui():
         html = await (await client.get("/")).text()
         for path in (
             "/static/vendor/bootstrap/bootstrap.min.css",
-            "/static/vendor/bootstrap-icons/bootstrap-icons.min.css",
+            "/static/icons.css",
             "/static/theme.css",
         ):
             assert f'href="{path}"' in html

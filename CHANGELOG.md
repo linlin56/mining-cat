@@ -8,7 +8,12 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Changed
 
+- **The interface has a new look!** The menu, the buttons and the achievements have MiningCat's own icons, the titles have a rounder font, the progress bars are filled with syrup, and a ball slides in the switches. You will also meet the cat here and there...
+- **The dictionary popup is tidier.** The button that plays the sentence is now an icon next to the one that plays the word, instead of a line of its own.
+
 ### Fixed
+
+- **The medals keep their colours in French.** A tier other than Bronze had the default colour in every language but English.
 
 ## 0.13.2 (2026-12-22)
 

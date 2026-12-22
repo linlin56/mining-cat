@@ -1,25 +1,24 @@
-/* This styles the achievements' page (achievements.html) and their popups on every page (ui.js), where each tier has its metal. */
+/* This styles the achievements' page (achievements.html) and their popups on every page (ui.js), where each tier has its gem. */
 
-[data-mc-tier="Bronze"] { --mc-metal: #b0703c; }
-[data-mc-tier="Silver"] { --mc-metal: #8c96a3; }
-[data-mc-tier="Gold"] { --mc-metal: #d4a017; }
-[data-mc-tier="Platinum"] { --mc-metal: #4aa3a8; }
-[data-mc-tier="Diamond"] { --mc-metal: #6f6cf0; }
+/* A medal is a gem, whose colour and cut tell its tier (static/gems/), and the orange one is for what has no tier. */
+.mc-medal { --mc-gem: url("../gems/rank.svg"); --mc-candy: #ff9a3d; --mc-candy-ink: #6b2404; }
+[data-mc-tier="Bronze"], [data-mc-tier="Bronze"] .mc-medal { --mc-gem: url("../gems/bronze.svg"); --mc-pip: url("../gems/bronze-small.svg"); --mc-pip-empty: url("../gems/bronze-empty.svg"); --mc-candy: #d98a4e; --mc-candy-edge: #a4571f; --mc-candy-ink: #5a2a08; }
+[data-mc-tier="Silver"], [data-mc-tier="Silver"] .mc-medal { --mc-gem: url("../gems/silver.svg"); --mc-pip: url("../gems/silver-small.svg"); --mc-pip-empty: url("../gems/silver-empty.svg"); --mc-candy: #a9bbd0; --mc-candy-edge: #6b7f98; --mc-candy-ink: #2c3b4e; }
+[data-mc-tier="Gold"], [data-mc-tier="Gold"] .mc-medal { --mc-gem: url("../gems/gold.svg"); --mc-pip: url("../gems/gold-small.svg"); --mc-pip-empty: url("../gems/gold-empty.svg"); --mc-candy: #ffc42e; --mc-candy-edge: #c08207; --mc-candy-ink: #5e3c00; }
+[data-mc-tier="Platinum"], [data-mc-tier="Platinum"] .mc-medal { --mc-gem: url("../gems/platinum.svg"); --mc-pip: url("../gems/platinum-small.svg"); --mc-pip-empty: url("../gems/platinum-empty.svg"); --mc-candy: #52cdc6; --mc-candy-edge: #1d8a86; --mc-candy-ink: #07403f; }
+[data-mc-tier="Diamond"], [data-mc-tier="Diamond"] .mc-medal { --mc-gem: url("../gems/diamond.svg"); --mc-pip: url("../gems/diamond-small.svg"); --mc-pip-empty: url("../gems/diamond-empty.svg"); --mc-candy: #9d8dff; --mc-candy-edge: #6350cf; --mc-candy-ink: #281a78; }
 
-.mc-medal {
-  position: relative; display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%;
-  background: linear-gradient(#ffffff40, #00000026), var(--mc-metal, #e8530f);
-  box-shadow: inset 0 1px 0 #ffffffb3, 0 2px 5px -2px #0005; color: #fff; font-size: 1.3rem;
-}
-.mc-medal::after { content: ""; position: absolute; inset: 2px 5px auto; height: 42%; border-radius: 50% 50% 45% 45%; background: var(--mc-gloss); opacity: .6; }
-.mc-medal-large { width: 72px; height: 72px; font-size: 2.1rem; }
-.mc-locked .mc-medal { background: var(--mc-track); box-shadow: var(--mc-track-shadow); color: var(--bs-secondary-color); }
-.mc-locked .mc-medal::after { content: none; }
+.mc-medal { display: grid; flex: none; place-items: center; width: 54px; height: 54px; background: var(--mc-gem) center / contain no-repeat; color: var(--mc-candy-ink); font-size: 1.3rem; }
+.mc-medal .bi { display: flex; }
+/* A diamond narrows down, so its icon is higher and smaller. */
+[data-mc-tier="Diamond"] .mc-medal { padding-bottom: 9px; font-size: 1.1rem; }
+.mc-medal-large { width: 88px; height: 88px; font-size: 2.1rem; }
+.mc-locked .mc-medal { border: 2px dashed var(--mc-glass-line); border-radius: 50%; background: var(--mc-field); color: color-mix(in srgb, var(--bs-secondary-color) 60%, transparent); }
 
 .mc-achievements-page { display: flex; flex-direction: column; gap: var(--mc-gap); }
 .mc-rank { display: flex; align-items: center; gap: 22px; }
-.mc-rank-name { margin: 0; font-size: 1.6rem; font-weight: 650; }
-.mc-rank-points { color: var(--bs-body-color); font-size: 1.9rem; font-weight: 650; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.mc-rank-name { margin: 0; font-size: 1.6rem; }
+.mc-rank-points { color: var(--bs-body-color); font-size: 1.9rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
 
 .mc-achievement-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
 .mc-achievement-card { display: flex; gap: 14px; }
@@ -27,11 +26,13 @@
 .mc-achievement-card strong { font-weight: 600; }
 .mc-achievement-card p { margin: 0; color: var(--bs-secondary-color); font-size: .875rem; }
 .mc-achievement-title { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
-.mc-achievement-card .progress { height: 7px; margin: 8px 0 4px; }
-.mc-achievement-card[data-mc-tier] .progress-bar { background: linear-gradient(#ffffff80, #ffffff00 55%), var(--mc-metal); }
-.mc-tier-pips { display: inline-flex; flex: none; gap: 4px; }
-.mc-tier-pips span { width: 9px; height: 9px; border-radius: 50%; background: var(--mc-track); box-shadow: var(--mc-track-shadow); }
-.mc-tier-pips .mc-on { background: var(--mc-metal); box-shadow: inset 0 1px 0 #ffffff80; }
+.mc-achievement-card .progress { --bs-progress-height: 12px; margin: 8px 0 4px; }
+.mc-achievement-card[data-mc-tier] .progress-bar { --mc-syrup-tint: linear-gradient(90deg, color-mix(in srgb, var(--mc-candy) 72%, #fff), var(--mc-candy)); --mc-syrup-edge: var(--mc-candy-edge); }
+.mc-rank .progress { --bs-progress-height: 18px; }
+/* Each tier is a small gem of its own cut, empty until it is unlocked. */
+.mc-tier-pips { display: inline-flex; flex: none; align-self: center; gap: 3px; }
+.mc-tier-pips span { width: 16px; height: 16px; background: var(--mc-pip-empty) center / contain no-repeat; }
+.mc-tier-pips .mc-on { background-image: var(--mc-pip); }
 
 /* The popups pile up in one cell, and each is a little lower and narrower than the one in front (ui.js sets --mc-depth). */
 .mc-achievements { z-index: 1090; display: grid; }

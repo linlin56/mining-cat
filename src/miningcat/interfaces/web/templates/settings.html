@@ -3,14 +3,14 @@
 {% extends "layouts/app.html" %}
 {% set ALL_TABS = [
   ("dictionaries", "journal-text", "settings.dictionaries"),
-  ("characters", "alphabet", "settings.characters"),
-  ("anki", "stack", "settings.anki"),
+  ("characters", "characters", "settings.characters"),
+  ("anki", "anki", "settings.anki"),
   ("ereader", "tablet", "settings.ereader"),
   ("translation", "translate", "settings.translation"),
   ("voice", "volume-up", "settings.voice"),
   ("components", "puzzle", "settings.components"),
   ("goals", "bullseye", "settings.goals"),
-  ("preferences", "sliders", "settings.preferences"),
+  ("preferences", "preferences", "settings.preferences"),
 ] %}
 {# Only the Chinese languages have a script and readings to choose. #}
 {% set TABS = ALL_TABS if study.chinese else ALL_TABS|rejectattr(0, "equalto", "characters")|list %}

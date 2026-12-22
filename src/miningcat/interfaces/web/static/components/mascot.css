@@ -1,0 +1,21 @@
+/* The mascot shows at most once on a screen, and only when it has something to say (static/mascot/). */
+
+.mc-mascot { display: block; flex: none; width: auto; max-width: 100%; height: 150px; }
+
+/* An empty list has the mascot asleep, what to do, and a button to do it. */
+.mc-empty { display: grid; justify-items: center; gap: 4px; padding: 5vh 16px; text-align: center; }
+.mc-empty h2 { margin: 10px 0 0; font-size: 1.375rem; font-weight: 500; }
+.mc-empty p { max-width: 46ch; margin: 0; color: var(--bs-secondary-color); }
+.mc-empty .btn { margin-top: 14px; }
+
+/* In a panel, the mascot is beside a short text. */
+.mc-aside { display: flex; align-items: center; gap: 12px; }
+.mc-aside h3 { margin: 0; font-size: 1.125rem; font-weight: 500; }
+.mc-aside p { margin: 0; color: var(--bs-secondary-color); }
+.mc-aside .mc-mascot { height: 104px; }
+
+/* This welcomes the user on the choice of the language. */
+.mc-welcome { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; margin-bottom: 18px; }
+.mc-welcome > div { flex: 1 1 260px; }
+.mc-welcome h2 { margin: 0 0 4px; font-size: 1.75rem; font-weight: 500; }
+.mc-welcome p { margin: 0; color: var(--bs-secondary-color); }

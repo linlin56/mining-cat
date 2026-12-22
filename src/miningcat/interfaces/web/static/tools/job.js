@@ -39,6 +39,11 @@ window.MiningCatJob = (() => {
     if (text.startsWith("Error")) $("job-details").open = true; // The log says what went wrong.
   }
 
+  // The mascot works during the long jobs, but not during a game, which has its own page.
+  function showDigging() {
+    $("job-digging").hidden = !toolState.running || !["audiobook", "video", "install"].includes(toolState.jobKind);
+  }
+
   function setTitle(kind) {
     const screen = own ? null : SCREENS[kind];
     $("job-title").replaceChildren(
@@ -55,6 +60,7 @@ window.MiningCatJob = (() => {
     $("job-results").hidden = true;
     setTitle(event.kind);
     setRunning(true, event.kind);
+    showDigging();
   }
 
   function done(event, replay) {
@@ -73,6 +79,7 @@ window.MiningCatJob = (() => {
 
   function finished(event) {
     setRunning(false);
+    showDigging();
     if (!own) {
       own = true;
       setTitle();
@@ -99,6 +106,7 @@ window.MiningCatJob = (() => {
     for (const button of document.querySelectorAll('[data-action="open-output"]'))
       button.addEventListener("click", () => openFolder("final"));
     setRunning(job.running, job.kind);
+    showDigging();
     setStatus(job.running ? job.status || "" : "", job.pct || 0);
     const source = new EventSource("/api/events?last=0");
     source.onopen = () => {

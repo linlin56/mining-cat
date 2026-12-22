@@ -1,10 +1,10 @@
-// The home page shows today's Anki reviews in a ring, the streak, and the heatmap of a year.
+// The home page shows today's Anki reviews in a glass ball, the streak, and the heatmap of a year.
 "use strict";
 
 window.MiningCatReviews = (() => {
   const { $, translate, api } = MiningCatHome;
   const { number } = MiningCatFormat;
-  const { element, ring, heatmap } = MiningCatCharts;
+  const { element, ball, heatmap } = MiningCatCharts;
 
   // This builds a counted noun phrase ("5 cards", "1 day") with its plural mark translated.
   const countPhrase = (key, count) => translate(key, { count: number(count), s: count === 1 ? "" : "s" });
@@ -12,7 +12,7 @@ window.MiningCatReviews = (() => {
   let shown = null; // This keeps the last reviews read ({today, days...}).
   let shownYear = null; // This is the year of the heatmap.
 
-  // This is the sentence next to the ring, in bold.
+  // This is the sentence next to the ball, in bold.
   function stateText(reviews) {
     switch (reviews.state) {
       case "not_started":
@@ -34,7 +34,7 @@ window.MiningCatReviews = (() => {
 
   function showToday(reviews) {
     const total = reviews.reviewed + reviews.due;
-    ring($("reviews-ring"), {
+    ball($("reviews-ball"), {
       share: total ? reviews.reviewed / total : 0,
       value: number(reviews.due),
       label: reviews.due === 1 ? translate("home_reviews.card_left") : translate("home_reviews.cards_left"),
@@ -48,6 +48,7 @@ window.MiningCatReviews = (() => {
       element("span", "d-block text-body-secondary", streakText(reviews)),
       ...(longest ? [element("span", "d-block small text-body-secondary", longest)] : []),
     );
+    $("reviews-done").hidden = reviews.state !== "done";
   }
 
   // The heatmap of a year goes back as far as there are reviews, and up to this year.
@@ -61,10 +62,11 @@ window.MiningCatReviews = (() => {
     $("reviews-year-next").disabled = year >= thisYear;
   }
 
-  // Without reviews to show, a sentence tells how to get them.
+  // Without reviews to show, a sentence tells how to get them, or the mascot sleeps while Anki is closed.
   function showNotice(text) {
     $("reviews-notice").textContent = text;
-    $("reviews-notice").hidden = false;
+    $("reviews-notice").hidden = !text;
+    $("reviews-asleep").hidden = Boolean(text);
     $("reviews-today").hidden = true;
     $("reviews-history").hidden = true;
   }
@@ -85,12 +87,13 @@ window.MiningCatReviews = (() => {
       return;
     }
     if (!reviews.connected) {
-      showNotice(translate("home_reviews.open_anki", { name: study.name }));
+      showNotice("");
       return;
     }
     shown = reviews;
     showToday(reviews);
     $("reviews-notice").hidden = true;
+    $("reviews-asleep").hidden = true;
     $("reviews-today").hidden = false;
     $("reviews-history-decks").textContent = reviews.decks.join(" · ");
     showYear(shownYear ?? Number(reviews.today.slice(0, 4)));

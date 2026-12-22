@@ -49,7 +49,7 @@ window.MiningCatPage = (() => {
     return node;
   }
 
-  // This is a Bootstrap icon, for the buttons without a label.
+  // This is an icon (static/icons.css), for the buttons without a label.
   const icon = (name) => el("i", { class: `bi bi-${name}`, "aria-hidden": "true" });
 
   // This resolves to whether the button of value true was clicked (ui.js).

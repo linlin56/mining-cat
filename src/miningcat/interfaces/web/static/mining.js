@@ -5,7 +5,7 @@
 // Optional hasAudio(), sentenceAudio(text, node) -> {url, start, end} and sentenceClip(text, node) -> {data, name} give the sentence's audio.
 // With sentenceRange(text, node) -> {start, end, before, after, key} and audioSpan(start, end, format) -> {data, name}, the card creator shows a waveform.
 // The optional `key` names the recording the times are in, when there are several.
-// Optional playSentence(text, node), canPlaySentence() and playSentenceLabel() replace the popup's own player, as in the video.
+// Optional playSentence(text, node), canPlaySentence() and sentenceAction() replace the popup's own player, as in the video.
 // Optional getImage(node) -> {data, name}, or a promise of it, gives an image for the card, such as a game capture's screenshot.
 // With blockSentence, the sentence is the whole block clicked (a subtitle), and onLookup() tells that a word was looked up.
 // Elements marked data-mc-ignore are neither looked up nor coloured, such as a translation under a subtitle.
@@ -1308,16 +1308,9 @@
     const canPlay = options.canPlaySentence ? options.canPlaySentence() : options.hasAudio && options.hasAudio();
     let play = null;
     if (sentence && (options.sentenceAudio || options.playSentence) && canPlay) {
-      const label = options.playSentenceLabel ? options.playSentenceLabel() : translate("mining.sentence_label");
-      play = el(
-        "button",
-        {
-          type: "button",
-          class: "btn btn-sm btn-outline-secondary mc-play",
-          title: translate("mining.play_sentence_title"),
-        },
-        ...withIcon("play-fill", label),
-      );
+      // The page may do something else with the sentence, such as reading the book from there.
+      const [name, label] = options.sentenceAction?.() || ["sentence-audio", translate("mining.play_sentence_title")];
+      play = el("button", { type: "button", class: "mc-round mc-play", title: label, "aria-label": label }, icon(name));
       const node = current.node;
       play.addEventListener("click", () => playSentence(sentence, node, play));
     }
@@ -1369,7 +1362,6 @@
         );
       }
       for (const reading of entry.pronunciations || []) meta.append(pronunciation(reading, entry));
-      if (play && !index) meta.append(play);
 
       const notes = [];
       // Selected text that no dictionary has (looked up with Shift) can still become a card.
@@ -1445,7 +1437,12 @@
         el(
           "article",
           { class: "mc-entry" },
-          el("div", { class: "mc-popup-head" }, headword(entry, language), listen, add, index ? null : close),
+          el(
+            "div",
+            { class: "mc-popup-head" },
+            headword(entry, language),
+            el("div", { class: "mc-popup-actions" }, listen, index ? null : play, add, index ? null : close),
+          ),
           meta.childNodes.length ? meta : null,
           ...notes,
           statusControl(entry, language),

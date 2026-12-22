@@ -283,6 +283,10 @@ to and the decks synced with its words, in **Settings › Anki**. Your other dec
 Set a goal in **Settings › Goals**: "I want to know 5000 words by June 1st". Until you
 do, the home page invites you to. Then it shows at the top, for the goal with the nearest date (set several for
 milestones along the way), the words you know, the day you'll get there and the words known each of the last 7 days.
+
+Each of these days is a jelly, whose face compares its new words with your usual day (the median of your last 30 days
+with new words): asleep without any, unimpressed under half of it, smiling, or laughing from one and a half times.
+
 **Show details** unfolds the rest (your browser remembers it):
 
 - the **forecast**: the day you'll get there if you see your decks' limit of new cards a day, from the words you have

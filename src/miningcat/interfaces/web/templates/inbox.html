@@ -26,9 +26,10 @@
       <select class="form-select" id="language" title="{{ _('inbox.characters') }}" aria-label="{{ _('inbox.characters') }}" hidden></select>
     </div>
     <div class="mc-inbox" id="items"></div>
-    <div class="text-center text-body-secondary py-5" id="empty" hidden>
-      <i class="bi bi-inbox fs-1" aria-hidden="true"></i>
-      <p class="mt-2 mb-0">{{ _('inbox.empty') }}</p>
+    <div class="mc-empty" id="empty" hidden>
+      <img class="mc-mascot" src="{{ url_for('static', filename='mascot/sleep.webp') }}" alt="" loading="lazy">
+      <h2>{{ _('inbox.empty') }}</h2>
+      <p>{{ _('inbox.send_words') }}</p>
     </div>
   </section>
 {% endblock %}

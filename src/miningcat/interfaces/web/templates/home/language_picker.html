@@ -8,7 +8,12 @@
       {% endfor %}
     </select>
   </div>
-  <h2 class="h4">{{ _('home_language_picker.title') }}</h2>
-  <p class="text-body-secondary">{{ _('home_language_picker.description') }}</p>
-  <div class="row row-cols-2 row-cols-sm-3 row-cols-md-4 g-3" id="languages"></div>
+  <div class="mc-welcome">
+    <img class="mc-mascot" src="{{ url_for('static', filename='mascot/hello.webp') }}" alt="" loading="lazy">
+    <div>
+      <h2>{{ _('home_language_picker.title') }}</h2>
+      <p>{{ _('home_language_picker.description') }}</p>
+    </div>
+  </div>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-3 row-cols-xl-4 g-3" id="languages"></div>
 </section>

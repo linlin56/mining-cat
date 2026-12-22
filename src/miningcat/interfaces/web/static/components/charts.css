@@ -17,30 +17,53 @@
 .mc-chart-through { stop-color: var(--mc-chart-through); }
 .mc-chart-to { stop-color: var(--mc-chart-to); }
 
-/* The ring is filled by a share. */
-.mc-ring { position: relative; flex: none; width: 122px; height: 122px; }
-.mc-ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-.mc-ring circle { fill: none; stroke-width: 11; stroke-linecap: round; }
-.mc-ring-track { stroke: var(--mc-track); }
-.mc-ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.15; }
-.mc-ring-label strong { font-size: 2.1rem; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
-.mc-ring-label span { color: var(--bs-secondary-color); font-size: .8rem; }
+/* The glass ball is filled with syrup by a share. */
+.mc-ball { position: relative; flex: none; width: 148px; height: 148px; }
+.mc-ball svg { display: block; width: 100%; height: 100%; }
+.mc-ball-glass { fill: var(--mc-field); }
+.mc-ball-glass, .mc-ball-line { stroke: color-mix(in srgb, var(--bs-secondary-color) 32%, transparent); stroke-width: 1.1; }
+.mc-ball-line { fill: none; }
+.mc-ball-back { fill-opacity: .35; }
+.mc-ball-syrup { fill-opacity: .72; }
+/* The syrup is darker there, so that the light text on it stays readable. */
+[data-bs-theme="dark"] .mc-ball-back { fill-opacity: .2; }
+[data-bs-theme="dark"] .mc-ball-syrup { fill-opacity: .43; }
+.mc-ball-bubble { fill: #fff; fill-opacity: .4; }
+.mc-ball-gleam { fill: none; stroke: #fff; stroke-linecap: round; stroke-opacity: .6; stroke-width: 5; }
+.mc-ball-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.15; }
+.mc-ball-label strong { font-size: 2.5rem; font-weight: 650; letter-spacing: -.03em; line-height: 1; }
+.mc-ball-label span { font-size: .8rem; font-weight: 500; }
 
-/* The last column is in colour. */
-.mc-columns { display: flex; justify-content: space-around; gap: .5rem; height: 144px; margin: 0; padding: 0; list-style: none; }
-.mc-column { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; color: var(--bs-secondary-color); font-size: .8rem; line-height: 1.2; }
-.mc-column-bar {
-  position: relative; width: min(34px, 80%); height: calc(var(--mc-share) * 100px); min-height: 4px;
-  border-radius: min(9px, calc(var(--mc-share) * 50px + 2px)); background: var(--mc-chrome); box-shadow: var(--mc-chrome-shadow);
-}
-.mc-column:last-child .mc-column-bar { background: linear-gradient(var(--mc-chart-through), var(--mc-chart-to)); }
-.mc-column-bar::after { content: ""; position: absolute; inset: 3px 3px auto; height: 42%; border-radius: 6.5px; background: var(--mc-gloss); }
-.mc-column:last-child .mc-column-value { color: var(--bs-body-color); font-weight: 650; }
+/* The jellies are as tall as their value, and the last one has another colour. */
+.mc-jellies { display: flex; justify-content: space-around; height: 144px; margin: 0; padding: 0; list-style: none; }
+.mc-jelly { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; color: var(--bs-secondary-color); font-size: .8rem; line-height: 1.2; }
+.mc-jelly svg { display: block; flex: none; max-width: 100%; overflow: visible; }
+.mc-jelly-label { padding: 1px 6px; border-radius: 10px; }
+.mc-jelly:last-child .mc-jelly-value { color: var(--bs-body-color); font-weight: 650; }
+.mc-jelly:last-child .mc-jelly-label { background: var(--mc-selected); box-shadow: var(--mc-selected-shadow); color: var(--bs-body-color); font-weight: 600; }
+.mc-jelly .mc-heatmap-cell { --mc-jelly-ink: color-mix(in srgb, var(--mc-heatmap-edge) 45%, #3b1210); }
+[data-bs-theme="dark"] .mc-jelly .mc-heatmap-cell { --mc-heatmap-pale: color-mix(in oklab, var(--mc-heatmap-cell) 45%, #4a342b); }
+/* This colour is the one that stands out most from the others for every colour vision (theme.css). */
+.mc-jellies .mc-jelly:last-child .mc-heatmap-cell[data-level] { --mc-heatmap-shade: var(--mc-chart-more); }
+.mc-jelly-body { fill: var(--mc-heatmap-shade); }
+.mc-jelly-rim { fill: none; stroke: var(--mc-heatmap-edge); stroke-opacity: .55; stroke-width: 1.2; }
+.mc-jelly-gleam { fill: none; stroke: #fff; stroke-linecap: round; stroke-opacity: .7; stroke-width: 2.6; }
+.mc-jelly-empty { fill: var(--mc-field); stroke: color-mix(in srgb, var(--bs-secondary-color) 32%, transparent); stroke-width: 1.1; }
+.mc-jelly:last-child .mc-jelly-empty { stroke: var(--mc-chart-more); }
+.mc-jelly-line { fill: none; stroke: var(--mc-jelly-ink, var(--bs-secondary-color)); stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.3; }
+.mc-jelly-eyes { stroke-width: 2.9; }
+.mc-jelly-mouth { fill: var(--mc-jelly-ink); }
+.mc-jelly-tongue { fill: #ff8fa3; }
+.mc-jelly-cheek { fill: #ff5f7e; fill-opacity: .38; }
 
-/* The days of a year are coloured in 4 levels. */
+/* The days of a year are emeralds, coloured in 4 levels (theme.css), and of clear glass without reviews. */
 .mc-heatmap { overflow-x: auto; }
 .mc-heatmap svg { display: block; width: 100%; min-width: 640px; height: auto; }
 .mc-heatmap text { fill: var(--bs-secondary-color); font-size: 8.5px; }
 .mc-heatmap-empty { fill: var(--mc-field); stroke: var(--mc-divider); stroke-width: .6; }
 .mc-heatmap-future { fill: none; stroke: var(--mc-divider); stroke-width: .6; }
-.mc-heatmap-gloss { fill: #fff; opacity: .28; pointer-events: none; }
+.mc-heatmap-clear { pointer-events: none; }
+[data-bs-theme="dark"] .mc-heatmap-clear { opacity: .22; }
+.mc-emerald-body { fill: var(--mc-heatmap-shade); }
+.mc-emerald-table { fill: var(--mc-heatmap-table); opacity: .85; }
+.mc-emerald-edge { fill: none; stroke: var(--mc-heatmap-edge); stroke-width: .85; stroke-linejoin: round; }

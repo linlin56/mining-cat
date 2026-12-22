@@ -154,7 +154,7 @@ window.MiningCatUI = (() => {
     const box = document.createElement("div");
     box.dataset.mcItem = JSON.stringify(item);
     box.className = "toast show shadow mc-achievement"; // Shown at once, as the edge of the pile.
-    box.dataset.mcTier = item.tier_name || "single";
+    box.dataset.mcTier = item.tier_key || "single";
     box.setAttribute("role", "status");
     const link = document.createElement("a");
     link.className = "toast-body d-flex flex-grow-1 align-items-center gap-3 text-reset text-decoration-none";

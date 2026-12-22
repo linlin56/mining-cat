@@ -5,6 +5,13 @@
     <h2 class="mc-panel-title" id="job-title">{{ _('tools.progress') }}</h2>
     <span class="small text-body-secondary" id="connection"></span>
   </div>
+  <div class="mc-aside mb-3" id="job-digging" hidden>
+    <img class="mc-mascot" src="{{ url_for('static', filename='mascot/work.webp') }}" alt="" loading="lazy">
+    <div>
+      <h3>{{ _('tools_job.digging') }}</h3>
+      <p>{{ _('tools_job.you_can_leave') }}</p>
+    </div>
+  </div>
   <div class="progress mc-job-bar" id="job-bar" role="progressbar" aria-label="{{ _('tools.progress') }}" hidden>
     <div class="progress-bar" id="progress-bar" style="width: 0%"></div>
   </div>

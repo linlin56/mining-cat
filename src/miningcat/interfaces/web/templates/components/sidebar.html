@@ -1,8 +1,10 @@
 {# This is the side menu of the app's pages. To add an entry, add a line to MENU: (address, icon, label key). #}
+{# The words have a letter of the script studied. #}
+{% set WORDS_ICON = "words-hangul" if study.id == "ko" else "words-han" if study.chinese or study.id == "ja" else "words-latin" %}
 {% set MENU = [
   ("", [
     ("/", "house", "nav.home"),
-    ("/words/", "alphabet", "nav.words"),
+    ("/words/", WORDS_ICON, "nav.words"),
     ("/cards/", "card-text", "nav.cards"),
     ("/achievements/", "trophy", "nav.achievements"),
   ]),
@@ -34,7 +36,7 @@
 <aside class="mc-sidebar offcanvas-lg offcanvas-start" id="sidebar" tabindex="-1" aria-label="{{ _('nav.menu') }}" data-study="{{ study.id }}">
   <nav class="mc-sidebar-body">
     <a class="mc-sidebar-study" href="/#languages" title="{{ _('nav.change_language') }}">
-      <img src="{{ url_for('static', filename='logo.png') }}" alt="">
+      <span class="mc-tile" data-mc-language="{{ study.id }}" aria-hidden="true"><i class="bi bi-letter-{{ study.id }}"></i></span>
       <span><strong>{{ study.name }}</strong><small lang="{{ study.tag }}">{{ study.native }}</small></span>
       <i class="bi bi-chevron-expand" aria-hidden="true"></i>
     </a>

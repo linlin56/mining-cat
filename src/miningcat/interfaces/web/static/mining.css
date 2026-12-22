@@ -26,12 +26,17 @@
   font-size: .9375rem;
   writing-mode: horizontal-tb;
 }
-.mc-popup-head { display: flex; align-items: flex-start; gap: 8px; }
+.mc-popup-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+/* The buttons go together under a word too long to be beside them. */
+.mc-popup-actions { display: flex; flex: none; gap: 8px; margin-left: auto; }
+/* The buttons have the same height, so they line up. */
+.mc-popup-head .mc-add { --bs-btn-padding-y: 5px; }
+.mc-popup-head .btn-close { width: 36px; height: 36px; }
 .mc-popup-head > p { flex: 1; margin: 0; align-self: center; }
-.mc-headword { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-width: 0; font-size: 1.0625rem; }
-.mc-word { font-size: 1.75rem; font-weight: 700; line-height: 1.25; }
+.mc-headword { display: flex; flex: 1; flex-wrap: wrap; align-items: baseline; column-gap: 12px; min-width: min-content; font-size: 1.0625rem; }
+/* A word as wide as the popup is cut, since its line would go over the edge. */
+.mc-word { max-width: calc(min(400px, 100vw - 20px) - 44px); font-size: 1.75rem; font-weight: 700; line-height: 1.25; overflow-wrap: break-word; }
 .mc-popup-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: .875rem; }
-.mc-popup-badges .mc-play { margin-left: auto; }
 /* The grammatical tags of a conjugated form, as small badges next to the form or its link. */
 .mc-inflection-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-left: 6px; vertical-align: middle; }
 .mc-popup .badge { padding: .4em .8em; font-size: .8125rem; }

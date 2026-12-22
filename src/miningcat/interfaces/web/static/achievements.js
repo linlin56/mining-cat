@@ -27,6 +27,8 @@
       : translate("achievements.highest_rank");
   }
 
+  const TIERS = ["Bronze", "Silver", "Gold", "Platinum", "Diamond"];
+
   const medal = (name) => el("span", { class: "mc-medal" }, icon(name));
 
   function secretCard() {
@@ -43,7 +45,7 @@
     );
   }
 
-  // The tiers show as dots, those unlocked filled, and an achievement without tiers shows a check instead.
+  // The tiers show as small gems, those unlocked filled, and an achievement without tiers shows a check instead.
   function tierMark(item) {
     if (!item.tiered)
       return item.tier
@@ -53,7 +55,8 @@
       class: "mc-tier-pips",
       title: item.tier ? item.tier_name : translate("achievements.not_unlocked_yet"),
     });
-    for (let tier = 1; tier <= item.tiers; tier++) pips.append(el("span", { class: tier <= item.tier ? "mc-on" : "" }));
+    for (const [index, tier] of TIERS.slice(0, item.tiers).entries())
+      pips.append(el("span", { class: index < item.tier ? "mc-on" : "", "data-mc-tier": tier }));
     return pips;
   }
 
@@ -95,7 +98,7 @@
       "li",
       {
         class: `mc-inset mc-achievement-card${item.tier ? "" : " mc-locked"}`,
-        "data-mc-tier": item.tier ? item.tier_name || "Gold" : null,
+        "data-mc-tier": item.tier ? item.tier_key || "single" : null,
       },
       medal(item.icon),
       el(

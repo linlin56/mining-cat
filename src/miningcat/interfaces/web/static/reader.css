@@ -68,7 +68,7 @@
 }
 
 .content.serif { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Noto Serif", "Times New Roman", serif; }
-.content.sans { font-family: var(--bs-body-font-family); }
+.content.sans { font-family: var(--mc-system-font); }
 .content.serif:lang(ja) { font-family: "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", "Hiragino Mincho ProN", "Yu Mincho", YuMincho, "MS Mincho", serif; }
 .content.sans:lang(ja) { font-family: "Noto Sans JP", "Noto Sans CJK JP", "Source Han Sans JP", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif; }
 .content.serif:lang(zh-Hant), .content.serif:lang(zh-TW), .content.serif:lang(zh-HK), .content.serif:lang(yue) {

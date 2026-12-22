@@ -1,6 +1,6 @@
 # MiningCat logo
 
-`miningcat.png`, and the images made from it (`src/miningcat/interfaces/web/static/logo.png`, `favicon.png`), are © linlin56,
+`miningcat.png`, and the images made from it (`src/miningcat/interfaces/web/static/logo.png`, `favicon.png`, `mascot/`), are © linlin56,
 released under the [Creative Commons Attribution-ShareAlike 4.0 International](https://creativecommons.org/licenses/by-sa/4.0/)
 license (CC BY-SA 4.0).
 

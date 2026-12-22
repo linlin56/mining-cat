@@ -2741,10 +2741,10 @@ async function init() {
         readCardVoice()
           ? readClip(text)
           : sentenceAudio(text, "clip").then((clip) => (clip ? { data: clip.data, name: clip.name } : null)),
-      // The popup's ▶ reads the sentence aloud with the book's audio or a voice, and goes on from there while the bar is shown.
+      // The popup's sentence button reads the sentence aloud with the book's audio or a voice, and goes on from there while the bar is shown.
       canPlaySentence: () => Boolean(state.book && readSource()),
       playSentence: (text, node) => readFrom(node, text),
-      playSentenceLabel: () => (READ.open ? translate("reader.read_from_here") : translate("mining.field_sentence")),
+      sentenceAction: () => (READ.open ? ["headphones", translate("reader.read_from_here")] : null),
       onLookup: () => {
         if (READ.playing && !READ.once && state.settings.read_pause !== false) readPause();
       },

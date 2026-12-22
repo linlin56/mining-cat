@@ -1,0 +1,15 @@
+/* This sets in the display font (tokens.css) what is spotted on a page, while the rest stays in the font to read. */
+
+:is(
+  .mc-page-title, .mc-panel-title, .mc-tool-title, .mc-tool-subtitle, .mc-group-title, .modal-title, .offcanvas-title, .card-header,
+  .mc-page h2, .mc-page h3, .modal h2, .modal h3,
+  .mc-nav-link, .mc-sidebar-group, .btn, .mc-segments label, .mc-segments button, .mc-row strong, .mc-option strong, .mc-achievement-title strong,
+  .mc-figure, .mc-count strong, .mc-rank-name, .mc-rank-points, .mc-ball-label strong, .mc-jelly-value
+) { font-family: var(--mc-display-font); }
+
+/* Fredoka is wider and darker than the font to read, so a lighter weight is enough. */
+:is(.mc-panel-title, .mc-tool-title, .mc-tool-subtitle, .mc-group-title, .card-header, .mc-row-text strong, .mc-option strong, .mc-achievement-card strong) { font-weight: 500; }
+:is(.mc-page-title, .mc-figure, .mc-count strong, .mc-rank-name, .mc-rank-points, .mc-ball-label strong) { font-weight: 600; letter-spacing: -.01em; }
+.mc-panel-title { font-size: 1.0625rem; }
+.mc-nav-link:is([aria-current="page"], [aria-selected="true"]), .mc-jelly .mc-jelly-value { font-weight: 500; }
+.mc-jelly .mc-jelly-value { letter-spacing: .02em; }

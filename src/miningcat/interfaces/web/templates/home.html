@@ -11,7 +11,7 @@
 {% block heading %}{{ _('home.title') if study else 'MiningCat' }}{% endblock %}
 {% block tools %}
   <button type="button" class="btn btn-outline-secondary" id="open-onboarding" hidden>
-    <i class="bi bi-signpost-split" aria-hidden="true"></i> {{ _('home.guided_setup') }}
+    <i class="bi bi-rocket" aria-hidden="true"></i> {{ _('home.guided_setup') }}
   </button>
   {% if not study %}
   <button type="button" class="btn btn-outline-secondary" data-mc-theme-toggle title="{{ _('home.night_mode') }}" aria-label="{{ _('home.night_mode') }}">

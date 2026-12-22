@@ -1,0 +1,215 @@
+/* These are MiningCat's icons, written <i class="bi bi-trash"></i>. */
+/* Each is an SVG of static/icons/ used as a mask, so it takes the colour and the size of its text. */
+/* The names are those of Bootstrap Icons when it has the same drawing, and letter-<language> holds the letter of a study language. */
+
+/* An icon without a name shows nothing, instead of a plain square. */
+.bi { --mc-icon: linear-gradient(transparent, transparent); }
+.bi::before {
+  content: ""; display: inline-block; width: 1.2em; height: 1.2em; vertical-align: -.24em; background: currentColor;
+  -webkit-mask: var(--mc-icon) center / contain no-repeat; mask: var(--mc-icon) center / contain no-repeat;
+}
+@media (forced-colors: active) { .bi::before { background: CanvasText; } }
+
+.bi-align-middle { --mc-icon: url("icons/align-middle.svg"); }
+.bi-android2 { --mc-icon: url("icons/android2.svg"); }
+.bi-apple { --mc-icon: url("icons/apple.svg"); }
+.bi-arrow-clockwise { --mc-icon: url("icons/arrow-clockwise.svg"); }
+.bi-arrow-counterclockwise { --mc-icon: url("icons/arrow-counterclockwise.svg"); }
+.bi-arrow-left { --mc-icon: url("icons/arrow-left.svg"); }
+.bi-arrow-repeat { --mc-icon: url("icons/arrow-repeat.svg"); }
+.bi-arrow-right { --mc-icon: url("icons/arrow-right.svg"); }
+.bi-arrow-up-circle { --mc-icon: url("icons/arrow-up-circle.svg"); }
+.bi-arrow-up-right { --mc-icon: url("icons/arrow-up-right.svg"); }
+.bi-award { --mc-icon: url("icons/award.svg"); }
+.bi-badge-cc { --mc-icon: url("icons/badge-cc.svg"); }
+.bi-bar-chart { --mc-icon: url("icons/bar-chart.svg"); }
+.bi-book { --mc-icon: url("icons/book.svg"); }
+.bi-book-half { --mc-icon: url("icons/book-half.svg"); }
+.bi-bounding-box { --mc-icon: url("icons/bounding-box.svg"); }
+.bi-box-arrow-down { --mc-icon: url("icons/box-arrow-down.svg"); }
+.bi-box-arrow-up { --mc-icon: url("icons/box-arrow-up.svg"); }
+.bi-box-arrow-up-right { --mc-icon: url("icons/box-arrow-up-right.svg"); }
+.bi-box-seam { --mc-icon: url("icons/box-seam.svg"); }
+.bi-broadcast { --mc-icon: url("icons/broadcast.svg"); }
+.bi-brush { --mc-icon: url("icons/brush.svg"); }
+.bi-bullseye { --mc-icon: url("icons/bullseye.svg"); }
+.bi-calendar-check { --mc-icon: url("icons/calendar-check.svg"); }
+.bi-calendar3 { --mc-icon: url("icons/calendar3.svg"); }
+.bi-camera { --mc-icon: url("icons/camera.svg"); }
+.bi-camera-reels { --mc-icon: url("icons/camera-reels.svg"); }
+.bi-camera-video { --mc-icon: url("icons/camera-video.svg"); }
+.bi-card-text { --mc-icon: url("icons/card-text.svg"); }
+.bi-chat-square-quote { --mc-icon: url("icons/chat-square-quote.svg"); }
+.bi-check-circle-fill { --mc-icon: url("icons/check-circle-fill.svg"); }
+.bi-check-lg { --mc-icon: url("icons/check-lg.svg"); }
+.bi-check2 { --mc-icon: url("icons/check2.svg"); }
+.bi-check2-circle { --mc-icon: url("icons/check2-circle.svg"); }
+.bi-chevron-down { --mc-icon: url("icons/chevron-down.svg"); }
+.bi-chevron-expand { --mc-icon: url("icons/chevron-expand.svg"); }
+.bi-chevron-left { --mc-icon: url("icons/chevron-left.svg"); }
+.bi-chevron-right { --mc-icon: url("icons/chevron-right.svg"); }
+.bi-chevron-up { --mc-icon: url("icons/chevron-up.svg"); }
+.bi-circle-half { --mc-icon: url("icons/circle-half.svg"); }
+.bi-clipboard { --mc-icon: url("icons/clipboard.svg"); }
+.bi-clipboard-plus { --mc-icon: url("icons/clipboard-plus.svg"); }
+.bi-cloud-arrow-up { --mc-icon: url("icons/cloud-arrow-up.svg"); }
+.bi-cloud-download { --mc-icon: url("icons/cloud-download.svg"); }
+.bi-collection { --mc-icon: url("icons/collection.svg"); }
+.bi-compass { --mc-icon: url("icons/compass.svg"); }
+.bi-controller { --mc-icon: url("icons/controller.svg"); }
+.bi-copy { --mc-icon: url("icons/copy.svg"); }
+.bi-cpu { --mc-icon: url("icons/cpu.svg"); }
+.bi-cup-hot { --mc-icon: url("icons/cup-hot.svg"); }
+.bi-discord { --mc-icon: url("icons/discord.svg"); }
+.bi-door-open { --mc-icon: url("icons/door-open.svg"); }
+.bi-download { --mc-icon: url("icons/download.svg"); }
+.bi-droplet-half { --mc-icon: url("icons/droplet-half.svg"); }
+.bi-emoji-smile { --mc-icon: url("icons/emoji-smile.svg"); }
+.bi-eye { --mc-icon: url("icons/eye.svg"); }
+.bi-eye-slash { --mc-icon: url("icons/eye-slash.svg"); }
+.bi-file-earmark-music { --mc-icon: url("icons/file-earmark-music.svg"); }
+.bi-file-earmark-play { --mc-icon: url("icons/file-earmark-play.svg"); }
+.bi-filetype-csv { --mc-icon: url("icons/filetype-csv.svg"); }
+.bi-film { --mc-icon: url("icons/film.svg"); }
+.bi-fire { --mc-icon: url("icons/fire.svg"); }
+.bi-flag { --mc-icon: url("icons/flag.svg"); }
+.bi-flag-fill { --mc-icon: url("icons/flag-fill.svg"); }
+.bi-folder { --mc-icon: url("icons/folder.svg"); }
+.bi-folder-plus { --mc-icon: url("icons/folder-plus.svg"); }
+.bi-folder-symlink { --mc-icon: url("icons/folder-symlink.svg"); }
+.bi-folder2 { --mc-icon: url("icons/folder2.svg"); }
+.bi-folder2-open { --mc-icon: url("icons/folder2-open.svg"); }
+.bi-fonts { --mc-icon: url("icons/fonts.svg"); }
+.bi-fullscreen { --mc-icon: url("icons/fullscreen.svg"); }
+.bi-gear { --mc-icon: url("icons/gear.svg"); }
+.bi-gem { --mc-icon: url("icons/gem.svg"); }
+.bi-github { --mc-icon: url("icons/github.svg"); }
+.bi-globe { --mc-icon: url("icons/globe.svg"); }
+.bi-graph-up-arrow { --mc-icon: url("icons/graph-up-arrow.svg"); }
+.bi-grid { --mc-icon: url("icons/grid.svg"); }
+.bi-grip-vertical { --mc-icon: url("icons/grip-vertical.svg"); }
+.bi-headphones { --mc-icon: url("icons/headphones.svg"); }
+.bi-hourglass-bottom { --mc-icon: url("icons/hourglass-bottom.svg"); }
+.bi-hourglass-split { --mc-icon: url("icons/hourglass-split.svg"); }
+.bi-house { --mc-icon: url("icons/house.svg"); }
+.bi-image { --mc-icon: url("icons/image.svg"); }
+.bi-images { --mc-icon: url("icons/images.svg"); }
+.bi-inbox { --mc-icon: url("icons/inbox.svg"); }
+.bi-journal-bookmark { --mc-icon: url("icons/journal-bookmark.svg"); }
+.bi-journal-text { --mc-icon: url("icons/journal-text.svg"); }
+.bi-journals { --mc-icon: url("icons/journals.svg"); }
+.bi-joystick { --mc-icon: url("icons/joystick.svg"); }
+.bi-key { --mc-icon: url("icons/key.svg"); }
+.bi-keyboard { --mc-icon: url("icons/keyboard.svg"); }
+.bi-letter-cs { --mc-icon: url("icons/letter-cs.svg"); }
+.bi-letter-de { --mc-icon: url("icons/letter-de.svg"); }
+.bi-letter-en { --mc-icon: url("icons/letter-en.svg"); }
+.bi-letter-es { --mc-icon: url("icons/letter-es.svg"); }
+.bi-letter-fr { --mc-icon: url("icons/letter-fr.svg"); }
+.bi-letter-it { --mc-icon: url("icons/letter-it.svg"); }
+.bi-letter-ja { --mc-icon: url("icons/letter-ja.svg"); }
+.bi-letter-ko { --mc-icon: url("icons/letter-ko.svg"); }
+.bi-letter-nan { --mc-icon: url("icons/letter-nan.svg"); }
+.bi-letter-nl { --mc-icon: url("icons/letter-nl.svg"); }
+.bi-letter-pl { --mc-icon: url("icons/letter-pl.svg"); }
+.bi-letter-pt { --mc-icon: url("icons/letter-pt.svg"); }
+.bi-letter-ru { --mc-icon: url("icons/letter-ru.svg"); }
+.bi-letter-uk { --mc-icon: url("icons/letter-uk.svg"); }
+.bi-letter-vi { --mc-icon: url("icons/letter-vi.svg"); }
+.bi-letter-yue { --mc-icon: url("icons/letter-yue.svg"); }
+.bi-letter-zh { --mc-icon: url("icons/letter-zh.svg"); }
+.bi-lightbulb { --mc-icon: url("icons/lightbulb.svg"); }
+.bi-lightning { --mc-icon: url("icons/lightning.svg"); }
+.bi-lightning-charge { --mc-icon: url("icons/lightning-charge.svg"); }
+.bi-link-45deg { --mc-icon: url("icons/link-45deg.svg"); }
+.bi-list { --mc-icon: url("icons/list.svg"); }
+.bi-list-ol { --mc-icon: url("icons/list-ol.svg"); }
+.bi-list-ul { --mc-icon: url("icons/list-ul.svg"); }
+.bi-magic { --mc-icon: url("icons/magic.svg"); }
+.bi-map { --mc-icon: url("icons/map.svg"); }
+.bi-megaphone { --mc-icon: url("icons/megaphone.svg"); }
+.bi-mic { --mc-icon: url("icons/mic.svg"); }
+.bi-mic-fill { --mc-icon: url("icons/mic-fill.svg"); }
+.bi-moon { --mc-icon: url("icons/moon.svg"); }
+.bi-moon-stars { --mc-icon: url("icons/moon-stars.svg"); }
+.bi-palette { --mc-icon: url("icons/palette.svg"); }
+.bi-pause-fill { --mc-icon: url("icons/pause-fill.svg"); }
+.bi-pc-display { --mc-icon: url("icons/pc-display.svg"); }
+.bi-pencil { --mc-icon: url("icons/pencil.svg"); }
+.bi-phone { --mc-icon: url("icons/phone.svg"); }
+.bi-pip { --mc-icon: url("icons/pip.svg"); }
+.bi-play-btn { --mc-icon: url("icons/play-btn.svg"); }
+.bi-play-circle { --mc-icon: url("icons/play-circle.svg"); }
+.bi-play-fill { --mc-icon: url("icons/play-fill.svg"); }
+.bi-plug { --mc-icon: url("icons/plug.svg"); }
+.bi-plus-circle-fill { --mc-icon: url("icons/plus-circle-fill.svg"); }
+.bi-plus-lg { --mc-icon: url("icons/plus-lg.svg"); }
+.bi-puzzle { --mc-icon: url("icons/puzzle.svg"); }
+.bi-question-lg { --mc-icon: url("icons/question-lg.svg"); }
+.bi-rocket { --mc-icon: url("icons/rocket.svg"); }
+.bi-search { --mc-icon: url("icons/search.svg"); }
+.bi-send { --mc-icon: url("icons/send.svg"); }
+.bi-sentence-audio { --mc-icon: url("icons/sentence-audio.svg"); }
+.bi-skip-end { --mc-icon: url("icons/skip-end.svg"); }
+.bi-skip-end-fill { --mc-icon: url("icons/skip-end-fill.svg"); }
+.bi-skip-start { --mc-icon: url("icons/skip-start.svg"); }
+.bi-skip-start-fill { --mc-icon: url("icons/skip-start-fill.svg"); }
+.bi-sliders { --mc-icon: url("icons/sliders.svg"); }
+.bi-sort-alpha-down { --mc-icon: url("icons/sort-alpha-down.svg"); }
+.bi-sort-alpha-down-alt { --mc-icon: url("icons/sort-alpha-down-alt.svg"); }
+.bi-sort-down { --mc-icon: url("icons/sort-down.svg"); }
+.bi-sort-numeric-down { --mc-icon: url("icons/sort-numeric-down.svg"); }
+.bi-sort-up { --mc-icon: url("icons/sort-up.svg"); }
+.bi-soundwave { --mc-icon: url("icons/soundwave.svg"); }
+.bi-stack { --mc-icon: url("icons/stack.svg"); }
+.bi-stars { --mc-icon: url("icons/stars.svg"); }
+.bi-stop-fill { --mc-icon: url("icons/stop-fill.svg"); }
+.bi-stopwatch { --mc-icon: url("icons/stopwatch.svg"); }
+.bi-sun { --mc-icon: url("icons/sun.svg"); }
+.bi-sunrise { --mc-icon: url("icons/sunrise.svg"); }
+.bi-tablet { --mc-icon: url("icons/tablet.svg"); }
+.bi-terminal { --mc-icon: url("icons/terminal.svg"); }
+.bi-text-center { --mc-icon: url("icons/text-center.svg"); }
+.bi-translate { --mc-icon: url("icons/translate.svg"); }
+.bi-trash { --mc-icon: url("icons/trash.svg"); }
+.bi-trophy { --mc-icon: url("icons/trophy.svg"); }
+.bi-trophy-fill { --mc-icon: url("icons/trophy-fill.svg"); }
+.bi-truck { --mc-icon: url("icons/truck.svg"); }
+.bi-upload { --mc-icon: url("icons/upload.svg"); }
+.bi-volume-mute { --mc-icon: url("icons/volume-mute.svg"); }
+.bi-volume-up { --mc-icon: url("icons/volume-up.svg"); }
+.bi-volume-up-fill { --mc-icon: url("icons/volume-up-fill.svg"); }
+.bi-window { --mc-icon: url("icons/window.svg"); }
+.bi-x-lg { --mc-icon: url("icons/x-lg.svg"); }
+.bi-zoom-in { --mc-icon: url("icons/zoom-in.svg"); }
+.bi-zoom-out { --mc-icon: url("icons/zoom-out.svg"); }
+
+/* The side menu and the tabs of the settings draw their icons in colour. */
+.mc-nav-link .bi::before { width: 22px; height: 22px; background: var(--mc-candy-icon) center / contain no-repeat; -webkit-mask: none; mask: none; }
+@media (forced-colors: active) { .mc-nav-link .bi::before { forced-color-adjust: none; } }
+.mc-nav-link .bi-house { --mc-candy-icon: url("icons/candy/house.svg"); }
+.mc-nav-link .bi-words-han { --mc-candy-icon: url("icons/candy/words-han.svg"); }
+.mc-nav-link .bi-words-hangul { --mc-candy-icon: url("icons/candy/words-hangul.svg"); }
+.mc-nav-link .bi-words-latin { --mc-candy-icon: url("icons/candy/words-latin.svg"); }
+.mc-nav-link .bi-card-text { --mc-candy-icon: url("icons/candy/card-text.svg"); }
+.mc-nav-link .bi-trophy { --mc-candy-icon: url("icons/candy/trophy.svg"); }
+.mc-nav-link .bi-book { --mc-candy-icon: url("icons/candy/book.svg"); }
+.mc-nav-link .bi-play-circle { --mc-candy-icon: url("icons/candy/play-circle.svg"); }
+.mc-nav-link .bi-controller { --mc-candy-icon: url("icons/candy/controller.svg"); }
+.mc-nav-link .bi-clipboard { --mc-candy-icon: url("icons/candy/clipboard.svg"); }
+.mc-nav-link .bi-tablet { --mc-candy-icon: url("icons/candy/tablet.svg"); }
+.mc-nav-link .bi-badge-cc { --mc-candy-icon: url("icons/candy/badge-cc.svg"); }
+.mc-nav-link .bi-headphones { --mc-candy-icon: url("icons/candy/headphones.svg"); }
+.mc-nav-link .bi-list-ol { --mc-candy-icon: url("icons/candy/list-ol.svg"); }
+.mc-nav-link .bi-filetype-csv { --mc-candy-icon: url("icons/candy/filetype-csv.svg"); }
+.mc-nav-link .bi-gear { --mc-candy-icon: url("icons/candy/gear.svg"); }
+.mc-nav-link .bi-moon-stars { --mc-candy-icon: url("icons/candy/moon-stars.svg"); }
+.mc-nav-link .bi-sun { --mc-candy-icon: url("icons/candy/sun.svg"); }
+.mc-nav-link .bi-journal-text { --mc-candy-icon: url("icons/candy/journal-text.svg"); }
+.mc-nav-link .bi-characters { --mc-candy-icon: url("icons/candy/characters.svg"); }
+.mc-nav-link .bi-anki { --mc-candy-icon: url("icons/candy/anki.svg"); }
+.mc-nav-link .bi-translate { --mc-candy-icon: url("icons/candy/translate.svg"); }
+.mc-nav-link .bi-volume-up { --mc-candy-icon: url("icons/candy/volume-up.svg"); }
+.mc-nav-link .bi-puzzle { --mc-candy-icon: url("icons/candy/puzzle.svg"); }
+.mc-nav-link .bi-bullseye { --mc-candy-icon: url("icons/candy/bullseye.svg"); }
+.mc-nav-link .bi-preferences { --mc-candy-icon: url("icons/candy/preferences.svg"); }

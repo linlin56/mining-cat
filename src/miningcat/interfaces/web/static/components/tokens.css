@@ -1,5 +1,18 @@
 /* Every component reads these design values, so the app is restyled here and not in the components. */
 
+:root {
+  /* The first font is for what is spotted, such as the titles and the buttons, and the second for what is read. */
+  --mc-display-font: "Fredoka", var(--mc-body-font);
+  --mc-body-font: "Nunito", var(--mc-system-font);
+  --mc-system-font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", "Liberation Sans", Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --bs-body-font-family: var(--mc-body-font);
+
+  /* This syrup fills the progress bars and the switches. */
+  --mc-syrup: linear-gradient(90deg, #ffb04a, #f7701f 70%, #ee4c3a);
+  --mc-syrup-light: linear-gradient(#ffffff59, #fff0 50%, #ffffff40);
+  --mc-glass-line: color-mix(in srgb, var(--bs-secondary-color) 32%, transparent);
+}
+
 :root,
 [data-bs-theme="light"],
 [data-bs-theme="sepia"] {

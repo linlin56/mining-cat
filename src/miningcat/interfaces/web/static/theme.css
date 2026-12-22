@@ -242,15 +242,22 @@
 [data-bs-theme="dark"][data-mc-heatmap="rainbow"] .mc-heatmap-cell { --mc-heatmap-cell: hsl(calc(var(--mc-week, 0) * 280deg / 52) 75% 62%); }
 
 /* The 4 levels of the heatmap are shades of its colour, and for the orange in the light mode, hues from peach to red. */
-.mc-heatmap-cell { fill: var(--mc-heatmap-cell); }
-.mc-heatmap-cell[data-level="1"] { fill-opacity: .3; }
-.mc-heatmap-cell[data-level="2"] { fill-opacity: .55; }
-.mc-heatmap-cell[data-level="3"] { fill-opacity: .8; }
-:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell { fill-opacity: 1; }
-:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="1"] { fill: #ffc98f; }
-:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="2"] { fill: #ffa454; }
-:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="3"] { fill: #f77a32; }
-:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="4"] { fill: #dc3f3a; }
+/* They are opaque, since the layers of an emerald (charts.css) would add up if they were see-through. */
+.mc-heatmap-cell { --mc-heatmap-pale: #fff; --mc-heatmap-shade: var(--mc-heatmap-cell); }
+[data-bs-theme="dark"] .mc-heatmap-cell { --mc-heatmap-pale: #2a211e; }
+.mc-heatmap-cell[data-level="1"] { --mc-heatmap-shade: color-mix(in oklab, var(--mc-heatmap-cell) 38%, var(--mc-heatmap-pale)); }
+.mc-heatmap-cell[data-level="2"] { --mc-heatmap-shade: color-mix(in oklab, var(--mc-heatmap-cell) 62%, var(--mc-heatmap-pale)); }
+.mc-heatmap-cell[data-level="3"] { --mc-heatmap-shade: color-mix(in oklab, var(--mc-heatmap-cell) 82%, var(--mc-heatmap-pale)); }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="1"] { --mc-heatmap-shade: #ffcb94; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="2"] { --mc-heatmap-shade: #ffa247; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="3"] { --mc-heatmap-shade: #ff7230; }
+:root:not([data-bs-theme="dark"])[data-mc-heatmap="orange"] .mc-heatmap-cell[data-level="4"] { --mc-heatmap-shade: #ea3345; }
+/* The edge of an emerald is deeper than its shade, and its table lighter. */
+/* Both stay within sRGB, since Chrome draws thin strokes of brighter colours in green. */
+.mc-heatmap-cell {
+  --mc-heatmap-edge: rgb(from var(--mc-heatmap-shade) calc(r * (.376 + .564 * r / 255)) calc(g * (.376 + .564 * g / 255)) calc(b * (.376 + .564 * b / 255)));
+  --mc-heatmap-table: color-mix(in srgb, var(--mc-heatmap-shade) 78%, #fff);
+}
 
 /* The gradient of the charts' lines and columns is a sunset for the orange and the rainbow, else the heatmap's colour. */
 :root {

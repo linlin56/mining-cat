@@ -1,0 +1,28 @@
+/* Each study language has a candy tile with a letter of its own (icons/letter-<language>.svg), in the side menu and in the choice of the language. */
+
+.mc-tile {
+  position: relative; display: grid; flex: none; place-items: center; width: 54px; height: 54px; border: 2px solid var(--mc-tile-edge); border-radius: 17px;
+  background: linear-gradient(#ffffff94, #ffffff0a 48%, #ffffff61), var(--mc-tile-shade); color: #fff; font-size: 1.8rem; line-height: 1;
+}
+.mc-tile::after { content: ""; position: absolute; top: 9%; left: 9%; width: 24%; height: 24%; border: solid #fff; border-width: 2px 0 0 2px; border-radius: 100% 0 0; opacity: .75; }
+.mc-tile .bi { display: flex; filter: drop-shadow(0 1px 0 var(--mc-tile-edge)) drop-shadow(0 0 1px var(--mc-tile-edge)); }
+
+.mc-tile { --mc-tile-shade: #ff9a3d; --mc-tile-edge: #d9600f; }
+.mc-tile:is([data-mc-language="zh"], [data-mc-language="es"]) { --mc-tile-shade: #f4485a; --mc-tile-edge: #b81230; }
+.mc-tile:is([data-mc-language="ja"], [data-mc-language="pl"]) { --mc-tile-shade: #ff8fb4; --mc-tile-edge: #cf3f74; }
+.mc-tile:is([data-mc-language="de"], [data-mc-language="vi"], [data-mc-language="uk"]) { --mc-tile-shade: #ffc93a; --mc-tile-edge: #b87408; }
+.mc-tile:is([data-mc-language="it"], [data-mc-language="pt"], [data-mc-language="nan"]) { --mc-tile-shade: #5cc47a; --mc-tile-edge: #1f7a42; }
+.mc-tile:is([data-mc-language="ko"], [data-mc-language="fr"], [data-mc-language="cs"]) { --mc-tile-shade: #4fb0f0; --mc-tile-edge: #1769ad; }
+.mc-tile:is([data-mc-language="en"], [data-mc-language="ru"]) { --mc-tile-shade: #a98af2; --mc-tile-edge: #6340bd; }
+
+/* This is a language to choose, with its tile, its name and what the user has in it. */
+.mc-choice.mc-language { flex-direction: row; align-items: center; gap: 14px; padding: 12px 14px; }
+.mc-choice.mc-language.active { background: var(--mc-glass-solid); box-shadow: 0 0 0 2px var(--mc-selected-icon); }
+.mc-language-text { min-width: 0; line-height: 1.3; }
+.mc-language-text strong { display: block; font-size: 1.125rem; font-weight: 500; }
+/* Fredoka lacks some letters of these languages, and a name in two fonts looks broken. */
+.mc-language-text strong:is(:lang(cs), :lang(vi), :lang(ru), :lang(uk)) { font-family: var(--mc-body-font); font-weight: 700; }
+.mc-language-text span, .mc-language-text small { display: block; font-family: var(--mc-body-font); font-weight: 400; }
+.mc-language-text span { color: var(--bs-secondary-color); font-size: .875rem; }
+.mc-language-text small { color: var(--bs-secondary-color); font-size: .8125rem; }
+.mc-language-text .mc-language-words { color: var(--bs-primary-text-emphasis); font-weight: 600; }

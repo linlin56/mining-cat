@@ -100,9 +100,15 @@
 .badge.text-bg-primary { background: linear-gradient(#ff9d52, #ea5b12) !important; color: #fff !important; box-shadow: inset 0 1px 0 #ffffff80; }
 
 .progress {
-  --bs-progress-bg: var(--mc-track); --bs-progress-border-radius: 6px; box-shadow: var(--mc-track-shadow);
+  --bs-progress-bg: var(--mc-field); --bs-progress-height: 14px; --bs-progress-border-radius: 99px;
+  padding: 2px; box-shadow: 0 0 0 1px var(--mc-glass-line), inset 0 2px 3px #3c4a521f;
 }
-.progress-bar { background: linear-gradient(#ffffff80, #ffffff00 55%), linear-gradient(90deg, #f7a233, #f0641c); }
+/* The bar is syrup in a glass tube, with a line of light over it. */
+.progress-bar {
+  min-width: 8px; border-radius: 99px; box-shadow: inset 0 0 0 1px var(--mc-syrup-edge, #b4400a4d);
+  background: linear-gradient(#fff9 0 0) 6px 22% / calc(100% - 14px) 18% no-repeat, var(--mc-syrup-light), var(--mc-syrup-tint, var(--mc-syrup));
+}
+.progress-bar[style*="width: 0%"] { display: none; }
 
 /* These are a few choices side by side, made of radio buttons (Bootstrap's btn-check) and their labels. */
 .mc-segments { display: inline-flex; max-width: 100%; overflow-x: auto; padding: 3px; border-radius: var(--mc-radius-pill); background: var(--mc-track); box-shadow: var(--mc-track-shadow); }
@@ -164,7 +170,20 @@
   .mc-row:has(> .mc-row-controls > :is(.btn:not(:only-child), .form-select, .form-control, .mc-segments, .mc-size + .mc-done)) { grid-template-columns: minmax(0, 1fr); }
   .mc-row > .mc-row-controls:has(> :is(.btn:not(:only-child), .form-select, .form-control, .mc-segments, .mc-size + .mc-done)) { grid-row: auto; grid-column: 1; justify-content: flex-start; margin-top: 8px; }
 }
-.form-switch .form-check-input { width: 2.6em; height: 1.45em; }
+/* A smooth ball slides in the glass of a switch, which fills with syrup once on. */
+.form-switch .form-check-input {
+  --mc-ball: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3cdefs%3e%3clinearGradient id='ball' x1='0' y1='0' x2='0' y2='1'%3e%3cstop stop-color='%23ffffff'/%3e%3cstop offset='1' stop-color='%23e4dbd4'/%3e%3c/linearGradient%3e%3c/defs%3e%3ccircle cx='12' cy='12' r='9.4' fill='url(%23ball)' stroke='%23b9aca3' stroke-width='1.3'/%3e%3cpath d='M6.6 11Q7 7.4 10.4 6.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3e%3c/svg%3e");
+  width: 50px; height: 28px; border: 0; border-radius: 99px; cursor: pointer; transition: background-position .22s cubic-bezier(.3, 1.6, .6, 1);
+  background: var(--mc-ball) 2px 50% / 24px 24px no-repeat, linear-gradient(var(--mc-field), var(--mc-field)), var(--mc-track);
+  box-shadow: 0 0 0 1px var(--mc-glass-line), inset 0 2px 4px #3c4a5226;
+}
+.form-switch .form-check-input:checked {
+  --mc-ball: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3e%3cdefs%3e%3clinearGradient id='ball' x1='0' y1='0' x2='0' y2='1'%3e%3cstop stop-color='%23fff8ef'/%3e%3cstop offset='1' stop-color='%23ffd3a6'/%3e%3c/linearGradient%3e%3c/defs%3e%3ccircle cx='12' cy='12' r='9.4' fill='url(%23ball)' stroke='%23d9600f' stroke-width='1.3'/%3e%3cpath d='M6.6 11Q7 7.4 10.4 6.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round'/%3e%3c/svg%3e");
+  background: var(--mc-ball) calc(100% - 2px) 50% / 24px 24px no-repeat, var(--mc-syrup-light), linear-gradient(90deg, #ffb04a, #f3691c);
+  box-shadow: 0 0 0 1px #c4500f, inset 0 2px 4px #8a320026;
+}
+.form-switch .form-check-input:focus-visible { box-shadow: 0 0 0 1px #c4500f, 0 0 0 .25rem var(--mc-focus-ring); }
+@media (prefers-reduced-motion: reduce) { .form-switch .form-check-input { transition: none; } }
 .form-switch.mc-row-control { padding-left: 0; }
 .form-switch.mc-row-control .form-check-input { float: none; margin: 0; }
 
@@ -179,7 +198,10 @@
 .mc-option-example { display: block; margin-top: 4px; font-size: 1.5rem; line-height: 1.4; }
 .mc-option small { color: var(--bs-secondary-color); }
 .btn-check:checked + .mc-option { box-shadow: 0 0 0 2px var(--mc-selected-icon); }
-.btn-check:checked + .mc-option::after { content: "\F26B"; position: absolute; top: 14px; right: 16px; color: var(--mc-selected-icon); font-family: "bootstrap-icons"; line-height: 1.4; }
+.btn-check:checked + .mc-option::after {
+  content: ""; position: absolute; top: 14px; right: 16px; width: 18px; height: 18px; background: var(--mc-selected-icon);
+  -webkit-mask: url("../icons/check-circle-fill.svg") center / contain no-repeat; mask: url("../icons/check-circle-fill.svg") center / contain no-repeat;
+}
 .btn-check:focus-visible + .mc-option { outline: 3px solid var(--mc-focus-ring); outline-offset: 2px; }
 
 .mc-counts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mc-gap); }

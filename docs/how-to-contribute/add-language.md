@@ -57,6 +57,8 @@ The CLI `--language` choices, the dropdowns, the voices, the YouTube captions an
 
 If the variant belongs to a language MiningCat doesn't know yet (dictionaries, saved words, cards), add it to `STUDY_LANGUAGES` in `src/miningcat/domain/languages/study_language.py`, with its English and native names. A language written without spaces between words (`without_spaces=True`) is looked up character by character.
 
+Give it a letter of its own, shown in the side menu, the choice of the language and its achievement: a one-colour 24 x 24 SVG, `static/icons/letter-xx.svg`, with its line in `static/icons.css`. Its colour is in `static/components/languages.css` (orange without one).
+
 ## 3. Engine tables
 
 Some engines keep their own table of languages, keyed by the study language. Add the language to each one it supports:
@@ -119,6 +121,7 @@ Add the language to the list on the [home page](../index.md), to the [language i
 
 - [ ] New `Language` member in `src/miningcat/domain/languages/language.py`
 - [ ] New study language in `src/miningcat/domain/languages/study_language.py` (if needed)
+- [ ] Letter of the language in `static/icons/` and `static/icons.css` (if it is a new study language)
 - [ ] Engine tables filled in, or the language listed as left out in `language_tables.test.py`
 - [ ] Punctuation checked against real text samples
 - [ ] Vocabulary annotations tested (or confirmed unused)

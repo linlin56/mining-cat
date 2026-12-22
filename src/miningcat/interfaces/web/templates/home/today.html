@@ -5,8 +5,18 @@
     <span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span role="status">{{ _('home_today.loading') }}</span>
   </p>
   <p class="text-body-secondary m-0" id="reviews-notice" hidden></p>
+  <div class="mc-aside" id="reviews-asleep" hidden>
+    <img class="mc-mascot" src="{{ url_for('static', filename='mascot/sleep.webp') }}" alt="" loading="lazy">
+    <div>
+      <h3>{{ _('home_today.anki_asleep') }}</h3>
+      <p>{{ _('home_reviews.open_anki', name=study.name) if study }}</p>
+    </div>
+  </div>
   <div class="mc-today" id="reviews-today" hidden>
-    <div id="reviews-ring"></div>
-    <p class="m-0" id="reviews-state"></p>
+    <div id="reviews-ball"></div>
+    <div>
+      <img class="mc-mascot" src="{{ url_for('static', filename='mascot/joy.webp') }}" alt="" loading="lazy" id="reviews-done" hidden>
+      <p class="m-0" id="reviews-state"></p>
+    </div>
   </div>
 </section>

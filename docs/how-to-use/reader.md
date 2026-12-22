@@ -115,7 +115,7 @@ The audio and subtitles are copied next to the book in `my-data/library/`, so yo
 
 ### A sentence heard, and its card
 
-Then, click a word: **▶ Sentence** in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
+Then, click a word: the speaker with lines of text in the popup plays its sentence, and the card creator gets the sentence's audio by itself (*Sentence audio*).
 
 The sentence is found in the subtitles by its text, so it works even when the reader's chapters don't match the converted ones. With subtitles transcribed by Whisper (**Audio only**), the transcription may differ a little from the book: the closest subtitle is used, and a sentence too different isn't found.
 
@@ -130,7 +130,7 @@ The bar at the bottom of the page has:
 - who reads: **Book audio** (its audiobook, or the audio of a conversion, see above) or one of the voices of the language studied;
 - ☁ (with a voice): read **this chapter** or **the whole book** ahead of time, in the background, to listen without waiting between sentences; and delete what the voices read of the book.
 
-To read from another sentence, look a word of it up and click **▶ Read from here** in the popup.
+To read from another sentence, look a word of it up and click the headphones (*Read from here*) in the popup.
 When words aren't looked up with a click (*Shift + hover*, or *Off*), a click on a sentence reads from there.
 Looking a word up pauses the reading, unless you turn off **Pause the reading aloud when looking up a word** in the settings.
 

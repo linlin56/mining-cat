@@ -4,6 +4,12 @@ MiningCat is an all-in-one tool for learning languages through immersion and sen
 
 Everything runs locally, in the app or in your browser: nothing is sent online.
 
+🎬 **Watch the presentation video (2 min):**
+
+<a class="mc-video" href="https://www.youtube.com/watch?v=vekOqUk3cYM" data-youtube="vekOqUk3cYM">
+  <img src="assets/video/introducing-miningcat.jpg" alt="Watch the presentation video of MiningCat on YouTube" width="1280" height="720">
+</a>
+
 ![The reader: words coloured by status, and the dictionary popup on 太陽 with its rank in a frequency list](assets/screenshots/reader-lookup.png)
 
 - **Read** ebooks (EPUB, TXT, horizontal or vertical text) and comics or manga, whose text is read by OCR, in the [reader](how-to-use/reader.md).

@@ -4,6 +4,10 @@
 
 📖 **Documentation: <https://linlin56.github.io/mining-cat/>**
 
+🎬 **Watch the presentation video (2 min):**
+
+[![Watch the presentation video of MiningCat on YouTube](docs/assets/video/introducing-miningcat.jpg)](https://www.youtube.com/watch?v=vekOqUk3cYM)
+
 MiningCat is a free and open source, all-in-one tool for learning languages through immersion and sentence mining. Read, watch and play in the language you study, look up words in your own dictionaries, and turn the sentences you like into Anki flashcards.
 
 > ℹ️ Support is experimental for some languages. [Issues](https://github.com/linlin56/mining-cat/issues) are very welcome!

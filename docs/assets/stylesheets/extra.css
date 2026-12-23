@@ -35,3 +35,25 @@
   height: 1.2rem;
   fill: currentcolor;
 }
+
+/* The presentation video of the home page: a picture until it is clicked, then the player (assets/javascripts/video.js). */
+.mc-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 0.4rem;
+  overflow: hidden;
+}
+
+.mc-video img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transition: filter 0.25s;
+}
+
+.mc-video:hover img,
+.mc-video:focus img {
+  filter: brightness(1.05);
+}

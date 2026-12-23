@@ -8,6 +8,12 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Changed
 
+### Fixed
+
+## 0.14.0 (2026-12-22)
+
+### Changed
+
 - **The interface has a new look!** The menu, the buttons and the achievements have MiningCat's own icons, the titles have a rounder font, the progress bars are filled with syrup, and a ball slides in the switches. You will also meet the cat here and there...
 - **The dictionary popup is tidier.** The button that plays the sentence is now an icon next to the one that plays the word, instead of a line of its own.
 

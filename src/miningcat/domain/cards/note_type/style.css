@@ -55,19 +55,25 @@
   border-radius: 12px;
   background: var(--mc-surface);
   box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+  --mc-language-font: sans-serif;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.mc-card:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
-.mc-card:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
-.mc-card:lang(zh-Hant), .mc-card:lang(zh-TW), .mc-card:lang(nan) { font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; }
-.mc-card:lang(yue), .mc-card:lang(zh-HK) { font-family: "PingFang HK", "Microsoft JhengHei", "Noto Sans HK", "Noto Sans CJK HK", sans-serif; }
-.mc-card:lang(ko) { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; }
+.mc-card:lang(ja) { --mc-language-font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(zh) { --mc-language-font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(zh-Hant), .mc-card:lang(zh-TW), .mc-card:lang(nan) { --mc-language-font: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(yue), .mc-card:lang(zh-HK) { --mc-language-font: "PingFang HK", "Microsoft JhengHei", "Noto Sans HK", "Noto Sans CJK HK", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(ko) { --mc-language-font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; font-family: var(--mc-language-font); }
 /* Tâi-lô and POJ need fonts placing their combining marks: the system font and PingFang put m̄'s macron after the m */
 .mc-card:lang(nan) rt, .mc-card:lang(nan) .mc-reading, .mc-card:lang(nan) .mc-hint {
   font-family: "Noto Sans", "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
+}
+
+/* Some Chinese fonts draw ’ as wide as a character, so the text in the user's language takes a Latin font first. */
+.mc-card .mc-translation, .mc-card .mc-definition, .mc-card .mc-notes {
+  font-family: "Noto Sans", "Helvetica Neue", "Segoe UI", Roboto, var(--mc-language-font);
 }
 
 .mc-card img { max-width: 100%; height: auto; border-radius: 8px; }

@@ -12,6 +12,8 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 
+- **Apostrophes no longer leave a gap on the cards.** With some Chinese fonts, the ’ of a translation or a definition was as wide as a character. To fix your cards, update the note type in Settings > Anki.
+
 ## 0.14.0 (2026-12-22)
 
 ### Changed

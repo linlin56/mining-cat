@@ -7,12 +7,15 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 ### Added
 
 - **Writing cards for Mandarin.** The words you know can get a second Anki card, in a deck of its own: the sentence shows the word's reading, you write its characters by hand, and the back draws their strokes. Turn them on in Settings > Anki.
+- **See how your handwriting grows.** The home page shows how many words and characters you can write, today's writing reviews and your success over 30 days. A grid colours each character by how well you know it: choose one to see its words and how often you missed them.
+- **The writing cards tell the variants apart.** When a word is written with a variant, such as 裏 for 裡, the front says so, and you know which form to write. A character missing from your stroke order is drawn with the other one, Taiwan's or China's, if you installed it too, and the back says whose strokes they are.
 
 ### Changed
 
 ### Fixed
 
 - **Apostrophes no longer leave a gap on the cards.** With some Chinese fonts, the ’ of a translation or a definition was as wide as a character. To fix your cards, update the note type in Settings > Anki.
+- **The 兒 of 這兒 is read in zhuyin on the cards.** It showed r5 instead of ㄦ. To fix your cards, update the note type in Settings > Anki.
 
 ## 0.14.0 (2026-12-22)
 

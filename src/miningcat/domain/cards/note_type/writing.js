@@ -1,27 +1,53 @@
-// Draws the characters of a writing card one after the other, and again when one is tapped.
-// Hanzi Writer and the strokes are media files of the collection, so that the cards work offline.
+// The front of a writing card says when its word is written with a variant, and the back draws its characters one after the other.
+// Hanzi Writer, the strokes and the texts are media files of the collection, so that the cards work offline.
 (() => {
-  const box = document.querySelector(".mc-strokes");
-  if (!box) return;
-  const characters = Array.from(box.dataset.word || "").filter((character) => /\p{Script=Han}/u.test(character));
   const strokes = () => window.miningcatStrokes || {};
+
+  const charactersOf = (box) =>
+    Array.from(box.dataset.word || "").filter((character) => /\p{Script=Han}/u.test(character));
 
   function load(name) {
     return new Promise((resolve) => {
       const script = document.createElement("script");
-      script.src = name;
+      script.src = `__MEDIA_PREFIX__${name}.js`;
       script.onload = resolve;
-      script.onerror = resolve; // A missing file only leaves its character without a drawing.
+      script.onerror = resolve; // A card is shown all the same without one of its files.
       document.head.append(script);
     });
   }
 
-  function drawing(character) {
+  // The texts are in the language of MiningCat's interface.
+  async function labels() {
+    if (!window.miningcatWritingLabels) await load("labels");
+    return window.miningcatWritingLabels || { variants: {}, orders: {} };
+  }
+
+  async function showVariants(box) {
+    const { variants } = await labels();
+    const texts = charactersOf(box).map((character) => variants[character]);
+    box.textContent = [...new Set(texts)].filter(Boolean).join(" · ");
+  }
+
+  function drawing(box, character, order) {
     const data = strokes()[character];
-    if (!data) return null;
     const cell = document.createElement("div");
     cell.className = "mc-stroke-box";
-    box.append(cell);
+    const figure = document.createElement("div");
+    figure.className = "mc-stroke";
+    figure.append(cell);
+    if (order) {
+      const note = document.createElement("div");
+      note.className = "mc-stroke-note";
+      note.textContent = order;
+      figure.append(note);
+    }
+    box.append(figure);
+    // The stroke orders installed may lack a character, which is then written whole.
+    if (!data) {
+      cell.classList.add("mc-stroke-whole");
+      cell.textContent = character;
+      return null;
+    }
     const writer = window.HanziWriter.create(cell, character, {
       width: 130,
       height: 130,
@@ -37,18 +63,22 @@
     return writer;
   }
 
-  async function show() {
-    if (!window.HanziWriter) await load("__MEDIA_PREFIX__hanzi-writer.js");
+  async function showStrokes(box) {
+    const characters = charactersOf(box);
+    if (!window.HanziWriter) await load("hanzi-writer");
     if (!window.HanziWriter) return;
+    const { orders } = await labels();
     const missing = [...new Set(characters)].filter((character) => !strokes()[character]);
-    await Promise.all(
-      missing.map((character) => load(`__MEDIA_PREFIX__strokes-${character.codePointAt(0).toString(16)}.js`)),
-    );
+    await Promise.all(missing.map((character) => load(`strokes-${character.codePointAt(0).toString(16)}`)));
     // The next card may be shown already.
     if (!box.isConnected) return;
     box.replaceChildren();
-    for (const writer of characters.map(drawing)) await writer?.animateCharacter();
+    const writers = characters.map((character) => drawing(box, character, orders[character]));
+    for (const writer of writers) await writer?.animateCharacter();
   }
 
-  show();
+  const variantsBox = document.querySelector(".mc-variants");
+  const strokesBox = document.querySelector(".mc-strokes");
+  if (variantsBox) showVariants(variantsBox);
+  if (strokesBox) showStrokes(strokesBox);
 })();

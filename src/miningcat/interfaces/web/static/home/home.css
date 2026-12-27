@@ -9,3 +9,12 @@
 /* The mascot is above the text once the day's reviews are done, in a panel as tall as before. */
 .mc-today:has(.mc-mascot:not([hidden])) { gap: 12px; font-size: .9375rem; line-height: 1.25; }
 .mc-today .mc-mascot { height: 76px; margin-bottom: 4px; }
+
+/* The characters are coloured like the heatmap's days (theme.css), and those not studied yet are only outlined. */
+.mc-writing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(34px, 1fr)); gap: 4px; max-height: 330px; padding: 3px; overflow-y: auto; }
+.mc-writing-tile { padding: 0; border: 1px solid var(--mc-divider); border-radius: 7px; background: var(--mc-field); color: var(--bs-secondary-color); font-size: 1.2rem; line-height: 34px; text-align: center; }
+.mc-writing-tile.mc-heatmap-cell { border-color: var(--mc-heatmap-edge); background: var(--mc-heatmap-shade); color: #21100c; }
+[data-bs-theme="dark"] .mc-writing-tile:is([data-level="1"], [data-level="2"]) { color: #fff; }
+.mc-writing-tile[aria-pressed="true"] { outline: 2px solid var(--bs-body-color); outline-offset: 1px; }
+.mc-writing-legend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; color: var(--bs-secondary-color); font-size: .8rem; }
+.mc-writing-legend .mc-writing-tile { display: inline-block; width: 13px; height: 13px; border-radius: 4px; vertical-align: -2px; }

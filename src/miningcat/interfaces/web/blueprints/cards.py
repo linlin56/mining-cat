@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, send_file
 
 from miningcat.application import activity, anki
-from miningcat.application.anki import goals, reviews, writing
+from miningcat.application.anki import goals, reviews, writing, writing_stats
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import current_state
 from miningcat.interfaces.web.requests import json_body, study_language
@@ -99,6 +99,12 @@ def api_anki_note_type():
 def api_writing_cards():
     """The words that would get a writing card, and where these cards go."""
     return jsonify(writing.plan(study_language(request.args.get("language"))))
+
+
+# This gives the words and the characters the user can write, for the home page.
+@bp.get("/api/anki/writing/stats")
+def api_writing_stats():
+    return jsonify(writing_stats.summary(study_language(request.args.get("language"))))
 
 
 def _writing_choices() -> tuple[str, str, bool]:

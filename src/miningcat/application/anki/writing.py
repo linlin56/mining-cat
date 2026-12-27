@@ -7,12 +7,14 @@ import hashlib
 from collections.abc import Iterable
 from pathlib import Path
 
+from miningcat.application import i18n
 from miningcat.application.anki.cards import _search_text
 from miningcat.application.anki.config import anki, get_config, save_config
 from miningcat.application.anki.deck import deck_name
 from miningcat.application.anki.note_type import install_writing_cards, writing_cards_installed
 from miningcat.application.anki.reviews import NOTES_PER_REQUEST, language_decks
 from miningcat.application.mining import preferences
+from miningcat.application.mining.character_variants import standard_forms
 from miningcat.application.mining.frequency import Ranker
 from miningcat.domain.cards import note_type, writing
 from miningcat.domain.cards.errors import AnkiError
@@ -32,6 +34,8 @@ NOTES_PER_BATCH = 25
 MEDIA_PER_REQUEST = 200
 # Each language maps to the version of the files its cards draw with (_media_version()).
 _MEDIA_VERSIONS = "anki_writing_media"
+# This changes with what the files hold, so that those in Anki are made again.
+_MEDIA_FORMAT = "3"
 # The app's own copy of Hanzi Writer is sent to Anki with the first cards.
 _HANZI_WRITER = Path(__file__).parents[2] / "interfaces/web/static/vendor/hanzi-writer/hanzi-writer.min.js"
 
@@ -62,8 +66,12 @@ def save_settings(language: str, deck: str, follow: bool) -> dict:
     _check_language(language)
     deck = deck.strip() or _default_deck(language)
     # The deck saved stays allowed when the user links its parent afterwards.
-    if deck != settings_of(language)["deck"] and any(in_deck(deck, linked) for linked in language_decks(language)):
-        raise AnkiError("Choose another deck: this one is among the decks your words are read from.")
+    if deck != settings_of(language)["deck"]:
+        linked = language_decks(language)
+        if any(in_deck(deck, name) for name in linked):
+            raise AnkiError("Choose another deck: this one is among the decks your words are read from.")
+        if any(in_deck(name, deck) for name in linked):
+            raise AnkiError("Choose another deck: this one contains the decks your words are read from.")
     save_config({"writing": {language: {"deck": deck, "follow": follow}}})
     return settings_of(language)
 
@@ -132,48 +140,114 @@ def plan(language: str) -> dict:
     }
 
 
-def _strokes(language: str, characters: list[str]) -> dict[str, dict]:
-    """{character: its strokes} in the stroke order of the standard chosen, those without any left out."""
-    standard = preferences.stroke_order(language)
+def _strokes(language: str, characters: list[str]) -> dict[str, tuple[str, dict]]:
+    """{character: (the standard drawing it, its strokes)}, those without any left out: the stroke order chosen, else
+    another one, which the card then names."""
+    chosen = preferences.stroke_order(language)
+    standards = sorted(preferences.STROKE_ORDERS[language], key=lambda standard: standard != chosen)
+    found = {}
     with database.session() as conn:
         queries = DictionaryQueries(conn)
         dictionaries = queries.enabled_dictionaries(language)
-        if not any(dictionary["stroke_standard"] == standard for dictionary in dictionaries.values()):
+        if chosen not in _installed_standards(dictionaries):
             raise AnkiError("Install the stroke order of Mandarin first, in Settings › Dictionaries.")
-        orders = {character: queries.stroke_order(dictionaries, character, standard) for character in characters}
-    return {character: order["data"] for character, order in orders.items() if order}
+        for character in characters:
+            orders = ((standard, queries.stroke_order(dictionaries, character, standard)) for standard in standards)
+            drawn = next(((standard, order["data"]) for standard, order in orders if order), None)
+            if drawn:
+                found[character] = drawn
+    return found
+
+
+def _installed_standards(dictionaries: dict[int, dict]) -> set[str]:
+    return {dictionary["stroke_standard"] for dictionary in dictionaries.values()} - {""}
+
+
+def _has_stroke_order(language: str) -> bool:
+    """Whether the stroke order chosen is installed and enabled."""
+    with database.session() as conn:
+        dictionaries = DictionaryQueries(conn).enabled_dictionaries(language)
+    return preferences.stroke_order(language) in _installed_standards(dictionaries)
 
 
 def _media_version(language: str) -> str:
-    """What the files in Anki were made from: they are all sent again when it changes."""
-    return f"{preferences.stroke_order(language)} {hashlib.sha256(_HANZI_WRITER.read_bytes()).hexdigest()}"
+    """What the files in Anki were made from: they are all checked again when it changes."""
+    with database.session() as conn:
+        # The dictionaries give the strokes, and tell the variants.
+        dictionaries = repr(DictionaryQueries(conn).signature(language))
+    made_from = [
+        _MEDIA_FORMAT,
+        preferences.stroke_order(language),
+        hashlib.sha256(dictionaries.encode("utf-8")).hexdigest(),
+        i18n.current_language(),
+        hashlib.sha256(_HANZI_WRITER.read_bytes()).hexdigest(),
+    ]
+    return " ".join(made_from)
+
+
+def _written_characters(client: AnkiConnect) -> list[str]:
+    """The characters of the words that have a writing card."""
+    notes = client.invoke("findNotes", query=f'"note:{note_type.NAME}" "{note_type.WRITING_FIELD}:_*"')
+    return [character for word in _words(client, notes).values() for character in writing.characters(word)]
+
+
+def _labels(language: str, characters: list[str], strokes: dict[str, tuple[str, dict]]) -> str:
+    """The texts of the cards in the language of the interface: the variants, and the strokes of another standard."""
+    chosen = preferences.stroke_order(language)
+    variants = {
+        variant: i18n.translate("writing_card.variant", character=form)
+        for variant, form in standard_forms(language, characters).items()
+    }
+    orders = {
+        character: i18n.translate(f"writing_card.order_{standard}")
+        for character, (standard, _) in strokes.items()
+        if standard != chosen
+    }
+    return note_type.labels_script(variants, orders)
+
+
+def _changed(client: AnkiConnect, files: dict[str, str], kept: set[str]) -> dict[str, str]:
+    """The files that Anki doesn't have as they are: reading one is much faster for it than storing it."""
+    known = [name for name in files if name in kept]
+    earlier: dict[str, str] = {}
+    for start in range(0, len(known), MEDIA_PER_REQUEST):
+        names = known[start : start + MEDIA_PER_REQUEST]
+        earlier.update(zip(names, client.multi([("retrieveMediaFile", {"filename": name}) for name in names])))
+    return {name: content for name, content in files.items() if earlier.get(name) != content}
 
 
 def _store_media(client: AnkiConnect, language: str, characters: list[str]) -> None:
-    """Sends Anki the files the cards draw their characters with. Those it has already are left out, unless the stroke
-    order chosen or Hanzi Writer changed since: then the files of the earlier cards are replaced too."""
+    """Sends Anki the files the cards draw their characters with. Those it has already are left out, unless what they
+    are made from changed (_media_version()): then the files of the earlier cards are brought up to date too."""
     kept = set(client.invoke("getMediaFilesNames", pattern=f"{note_type.MEDIA_PREFIX}*"))
     versions = settings.get(_MEDIA_VERSIONS, {}) or {}
     version = _media_version(language)
     outdated = versions.get(language) != version
-    if outdated:
+    new = [character for character in characters if note_type.strokes_media(character) not in kept]
+    strokes = _strokes(language, new)
+    # Most characters need no text, so the file of the texts is only made again for those that may.
+    chosen = preferences.stroke_order(language)
+    relabel = outdated or any(strokes.get(character, ("",))[0] != chosen for character in new)
+    if relabel:
         earlier = [character for name in sorted(kept) if (character := note_type.strokes_media_character(name))]
-        characters = list(dict.fromkeys([*characters, *earlier]))
-    else:
-        characters = [character for character in characters if note_type.strokes_media(character) not in kept]
-    strokes = _strokes(language, characters)
-    files = {
+        characters = list(dict.fromkeys([*characters, *earlier, *_written_characters(client)]))
+        strokes = _strokes(language, characters)
+    # The texts go first: after an interruption, the characters still without strokes have them made again.
+    contents = {note_type.LABELS_MEDIA: _labels(language, characters, strokes).encode("utf-8")} if relabel else {}
+    contents |= {
         note_type.strokes_media(character): note_type.strokes_script(character, data).encode("utf-8")
-        for character, data in strokes.items()
+        for character, (_, data) in strokes.items()
+        if outdated or character in new
     }
-    files[note_type.HANZI_WRITER_MEDIA] = _HANZI_WRITER.read_bytes()
+    contents[note_type.HANZI_WRITER_MEDIA] = _HANZI_WRITER.read_bytes()
+    files = {name: base64.b64encode(content).decode("ascii") for name, content in contents.items()}
+    if not outdated:
+        files = {name: data for name, data in files.items() if name not in kept or name == note_type.LABELS_MEDIA}
     calls = [
-        ("storeMediaFile", {"filename": name, "data": base64.b64encode(content).decode("ascii")})
-        for name, content in files.items()
-        if outdated or name not in kept
+        ("storeMediaFile", {"filename": name, "data": data}) for name, data in _changed(client, files, kept).items()
     ]
     if outdated:
-        # Strokes of the other standard never stand in for a character this one doesn't draw.
+        # A character that no stroke order draws any more must not keep its earlier strokes.
         calls += [("deleteMediaFile", {"filename": name}) for name in sorted(kept - set(files))]
     for start in range(0, len(calls), MEDIA_PER_REQUEST):
         client.multi(calls[start : start + MEDIA_PER_REQUEST])
@@ -255,7 +329,8 @@ def follow() -> dict[str, int]:
         if not writing_cards_installed(client):
             continue
         sent = (settings.get(_MEDIA_VERSIONS, {}) or {}).get(language)
-        if sent and sent != _media_version(language):
+        # Without the stroke order chosen, the cards keep the files they have.
+        if sent and sent != _media_version(language) and _has_stroke_order(language):
             _store_media(client, language, [])
         note_ids = _candidates(client, language, True)[:CARDS_PER_SYNC] if follows else []
         count = _add_cards(client, language, note_ids)

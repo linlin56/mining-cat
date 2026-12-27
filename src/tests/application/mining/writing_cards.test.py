@@ -194,8 +194,11 @@ def test_the_earlier_cards_follow_the_stroke_order_chosen(fake_anki, strokes):
     preferences.set_stroke_order("zh", "china")
     assert anki.sync()["writing_error"] is None
     assert "M 9 9 Z" in strokes_sent(fake_anki, "_miningcat-strokes-5f71.js")
-    # China's order lacks this character, and Taiwan's doesn't stand in.
-    assert "_miningcat-strokes-96fb.js" not in fake_anki.media
+    # China's order lacks this character, and the card says that Taiwan's stands in.
+    replaced = strokes_sent(fake_anki, "_miningcat-strokes-96fb.js")
+    assert "M 1 1 Z" in replaced
+    labels = strokes_sent(fake_anki, "_miningcat-labels.js")
+    assert '"orders": {"電": "Taiwan\'s stroke order"}' in labels
     assert "HanziWriter" in strokes_sent(fake_anki, "_miningcat-hanzi-writer.js")
     fake_anki.calls.clear()
     anki.sync()
@@ -297,3 +300,151 @@ def test_the_goals_leave_the_writing_cards_out(fake_anki, strokes):
     fake_anki.revlog.append((1_798_000_000_000, "Chinese::Sentence Writing", 1, card, 40))
     state = goals._anki_state(client(), "zh", 21, date(2026, 12, 27))
     assert state["first_seen"] == {} and state["note_known"] == {}
+
+
+def test_the_statistics_of_the_writing_cards(fake_anki, strokes):
+    from datetime import datetime
+
+    from miningcat.application.anki import writing_stats
+
+    now = datetime(2026, 12, 27, 12)
+    moment = int(now.timestamp() * 1000)
+    assert writing_stats.summary("zh", now) == {"available": False}
+    assert writing_stats.summary("ja", now) == {"available": False}
+    movie, park = add_note(fake_anki, "電影", "dian4 ying3"), add_note(fake_anki, "公園", "gong1 yuan2")
+    # The notes kept by this sync don't have their writing card yet.
+    anki.sync()
+    deck = writing.install("zh", "", False)["deck"]
+    writing.add_cards("zh", [movie, park])
+    fake_anki.decks[deck] = 12
+    fake_anki.deck_stats[deck] = {"new_count": 1, "learn_count": 2, "review_count": 3}
+    card = next(card_id for card_id in fake_anki.notes[movie]["cards"] if "template" in fake_anki.cards[card_id])
+    fake_anki.revlog.append((moment, deck, 1, card, 30))
+    fake_anki.cards[card].update(queue=2, interval=30)
+    stats = writing_stats.summary("zh", now)
+    assert stats["available"] and (stats["due"], stats["new"], stats["reviewed"]) == (5, 1, 1)
+    assert stats["words"] == {"total": 2, "known": 1, "learning": 0, "new": 1}
+    assert {entry["character"] for entry in stats["grid"] if entry["level"] >= 3} == {"電", "影"}
+    # A phone synced a review older than the last one read.
+    fake_anki.revlog.append((moment - 86_400_000, deck, 1, card, 10))
+    assert writing_stats.summary("zh", now)["success"] == 1.0
+
+
+def test_a_variant_says_its_standard_form(fake_anki, strokes, monkeypatch):
+    monkeypatch.setattr(
+        writing, "standard_forms", lambda _language, characters: {"裏": "裡"} if "裏" in characters else {}
+    )
+    movie, inside = add_note(fake_anki, "電影", "dian4 ying3"), add_note(fake_anki, "電裏", "dian4 li3")
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    # The texts follow the cards made after the first ones.
+    writing.add_cards("zh", [inside])
+    assert '"variants": {"裏": "variant of 裡"}' in strokes_sent(fake_anki, "_miningcat-labels.js")
+    assert "_miningcat-strokes-88cf.js" not in fake_anki.media
+
+
+def test_the_texts_follow_the_language_of_the_interface(fake_anki, strokes, monkeypatch):
+    monkeypatch.setattr(
+        writing, "standard_forms", lambda _language, characters: {"影": "電"} if "影" in characters else {}
+    )
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    assert "variant of 電" in strokes_sent(fake_anki, "_miningcat-labels.js")
+    monkeypatch.setattr(writing.i18n, "current_language", lambda: "fr")
+    fake_anki.calls.clear()
+    anki.sync()
+    assert "variante de 電" in strokes_sent(fake_anki, "_miningcat-labels.js")
+    # The strokes didn't change, so only the texts are sent.
+    assert [params["filename"] for action, params in fake_anki.calls if action == "storeMediaFile"] == [
+        "_miningcat-labels.js"
+    ]
+
+
+def test_the_variants_are_the_characters_the_stroke_order_lacks(strokes, monkeypatch):
+    from miningcat.application.mining import character_variants
+    from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQueries
+
+    preferences.set_stroke_order("zh", "taiwan")
+    meanings = {"裏": ["variant of 電|电[dian4]"], "公": ["variant of 影[ying3]"], "牀": ["variant of 床[chuang2]"]}
+    monkeypatch.setattr(
+        DictionaryQueries,
+        "characters",
+        lambda _queries, _dictionaries, characters: {
+            character: [{"meanings": meanings[character]}] for character in characters
+        },
+    )
+    # 公 has its own strokes, and the stroke order lacks 床 too.
+    assert character_variants.standard_forms("zh", ["裏", "公", "牀"]) == {"裏": "電"}
+
+
+@pytest.fixture
+def studied(fake_anki, strokes):
+    """A writing card known for 30 days, in the default deck: (its id, its deck)."""
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    deck = writing.install("zh", "", False)["deck"]
+    writing.add_cards("zh", [movie])
+    card = next(card_id for card_id in fake_anki.notes[movie]["cards"] if "template" in fake_anki.cards[card_id])
+    fake_anki.cards[card].update(queue=2, interval=30)
+    fake_anki.revlog += [(1_797_000_000_000, deck, 1, card, 10), (1_798_000_000_000, deck, 1, card, 30)]
+    return card, deck
+
+
+def test_the_statistics_ask_anki_once_for_the_notes(fake_anki, studied):
+    from miningcat.application.anki import writing_stats
+
+    anki.sync()
+    writing_stats.summary("zh")
+    fake_anki.calls.clear()
+    assert writing_stats.summary("zh")["words"]["known"] == 1
+    assert "notesInfo" not in [action for action, _ in fake_anki.calls]
+
+
+def test_the_statistics_follow_the_cards_left_in_another_deck(fake_anki, studied):
+    from miningcat.application.anki import writing_stats
+
+    writing.save_settings("zh", "Elsewhere", False)
+    stats = writing_stats.summary("zh")
+    assert stats["available"] and stats["words"]["known"] == 1 and stats["due"] == 0
+
+
+def test_a_card_learned_again_keeps_the_interval_anki_gives_it(fake_anki, studied):
+    from miningcat.application.anki import writing_stats
+
+    fake_anki.cards[studied[0]].update(logged=-600, interval=25)
+    assert writing_stats.summary("zh")["grid"][0]["interval"] == 25
+
+
+def test_the_reviews_of_another_profile_are_read_from_the_start(fake_anki, studied):
+    from miningcat.application.anki import writing_stats
+
+    fake_anki.profile = "First"
+    writing_stats.summary("zh")
+    fake_anki.profile = "Second"
+    fake_anki.review_reads.clear()
+    writing_stats.summary("zh")
+    assert fake_anki.review_reads == [(studied[1], 0)]
+
+
+def test_the_sync_goes_on_without_the_stroke_order(fake_anki, studied, monkeypatch):
+    monkeypatch.setattr(writing, "_has_stroke_order", lambda _language: False)
+    monkeypatch.setattr(writing, "_media_version", lambda _language: "changed")
+    fake_anki.calls.clear()
+    assert anki.sync()["writing_error"] is None
+    assert "storeMediaFile" not in [action for action, _ in fake_anki.calls]
+
+
+def test_the_writing_deck_cannot_contain_the_decks_of_the_words(fake_anki):
+    with pytest.raises(AnkiError, match="contains the decks"):
+        writing.save_settings("zh", "Chinese", False)
+
+
+def test_the_texts_are_sent_before_the_strokes(fake_anki, strokes, monkeypatch):
+    monkeypatch.setattr(
+        writing, "standard_forms", lambda _language, characters: {"影": "電"} if "影" in characters else {}
+    )
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    sent = [params["filename"] for action, params in fake_anki.calls if action == "storeMediaFile"]
+    assert sent[0] == "_miningcat-labels.js" and len(sent) == 4

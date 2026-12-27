@@ -1559,6 +1559,33 @@
     "restarts": "MiningCat redémarre ensuite (l’installation des nouveaux paquets peut prendre quelques minutes : voir le terminal).",
     "no_answer": "MiningCat ne répond pas"
   },
+  "home_writing": {
+    "title": "Écriture à la main",
+    "words": "Mots que vous savez écrire",
+    "characters": "Caractères que vous savez écrire",
+    "today": "Aujourd'hui",
+    "success": "Réussite sur 30 jours",
+    "share": "{known} sur {total}",
+    "learning": "{count} en cours",
+    "reviewed": "Révisions : {count}",
+    "left": "À revoir : {due}, à découvrir : {new}",
+    "no_success": "S'affiche après votre deuxième jour de révisions.",
+    "success_hint": "Première réponse du jour pour chaque carte",
+    "grid": "Vos caractères, selon leur solidité",
+    "level_0": "Nouveau",
+    "level_1": "Commencé",
+    "level_2": "En cours",
+    "level_3": "Su",
+    "level_4": "Solide",
+    "choose": "Choisissez un caractère pour voir ses mots.",
+    "interval": "Plus long intervalle (jours) : {count}",
+    "failures": "Échecs : {count}"
+  },
+  "writing_card": {
+    "variant": "variante de {character}",
+    "order_taiwan": "tracé taïwanais",
+    "order_china": "tracé chinois"
+  },
   "home_week": {
     "title": "Cette semaine",
     "day_title": "{date} · {count} mot{s} nouvellement connu{s}"
@@ -2831,6 +2858,7 @@
     "writing_mandarin": "Les cartes d'écriture n'existent que pour le mandarin.",
     "writing_note_type": "Les cartes d'écriture ont besoin du type de note de MiningCat : créez-le d'abord, et utilisez-le pour vos cartes.",
     "writing_deck_linked": "Choisissez un autre paquet : celui-ci fait partie de ceux où vos mots sont lus.",
+    "writing_deck_parent": "Choisissez un autre paquet : celui-ci contient les paquets d'où viennent vos mots.",
     "writing_strokes": "Installez d'abord l'ordre des traits du mandarin, dans Réglages › Dictionnaires.",
     "writing_not_installed": "Ajoutez d'abord les cartes d'écriture au type de note de MiningCat, dans Réglages › Anki."
   }

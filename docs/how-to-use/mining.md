@@ -237,9 +237,11 @@ It needs MiningCat's note type, and the stroke order of Mandarin (Settings › *
 - The first time, making thousands of cards takes a few minutes and can slow Anki down: leave it open in the background. **Stop** keeps the cards already made, and you can create the others later.
 - A word with several notes gets one writing card.
 - You can already write a word? Suspend its writing card: it isn't made again.
+- The home page shows how many words and characters you can write, and a grid of your characters, darker as their longest interval grows. A character counts as known once one of its words is. Choose one to see its words, and how many times you missed them. A writing card suspended before its first review counts as a word you can write.
 - Writing cards never change a word's status, and don't count in your goals: only the other cards tell which words you know.
 - After another stroke order is chosen in the settings, the next sync draws the earlier cards with it too.
-- A sentence edited in Anki afterwards stays as it was on the front of its writing card.
+- A character missing from the stroke order chosen, such as 裏 in Taiwan's (which writes 裡), is drawn with the other stroke order when you installed it too (Settings › **Dictionaries**), else shown whole in a dashed box. The back says whose strokes they are. The front says which character it is a variant of, so that you know which form to write. After you install a stroke order or change the language of the interface, the next sync updates the earlier cards.
+- A sentence edited in Anki afterwards stays as it was on the front of its writing card, and so does the reading after you switch between pinyin and zhuyin. To make the fronts again, empty the **Writing** field of their notes (**Find and Replace** in Anki's browser), then create the writing cards again: they keep their progress, as long as you don't use **Empty Cards** in between.
 
 !!! warning "Full sync"
     The first time, MiningCat adds a card type and two fields to its note type. Anki then asks for a full sync: sync your other devices before, then choose *Upload to AnkiWeb* on this computer.

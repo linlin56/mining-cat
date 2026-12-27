@@ -1559,6 +1559,33 @@
     "restarts": "MiningCat then starts again (installing new packages can take a few minutes: see the terminal).",
     "no_answer": "MiningCat doesn't answer"
   },
+  "home_writing": {
+    "title": "Handwriting",
+    "words": "Words you can write",
+    "characters": "Characters you can write",
+    "today": "Today",
+    "success": "Remembered, last 30 days",
+    "share": "{known} of {total}",
+    "learning": "{count} being learned",
+    "reviewed": "{count} reviewed",
+    "left": "{due} to review, {new} new",
+    "no_success": "Shown after your second day of reviews.",
+    "success_hint": "First answer of the day for each card",
+    "grid": "Your characters, by strength",
+    "level_0": "New",
+    "level_1": "Started",
+    "level_2": "Learning",
+    "level_3": "Known",
+    "level_4": "Solid",
+    "choose": "Choose a character to see its words.",
+    "interval": "Longest interval: {count} days",
+    "failures": "Misses: {count}"
+  },
+  "writing_card": {
+    "variant": "variant of {character}",
+    "order_taiwan": "Taiwan's stroke order",
+    "order_china": "China's stroke order"
+  },
   "home_week": {
     "title": "This week",
     "day_title": "{date} · {count} new known word{s}"
@@ -2831,6 +2858,7 @@
     "writing_mandarin": "Writing cards are only made for Mandarin.",
     "writing_note_type": "Writing cards need MiningCat's note type: create it first, and use it for your cards.",
     "writing_deck_linked": "Choose another deck: this one is among the decks your words are read from.",
+    "writing_deck_parent": "Choose another deck: this one contains the decks your words are read from.",
     "writing_strokes": "Install the stroke order of Mandarin first, in Settings › Dictionaries.",
     "writing_not_installed": "Add the writing cards to MiningCat's note type first, in Settings › Anki."
   }

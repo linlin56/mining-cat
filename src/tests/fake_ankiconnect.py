@@ -47,9 +47,13 @@ class FakeAnki:
         cards = [card_id for card_id, card in self.cards.items() if card.get("template") == "Writing"]
         if "is:new" not in query:
             return cards
+        if "is:suspended" in query:
+            return [card_id for card_id in cards if self.cards[card_id].get("new_suspended", False)]
         listed = re.search(r"nid:([\d,]+)", query)
         note_ids = {int(note_id) for note_id in listed.group(1).split(",")} if listed else set()
         places, excluded = _searched_decks(query), _searched_decks(query, excluded=True)
+        if not note_ids and not places:
+            return [card_id for card_id in cards if self.cards[card_id]["queue"] == 0]
         return [
             card_id
             for card_id in cards
@@ -169,6 +173,8 @@ class FakeAnki:
                     "model"
                 ]["css"]
                 return None
+            if action == "retrieveMediaFile":
+                return self.media.get(params["filename"], {}).get("data", False)
             if action == "storeMediaFile":
                 self.media[params["filename"]] = {key: value for key, value in params.items() if key != "filename"}
                 return params["filename"]
@@ -303,6 +309,11 @@ class FakeAnki:
                     for cid in params["cards"]
                     if cid in self.cards
                 ]
+            if action == "getDecks":
+                decks: dict[str, list[int]] = {}
+                for cid in params["cards"]:
+                    decks.setdefault(self.cards[cid]["deck"], []).append(cid)
+                return decks
             if action == "cardReviews":  # These are the reviews of the deck itself, not of its subdecks.
                 self.review_reads.append((params["deck"], params["startID"]))
                 rows = [(*row, 1, 10)[:5] for row in self.revlog]

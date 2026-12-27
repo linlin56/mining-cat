@@ -46,3 +46,4 @@ def test_a_note_without_the_writing_field_has_no_card():
     front = note_type.templates({"zh": "zhuyin"})["cards"]["Writing"]["Front"]
     outside = re.sub(r"\{\{#Writing\}\}.*\{\{/Writing\}\}", "", front, flags=re.S)
     assert "{{" not in outside
+    assert "mc-variants" in front

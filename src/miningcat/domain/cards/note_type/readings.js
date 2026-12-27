@@ -83,6 +83,7 @@
   // "zhong", 1 -> "ㄓㄨㄥ"; the neutral tone's dot before the syllable, an erhua's ㄦ after it. null if not pinyin.
   function zhuyin(letters, tone) {
     let syllable = withUmlaut(letters).toLowerCase();
+    if (syllable === "r") return "ㄦ"; // The dictionaries write an erhua's 兒 apart, as in 這兒[zhe4 r5].
     let erhua = "";
     if (!ZHUYIN.has(syllable) && syllable.length > 1 && syllable.endsWith("r") && ZHUYIN.has(syllable.slice(0, -1))) {
       syllable = syllable.slice(0, -1);

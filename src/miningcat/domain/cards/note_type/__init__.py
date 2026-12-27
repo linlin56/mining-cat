@@ -26,6 +26,7 @@ WRITING_CARDS = f'"note:{NAME}" "card:{WRITING_TEMPLATE_NAME}"'
 # Anki keeps the media whose name starts with "_" although no note mentions them.
 MEDIA_PREFIX = "_miningcat-"
 HANZI_WRITER_MEDIA = f"{MEDIA_PREFIX}hanzi-writer.js"
+LABELS_MEDIA = f"{MEDIA_PREFIX}labels.js"
 _STROKES_MEDIA = re.compile(rf"{MEDIA_PREFIX}strokes-([0-9a-f]+)\.js")
 
 # Cards of these languages get readings in brackets for the word and the sentence, or the word only (食[た]べる).
@@ -76,19 +77,28 @@ def strokes_script(character: str, strokes: dict) -> str:
     )
 
 
+def labels_script(variants: dict[str, str], orders: dict[str, str]) -> str:
+    """The content of the file with all the texts of the writing cards, in the user's language: {character: text}.
+
+    `variants` is shown on the front, since it tells which form to write, and `orders` under the strokes of another standard."""
+    labels = json.dumps({"variants": variants, "orders": orders}, ensure_ascii=False)
+    return f"window.miningcatWritingLabels = {labels};"
+
+
 def templates(reading_systems: dict[str, str]) -> dict:
     """{"css", "cards": {card type: {"Front", "Back"}}}, the writing cards included. `reading_systems`: how Mandarin
     readings are shown, {"zh": "pinyin" or "zhuyin"}, written in the templates (a change of setting needs the note type
     updated)."""
     options = json.dumps({"readings": reading_systems, "toneColors": True}, ensure_ascii=False)
     readings = _script("readings.js", "__OPTIONS__", options)
+    writing = _script("writing.js", "__MEDIA_PREFIX__", MEDIA_PREFIX)
     return {
         "css": _text("style.css"),
         "cards": {
             TEMPLATE_NAME: {"Front": _text("front.html") + readings, "Back": _text("back.html") + readings},
             WRITING_TEMPLATE_NAME: {
-                "Front": _text("writing_front.html"),
-                "Back": _text("writing_back.html") + readings + _script("writing.js", "__MEDIA_PREFIX__", MEDIA_PREFIX),
+                "Front": _text("writing_front.html") + writing,
+                "Back": _text("writing_back.html") + readings + writing,
             },
         },
     }

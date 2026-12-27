@@ -388,7 +388,19 @@
     "cards_sent": "Cards sent: {sent}",
     "cards_refused": ", refused: {count}",
     "sync_language": "{name}: {notes} notes read, {known} known, {learning} learning",
-    "sync_kept": ", {count} kept as you set them"
+    "sync_kept": ", {count} kept as you set them",
+    "writing_cards": "Writing cards",
+    "writing_cards_hint": "For the words you know: the sentence shows the word's reading, and you write its characters by hand. The back draws their strokes.",
+    "writing_create": "Create the writing cards",
+    "writing_deck": "Deck of the writing cards",
+    "writing_deck_hint": "Apart from your other decks, so that it has its own limits and its own whiteboard in AnkiDroid.",
+    "writing_follow": "Add the new words at each sync",
+    "writing_follow_hint": "A word gets its writing card once you know it.",
+    "writing_open_anki": "Open Anki to create the writing cards.",
+    "writing_waiting": "Known words without a writing card: {count}.",
+    "writing_full_sync": "The first time, Anki's note type changes: Anki will then ask for a full sync. Sync your other devices before. Nothing changes in Anki until you create the cards.",
+    "writing_progress": "Creating the writing cards: {done} of {total}…",
+    "writing_added": "Writing cards created: {count}"
   },
   "reader": {
     "title": "Reader",
@@ -2812,6 +2824,11 @@
     "the_airplay_receiver_isnt_installed_install": "The AirPlay receiver isn't installed: install it from Settings › Components (or with `make install-airplay`).",
     "the_android_component_isnt_installed_install": "The Android component isn't installed: install it from Settings › Components (or with `make install-android`).",
     "the_device_isnt_connected_plug_it": "The device isn't connected: plug it in with USB, or turn on Wireless debugging on it (Developer options), on the same Wi-Fi as this computer.",
-    "isnt_running": "{source} isn't running."
+    "isnt_running": "{source} isn't running.",
+    "writing_mandarin": "Writing cards are only made for Mandarin.",
+    "writing_note_type": "Writing cards need MiningCat's note type: create it first, and use it for your cards.",
+    "writing_deck_linked": "Choose another deck: this one is among the decks your words are read from.",
+    "writing_strokes": "Install the stroke order of Mandarin first, in Settings › Dictionaries.",
+    "writing_not_installed": "Add the writing cards to MiningCat's note type first, in Settings › Anki."
   }
 }

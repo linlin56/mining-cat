@@ -388,7 +388,19 @@
     "cards_sent": "Cartes envoyées : {sent}",
     "cards_refused": ", refusées : {count}",
     "sync_language": "{name} : {notes} notes lues, {known} connues, {learning} en apprentissage",
-    "sync_kept": ", {count} conservés comme vous les avez définis"
+    "sync_kept": ", {count} conservés comme vous les avez définis",
+    "writing_cards": "Cartes d'écriture",
+    "writing_cards_hint": "Pour les mots que vous connaissez : la phrase montre la lecture du mot, et vous écrivez ses caractères à la main. Le verso dessine leurs traits.",
+    "writing_create": "Créer les cartes d'écriture",
+    "writing_deck": "Paquet des cartes d'écriture",
+    "writing_deck_hint": "À part de vos autres paquets, pour avoir ses propres limites et son propre tableau blanc dans AnkiDroid.",
+    "writing_follow": "Ajouter les nouveaux mots à chaque synchronisation",
+    "writing_follow_hint": "Un mot reçoit sa carte d'écriture une fois que vous le connaissez.",
+    "writing_open_anki": "Ouvrez Anki pour créer les cartes d'écriture.",
+    "writing_waiting": "Mots connus sans carte d'écriture : {count}.",
+    "writing_full_sync": "La première fois, le type de note change dans Anki, qui demandera ensuite une synchronisation complète. Synchronisez d'abord vos autres appareils. Rien ne change dans Anki tant que vous n'avez pas créé les cartes.",
+    "writing_progress": "Création des cartes d'écriture : {done} sur {total}…",
+    "writing_added": "Cartes d'écriture créées : {count}"
   },
   "reader": {
     "title": "Lecteur de livres",
@@ -2812,6 +2824,11 @@
     "the_airplay_receiver_isnt_installed_install": "Le récepteur AirPlay n'est pas installé : installez-le depuis Réglages › Composants (ou avec `make install-airplay`).",
     "the_android_component_isnt_installed_install": "Le composant Android n'est pas installé : installez-le depuis Réglages › Composants (ou avec `make install-android`).",
     "the_device_isnt_connected_plug_it": "L'appareil n'est pas connecté : branchez-le en USB, ou activez son débogage sans fil (Options pour les développeurs), sur le même Wi-Fi que cet ordinateur.",
-    "isnt_running": "{source} n'est pas lancé."
+    "isnt_running": "{source} n'est pas lancé.",
+    "writing_mandarin": "Les cartes d'écriture n'existent que pour le mandarin.",
+    "writing_note_type": "Les cartes d'écriture ont besoin du type de note de MiningCat : créez-le d'abord, et utilisez-le pour vos cartes.",
+    "writing_deck_linked": "Choisissez un autre paquet : celui-ci fait partie de ceux où vos mots sont lus.",
+    "writing_strokes": "Installez d'abord l'ordre des traits du mandarin, dans Réglages › Dictionnaires.",
+    "writing_not_installed": "Ajoutez d'abord les cartes d'écriture au type de note de MiningCat, dans Réglages › Anki."
   }
 }

@@ -1,0 +1,262 @@
+"""The writing cards: a known word gets a second card, in a deck of its own, that asks to write it by hand.
+
+They are cards of the notes the user already has, made by filling the Writing field of MiningCat's note type."""
+
+import base64
+import hashlib
+from collections.abc import Iterable
+from pathlib import Path
+
+from miningcat.application.anki.cards import _search_text
+from miningcat.application.anki.config import anki, get_config, save_config
+from miningcat.application.anki.deck import deck_name
+from miningcat.application.anki.note_type import install_writing_cards, writing_cards_installed
+from miningcat.application.anki.reviews import NOTES_PER_REQUEST, language_decks
+from miningcat.application.mining import preferences
+from miningcat.application.mining.frequency import Ranker
+from miningcat.domain.cards import note_type, writing
+from miningcat.domain.cards.errors import AnkiError
+from miningcat.domain.cards.field_text import plain_field_text
+from miningcat.domain.cards.reviews import in_deck
+from miningcat.infrastructure.anki.ankiconnect import AnkiConnect
+from miningcat.infrastructure.persistence.anki_note_repository import AnkiNoteRepository
+from miningcat.infrastructure.persistence.database import database
+from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQueries
+from miningcat.infrastructure.persistence.settings_store import settings
+
+LANGUAGES = ("zh",)
+# The page asks for the cards that many notes at a time, and a sync makes no more than that.
+BATCH = 100
+MEDIA_PER_REQUEST = 200
+# Each language maps to the version of the files its cards draw with (_media_version()).
+_MEDIA_VERSIONS = "anki_writing_media"
+# The app's own copy of Hanzi Writer is sent to Anki with the first cards.
+_HANZI_WRITER = Path(__file__).parents[2] / "interfaces/web/static/vendor/hanzi-writer/hanzi-writer.min.js"
+
+
+def _check_language(language: str) -> None:
+    if language not in LANGUAGES:
+        raise AnkiError("Writing cards are only made for Mandarin.")
+
+
+def _default_deck(language: str) -> str:
+    """A deck next to the one of the language's cards, or one of MiningCat's when that one would be read as theirs."""
+    linked = language_decks(language)
+    parent = linked[0].rpartition("::")[0] if linked else ""
+    name = f"{parent}::Writing"
+    if parent and not any(in_deck(name, deck) for deck in linked):
+        return name
+    return f"{deck_name(language)} - Writing"
+
+
+def settings_of(language: str) -> dict:
+    """{"deck", "follow"}: where the writing cards go, and whether each sync adds those of the words newly known."""
+    saved = get_config()["writing"].get(language) or {}
+    return {"deck": saved.get("deck") or _default_deck(language), "follow": bool(saved.get("follow"))}
+
+
+def save_settings(language: str, deck: str, follow: bool) -> dict:
+    """Saves where the writing cards go and whether each sync adds some. Nothing changes in Anki."""
+    _check_language(language)
+    deck = deck.strip() or _default_deck(language)
+    # The deck saved stays allowed when the user links its parent afterwards.
+    if deck != settings_of(language)["deck"] and any(in_deck(deck, linked) for linked in language_decks(language)):
+        raise AnkiError("Choose another deck: this one is among the decks your words are read from.")
+    save_config({"writing": {language: {"deck": deck, "follow": follow}}})
+    return settings_of(language)
+
+
+def install(language: str, deck: str, follow: bool) -> dict:
+    """Adds the writing cards to MiningCat's note type (no card is made yet) and creates their deck."""
+    saved = save_settings(language, deck, follow)
+    client = anki()
+    install_writing_cards(client)
+    client.invoke("createDeck", deck=saved["deck"])
+    return saved
+
+
+def _words(client: AnkiConnect, note_ids: list[int]) -> dict[int, str]:
+    """{note id: its word}, from the notes kept by the last sync, else from Anki."""
+    with database.session() as conn:
+        kept = AnkiNoteRepository(conn).get_many(note_ids)
+    found = {note_id: note["fields"]["Word"] for note_id, note in kept.items() if "Word" in note["fields"]}
+    missing = [note_id for note_id in note_ids if note_id not in found]
+    for note in client.in_batches("notesInfo", "notes", missing, NOTES_PER_REQUEST):
+        if note.get("noteId"):
+            found[note["noteId"]] = note["fields"]["Word"]["value"]
+    return {note_id: plain_field_text(word) for note_id, word in found.items()}
+
+
+def _candidates(client: AnkiConnect, language: str, installed: bool) -> list[int]:
+    """The notes of the known words that have no writing card yet, the most frequent words first. A word with several
+    notes (meanings, examples) is written from one of them only."""
+    decks = language_decks(language)
+    if not decks:
+        return []
+    notes = f'"note:{note_type.NAME}"'
+    within = " OR ".join(f'"deck:{_search_text(deck)}"' for deck in decks)
+    known = f'"card:{note_type.TEMPLATE_NAME}" prop:ivl>={get_config()["known_interval"]} -is:suspended'
+    empty = f' "{note_type.WRITING_FIELD}:"' if installed else ""
+    calls = [("findNotes", {"query": f"({within}) {notes} {known}{empty}"})]
+    if installed:
+        calls.append(("findNotes", {"query": f'{notes} "{note_type.WRITING_FIELD}:_*"'}))
+    waiting, *written = client.multi(calls)
+    if not waiting:
+        return []
+    seen = set(_words(client, written[0]).values()) if written else set()
+    words = _words(client, waiting)
+    ranker = Ranker(language)
+    chosen: dict[int, float] = {}
+    for note_id in sorted(words):
+        word = words[note_id]
+        if word in seen or not writing.characters(word):
+            continue
+        seen.add(word)
+        rank = ranker.rank(word)
+        chosen[note_id] = float("inf") if rank is None else rank
+    return sorted(chosen, key=chosen.get)
+
+
+def plan(language: str) -> dict:
+    """{"installed", "deck", "follow", "notes": the notes that would get a writing card, in their order}."""
+    _check_language(language)
+    client = anki()
+    installed = writing_cards_installed(client)
+    return {
+        "installed": installed,
+        **settings_of(language),
+        "notes": _candidates(client, language, installed),
+        "batch": BATCH,
+    }
+
+
+def _strokes(language: str, characters: list[str]) -> dict[str, dict]:
+    """{character: its strokes} in the stroke order of the standard chosen, those without any left out."""
+    standard = preferences.stroke_order(language)
+    with database.session() as conn:
+        queries = DictionaryQueries(conn)
+        dictionaries = queries.enabled_dictionaries(language)
+        if not any(dictionary["stroke_standard"] == standard for dictionary in dictionaries.values()):
+            raise AnkiError("Install the stroke order of Mandarin first, in Settings › Dictionaries.")
+        orders = {character: queries.stroke_order(dictionaries, character, standard) for character in characters}
+    return {character: order["data"] for character, order in orders.items() if order}
+
+
+def _media_version(language: str) -> str:
+    """What the files in Anki were made from: they are all sent again when it changes."""
+    return f"{preferences.stroke_order(language)} {hashlib.sha256(_HANZI_WRITER.read_bytes()).hexdigest()}"
+
+
+def _store_media(client: AnkiConnect, language: str, characters: list[str]) -> None:
+    """Sends Anki the files the cards draw their characters with. Those it has already are left out, unless the stroke
+    order chosen or Hanzi Writer changed since: then the files of the earlier cards are replaced too."""
+    kept = set(client.invoke("getMediaFilesNames", pattern=f"{note_type.MEDIA_PREFIX}*"))
+    versions = settings.get(_MEDIA_VERSIONS, {}) or {}
+    version = _media_version(language)
+    outdated = versions.get(language) != version
+    if outdated:
+        earlier = [character for name in sorted(kept) if (character := note_type.strokes_media_character(name))]
+        characters = list(dict.fromkeys([*characters, *earlier]))
+    else:
+        characters = [character for character in characters if note_type.strokes_media(character) not in kept]
+    strokes = _strokes(language, characters)
+    files = {
+        note_type.strokes_media(character): note_type.strokes_script(character, data).encode("utf-8")
+        for character, data in strokes.items()
+    }
+    files[note_type.HANZI_WRITER_MEDIA] = _HANZI_WRITER.read_bytes()
+    calls = [
+        ("storeMediaFile", {"filename": name, "data": base64.b64encode(content).decode("ascii")})
+        for name, content in files.items()
+        if outdated or name not in kept
+    ]
+    if outdated:
+        # Strokes of the other standard never stand in for a character this one doesn't draw.
+        calls += [("deleteMediaFile", {"filename": name}) for name in sorted(kept - set(files))]
+    for start in range(0, len(calls), MEDIA_PER_REQUEST):
+        client.multi(calls[start : start + MEDIA_PER_REQUEST])
+    if outdated:
+        settings.set(_MEDIA_VERSIONS, {**versions, language: version})
+
+
+def _gather_cards(client: AnkiConnect, language: str, note_ids: Iterable[int] = ()) -> None:
+    """Moves the new writing cards of some notes to their deck, with those an interrupted request left in the decks of
+    the words: Anki makes a card in the deck of its note's other card."""
+    places = [f'"deck:{_search_text(deck)}"' for deck in language_decks(language)]
+    if note_ids:
+        places.append(f"nid:{','.join(map(str, note_ids))}")
+    if not places:
+        return
+    deck = settings_of(language)["deck"]
+    query = f'{note_type.WRITING_CARDS} is:new ({" OR ".join(places)}) -"deck:{_search_text(deck)}"'
+    cards = client.invoke("findCards", query=query)
+    if cards:
+        client.invoke("changeDeck", cards=cards, deck=deck)
+
+
+def _writing_fields(fields: dict[str, str], word: str, system: str) -> dict[str, str]:
+    reading = writing.gap_reading(fields.get("Word with reading", ""), fields.get("Reading", ""), system)
+    return {
+        note_type.WRITING_FIELD: writing.gap_sentence(fields.get("Sentence", ""), word, reading),
+        note_type.WRITING_HINT_FIELD: writing.hint(fields.get("Definition", ""), word),
+    }
+
+
+def add_cards(language: str, note_ids: list[int]) -> dict:
+    """Makes the writing cards of some notes, in their order: {"added"}. The notes that have one are left as they are,
+    and the misplaced cards go to their deck."""
+    _check_language(language)
+    client = anki()
+    if not writing_cards_installed(client):
+        raise AnkiError("Add the writing cards to MiningCat's note type first, in Settings › Anki.")
+    return {"added": _add_cards(client, language, note_ids)}
+
+
+def _add_cards(client: AnkiConnect, language: str, note_ids: list[int]) -> int:
+    """add_cards(), once the note type is known to have the writing cards. Returns how many were made."""
+    system = preferences.reading_system(language)
+    updates: dict[int, dict[str, str]] = {}
+    characters: list[str] = []
+    for note in client.in_batches("notesInfo", "notes", note_ids, NOTES_PER_REQUEST):
+        if not note.get("noteId") or note["modelName"] != note_type.NAME:
+            continue
+        fields = {name: field["value"] for name, field in note["fields"].items()}
+        word = plain_field_text(fields["Word"])
+        if fields.get(note_type.WRITING_FIELD) or not writing.characters(word):
+            continue
+        updates[note["noteId"]] = _writing_fields(fields, word, system)
+        characters += writing.characters(word)
+    if not updates:
+        _gather_cards(client, language)
+        return 0
+    _store_media(client, language, list(dict.fromkeys(characters)))
+    # Anki makes the card of a note once its field is filled, and new cards are studied in the order they were made.
+    try:
+        client.multi(
+            [("updateNoteFields", {"note": {"id": note_id, "fields": updates[note_id]}}) for note_id in updates]
+        )
+    finally:
+        # When Anki refuses a note, the cards of the others are made all the same.
+        _gather_cards(client, language, updates)
+    return len(updates)
+
+
+def follow() -> dict[str, int]:
+    """Makes the writing cards of the words that became known, for the languages asking for it: {language: added}. The
+    cards made earlier follow the stroke order chosen, and the misplaced ones go to their deck, for every language."""
+    client = anki()
+    added = {}
+    for language in get_config()["writing"]:
+        follows = settings_of(language)["follow"]
+        if not follows and note_type.NAME not in client.invoke("modelNames"):
+            continue  # Another Anki profile may have no note type, which only matters to add cards.
+        if not writing_cards_installed(client):
+            continue
+        sent = (settings.get(_MEDIA_VERSIONS, {}) or {}).get(language)
+        if sent and sent != _media_version(language):
+            _store_media(client, language, [])
+        note_ids = _candidates(client, language, True)[:BATCH] if follows else []
+        count = _add_cards(client, language, note_ids)
+        if follows:
+            added[language] = count
+    return added

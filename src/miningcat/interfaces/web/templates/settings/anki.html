@@ -84,3 +84,18 @@
     <button type="button" class="btn btn-outline-secondary" id="sync-save">{{ _('common.save') }}</button>
   </div>
 </section>
+
+{% if study.id == "zh" %}
+<section class="mc-panel" id="writing-panel">
+  {% call panel_top(_('settings_anki.writing_cards'), _('settings_anki.writing_cards_hint')) %}
+    <button type="button" class="btn btn-primary" id="writing-create" disabled>{{ _('settings_anki.writing_create') }}</button>
+  {% endcall %}
+  <div class="mc-rows">
+    {% call row(_('settings_anki.writing_deck'), _('settings_anki.writing_deck_hint'), control="writing-deck") %}
+      <input type="text" class="form-control mc-control-wide" id="writing-deck">
+    {% endcall %}
+    {{ switch_row("writing-follow", _('settings_anki.writing_follow'), _('settings_anki.writing_follow_hint')) }}
+  </div>
+  <p class="mc-panel-text mt-3 mb-0" id="writing-report" role="status"></p>
+</section>
+{% endif %}

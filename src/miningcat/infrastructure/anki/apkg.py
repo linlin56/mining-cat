@@ -10,21 +10,23 @@ APKG_DECK_ID = 1_740_201_200
 
 
 class ApkgWriter:
-    """An .apkg package of notes of MiningCat's own note type, one deck per language. `templates`: its front, back
-    and CSS (note_type.templates)."""
+    """An .apkg package of notes of MiningCat's own note type, one deck per language. `fields`, `cards` ({card type:
+    {"Front", "Back"}}) and `css` must be those of the user's note type: with other fields or card types, Anki would
+    import the cards into a second note type."""
 
-    def __init__(self, templates: dict[str, str]):
+    def __init__(self, fields: list[str], cards: dict[str, dict[str, str]], css: str):
         try:
             import genanki
         except ImportError:
             raise AnkiError("The .apkg export needs the genanki package (pip install genanki).")
         self._genanki = genanki
+        self._fields = fields
         self._model = genanki.Model(
             APKG_MODEL_ID,
             note_type.NAME,
-            fields=[{"name": name} for name in note_type.FIELDS],
-            templates=[{"name": note_type.TEMPLATE_NAME, "qfmt": templates["front"], "afmt": templates["back"]}],
-            css=templates["css"],
+            fields=[{"name": name} for name in fields],
+            templates=[{"name": name, "qfmt": card["Front"], "afmt": card["Back"]} for name, card in cards.items()],
+            css=css,
         )
         self._decks: dict[str, object] = {}
         self._media: set[str] = set()
@@ -37,7 +39,7 @@ class ApkgWriter:
         deck.add_note(
             self._genanki.Note(
                 model=self._model,
-                fields=[fields.get(name, "") for name in note_type.FIELDS],
+                fields=[fields.get(name, "") for name in self._fields],
                 guid=self._genanki.guid_for("miningcat", *identity),
                 tags=tag_list,
             )

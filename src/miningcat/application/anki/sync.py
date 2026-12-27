@@ -7,8 +7,10 @@ from operator import itemgetter
 
 from miningcat.application.anki.cards import _search_text, send_pending
 from miningcat.application.anki.config import anki, get_config
-from miningcat.application.anki.reviews import CARDS_PER_REQUEST, card_notes
+from miningcat.application.anki.reviews import CARDS_PER_REQUEST, NOTES_PER_REQUEST, card_notes
+from miningcat.application.anki.writing import follow
 from miningcat.application.mining import words
+from miningcat.domain.cards import note_type
 from miningcat.domain.cards.errors import AnkiError, AnkiUnavailable
 from miningcat.domain.cards.field_text import plain_field_text
 from miningcat.domain.cards.reviews import anki_day
@@ -20,8 +22,6 @@ from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.settings_store import settings
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
-# AnkiConnect requests are made on that many notes at a time (cards: CARDS_PER_REQUEST).
-NOTES_PER_REQUEST = 500
 # NotesModTime and getIntervals answer quickly since they render no field or card, so this many ids are sent at a time.
 LIGHT_PER_REQUEST = 5000
 
@@ -62,6 +62,8 @@ class _SyncState:
     sent_notes: dict[tuple[str, str, str], list[tuple[int, int]]] = field(default_factory=dict)
     # The cards with an interval of Anki's own, read once a sync (None until read).
     scheduled: set[int] | None = None
+    # The writing cards: they never tell whether a word is known, and their deck isn't one of the synced decks.
+    writing: set[int] = field(default_factory=set)
     # The open Anki profile, or None with an AnkiConnect too old to tell. Empty until read.
     profile_read: list[str | None] = field(default_factory=list)
 
@@ -80,6 +82,8 @@ class AnkiSync:
 
     def run(self, send_cards: bool = True) -> dict:
         self.client.invoke("version", timeout=3)  # This raises AnkiUnavailable when Anki is closed.
+        if self.config["writing"]:
+            self._state.writing = set(self.client.invoke("findCards", query=note_type.WRITING_CARDS))
         report = {"cards": send_pending() if send_cards else None, "languages": {}}
         sources = {language: sources for language, sources in self.config["sync"].items() if sources}
         decks = list(
@@ -119,7 +123,10 @@ class AnkiSync:
                 raise result
         self._state.profile_read = [None if isinstance(profile, AnkiError) else profile]
         deck_note_ids = dict(zip(decks, results[: len(decks)]))
-        deck_cards = dict(zip(decks, results[len(decks) : 2 * len(decks)]))
+        deck_cards = {
+            deck: [card for card in cards if card not in self._state.writing]
+            for deck, cards in zip(decks, results[len(decks) : 2 * len(decks)])
+        }
         suspended, self._state.scheduled = set(results[-2]), set(results[-1])
         notes = self._notes_info(deck_note_ids, deck_cards)
         self._state.read.update(notes)
@@ -190,6 +197,15 @@ class AnkiSync:
                 again.update(dict.fromkeys(saved_ids))
         return list(again)
 
+    def _ask_notes(self, note_ids: list[int]) -> list[dict]:
+        """Anki's notesInfo of the notes that exist (it answers an empty note for a deleted one), without their writing
+        cards."""
+        return [
+            {**note, "cards": [card for card in note.get("cards", []) if card not in self._state.writing]}
+            for note in self.client.in_batches("notesInfo", "notes", note_ids, NOTES_PER_REQUEST)
+            if note.get("noteId")
+        ]
+
     def _read_notes(self, note_ids: list[int], mods: dict[int, int]) -> dict[int, dict]:
         """The notes read from Anki ({noteId, mod, fields: {name: value}, cards}), kept in anki_notes."""
         read = [
@@ -197,10 +213,9 @@ class AnkiSync:
                 "noteId": note["noteId"],
                 "mod": note.get("mod", mods.get(note["noteId"], 0)),
                 "fields": {name: field.get("value", "") for name, field in note.get("fields", {}).items()},
-                "cards": note.get("cards", []),
+                "cards": note["cards"],
             }
-            for note in self.client.in_batches("notesInfo", "notes", note_ids, NOTES_PER_REQUEST)
-            if note.get("noteId")
+            for note in self._ask_notes(note_ids)
         ]
         if read:
             with database.session() as conn:
@@ -258,12 +273,7 @@ class AnkiSync:
         note_ids = list(dict.fromkeys([*linked, *(card["anki_note_id"] for card in cards)]))
         intervals = {note_id: deck_intervals[note_id] for note_id in note_ids if note_id in deck_intervals}
         unread = [note_id for note_id in note_ids if note_id not in intervals]
-        # AnkiConnect answers an empty note for a deleted one.
-        notes = [
-            note
-            for note in self.client.in_batches("notesInfo", "notes", unread, NOTES_PER_REQUEST)
-            if note.get("noteId")
-        ]
+        notes = self._ask_notes(unread)
         if notes:
             self._state.found.update(note["noteId"] for note in notes)
             intervals.update(self._intervals(notes, suspended=set()))
@@ -465,9 +475,14 @@ def _remember_deleted(deleted: list[dict]) -> None:
 
 def sync(send_cards: bool = True) -> dict:
     """Sends the cards waiting for Anki (unless `send_cards` is False), then updates word statuses from the user's
-    Anki cards. Waits for a sync already running."""
+    Anki cards, and makes the writing cards of the words newly known. Waits for a sync already running."""
     with _lock:
-        return AnkiSync(anki(), get_config()).run(send_cards)
+        report = AnkiSync(anki(), get_config()).run(send_cards)
+        # The sync itself is done, so a problem with the writing cards is told next to its report.
+        try:
+            return {**report, "writing": follow(), "writing_error": None}
+        except AnkiError as exc:
+            return {**report, "writing": {}, "writing_error": str(exc)}
 
 
 def auto_sync() -> dict:

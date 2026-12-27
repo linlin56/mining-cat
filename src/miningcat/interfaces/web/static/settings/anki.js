@@ -10,6 +10,7 @@
     config: null,
     cardFields: {},
     audioFormats: {},
+    writing: null, // This is the plan of the writing cards, once Anki gave it.
   };
 
   async function refreshAnki() {
@@ -33,6 +34,75 @@
       : "";
     renderNoteSetup();
     renderSyncSources();
+    if ($("writing-panel")) await renderWriting();
+  }
+
+  // The writing cards are only for the languages written with a stroke order, whose page has their panel.
+  async function renderWriting() {
+    $("writing-create").disabled = true;
+    if (!ankiState.anki.connected) {
+      $("writing-report").textContent = translate("settings_anki.writing_open_anki");
+      return;
+    }
+    try {
+      const plan = await api(`/api/anki/writing?language=${encodeURIComponent(study.id)}`);
+      ankiState.writing = plan;
+      $("writing-deck").value = plan.deck;
+      $("writing-follow").checked = plan.follow;
+      // Without a known word yet, the button still adds the writing cards to the note type.
+      $("writing-create").disabled = plan.installed && !plan.notes.length;
+      $("writing-report").textContent =
+        translate("settings_anki.writing_waiting", { count: plan.notes.length.toLocaleString(UI_LOCALE) }) +
+        (plan.installed ? "" : ` ${translate("settings_anki.writing_full_sync")}`);
+    } catch (err) {
+      // The note type may be missing, which the panel says without a dialog at each visit.
+      $("writing-report").textContent = MiningCatI18n.message(err.message);
+    }
+  }
+
+  function sendWriting(action) {
+    return api(`/api/anki/writing/${action}`, {
+      language: study.id,
+      deck: $("writing-deck").value,
+      follow: $("writing-follow").checked,
+    });
+  }
+
+  async function createWritingCards() {
+    const { notes, batch } = ankiState.writing;
+    $("writing-create").disabled = true;
+    try {
+      await sendWriting("install");
+      let added = 0;
+      for (let start = 0; start < notes.length; start += batch) {
+        $("writing-report").textContent = translate("settings_anki.writing_progress", {
+          done: start.toLocaleString(UI_LOCALE),
+          total: notes.length.toLocaleString(UI_LOCALE),
+        });
+        const answer = await api("/api/anki/writing/cards", {
+          language: study.id,
+          notes: notes.slice(start, start + batch),
+        });
+        added += answer.added;
+      }
+      await renderWriting();
+      $("writing-report").textContent = translate("settings_anki.writing_added", {
+        count: added.toLocaleString(UI_LOCALE),
+      });
+    } catch (err) {
+      showError(err);
+      await renderWriting(); // The cards made before the error are no longer waiting.
+    }
+  }
+
+  // The choices are saved at once, but only the button changes Anki's note type.
+  async function saveWriting() {
+    try {
+      await sendWriting("settings");
+    } catch (err) {
+      showError(err);
+      await renderWriting();
+    }
   }
 
   async function loadWaitingCards() {
@@ -374,8 +444,12 @@
           }) + (languageResult.kept ? translate("settings_anki.sync_kept", { count: languageResult.kept }) : ""),
         );
       }
+      const written = result.writing[study.id];
+      if (written) parts.push(translate("settings_anki.writing_added", { count: written.toLocaleString(UI_LOCALE) }));
+      if (result.writing_error) parts.push(MiningCatI18n.message(result.writing_error));
       report.textContent = parts.join(" · ");
       refreshCards();
+      if ($("writing-panel")) await renderWriting();
     } catch (err) {
       report.textContent = "";
       showError(err);
@@ -421,6 +495,10 @@
       }
     });
     $("sync-now").addEventListener("click", syncNow);
+    if ($("writing-panel")) {
+      $("writing-create").addEventListener("click", createWritingCards);
+      for (const id of ["writing-deck", "writing-follow"]) $(id).addEventListener("change", saveWriting);
+    }
   }
 
   MiningCatSettings.tab("anki", { init, show: refreshAnki });

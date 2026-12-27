@@ -224,6 +224,25 @@ Under **Words you know**, add the decks that hold the words you already study, w
 
 Words you marked *known* or *ignored* yourself are never changed by a sync.
 
+## 6. Writing cards (Mandarin)
+
+To remember how your words are written by hand, Settings › **Anki** › **Writing cards** gives each word you know a second card:
+
+- **front**: the sentence and its audio, with the word's reading (pinyin or zhuyin) in place of its characters. The definition is hidden behind a hint. Write the word on paper, or on AnkiDroid's whiteboard;
+- **back**: the word and its audio, and its characters drawn stroke by stroke. Tap one to draw it again.
+
+It needs MiningCat's note type, and the stroke order of Mandarin (Settings › **Dictionaries**). The cards are made from the notes you have, the most frequent words of your frequency lists first. They go to a deck of their own, whose limit of new cards a day sets your pace.
+
+- A word is known once its card reaches the interval chosen in **Words you know**. With **Add the new words at each sync**, **Sync now** also makes the cards of the words newly known, 100 at most each time.
+- A word with several notes gets one writing card.
+- You can already write a word? Suspend its writing card: it isn't made again.
+- Writing cards never change a word's status, and don't count in your goals: only the other cards tell which words you know.
+- After another stroke order is chosen in the settings, the next sync draws the earlier cards with it too.
+- A sentence edited in Anki afterwards stays as it was on the front of its writing card.
+
+!!! warning "Full sync"
+    The first time, MiningCat adds a card type and two fields to its note type. Anki then asks for a full sync: sync your other devices before, then choose *Upload to AnkiWeb* on this computer.
+
 ## Languages and Chinese characters
 
 Each language has its own words: knowing 說 in Mandarin says nothing about Cantonese. **My words** lists them.

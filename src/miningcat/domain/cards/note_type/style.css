@@ -146,6 +146,14 @@
 .mc-front .mc-word:hover .mc-hint, .mc-front .mc-word.mc-shown .mc-hint { visibility: visible; }
 .mc-front .mc-word:not(:hover):not(.mc-shown) ruby { color: inherit; }
 
+/* writing cards: the word's reading in its place on the front, its strokes on the back */
+.mc-gap { margin: 0 .15em; padding: 0 .25em; border-bottom: 2px solid var(--mc-accent); color: var(--mc-accent); white-space: nowrap; }
+.mc-writing-hint { margin-top: 14px; font-size: 18px; color: var(--mc-muted); }
+.mc-writing-hint a { color: inherit; }
+.mc-writing .mc-headword { font-size: 44px; }
+.mc-strokes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0; }
+.mc-stroke-box { width: 130px; height: 130px; border: 1px solid var(--mc-line); border-radius: 8px; cursor: pointer; }
+
 /* the button copying the sentence, without its readings */
 .mc-copy {
   margin-left: .3em;

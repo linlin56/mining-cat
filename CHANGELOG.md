@@ -6,6 +6,8 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 
+- **Writing cards for Mandarin.** The words you know can get a second Anki card, in a deck of its own: the sentence shows the word's reading, you write its characters by hand, and the back draws their strokes. Turn them on in Settings > Anki.
+
 ### Changed
 
 ### Fixed

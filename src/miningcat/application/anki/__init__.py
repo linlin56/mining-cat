@@ -1,5 +1,6 @@
 """Cards and Anki: the card queue, the Anki setup, status sync with the user's decks, and .apkg export."""
 
+from miningcat.application.anki import writing
 from miningcat.application.anki.apkg_export import export_apkg
 from miningcat.application.anki.card_media import card_media_dir, store_media
 from miningcat.application.anki.cards import (
@@ -52,4 +53,5 @@ __all__ = [
     "status",
     "store_media",
     "sync",
+    "writing",
 ]

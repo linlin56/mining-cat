@@ -6,9 +6,9 @@ import re
 from zhuyin_converter import numbered_pinyin, pinyin_to_zhuyin, zhuyin_to_pinyin
 
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>")
-_HAN = "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003134f〇"
-_HAN_RUNS = re.compile(f"[{_HAN}]+|[^{_HAN}]+")
-_HAN_CHAR = re.compile(f"[{_HAN}]")
+HAN = "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003134f〇"
+_HAN_RUNS = re.compile(f"[{HAN}]+|[^{HAN}]+")
+HAN_CHARACTER = re.compile(f"[{HAN}]")
 
 
 def plain_sentence(sentence_html: str) -> tuple[str, tuple[int, int] | None]:
@@ -43,7 +43,7 @@ def display_pinyin(pinyin: str, system: str) -> str:
     return zhuyin if system == "zhuyin" else zhuyin_to_pinyin(zhuyin) or pinyin
 
 
-def _escape(text: str) -> str:
+def field_html(text: str) -> str:
     return html.escape(text, quote=False).replace("\n", "<br>")
 
 
@@ -52,21 +52,21 @@ def han_readings(text: str, pinyin: str) -> list[tuple[str, str]]:
     letters and digits, A[a5], aren't readings). AA制 read "a5 a5 zhi4" or "zhi4": [("AA", ""), ("制", "zhi4")].
     A word without characters, or whose readings can't be matched to them, has none: [(text, "")]."""
     runs = _HAN_RUNS.findall(text)
-    han = [run for run in runs if _HAN_CHAR.match(run)]
+    han = [run for run in runs if HAN_CHARACTER.match(run)]
     syllables = pinyin.split()
     count = sum(map(len, han))
     if not han or not syllables:
         return [(text, "")]
     # When letters have syllables too, only those of the characters are kept.
     if len(syllables) == len(text) and count != len(text):
-        syllables = [syl for character, syl in zip(text, syllables) if _HAN_CHAR.match(character)]
+        syllables = [syl for character, syl in zip(text, syllables) if HAN_CHARACTER.match(character)]
     if len(runs) == 1:
         return [(text, pinyin)]
     if len(syllables) != count:
         return [(text, "")]
     parts = []
     for run in runs:
-        if _HAN_CHAR.match(run):
+        if HAN_CHARACTER.match(run):
             parts.append((run, " ".join(syllables[: len(run)])))
             syllables = syllables[len(run) :]
         else:
@@ -79,11 +79,11 @@ def bracketed(text: str, tokens: list[dict]) -> str:
     out: list[str] = []
     pos = 0
     for token in tokens:
-        out.append(_escape(text[pos : token["start"]]))
-        word = _escape(token["text"]) + (f"[{token['pinyin']}]" if token.get("pinyin") else "")
+        out.append(field_html(text[pos : token["start"]]))
+        word = field_html(token["text"]) + (f"[{token['pinyin']}]" if token.get("pinyin") else "")
         out.append(f"<b>{word}</b>" if token.get("target") else word)
         pos = token["end"]
-    out.append(_escape(text[pos:]))
+    out.append(field_html(text[pos:]))
     return "".join(out)
 
 

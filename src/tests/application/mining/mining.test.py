@@ -465,12 +465,12 @@ def test_guess_field_templates_of_miningcat_note_type():
 
 
 def test_note_type_templates():
-    templates = note_type.templates({"zh": "zhuyin"})
-    assert '"zh": "zhuyin"' in templates["front"] and "__OPTIONS__" not in templates["back"]
+    templates = note_type.templates({"zh": "zhuyin"})["cards"]["Recognition"]
+    assert '"zh": "zhuyin"' in templates["Front"] and "__OPTIONS__" not in templates["Back"]
     for name in note_type.FIELDS:
-        assert "{{" + name + "}}" in templates["front"] + templates["back"]
+        assert "{{" + name + "}}" in templates["Front"] + templates["Back"]
     # Without a sentence the front asks for the word alone, with no reading to give it away.
-    assert "Word with reading" not in templates["front"].split("<script>")[0]
+    assert "Word with reading" not in templates["Front"].split("<script>")[0]
 
 
 def test_japanese_cards_get_the_furigana_of_their_word():

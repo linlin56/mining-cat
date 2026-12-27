@@ -105,6 +105,8 @@ review_days = ReviewDays()
 
 # AnkiConnect's cardsInfo, that many cards at a time.
 CARDS_PER_REQUEST = 1000
+# AnkiConnect's notesInfo, that many notes at a time.
+NOTES_PER_REQUEST = 500
 
 
 class CardNotes:

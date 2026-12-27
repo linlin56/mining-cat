@@ -15,6 +15,7 @@
 .mc-writing-tile { padding: 0; border: 1px solid var(--mc-divider); border-radius: 7px; background: var(--mc-field); color: var(--bs-secondary-color); font-size: 1.2rem; line-height: 34px; text-align: center; }
 .mc-writing-tile.mc-heatmap-cell { border-color: var(--mc-heatmap-edge); background: var(--mc-heatmap-shade); color: #21100c; }
 [data-bs-theme="dark"] .mc-writing-tile:is([data-level="1"], [data-level="2"]) { color: #fff; }
-.mc-writing-tile[aria-pressed="true"] { outline: 2px solid var(--bs-body-color); outline-offset: 1px; }
+/* The grid is named because Bootstrap removes the outline of a button clicked with the mouse. */
+.mc-writing-grid .mc-writing-tile[aria-pressed="true"] { outline: 2px solid var(--bs-body-color); outline-offset: 1px; }
 .mc-writing-legend { display: flex; flex-wrap: wrap; gap: .25rem .9rem; color: var(--bs-secondary-color); font-size: .8rem; }
 .mc-writing-legend .mc-writing-tile { display: inline-block; width: 13px; height: 13px; border-radius: 4px; vertical-align: -2px; }

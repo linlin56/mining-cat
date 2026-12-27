@@ -234,6 +234,7 @@ To remember how your words are written by hand, Settings › **Anki** › **Writ
 It needs MiningCat's note type, and the stroke order of Mandarin (Settings › **Dictionaries**). The cards are made from the notes you have, the most frequent words of your frequency lists first. They go to a deck of their own, whose limit of new cards a day sets your pace.
 
 - A word is known once its card reaches the interval chosen in **Words you know**. With **Add the new words at each sync**, **Sync now** also makes the cards of the words newly known, 100 at most each time.
+- The first time, making thousands of cards takes a few minutes and can slow Anki down: leave it open in the background. **Stop** keeps the cards already made, and you can create the others later.
 - A word with several notes gets one writing card.
 - You can already write a word? Suspend its writing card: it isn't made again.
 - Writing cards never change a word's status, and don't count in your goals: only the other cards tell which words you know.

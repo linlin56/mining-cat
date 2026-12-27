@@ -89,6 +89,7 @@
 <section class="mc-panel" id="writing-panel">
   {% call panel_top(_('settings_anki.writing_cards'), _('settings_anki.writing_cards_hint')) %}
     <button type="button" class="btn btn-primary" id="writing-create" disabled>{{ _('settings_anki.writing_create') }}</button>
+    <button type="button" class="btn btn-outline-danger" id="writing-stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> {{ _('common.stop') }}</button>
   {% endcall %}
   <div class="mc-rows">
     {% call row(_('settings_anki.writing_deck'), _('settings_anki.writing_deck_hint'), control="writing-deck") %}

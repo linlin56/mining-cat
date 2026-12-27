@@ -5,12 +5,16 @@
   const { translate, $, study, api, el, options, showError, chosen } = MiningCatPage;
   const { EMPTY, done, plain } = MiningCatSettings;
 
+  // Anki answers its user between two batches of writing cards.
+  const WRITING_PAUSE_MS = 300;
+
   const ankiState = {
     anki: { decks: [], models: [], connected: false }, // This is what Anki answers.
     config: null,
     cardFields: {},
     audioFormats: {},
     writing: null, // This is the plan of the writing cards, once Anki gave it.
+    writingRun: null, // This is {stopped} while the writing cards are being made.
   };
 
   async function refreshAnki() {
@@ -39,6 +43,7 @@
 
   // The writing cards are only for the languages written with a stroke order, whose page has their panel.
   async function renderWriting() {
+    if (ankiState.writingRun) return; // The panel shows the progress until the cards are made.
     $("writing-create").disabled = true;
     if (!ankiState.anki.connected) {
       $("writing-report").textContent = translate("settings_anki.writing_open_anki");
@@ -70,29 +75,46 @@
 
   async function createWritingCards() {
     const { notes, batch } = ankiState.writing;
+    const run = { stopped: false };
+    let added = 0;
+    let failure = null;
+    ankiState.writingRun = run;
     $("writing-create").disabled = true;
+    $("writing-stop").disabled = false;
+    $("writing-stop").hidden = false;
     try {
       await sendWriting("install");
-      let added = 0;
-      for (let start = 0; start < notes.length; start += batch) {
-        $("writing-report").textContent = translate("settings_anki.writing_progress", {
+      for (let start = 0; start < notes.length && !run.stopped; start += batch) {
+        const progress = translate("settings_anki.writing_progress", {
           done: start.toLocaleString(UI_LOCALE),
           total: notes.length.toLocaleString(UI_LOCALE),
         });
+        $("writing-report").textContent = `${progress} ${translate("settings_anki.writing_background")}`;
         const answer = await api("/api/anki/writing/cards", {
           language: study.id,
           notes: notes.slice(start, start + batch),
         });
         added += answer.added;
+        if (!run.stopped) await new Promise((resolve) => setTimeout(resolve, WRITING_PAUSE_MS));
       }
-      await renderWriting();
-      $("writing-report").textContent = translate("settings_anki.writing_added", {
-        count: added.toLocaleString(UI_LOCALE),
-      });
     } catch (err) {
-      showError(err);
-      await renderWriting(); // The cards made before the error are no longer waiting.
+      failure = err;
     }
+    ankiState.writingRun = null;
+    $("writing-stop").hidden = true;
+    if (failure) showError(failure);
+    await renderWriting(); // The cards made are no longer waiting, even after an error.
+    if (failure) return;
+    $("writing-report").textContent = translate(
+      run.stopped ? "settings_anki.writing_stopped" : "settings_anki.writing_added",
+      { count: added.toLocaleString(UI_LOCALE) },
+    );
+  }
+
+  function stopWritingCards() {
+    ankiState.writingRun.stopped = true;
+    $("writing-stop").disabled = true;
+    $("writing-report").textContent = translate("settings_anki.writing_stopping");
   }
 
   // The choices are saved at once, but only the button changes Anki's note type.
@@ -497,6 +519,7 @@
     $("sync-now").addEventListener("click", syncNow);
     if ($("writing-panel")) {
       $("writing-create").addEventListener("click", createWritingCards);
+      $("writing-stop").addEventListener("click", stopWritingCards);
       for (const id of ["writing-deck", "writing-follow"]) $(id).addEventListener("change", saveWriting);
     }
   }

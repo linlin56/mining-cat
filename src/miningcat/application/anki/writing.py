@@ -25,8 +25,10 @@ from miningcat.infrastructure.persistence.dictionary_queries import DictionaryQu
 from miningcat.infrastructure.persistence.settings_store import settings
 
 LANGUAGES = ("zh",)
-# The page asks for the cards that many notes at a time, and a sync makes no more than that.
-BATCH = 100
+# A sync makes no more cards than that.
+CARDS_PER_SYNC = 100
+# The page asks for the cards that many notes at a time: Anki refreshes its window for each note, and freezes meanwhile.
+NOTES_PER_BATCH = 25
 MEDIA_PER_REQUEST = 200
 # Each language maps to the version of the files its cards draw with (_media_version()).
 _MEDIA_VERSIONS = "anki_writing_media"
@@ -43,10 +45,10 @@ def _default_deck(language: str) -> str:
     """A deck next to the one of the language's cards, or one of MiningCat's when that one would be read as theirs."""
     linked = language_decks(language)
     parent = linked[0].rpartition("::")[0] if linked else ""
-    name = f"{parent}::Writing"
+    name = f"{parent}::Sentence Writing"
     if parent and not any(in_deck(name, deck) for deck in linked):
         return name
-    return f"{deck_name(language)} - Writing"
+    return f"{deck_name(language)} - Sentence Writing"
 
 
 def settings_of(language: str) -> dict:
@@ -126,7 +128,7 @@ def plan(language: str) -> dict:
         "installed": installed,
         **settings_of(language),
         "notes": _candidates(client, language, installed),
-        "batch": BATCH,
+        "batch": NOTES_PER_BATCH,
     }
 
 
@@ -255,7 +257,7 @@ def follow() -> dict[str, int]:
         sent = (settings.get(_MEDIA_VERSIONS, {}) or {}).get(language)
         if sent and sent != _media_version(language):
             _store_media(client, language, [])
-        note_ids = _candidates(client, language, True)[:BATCH] if follows else []
+        note_ids = _candidates(client, language, True)[:CARDS_PER_SYNC] if follows else []
         count = _add_cards(client, language, note_ids)
         if follows:
             added[language] = count

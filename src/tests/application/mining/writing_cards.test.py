@@ -67,7 +67,7 @@ def strokes_sent(fake, name):
 def test_the_note_type_gets_its_writing_cards_only_when_asked(fake_anki):
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition"]
     assert writing.plan("zh")["installed"] is False
-    assert writing.install("zh", "", False) == {"deck": "Chinese::Writing", "follow": False}
+    assert writing.install("zh", "", False) == {"deck": "Chinese::Sentence Writing", "follow": False}
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition", "Writing"]
     assert fake_anki.models["MiningCat"][-2:] == ["Writing", "Writing hint"]
     # Updating the note type updates them too.
@@ -136,7 +136,7 @@ def test_a_sync_adds_the_words_newly_known(fake_anki, strokes):
     assert anki.sync()["writing"] == {}
     writing.install("zh", "", True)
     assert anki.sync()["writing"] == {"zh": 1}
-    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Writing"
+    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Sentence Writing"
     assert anki.sync()["writing"] == {"zh": 0}
 
 
@@ -218,7 +218,7 @@ def test_the_cards_of_an_interrupted_request_reach_their_deck(fake_anki, strokes
     assert writing_card(fake_anki, movie)["deck"] == MINING
     monkeypatch.setattr(fake_anki, "handle", handle)
     anki.sync()
-    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Writing"
+    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Sentence Writing"
 
 
 def test_the_cards_made_are_moved_when_anki_refuses_a_note(fake_anki, strokes, monkeypatch):
@@ -240,7 +240,7 @@ def test_the_cards_made_are_moved_when_anki_refuses_a_note(fake_anki, strokes, m
     monkeypatch.setattr(fake_anki, "handle", refusing)
     with pytest.raises(AnkiError, match="refused"):
         writing.add_cards("zh", [movie, park])
-    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Writing"
+    assert writing_card(fake_anki, movie)["deck"] == "Chinese::Sentence Writing"
 
 
 def test_the_choices_are_saved_before_any_word_is_known(fake_anki):
@@ -250,7 +250,7 @@ def test_the_choices_are_saved_before_any_word_is_known(fake_anki):
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition"]
     # The deck saved stays allowed once the user links its parent.
     anki.save_config({"sync": {"zh": [{"deck": "Chinese", "field": "Word", "reading_field": ""}]}})
-    assert writing.save_settings("zh", "Chinese::Writing", False)["follow"] is False
+    assert writing.save_settings("zh", "Chinese::Sentence Writing", False)["follow"] is False
 
 
 def test_the_export_has_the_card_types_of_the_note_type(fake_anki, monkeypatch):
@@ -294,6 +294,6 @@ def test_the_goals_leave_the_writing_cards_out(fake_anki, strokes):
     state = goals._anki_state(client(), "zh", 21, date(2026, 12, 27))
     assert state["backlog"] == 0
     fake_anki.cards[card]["queue"] = 2
-    fake_anki.revlog.append((1_798_000_000_000, "Chinese::Writing", 1, card, 40))
+    fake_anki.revlog.append((1_798_000_000_000, "Chinese::Sentence Writing", 1, card, 40))
     state = goals._anki_state(client(), "zh", 21, date(2026, 12, 27))
     assert state["first_seen"] == {} and state["note_known"] == {}

@@ -400,6 +400,9 @@
     "writing_waiting": "Mots connus sans carte d'écriture : {count}.",
     "writing_full_sync": "La première fois, le type de note change dans Anki, qui demandera ensuite une synchronisation complète. Synchronisez d'abord vos autres appareils. Rien ne change dans Anki tant que vous n'avez pas créé les cartes.",
     "writing_progress": "Création des cartes d'écriture : {done} sur {total}…",
+    "writing_background": "Anki peut ralentir pendant ce temps : laissez-le ouvert, en arrière-plan.",
+    "writing_stopping": "Arrêt après les cartes en cours de création…",
+    "writing_stopped": "Arrêté. Cartes d'écriture créées : {count}. Vous pourrez créer les autres plus tard.",
     "writing_added": "Cartes d'écriture créées : {count}"
   },
   "reader": {

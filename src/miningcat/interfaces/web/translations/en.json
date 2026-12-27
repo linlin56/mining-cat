@@ -400,6 +400,9 @@
     "writing_waiting": "Known words without a writing card: {count}.",
     "writing_full_sync": "The first time, Anki's note type changes: Anki will then ask for a full sync. Sync your other devices before. Nothing changes in Anki until you create the cards.",
     "writing_progress": "Creating the writing cards: {done} of {total}…",
+    "writing_background": "Anki may slow down meanwhile: leave it open, in the background.",
+    "writing_stopping": "Stopping after the cards being made…",
+    "writing_stopped": "Stopped. Writing cards created: {count}. You can create the others later.",
     "writing_added": "Writing cards created: {count}"
   },
   "reader": {

@@ -1,11 +1,13 @@
 """The kana reading of a Japanese word, from janome's dictionary (IPADIC): 食べる is たべる, whatever dictionaries the
 user has."""
 
+import os
 import re
 import threading
 from functools import lru_cache
 
 from miningcat.domain.text.kana import katakana_to_hiragana
+from miningcat.domain.text.scripts import HAN_CHARACTER
 
 _tokenizer = None
 _lock = threading.Lock()
@@ -35,6 +37,19 @@ def kana_reading(word: str) -> str:
 
 _KANA_RUN = re.compile(r"[぀-ヿー]+|[^぀-ヿー]+")
 _KANA = re.compile(r"^[぀-ヿー]+$")
+
+
+def inflected_reading(surface: str, headword: str, reading: str) -> str:
+    """The reading of a conjugated word from its dictionary form's: 食べた from 食べる たべる gives たべた. The word itself
+    when its reading can't be told."""
+    # The kanji of 来る is read differently in each form: 来た きた, 来ない こない.
+    if surface != headword and headword.endswith("来る"):
+        return kana_reading(surface) or surface
+    stem = os.path.commonprefix([surface, headword])  # noqa: RUF071 (strings, not paths: character by character is meant)
+    ending = headword[len(stem) :]
+    if not stem or HAN_CHARACTER.search(ending) or not reading.endswith(ending):
+        return surface
+    return reading[: len(reading) - len(ending)] + surface[len(stem) :]
 
 
 def furigana(word: str, reading: str) -> str:

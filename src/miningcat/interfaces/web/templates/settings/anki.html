@@ -85,18 +85,22 @@
   </div>
 </section>
 
-{% if study.id == "zh" %}
+{% if study.id in writing_languages %}
 <section class="mc-panel" id="writing-panel">
-  {% call panel_top(_('settings_anki.writing_cards'), _('settings_anki.writing_cards_hint')) %}
+  {% call panel_top(_('settings_anki.writing_cards'), _('settings_anki.writing_cards_hint_ko') if study.id == "ko" else _('settings_anki.writing_cards_hint')) %}
     <button type="button" class="btn btn-primary" id="writing-create" disabled>{{ _('settings_anki.writing_create') }}</button>
     <button type="button" class="btn btn-outline-danger" id="writing-stop" hidden><i class="bi bi-stop-fill" aria-hidden="true"></i> {{ _('common.stop') }}</button>
   {% endcall %}
-  <div class="mc-rows">
+  {# The script turns the choices on once it filled them, since a change saves all of them. #}
+  <fieldset class="mc-rows" id="writing-choices" disabled>
     {% call row(_('settings_anki.writing_deck'), _('settings_anki.writing_deck_hint'), control="writing-deck") %}
       <input type="text" class="form-control mc-control-wide" id="writing-deck">
     {% endcall %}
     {{ switch_row("writing-follow", _('settings_anki.writing_follow'), _('settings_anki.writing_follow_hint')) }}
-  </div>
+    {% if study.id == "ko" %}
+    {{ switch_row("writing-basic", _('settings_anki.writing_basic'), _('settings_anki.writing_basic_hint')) }}
+    {% endif %}
+  </fieldset>
   <p class="mc-panel-text mt-3 mb-0" id="writing-report" role="status"></p>
 </section>
 {% endif %}

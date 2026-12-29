@@ -28,7 +28,7 @@ def get_config() -> dict:
     config.setdefault("known_interval", DEFAULT_KNOWN_INTERVAL)
     config.setdefault("notes", {})  # Each language has a deck, a model, its fields as {note field: template}, and tags.
     config.setdefault("sync", {})  # Each language has a list of {deck, field, reading_field}.
-    # Each language has the {deck, follow} of its writing cards (application/anki/writing.py).
+    # Each language has the {deck, follow, basic_hanja} of its writing cards (application/anki/writing.py).
     config.setdefault("writing", {})
     config.setdefault("tts_voices", {})  # Each language has the voice reading its sentences, and "" means none.
     # OmniVoice reads the sentences locally, or Edge's faster online voices when this is on, with OmniVoice taking over when Edge fails.
@@ -135,7 +135,11 @@ def save_config(values: dict) -> dict:
         ]
     for language, setup in (values.get("writing") or {}).items():
         if language in LANGUAGES:
-            config["writing"][language] = {"deck": str(setup.get("deck") or ""), "follow": bool(setup.get("follow"))}
+            config["writing"][language] = {
+                "deck": str(setup.get("deck") or ""),
+                "follow": bool(setup.get("follow")),
+                "basic_hanja": bool(setup.get("basic_hanja")),
+            }
     settings.set(_SETTING, config)
     return config
 

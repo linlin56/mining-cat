@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS dictionaries (
     meta_count      INTEGER NOT NULL DEFAULT 0,
     kanji_count     INTEGER NOT NULL DEFAULT 0,
     stroke_count    INTEGER NOT NULL DEFAULT 0,
-    stroke_standard TEXT NOT NULL DEFAULT '',  -- a stroke order's standard (japan, china, taiwan); '' otherwise
+    stroke_standard TEXT NOT NULL DEFAULT '',  -- a stroke order's standard (taiwan, japan...); '' otherwise
     imported        REAL NOT NULL
 );
 
@@ -70,7 +70,7 @@ CREATE INDEX IF NOT EXISTS kanji_character ON kanji(character);
 CREATE INDEX IF NOT EXISTS kanji_dict ON kanji(dict_id);
 
 -- The stroke order of characters, installed in one click (infrastructure/dictionaries/strokes.py); its standard is
--- its dictionary's. `data`: JSON, Hanzi Writer's {"strokes", "medians"} or KanjiVG's {"paths"}.
+-- its dictionary's (domain/dictionary/stroke_orders.py). `data`: JSON, Hanzi Writer's {"strokes", "medians"} or KanjiVG's {"paths"}.
 CREATE TABLE IF NOT EXISTS strokes (
     dict_id   INTEGER NOT NULL REFERENCES dictionaries(id) ON DELETE CASCADE,
     character TEXT NOT NULL,
@@ -203,4 +203,10 @@ ADDED_COLUMNS = [
     ("dictionaries", "stroke_count", "INTEGER NOT NULL DEFAULT 0"),
     ("dictionaries", "stroke_standard", "TEXT NOT NULL DEFAULT ''"),
     ("cards", "send_uid", "TEXT NOT NULL DEFAULT ''"),
+]
+
+# Statements run each time a database is opened, which change nothing the second time.
+DATA_MIGRATIONS = [
+    # KanjiVG is no longer offered, and its strokes only have a format of their own, which the writing cards can't draw.
+    "UPDATE dictionaries SET stroke_standard = 'kanjivg' WHERE stroke_standard = 'japan' AND author = 'KanjiVG'",
 ]

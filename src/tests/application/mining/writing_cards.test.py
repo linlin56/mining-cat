@@ -1,4 +1,3 @@
-import base64
 import json
 import shutil
 
@@ -8,9 +7,10 @@ import pytest
 from miningcat.application import anki
 from miningcat.application.anki import writing
 from miningcat.application.mining import preferences, words
-from miningcat.application.mining.dictionaries import recommended
+from miningcat.application.mining.dictionaries import catalog, recommended
 from miningcat.domain.cards.errors import AnkiError
 from miningcat.infrastructure.dictionaries import remote
+from miningcat.infrastructure.persistence.settings_store import settings
 
 MINING = "Chinese::Mining"
 
@@ -20,7 +20,7 @@ def fake_anki():
     server, fake, url = fake_ankiconnect.serve()
     fake.decks[MINING] = 10
     anki.save_config({"url": url})
-    setup = anki.install_note_type("zh")
+    setup = anki.update_note_type("zh")
     anki.save_config(
         {
             "notes": {"zh": {"deck": MINING, "model": setup["model"], "fields": setup["templates"]}},
@@ -60,23 +60,28 @@ def writing_card(fake, note_id):
     return next(card for card in fake.cards.values() if card["note"] == note_id and card.get("template") == "Writing")
 
 
-def strokes_sent(fake, name):
-    return base64.b64decode(fake.media[name]["data"]).decode()
+def disable_the_dictionaries():
+    for dictionary in catalog.list_dictionaries():
+        catalog.update_dictionary(dictionary["id"], enabled=False)
 
 
-def test_the_note_type_gets_its_writing_cards_only_when_asked(fake_anki):
+def test_the_note_type_gets_its_writing_cards_only_when_asked(fake_anki, strokes):
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition"]
     assert writing.plan("zh")["installed"] is False
-    assert writing.install("zh", "", False) == {"deck": "Chinese::Sentence Writing", "follow": False}
+    assert writing.install("zh", "", False) == {
+        "deck": "Chinese::Sentence Writing",
+        "follow": False,
+        "basic_hanja": False,
+    }
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition", "Writing"]
-    assert fake_anki.models["MiningCat"][-2:] == ["Writing", "Writing hint"]
+    assert fake_anki.models["MiningCat"][-3:] == ["Writing", "Writing hint", "Hanja"]
     # Updating the note type updates them too.
     fake_anki.templates["MiningCat"]["templates"]["Writing"]["Back"] = "old"
-    anki.install_note_type("zh")
+    anki.update_note_type("zh")
     assert "mc-strokes" in fake_anki.templates["MiningCat"]["templates"]["Writing"]["Back"]
 
 
-def test_the_known_words_are_written_once_each(fake_anki):
+def test_the_known_words_are_written_once_each(fake_anki, strokes):
     movie = add_note(fake_anki, "電影", "dian4 ying3")
     add_note(fake_anki, "電影", "dian4 ying3")
     add_note(fake_anki, "公園", "gong1 yuan2", interval=5)
@@ -85,7 +90,7 @@ def test_the_known_words_are_written_once_each(fake_anki):
     assert writing.plan("zh")["notes"] == [movie]
 
 
-def test_the_most_frequent_words_come_first(fake_anki, monkeypatch):
+def test_the_most_frequent_words_come_first(fake_anki, strokes, monkeypatch):
     movie, park, unranked = (add_note(fake_anki, word, "a1 a1") for word in ("電影", "公園", "懷疑"))
     ranks = {"公園": 10, "電影": 200}
     monkeypatch.setattr(writing.Ranker, "rank", lambda _ranker, word: ranks.get(word))
@@ -95,16 +100,16 @@ def test_the_most_frequent_words_come_first(fake_anki, monkeypatch):
 def test_a_writing_card_is_made_with_its_strokes(fake_anki, strokes):
     movie = add_note(fake_anki, "電影", "dian4 ying3")
     writing.install("zh", "Chinese::Hand", False)
-    assert writing.add_cards("zh", [movie]) == {"added": 1}
+    assert writing.add_cards("zh", [movie]) == {"added": 1, "refused": 0, "error": None}
     fields = fake_anki.notes[movie]["fields"]
     assert fields["Writing"] == '我<span class="mc-gap">ㄉㄧㄢˋ ㄧㄥˇ</span>。'
     assert fields["Writing hint"] == "meaning"
     assert writing_card(fake_anki, movie)["deck"] == "Chinese::Hand"
-    drawn = strokes_sent(fake_anki, "_miningcat-strokes-96fb.js")
+    drawn = fake_anki.media_text("_miningcat-zh-strokes-96fb.js")
     assert '["\\u96fb"] = {"strokes":["M 1 1 Z"]' in drawn
-    assert {"_miningcat-strokes-5f71.js", "_miningcat-hanzi-writer.js"} <= set(fake_anki.media)
+    assert {"_miningcat-zh-strokes-5f71.js", "_miningcat-hanzi-writer.js"} <= set(fake_anki.media)
     # Asked again, the note keeps its card, and its word is no longer waiting.
-    assert writing.add_cards("zh", [movie]) == {"added": 0}
+    assert writing.add_cards("zh", [movie])["added"] == 0
     add_note(fake_anki, "電影", "dian4 ying3")
     assert writing.plan("zh")["notes"] == []
 
@@ -112,8 +117,8 @@ def test_a_writing_card_is_made_with_its_strokes(fake_anki, strokes):
 def test_a_character_without_strokes_still_gets_its_card(fake_anki, strokes):
     hungry = add_note(fake_anki, "餓", "e4")
     writing.install("zh", "", False)
-    assert writing.add_cards("zh", [hungry]) == {"added": 1}
-    assert "_miningcat-strokes-9913.js" not in fake_anki.media
+    assert writing.add_cards("zh", [hungry])["added"] == 1
+    assert "_miningcat-zh-strokes-9913.js" not in fake_anki.media
 
 
 def test_what_the_writing_cards_need(fake_anki):
@@ -121,13 +126,25 @@ def test_what_the_writing_cards_need(fake_anki):
     with pytest.raises(AnkiError, match="note type first"):
         writing.add_cards("zh", [movie])
     with pytest.raises(AnkiError, match="Choose another deck"):
-        writing.install("zh", f"{MINING}::Writing", False)
+        writing.save_settings("zh", f"{MINING}::Writing", False)
+    # The note type stays as it is, since changing it would force a full sync for nothing.
+    with pytest.raises(AnkiError, match="stroke order"):
+        writing.install("zh", "", False)
+    assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition"]
+    assert "Writing" not in fake_anki.models["MiningCat"]
+    assert "stroke order" in writing.plan("zh")["blocked"]
+    with pytest.raises(AnkiError, match="Chinese characters"):
+        writing.plan("fr")
+
+
+def test_the_cards_need_the_stroke_order_after_the_installation_too(fake_anki, strokes):
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    assert writing.plan("zh")["blocked"] is None
     writing.install("zh", "", False)
+    disable_the_dictionaries()
     with pytest.raises(AnkiError, match="stroke order"):
         writing.add_cards("zh", [movie])
     assert not fake_anki.notes[movie]["fields"].get("Writing")
-    with pytest.raises(AnkiError, match="Mandarin"):
-        writing.plan("ja")
 
 
 def test_a_sync_adds_the_words_newly_known(fake_anki, strokes):
@@ -149,6 +166,18 @@ def test_a_writing_card_never_tells_a_word_is_known(fake_anki, strokes):
     recognition = fake_anki.cards[fake_anki.notes[movie]["cards"][0]]
     recognition["interval"] = 2
     writing_card(fake_anki, movie).update(interval=90, queue=2)
+    anki.sync()
+    assert words.status_of("zh", "電影", "")["status"] == "learning"
+
+
+def test_the_writing_cards_of_another_computer_never_tell_a_word_is_known(fake_anki, strokes):
+    movie = add_note(fake_anki, "電影", "dian4 ying3", interval=2)
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    # The user moved the card among the decks synced, and this computer has no settings of the writing cards.
+    writing_card(fake_anki, movie).update(interval=90, queue=2, deck=MINING)
+    config = settings.get("anki")
+    settings.set("anki", {**config, "writing": {}})
     anki.sync()
     assert words.status_of("zh", "電影", "")["status"] == "learning"
 
@@ -175,12 +204,23 @@ def test_the_routes_of_the_settings(fake_anki, strokes):
     body = {"language": "zh", "deck": "", "follow": True}
     assert client.post("/api/anki/writing/install", json=body, headers=headers).get_json()["follow"] is True
     body = {"language": "zh", "notes": [movie]}
-    assert client.post("/api/anki/writing/cards", json=body, headers=headers).get_json() == {"added": 1}
+    assert client.post("/api/anki/writing/cards", json=body, headers=headers).get_json()["added"] == 1
 
 
-def test_a_problem_with_the_writing_cards_keeps_the_report_of_the_sync(fake_anki):
+def test_the_choices_are_shown_with_anki_closed():
+    pytest.importorskip("flask")
+    from miningcat.interfaces.web.app import create_app
+
+    anki.save_config({"url": "http://127.0.0.1:9"})
+    writing.save_settings("zh", "My writing", True)
+    answer = create_app().test_client().get("/api/anki/writing/settings?language=zh")
+    assert answer.get_json() == {"deck": "My writing", "follow": True, "basic_hanja": False}
+
+
+def test_a_problem_with_the_writing_cards_keeps_the_report_of_the_sync(fake_anki, strokes):
     add_note(fake_anki, "電影", "dian4 ying3")
     writing.install("zh", "", True)
+    disable_the_dictionaries()
     report = anki.sync()
     assert report["languages"]["zh"]["known"] == 1 and report["writing"] == {}
     assert "stroke order" in report["writing_error"]
@@ -193,16 +233,43 @@ def test_the_earlier_cards_follow_the_stroke_order_chosen(fake_anki, strokes):
     fake_anki.media["_miningcat-hanzi-writer.js"]["data"] = ""
     preferences.set_stroke_order("zh", "china")
     assert anki.sync()["writing_error"] is None
-    assert "M 9 9 Z" in strokes_sent(fake_anki, "_miningcat-strokes-5f71.js")
+    assert "M 9 9 Z" in fake_anki.media_text("_miningcat-zh-strokes-5f71.js")
     # China's order lacks this character, and the card says that Taiwan's stands in.
-    replaced = strokes_sent(fake_anki, "_miningcat-strokes-96fb.js")
+    replaced = fake_anki.media_text("_miningcat-zh-strokes-96fb.js")
     assert "M 1 1 Z" in replaced
-    labels = strokes_sent(fake_anki, "_miningcat-labels.js")
+    labels = fake_anki.media_text("_miningcat-zh-labels.js")
     assert '"orders": {"電": "Taiwan\'s stroke order"}' in labels
-    assert "HanziWriter" in strokes_sent(fake_anki, "_miningcat-hanzi-writer.js")
+    assert "HanziWriter" in fake_anki.media_text("_miningcat-hanzi-writer.js")
     fake_anki.calls.clear()
     anki.sync()
     assert "storeMediaFile" not in [action for action, _ in fake_anki.calls]
+
+
+def test_each_anki_profile_follows_the_stroke_order_chosen(fake_anki, strokes):
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    first_media, fake_anki.media, fake_anki.profile = fake_anki.media, {}, "User 2"
+    preferences.set_stroke_order("zh", "china")
+    anki.sync()
+    fake_anki.media, fake_anki.profile = first_media, "User 1"
+    anki.sync()
+    assert "M 9 9 Z" in fake_anki.media_text("_miningcat-zh-strokes-5f71.js")
+
+
+def test_the_variants_follow_the_script_learnt(fake_anki, strokes, monkeypatch):
+    monkeypatch.setattr(
+        writing,
+        "standard_forms",
+        lambda language, _characters: {"影": preferences.chinese_script_preference(language)},
+    )
+    preferences.set_chinese_script_preference("zh", "traditional")
+    movie = add_note(fake_anki, "電影", "dian4 ying3")
+    writing.install("zh", "", False)
+    writing.add_cards("zh", [movie])
+    preferences.set_chinese_script_preference("zh", "simplified")
+    anki.sync()
+    assert "variant of simplified" in fake_anki.media_text("_miningcat-zh-labels.js")
 
 
 def test_the_cards_of_an_interrupted_request_reach_their_deck(fake_anki, strokes, monkeypatch):
@@ -224,7 +291,7 @@ def test_the_cards_of_an_interrupted_request_reach_their_deck(fake_anki, strokes
     assert writing_card(fake_anki, movie)["deck"] == "Chinese::Sentence Writing"
 
 
-def test_the_cards_made_are_moved_when_anki_refuses_a_note(fake_anki, strokes, monkeypatch):
+def test_a_note_anki_refuses_does_not_stop_the_others(fake_anki, strokes, monkeypatch):
     movie, park = add_note(fake_anki, "電影", "dian4 ying3"), add_note(fake_anki, "公園", "gong1 yuan2")
     writing.install("zh", "", False)
     handle = fake_anki.handle
@@ -241,22 +308,21 @@ def test_the_cards_made_are_moved_when_anki_refuses_a_note(fake_anki, strokes, m
         return handle(action, params)
 
     monkeypatch.setattr(fake_anki, "handle", refusing)
-    with pytest.raises(AnkiError, match="refused"):
-        writing.add_cards("zh", [movie, park])
+    assert writing.add_cards("zh", [movie, park]) == {"added": 1, "refused": 1, "error": "refused"}
     assert writing_card(fake_anki, movie)["deck"] == "Chinese::Sentence Writing"
 
 
 def test_the_choices_are_saved_before_any_word_is_known(fake_anki):
     assert writing.save_settings("zh", "", True)["follow"] is True
     plan = writing.plan("zh")
-    assert plan["follow"] is True and plan["installed"] is False and plan["notes"] == []
+    assert writing.settings_of("zh")["follow"] is True and plan["installed"] is False and plan["notes"] == []
     assert list(fake_anki.templates["MiningCat"]["templates"]) == ["Recognition"]
     # The deck saved stays allowed once the user links its parent.
     anki.save_config({"sync": {"zh": [{"deck": "Chinese", "field": "Word", "reading_field": ""}]}})
     assert writing.save_settings("zh", "Chinese::Sentence Writing", False)["follow"] is False
 
 
-def test_the_export_has_the_card_types_of_the_note_type(fake_anki, monkeypatch):
+def test_the_export_has_the_card_types_of_the_note_type(fake_anki, strokes, monkeypatch):
     genanki = pytest.importorskip("genanki")
     models = []
     original = genanki.Model.__init__
@@ -278,7 +344,7 @@ def test_the_export_has_the_card_types_of_the_note_type(fake_anki, monkeypatch):
     assert [field["name"] for field in models[-1]["fields"]] == fake_anki.models["MiningCat"]
     # A note type created again, in another Anki profile for instance, has no writing cards.
     del fake_anki.models["MiningCat"]
-    anki.install_note_type("zh")
+    anki.update_note_type("zh")
     assert export() == ["Recognition"]
 
 
@@ -339,8 +405,8 @@ def test_a_variant_says_its_standard_form(fake_anki, strokes, monkeypatch):
     writing.add_cards("zh", [movie])
     # The texts follow the cards made after the first ones.
     writing.add_cards("zh", [inside])
-    assert '"variants": {"裏": "variant of 裡"}' in strokes_sent(fake_anki, "_miningcat-labels.js")
-    assert "_miningcat-strokes-88cf.js" not in fake_anki.media
+    assert '"variants": {"裏": "variant of 裡"}' in fake_anki.media_text("_miningcat-zh-labels.js")
+    assert "_miningcat-zh-strokes-88cf.js" not in fake_anki.media
 
 
 def test_the_texts_follow_the_language_of_the_interface(fake_anki, strokes, monkeypatch):
@@ -350,14 +416,14 @@ def test_the_texts_follow_the_language_of_the_interface(fake_anki, strokes, monk
     movie = add_note(fake_anki, "電影", "dian4 ying3")
     writing.install("zh", "", False)
     writing.add_cards("zh", [movie])
-    assert "variant of 電" in strokes_sent(fake_anki, "_miningcat-labels.js")
+    assert "variant of 電" in fake_anki.media_text("_miningcat-zh-labels.js")
     monkeypatch.setattr(writing.i18n, "current_language", lambda: "fr")
     fake_anki.calls.clear()
     anki.sync()
-    assert "variante de 電" in strokes_sent(fake_anki, "_miningcat-labels.js")
+    assert "variante de 電" in fake_anki.media_text("_miningcat-zh-labels.js")
     # The strokes didn't change, so only the texts are sent.
     assert [params["filename"] for action, params in fake_anki.calls if action == "storeMediaFile"] == [
-        "_miningcat-labels.js"
+        "_miningcat-zh-labels.js"
     ]
 
 
@@ -376,6 +442,8 @@ def test_the_variants_are_the_characters_the_stroke_order_lacks(strokes, monkeyp
     )
     # 公 has its own strokes, and the stroke order lacks 床 too.
     assert character_variants.standard_forms("zh", ["裏", "公", "牀"]) == {"裏": "電"}
+    # A word may have no other character that the stroke order draws.
+    assert character_variants.standard_forms("zh", ["裏"]) == {"裏": "電"}
 
 
 @pytest.fixture
@@ -447,4 +515,4 @@ def test_the_texts_are_sent_before_the_strokes(fake_anki, strokes, monkeypatch):
     writing.install("zh", "", False)
     writing.add_cards("zh", [movie])
     sent = [params["filename"] for action, params in fake_anki.calls if action == "storeMediaFile"]
-    assert sent[0] == "_miningcat-labels.js" and len(sent) == 4
+    assert sent[0] == "_miningcat-zh-labels.js" and len(sent) == 4

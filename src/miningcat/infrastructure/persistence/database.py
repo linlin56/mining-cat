@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from pathlib import Path
 
 from miningcat.config.paths import paths
-from miningcat.infrastructure.persistence.schema import ADDED_COLUMNS, SCHEMA, SCHEMA_VERSION
+from miningcat.infrastructure.persistence.schema import ADDED_COLUMNS, DATA_MIGRATIONS, SCHEMA, SCHEMA_VERSION
 
 
 class Database:
@@ -70,6 +70,8 @@ class Database:
             columns = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
             if column not in columns:
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+        for statement in DATA_MIGRATIONS:
+            conn.execute(statement)
 
 
 # How long a session waits for another one writing to the database.

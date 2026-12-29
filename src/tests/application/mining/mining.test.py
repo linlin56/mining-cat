@@ -503,14 +503,14 @@ def test_deck_is_created(fake_anki):
 
 
 def test_note_type_is_created_then_updated(fake_anki):
-    result = anki.install_note_type("zh")
+    result = anki.update_note_type("zh")
     assert result["model"] == "MiningCat" and fake_anki.models["MiningCat"] == note_type.FIELDS
     assert result["templates"]["Sentence"] == "{sentence_readings}"
     assert "mc-readings" in fake_anki.templates["MiningCat"]["templates"]["Recognition"]["Back"]
     # An older note type (the .apkg's first) gets the fields it lacks, and the user's own are kept.
     fake_anki.models["MiningCat"] = ["Word", "Reading", "Definition", "Sentence", "My field"]
     fake_anki.templates["MiningCat"]["css"] = "old"
-    result = anki.install_note_type("fr")
+    result = anki.update_note_type("fr")
     assert fake_anki.models["MiningCat"][:5] == ["Word", "Reading", "Definition", "Sentence", "My field"]
     assert set(note_type.FIELDS) <= set(fake_anki.models["MiningCat"])
     assert result["templates"]["My field"] == "" and result["templates"]["Sentence"] == "{sentence}"
@@ -519,7 +519,7 @@ def test_note_type_is_created_then_updated(fake_anki):
 
 def test_card_is_sent_to_miningcat_note_type(fake_anki):
     preferences.set_chinese_script_preference("zh", "traditional")
-    setup = anki.install_note_type("zh")
+    setup = anki.update_note_type("zh")
     anki.save_config(
         {"notes": {"zh": {"deck": "Mining::Chinese", "model": setup["model"], "fields": setup["templates"]}}}
     )

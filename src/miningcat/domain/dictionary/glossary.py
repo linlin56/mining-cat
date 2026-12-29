@@ -194,11 +194,24 @@ def _find(node, wanted):
     return None
 
 
+_SHORT_MEANING = 60
+
+
+def _node_of_class(glossary: list, name: str) -> dict | None:
+    contents = [item.get("content") for item in glossary if isinstance(item, dict)]
+    return _find(contents, lambda node: _marker(node).get("class") == name)
+
+
 def origin(glossary: list) -> str:
     """The origin a dictionary writes in a node of class "origin": KRDICT's hanja (學校 for 학교) or source word."""
-    contents = [item.get("content") for item in glossary if isinstance(item, dict)]
-    found = _find(contents, lambda node: _marker(node).get("class") == "origin")
+    found = _node_of_class(glossary, "origin")
     return plain_text(found).strip() if found else ""
+
+
+def short_meaning(glossary: list) -> str:
+    """A few words telling the entry from its homonyms: KRDICT's translation (apple), else the start of its text."""
+    text = " ".join(plain_text(_node_of_class(glossary, "lemma") or glossary).split())
+    return text if len(text) <= _SHORT_MEANING else text[:_SHORT_MEANING].rstrip() + "…"
 
 
 def _lang_nodes(node, found: list) -> list:

@@ -1,8 +1,20 @@
+import base64
 import json
 import re
 import threading
 import zlib
+from fnmatch import fnmatchcase
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+def check_fields(fields: list[str], template: dict) -> None:
+    """Anki refuses a card template that asks for a field its note type lacks."""
+    special = {"FrontSide", "Tags", "Type", "Deck", "Subdeck", "Card", "CardFlag"}
+    for side in ("Front", "Back"):
+        for tag in re.findall(r"{{[#^/]?([^}]+)}}", template.get(side, "")):
+            name = tag.rpartition(":")[2].strip()
+            if name not in fields and name not in special:
+                raise ValueError(f"{side} template: Found '{{{{{tag}}}}}', but there is no field called '{name}'")
 
 
 class FakeAnki:
@@ -30,6 +42,9 @@ class FakeAnki:
         self.deleted_logged: dict[int, int] = {}
         self.has_mod_times = True  # False stands for an AnkiConnect too old for notesModTime.
 
+    def media_text(self, name: str) -> str:
+        return base64.b64decode(self.media[name]["data"]).decode()
+
     def _id(self) -> int:
         self.next_id += 1
         return self.next_id
@@ -44,7 +59,11 @@ class FakeAnki:
 
     def _find_writing_cards(self, query: str) -> list[int]:
         """All of them, or the new ones of some notes or decks that are out of another deck."""
-        cards = [card_id for card_id, card in self.cards.items() if card.get("template") == "Writing"]
+        cards = [
+            card_id
+            for card_id, card in self.cards.items()
+            if card.get("template") == "Writing" and _in_language(self.notes[card["note"]], query)
+        ]
         if "is:new" not in query:
             return cards
         if "is:suspended" in query:
@@ -69,11 +88,11 @@ class FakeAnki:
             card["note"]
             for card in self.cards.values()
             if self.notes[card["note"]]["model"] == "MiningCat"
+            and _in_language(self.notes[card["note"]], query)
             and card.get("template") != "Writing"
             and card["interval"] >= interval
             and card["queue"] != -1
             and _in_decks(card["deck"], _searched_decks(query))
-            and not ('"Writing:"' in query and self.notes[card["note"]]["fields"].get("Writing"))
         ]
 
     def _mod(self, note_id: int) -> int:
@@ -131,12 +150,14 @@ class FakeAnki:
                 for name, template in model["templates"].items():
                     if name not in existing:
                         raise ValueError(f"template not found: {name}")
+                    check_fields(self.models[model["name"]], template)
                     existing[name].update(template)
                 return None
             if action == "modelTemplates":
                 return self.templates.get(params["modelName"], {"templates": {}})["templates"]
             if action == "modelTemplateAdd":
                 template = params["template"]
+                check_fields(self.models[params["modelName"]], template)
                 self.templates[params["modelName"]]["templates"][template["Name"]] = {
                     "Front": template["Front"],
                     "Back": template["Back"],
@@ -210,7 +231,11 @@ class FakeAnki:
             if action == "findNotes" and "prop:ivl>=" in params["query"]:
                 return self._find_mature_notes(params["query"])
             if action == "findNotes" and '"Writing:_*"' in params["query"]:
-                return [note_id for note_id, note in self.notes.items() if note["fields"].get("Writing")]
+                return [
+                    note_id
+                    for note_id, note in self.notes.items()
+                    if note["fields"].get("Writing") and _in_language(note, params["query"])
+                ]
             if action == "findNotes" and params["query"].startswith("nid:"):
                 return [
                     int(note_fields) for note_fields in params["query"][4:].split(",") if int(note_fields) in self.notes
@@ -346,6 +371,12 @@ def _unescape(deck: str) -> str:
 def _searched_decks(query: str, excluded: bool = False) -> list[str]:
     """The decks an Anki search names, or the ones it excludes."""
     return [_unescape(deck) for deck in re.findall(rf'(?<{"=" if excluded else "!"}-)"deck:((?:\\.|[^"])+)"', query)]
+
+
+def _in_language(note: dict, query: str) -> bool:
+    """Whether a note has one of the languages an Anki search names, when it names some: zh, zh-* or none."""
+    searched = re.findall(r'"Language:([^"]*)"', query)
+    return not searched or any(fnmatchcase(note["fields"].get("Language", ""), language) for language in searched)
 
 
 def _in_decks(name: str, decks: list[str]) -> bool:

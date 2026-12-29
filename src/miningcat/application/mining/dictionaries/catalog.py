@@ -4,6 +4,7 @@ from pathlib import Path
 
 from miningcat.application.mining import frequency
 from miningcat.config.paths import paths
+from miningcat.domain.dictionary import stroke_orders
 from miningcat.domain.dictionary.errors import DictionaryError
 from miningcat.domain.languages import LANGUAGES
 from miningcat.infrastructure.persistence.database import database
@@ -23,8 +24,15 @@ _sources_lock = threading.Lock()  # Installs of a dictionary and of a list can e
 
 
 def list_dictionaries() -> list[dict]:
+    """The dictionaries installed, each with the "languages" that use it: several for a stroke order."""
     with database.session() as conn:
-        return DictionaryRepository(conn).all()
+        found = DictionaryRepository(conn).all()
+    return [{**dictionary, "languages": _languages(dictionary)} for dictionary in found]
+
+
+def _languages(dictionary: dict) -> list[str]:
+    drawn = stroke_orders.languages_drawn_with(dictionary["stroke_standard"])
+    return list(dict.fromkeys([dictionary["language"], *drawn]))
 
 
 def get_dictionary(dict_id: int) -> dict:

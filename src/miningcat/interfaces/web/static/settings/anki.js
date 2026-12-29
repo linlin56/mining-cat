@@ -41,10 +41,20 @@
     if ($("writing-panel")) await renderWriting();
   }
 
-  // The writing cards are only for the languages written with a stroke order, whose page has their panel.
+  // The writing cards are only for the languages written with Chinese characters, whose page has their panel.
   async function renderWriting() {
     if (ankiState.writingRun) return; // The panel shows the progress until the cards are made.
     $("writing-create").disabled = true;
+    try {
+      const saved = await api(`/api/anki/writing/settings?language=${encodeURIComponent(study.id)}`);
+      $("writing-deck").value = saved.deck;
+      $("writing-follow").checked = saved.follow;
+      if ($("writing-basic")) $("writing-basic").checked = saved.basic_hanja;
+      $("writing-choices").disabled = false;
+    } catch (err) {
+      $("writing-report").textContent = MiningCatI18n.message(err.message);
+      return;
+    }
     if (!ankiState.anki.connected) {
       $("writing-report").textContent = translate("settings_anki.writing_open_anki");
       return;
@@ -52,8 +62,10 @@
     try {
       const plan = await api(`/api/anki/writing?language=${encodeURIComponent(study.id)}`);
       ankiState.writing = plan;
-      $("writing-deck").value = plan.deck;
-      $("writing-follow").checked = plan.follow;
+      if (plan.blocked) {
+        $("writing-report").textContent = MiningCatI18n.message(plan.blocked);
+        return;
+      }
       // Without a known word yet, the button still adds the writing cards to the note type.
       $("writing-create").disabled = plan.installed && !plan.notes.length;
       $("writing-report").textContent =
@@ -70,6 +82,7 @@
       language: study.id,
       deck: $("writing-deck").value,
       follow: $("writing-follow").checked,
+      basic_hanja: $("writing-basic")?.checked ?? false,
     });
   }
 
@@ -77,6 +90,8 @@
     const { notes, batch } = ankiState.writing;
     const run = { stopped: false };
     let added = 0;
+    let refused = 0;
+    let reason = "";
     let failure = null;
     ankiState.writingRun = run;
     $("writing-create").disabled = true;
@@ -95,6 +110,8 @@
           notes: notes.slice(start, start + batch),
         });
         added += answer.added;
+        refused += answer.refused;
+        reason ||= answer.error || "";
         if (!run.stopped) await new Promise((resolve) => setTimeout(resolve, WRITING_PAUSE_MS));
       }
     } catch (err) {
@@ -109,6 +126,11 @@
       run.stopped ? "settings_anki.writing_stopped" : "settings_anki.writing_added",
       { count: added.toLocaleString(UI_LOCALE) },
     );
+    if (refused)
+      $("writing-report").textContent += ` ${translate("settings_anki.writing_refused", {
+        count: refused.toLocaleString(UI_LOCALE),
+        reason: MiningCatI18n.message(reason),
+      })}`;
   }
 
   function stopWritingCards() {
@@ -521,6 +543,11 @@
       $("writing-create").addEventListener("click", createWritingCards);
       $("writing-stop").addEventListener("click", stopWritingCards);
       for (const id of ["writing-deck", "writing-follow"]) $(id).addEventListener("change", saveWriting);
+      // This choice changes which words wait for their card.
+      $("writing-basic")?.addEventListener("change", async () => {
+        await saveWriting();
+        await renderWriting();
+      });
     }
   }
 

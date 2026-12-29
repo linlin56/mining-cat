@@ -157,11 +157,17 @@
 .mc-writing-hint { margin-top: 14px; font-size: 18px; color: var(--mc-muted); }
 .mc-writing-hint a { color: inherit; }
 .mc-writing .mc-headword { font-size: 44px; }
+.mc-hanja { font-size: 32px; }
+.mc-boxes { margin-top: 12px; font-size: 40px; line-height: 1.3; letter-spacing: .08em; }
+.mc-writing-meaning { margin-top: 8px; font-size: 18px; color: var(--mc-muted); }
+.mc-writing-meaning ul, .mc-writing-meaning ol { display: inline-block; margin: 4px 0; padding-left: 1.4em; text-align: left; }
 .mc-strokes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0; }
 .mc-stroke-box { width: 130px; height: 130px; border: 1px solid var(--mc-line); border-radius: 8px; cursor: pointer; }
 .mc-variants { margin-top: 8px; font-size: 16px; text-align: center; opacity: .75; }
 .mc-variants:empty { display: none; }
 .mc-stroke { width: 132px; }
+.mc-stroke-reading { margin-top: 4px; font-size: 22px; line-height: 1.3; text-align: center; }
+.mc-stroke-text { font-size: 34px; line-height: 132px; }
 .mc-stroke-note { margin-top: 4px; font-size: 14px; line-height: 1.3; text-align: center; opacity: .75; }
 .mc-stroke-whole { border-style: dashed; font-size: 96px; line-height: 128px; text-align: center; cursor: default; }
 

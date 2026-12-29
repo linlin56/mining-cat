@@ -92,7 +92,7 @@ def api_anki_deck():
 @bp.post("/api/anki/note-type")
 def api_anki_note_type():
     """Creates (or updates) MiningCat's note type in Anki."""
-    return jsonify(anki.install_note_type(study_language(json_body().get("language"))))
+    return jsonify(anki.update_note_type(study_language(json_body().get("language"))))
 
 
 @bp.get("/api/anki/writing")
@@ -107,9 +107,16 @@ def api_writing_stats():
     return jsonify(writing_stats.summary(study_language(request.args.get("language"))))
 
 
-def _writing_choices() -> tuple[str, str, bool]:
+# These choices are shown with Anki closed too, which the plan needs open.
+@bp.get("/api/anki/writing/settings")
+def api_writing_settings():
+    return jsonify(writing.settings_of(study_language(request.args.get("language"))))
+
+
+def _writing_choices() -> tuple[str, str, bool, bool]:
     body = json_body()
-    return study_language(body.get("language")), str(body.get("deck") or ""), body.get("follow") is True
+    language = study_language(body.get("language"))
+    return language, str(body.get("deck") or ""), body.get("follow") is True, body.get("basic_hanja") is True
 
 
 @bp.post("/api/anki/writing/settings")

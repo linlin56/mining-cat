@@ -48,19 +48,26 @@ def writing_cards_installed(client: AnkiConnect) -> bool:
     for answer in (fields, templates):
         if isinstance(answer, AnkiError):
             raise answer
-    installed = set(note_type.WRITING_FIELDS) <= set(fields) and note_type.WRITING_TEMPLATE_NAME in templates
+    # An earlier version of the card type counts as missing, and is brought up to date like it is added.
+    installed = set(note_type.WRITING_FIELDS) <= set(fields) and note_type.is_current_writing_template(
+        templates.get(note_type.WRITING_TEMPLATE_NAME, {})
+    )
     _remember_writing_cards(installed)
     return installed
 
 
 def install_writing_cards(client: AnkiConnect) -> None:
-    """Adds the writing cards to MiningCat's note type, unless it has them. No card is made yet."""
+    """Adds the writing cards to MiningCat's note type, or brings them up to date. No card is made yet."""
     if writing_cards_installed(client):
         return
     _add_missing_fields(client, note_type.WRITING_FIELDS)
     templates = note_type_templates()
     name = note_type.WRITING_TEMPLATE_NAME
-    client.invoke("modelTemplateAdd", modelName=note_type.NAME, template={"Name": name, **templates["cards"][name]})
+    card = templates["cards"][name]
+    if name in client.invoke("modelTemplates", modelName=note_type.NAME):
+        client.invoke("updateModelTemplates", model={"name": note_type.NAME, "templates": {name: card}})
+    else:
+        client.invoke("modelTemplateAdd", modelName=note_type.NAME, template={"Name": name, **card})
     client.invoke("updateModelStyling", model={"name": note_type.NAME, "css": templates["css"]})
     _remember_writing_cards(True)
 
@@ -83,12 +90,14 @@ def install_note_type(language: str) -> dict:
         )
         _remember_writing_cards(False)
     else:
-        _add_missing_fields(client, note_type.FIELDS)
-        # The writing cards are only updated for the users who have them.
+        # The writing cards are only updated for the users who have them, and Anki refuses a card that asks for a field it lacks.
         installed = client.invoke("modelTemplates", modelName=note_type.NAME)
+        has_writing = note_type.WRITING_TEMPLATE_NAME in installed
+        _add_missing_fields(client, note_type.FIELDS + (note_type.WRITING_FIELDS if has_writing else []))
         updated = {name: card for name, card in cards.items() if name == note_type.TEMPLATE_NAME or name in installed}
         client.invoke("updateModelTemplates", model={"name": note_type.NAME, "templates": updated})
         client.invoke("updateModelStyling", model={"name": note_type.NAME, "css": templates["css"]})
+        _remember_writing_cards(has_writing)
     fields = client.invoke("modelFieldNames", modelName=note_type.NAME)
     known = note_type.field_templates(language)
     return {"model": note_type.NAME, "fields": fields, "templates": {name: known.get(name, "") for name in fields}}

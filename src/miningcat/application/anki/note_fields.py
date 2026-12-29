@@ -4,11 +4,15 @@ import re
 from zhuyin_converter import pinyin_to_zhuyin
 
 from miningcat.application.mining import preferences, sentence_readings
+from miningcat.application.mining.hanja import hanja_of
 from miningcat.domain.cards import note_type
+from miningcat.domain.cards.field_text import plain_field_text
 from miningcat.domain.cards.fields import render_template
+from miningcat.domain.cards.hanja import hanja_field, written_form
 from miningcat.domain.sentence_readings.card_sentence import word_field
 from miningcat.domain.text import pitch_accent, taigi
 from miningcat.domain.text.japanese_reading import furigana
+from miningcat.domain.text.scripts import HAN_CHARACTER
 
 
 # Some fields are computed from the card's, like the zhuyin of a Mandarin word, since CC-CEDICT has no zhuyin.
@@ -27,7 +31,25 @@ def derived_fields(language: str, fields: dict) -> dict:
         derived.update(_taigi_fields(fields))
     elif language == "ja":
         derived.update(_japanese_fields(fields))
+    elif language == "ko":
+        word, hanja = korean_forms([(fields.get("word", ""), fields.get("reading", ""), fields.get("hanja", ""))])[0]
+        derived["hanja"] = hanja
+        derived["hanja_readings"] = hanja_field(hanja, word) if hanja else ""
     return derived
+
+
+def korean_forms(notes: list[tuple[str, str, str]]) -> list[tuple[str, str]]:
+    """The word in hangul and in hanja ("" without any) of notes given as (word, reading, hanja): the hanja of the card,
+    else those of the word itself, else those of the only word a dictionary writes so in hangul."""
+    plain = [tuple(plain_field_text(field) for field in fields) for fields in notes]
+    unknown = [word for word, _, hanja in plain if not hanja and not HAN_CHARACTER.search(word)]
+    found = hanja_of(unknown)
+    forms = []
+    for word, reading, hanja in plain:
+        in_hanja = bool(HAN_CHARACTER.search(word))
+        written = written_form(hanja) or (word if in_hanja else found.get(word, ""))
+        forms.append(((reading or word) if in_hanja else word, written))
+    return forms
 
 
 # Japanese cards get the word's furigana over its kanji only (食[た]べる) for the back of the card.

@@ -140,7 +140,7 @@ the browser can't drive it) and the error handlers of `errors.py` (each error of
 The pages are built with [Bootstrap 5.3](https://getbootstrap.com/docs/5.3/), copied in `static/vendor/` (the app works
 offline: no CDN), with the fonts [Fredoka](https://github.com/hafontia/Fredoka-One) and
 [Nunito](https://github.com/googlefonts/nunito) (SIL OFL 1.1), and
-[Hanzi Writer](https://hanziwriter.org/) (MIT), which draws Chinese stroke orders, loaded by `mining.js` when needed. Write
+[Hanzi Writer](https://hanziwriter.org/) (MIT), which draws the stroke orders, loaded by `mining.js` when needed. Write
 the markup with Bootstrap's components and utility classes (`card`, `btn`, `form-select`, `modal`, `offcanvas`,
 `d-flex gap-2`...) and its icons (`<i class="bi bi-trash"></i>`), in the templates as in the scripts that build HTML.
 
@@ -184,7 +184,7 @@ the markup with Bootstrap's components and utility classes (`card`, `btn`, `form
   `domain/dictionary/recommended.py` (their licenses checked by hand): downloaded by `infrastructure/dictionaries/remote.py`,
   and made Yomitan frequency lists by `word_lists.py` when published as spreadsheets, CSV or level lists (Unicode's
   Unihan database a character dictionary, by `unihan.py`, both zipped by `yomitan_zip.py`; stroke orders read by `strokes.py` into the strokes table,
-  by `application/mining/dictionaries/stroke_orders.py`).
+  by `application/mining/dictionaries/stroke_orders.py`; `domain/dictionary/stroke_orders.py` tells which ones draw each language).
 - `domain/dictionary/deinflection.py` and `transforms/`: Yomitan's deinflection rules, ported to Python (exported by
   `tools/export_yomitan_transforms.mjs`).
 - `application/mining/lookup.py`: `DictionaryLookup` finds the entries for the text at the cursor, longest match

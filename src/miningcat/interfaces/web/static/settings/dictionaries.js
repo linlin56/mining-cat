@@ -71,7 +71,7 @@
     const frequencyIds = new Set(lists.map((list) => list.id));
     const box = $("dict-list");
     const shown = dictionaries.filter(
-      (dictionary) => dictionary.language === study.id && !frequencyOnly(dictionary, frequencyIds),
+      (dictionary) => dictionary.languages.includes(study.id) && !frequencyOnly(dictionary, frequencyIds),
     );
     const shownIds = new Set(shown.map((dictionary) => dictionary.id));
     // The order also covers the dictionaries of the other languages and the frequency lists.
@@ -88,6 +88,9 @@
   }
 
   function dictionaryRow(dictionary, saveOrder) {
+    const shared = dictionary.languages
+      .filter((language) => language !== study.id)
+      .map((language) => translate(`languages.${language}`));
     const details = [
       dictionary.revision,
       entries(dictionary.term_count, translate("ui.terms")),
@@ -96,6 +99,8 @@
       // The makers of a stroke order are credited as their licenses ask, such as the Ministry of Education for taiwan-strokes.
       dictionary.stroke_count && dictionary.author ? `© ${dictionary.author}` : "",
       entries(dictionary.meta_count, translate("settings_dictionaries.frequency_pitch_entries")),
+      // Turning off or deleting a stroke order changes the other languages it draws too.
+      shared.length ? translate("settings_dictionaries.shared_with", { languages: shared.join(", ") }) : "",
     ];
     const panel = displayPanel(dictionary);
     panel.hidden = !openDisplays.has(dictionary.id);

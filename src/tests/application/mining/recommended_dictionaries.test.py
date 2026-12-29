@@ -156,6 +156,9 @@ def test_the_cc_cedict_ticked_follows_the_reading_system():
     assert {source["id"]: source["checked"] for source in recommended.sources("nan")} == {
         "taigi-en": True,
         "taigi-zh": False,
+        "strokes-taiwan": True,
+        "strokes-china": False,
+        "strokes-taigi": True,
     }
 
 
@@ -175,20 +178,70 @@ def test_the_stroke_order_ticked_follows_the_standard_chosen():
     assert ticked() == {"strokes-taiwan": False, "strokes-china": True}
     with pytest.raises(WordError, match="stroke order"):
         preferences.set_stroke_order("zh", "japan")
-    assert preferences.stroke_order("ja") == "japan" and preferences.stroke_order("yue") == ""
+    # The other languages have no choice to make.
+    assert preferences.stroke_order("ja") == "" and preferences.stroke_orders("ja").own == ("japan",)
+
+
+def graphics(path, strokes):
+    """A stroke order in Hanzi Writer's format, from {character: its only stroke}."""
+    lines = [{"notice": "A licence"}]
+    lines += [
+        {"character": character, "strokes": [drawn], "medians": [[[0, 0]]]} for character, drawn in strokes.items()
+    ]
+    path.write_text("\n".join(json.dumps(line, ensure_ascii=False) for line in lines), encoding="utf-8")
+    return path
+
+
+def test_the_languages_share_their_stroke_orders(tmp_path, downloads):
+    from miningcat.application.mining import lookup
+
+    downloads["strokes-taiwan"] = graphics(tmp_path / "taiwan", {"字": "M 1 1 Z", "攞": "M 1 1 Z"})
+    downloads["strokes-cantonese"] = graphics(tmp_path / "cantonese", {"佢": "M 2 2 Z", "攞": "M 2 2 Z"})
+    recommended.install("strokes-taiwan", "zh", lambda *_: None)
+    recommended.install("strokes-cantonese", "yue", lambda *_: None)
+    # Taiwan's was installed for Mandarin, and Cantonese doesn't download it again.
+    assert next(source for source in recommended.sources("yue") if source["id"] == "strokes-taiwan")["installed"]
+    drawn = {character: lookup.stroke_order("yue", character) for character in "字佢攞"}
+    assert [order["credit"][:9] for order in drawn.values()] == ["中華民國教育部《國", "cantonese", "cantonese"]
+    # The Cantonese drawings are not Taiwan's, and Mandarin never shows them.
+    assert lookup.stroke_order("zh", "佢") is None
+    assert lookup.stroke_order("fr", "字") is None
+
+
+def test_the_strokes_of_kanjivg_still_draw_the_sheets(tmp_path, downloads):
+    """KanjiVG was offered before animCJK, whose drawings come first once it is installed."""
+    from miningcat.application.mining import lookup
+    from miningcat.infrastructure.persistence.database import database
+    from miningcat.infrastructure.persistence.dictionary_repository import DictionaryRepository
+
+    with database.session() as conn:
+        repository = DictionaryRepository(conn)
+        old = repository.add(
+            title="KanjiVG stroke order",
+            revision="1",
+            language="ja",
+            author="KanjiVG",
+            stroke_standard="japan",
+        )
+        repository.add_strokes([(old, "字", '{"paths":["M1,1"]}')])
+    database.reset_cache()
+    assert lookup.stroke_order("ja", "字") == {"data": {"paths": ["M1,1"]}, "credit": "KanjiVG"}
+    downloads["strokes-japan"] = graphics(tmp_path / "japan", {"字": "M 3 3 Z"})
+    recommended.install("strokes-japan", "ja", lambda *_: None)
+    assert lookup.stroke_order("ja", "字")["credit"] == "animCJK"
 
 
 def test_stroke_orders_are_drawn_in_the_standard_chosen(tmp_path, downloads):
     from miningcat.application.mining import lookup
 
-    def graphics(name, strokes):
+    def drawn_with(name, strokes):
         path = tmp_path / name
         line = {"character": "十", "strokes": strokes, "medians": [[[0, 0]]] * len(strokes)}
         path.write_text(json.dumps(line, ensure_ascii=False) + "\n", encoding="utf-8")
         return path
 
-    downloads["strokes-taiwan"] = graphics("tw.jsonl", ["M 1 1 Z", "M 2 2 Z"])
-    downloads["strokes-china"] = graphics("cn.jsonl", ["M 9 9 Z", "M 8 8 Z"])
+    downloads["strokes-taiwan"] = drawn_with("tw.jsonl", ["M 1 1 Z", "M 2 2 Z"])
+    downloads["strokes-china"] = drawn_with("cn.jsonl", ["M 9 9 Z", "M 8 8 Z"])
     dictionaries.import_dictionary(
         yomitan(tmp_path / "w.zip", "Words", [["十", "shí", "", "", 0, ["ten"], 1, ""]]), "zh"
     )

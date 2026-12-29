@@ -16,8 +16,8 @@ from miningcat.application.anki.config import AUDIO_FORMATS, DEFAULT_TAG, card_a
 from miningcat.application.anki.connection import deck_fields, model_fields, status
 from miningcat.application.anki.deck import create_deck
 from miningcat.application.anki.note_fields import derived_fields, note_fields
-from miningcat.application.anki.note_type import install_note_type
 from miningcat.application.anki.sync import auto_sync, deleted_words, settle_deleted_words, sync
+from miningcat.application.anki.writing import update_note_type
 from miningcat.domain.cards.errors import AnkiError, AnkiUnavailable
 from miningcat.domain.cards.fields import CARD_FIELDS, MEDIA_FIELDS, guess_field_templates
 
@@ -42,7 +42,6 @@ __all__ = [
     "get_card",
     "get_config",
     "guess_field_templates",
-    "install_note_type",
     "list_cards",
     "model_fields",
     "note_fields",
@@ -53,5 +52,6 @@ __all__ = [
     "status",
     "store_media",
     "sync",
+    "update_note_type",
     "writing",
 ]

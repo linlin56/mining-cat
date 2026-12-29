@@ -1,9 +1,9 @@
 import html
 import json
-import os
 import re
 
 from miningcat.application.mining import preferences, segmentation, sentence_readings, words
+from miningcat.domain.cards.hanja import written_form
 from miningcat.domain.dictionary import glossary, recommended
 from miningcat.domain.dictionary.definitions import merge_definitions, move_other_readings, readable
 from miningcat.domain.dictionary.deinflection import Deinflection, LanguageTransformer, transformer_for
@@ -11,7 +11,7 @@ from miningcat.domain.languages import CHINESE_LANGUAGES, is_no_space
 from miningcat.domain.sentence_readings.card_sentence import display_pinyin
 from miningcat.domain.text import pitch_accent, taigi
 from miningcat.domain.text.chinese_script import chinese_counterpart, chinese_script
-from miningcat.domain.text.japanese_reading import kana_reading
+from miningcat.domain.text.japanese_reading import inflected_reading, kana_reading
 from miningcat.domain.text.readings import reading_key, reading_match
 from miningcat.domain.text.scripts import HAN_CHARACTER
 from miningcat.domain.text.taiwan_readings import taiwan_reading
@@ -127,6 +127,24 @@ def _taigi_readings(entries: list[dict]) -> None:
     for group in entries:
         if not group["reading"] or group["reading"] == group["expression"]:
             group["reading"] = taigi.reading(group["expression"]) or group["reading"]
+
+
+def _add_hanja(group: dict) -> None:
+    """The hanja of a Korean word ("hanja"), shown next to it: 學校 for 학교. Homonyms share one entry (사과 is 沙果,
+    apple, or 謝過, apology), so "hanja_choices" gives each form with its meaning, and an empty one for a word without hanja."""
+    origins = sorted(group.pop("origins"))
+    # A dictionary without any hanja, such as Wiktionary, doesn't tell that a word has none.
+    telling = {dict_id for _, dict_id, hanja, _ in origins if hanja}
+    choices: dict[str, dict] = {}
+    for _, dict_id, hanja, structured in origins:
+        if dict_id not in telling:
+            continue
+        meaning = glossary.short_meaning(structured)
+        choice = choices.setdefault(written_form(hanja), {"hanja": hanja, "meanings": []})
+        if meaning and meaning not in choice["meanings"]:
+            choice["meanings"].append(meaning)
+    group["hanja_choices"] = list(choices.values())
+    group["hanja"] = ", ".join(choice["hanja"] for choice in choices.values() if choice["hanja"])
 
 
 def _link_targets(group: dict) -> dict[str, list[str]] | None:
@@ -322,7 +340,7 @@ class DictionaryLookup:
                     "written": None if rank[1] else deinflection.text,
                     # The pitch accent of a verb or an i-adjective moves as it conjugates (kifuku).
                     "conjugated": bool(group and group["conjugated"]),
-                    "hanja": group["hanja"] if group else "",
+                    "origins": group["origins"] if group else [],
                 }
                 groups[key] = group
             elif readable(reading, group["reading"]):
@@ -342,12 +360,12 @@ class DictionaryLookup:
                 }
             )
             group["score"] = max(group["score"], row["score"])
-            # A Korean word's hanja (學校 for 학교) is shown next to it, since KRDICT gives it in its headword.
-            if self.language == "ko" and not group["hanja"]:
+            # KRDICT's words written in hanja, like 學校 read 학교, need no other form.
+            if self.language == "ko" and not HAN_CHARACTER.search(row["expression"]):
                 origin = glossary.origin(raw)
-                # This does not apply to KRDICT's words written in hanja, like 學校 read 학교.
-                if HAN_CHARACTER.search(origin) and origin != row["expression"]:
-                    group["hanja"] = origin
+                hanja = origin if written_form(origin) else ""
+                place = (dictionary["priority"], row["id"])
+                group["origins"].append((place, dictionary["id"], hanja, structured))
             if self.language == "ja" and pitch_accent.conjugated(row["rules"].split()):
                 group["conjugated"] = True
         return groups
@@ -492,23 +510,24 @@ class DictionaryLookup:
                 notes = queries.tag_notes(definition["dict_id"], names - set(tag_cache.get(definition["dict_id"], {})))
                 tag_cache.setdefault(definition["dict_id"], {}).update(notes)
                 definition["tag_info"] = {name: tag_cache[definition["dict_id"]].get(name, {}) for name in names}
+            _add_hanja(group)
             del group["rank"]
             del group["frequency_rank"]
 
     @staticmethod
     def _add_characters(queries: DictionaryQueries, dicts: dict[int, dict], ordered: list[dict], language: str) -> None:
         """The sheets of the characters of each word (of its hanja in Korean), which the popup opens on a click: from
-        the character dictionaries, or only the strokes of a stroke order. A sheet says whether the stroke order of the
-        standard chosen draws its character: the strokes themselves are only sent when it opens (stroke_order())."""
+        the character dictionaries, or only the strokes of a stroke order. A sheet says whether a stroke order of the
+        language draws its character: the strokes themselves are only sent when it opens (stroke_order())."""
         written = {id(group): group["expression"] + group.get("hanja", "") for group in ordered}
         found = queries.characters(dicts, list(written.values()))
         sheets = {character: _character_sheet(character, entries, language) for character, entries in found.items()}
-        if any(dictionary["stroke_standard"] for dictionary in dicts.values()):
-            standard = preferences.stroke_order(language)
+        stroke_orders = queries.stroke_dictionaries(preferences.stroke_orders(language).sheets)
+        if stroke_orders:
             characters = list(
                 dict.fromkeys(character for text in written.values() for character in HAN_CHARACTER.findall(text))
             )
-            for character in queries.stroked_characters(dicts, characters, standard):
+            for character in queries.stroked_characters(stroke_orders, characters):
                 sheets.setdefault(character, _character_sheet(character, [], language))["strokes"] = True
         for group in ordered:
             group["characters"] = [
@@ -630,13 +649,13 @@ def _character_sheet(character: str, entries: list[dict], language: str) -> dict
 
 
 def stroke_order(language: str, character: str) -> dict | None:
-    """{"data", "credit"}: how a character's sheet draws it, in the stroke order of the standard chosen (None: none
+    """{"data", "credit"}: how a character's sheet draws it, in the stroke orders of the language (None: none
     installed has it)."""
     with database.session() as conn:
         queries = DictionaryQueries(conn)
-        return queries.stroke_order(
-            queries.enabled_dictionaries(language), character, preferences.stroke_order(language)
-        )
+        orders = queries.stroke_dictionaries(preferences.stroke_orders(language).sheets)
+        order = queries.stroke_order(orders, character)
+    return {"data": order["data"], "credit": order["credit"]} if order else None
 
 
 def _free_reading(language: str, text: str) -> str:
@@ -672,17 +691,8 @@ def _japanese_reading(text: str) -> str:
         surface = text[start : start + length]
         parts += [
             text[pos:start],
-            _inflected_reading(surface, headword, found.get(headword)) if headword in found else surface,
+            inflected_reading(surface, headword, found.get(headword)) if headword in found else surface,
         ]
         pos = start + length
     reading = "".join([*parts, text[pos:]])
     return "" if HAN_CHARACTER.search(reading) else reading
-
-
-def _inflected_reading(surface: str, headword: str, reading: str) -> str:
-    """The reading of a conjugated word from its dictionary form's: 食べた from 食べる たべる gives たべた."""
-    stem = os.path.commonprefix([surface, headword])  # noqa: RUF071 (strings, not paths: character by character is meant)
-    ending = headword[len(stem) :]
-    if not stem or HAN_CHARACTER.search(ending) or not reading.endswith(ending):
-        return surface
-    return reading[: len(reading) - len(ending)] + surface[len(stem) :]

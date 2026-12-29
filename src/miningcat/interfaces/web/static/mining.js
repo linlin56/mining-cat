@@ -1666,7 +1666,7 @@
     return strokeOrders.get(key);
   }
 
-  // Hanzi Writer (vendor/hanzi-writer), loaded with the first Chinese stroke order shown.
+  // Hanzi Writer (vendor/hanzi-writer), loaded with the first stroke order shown.
   let hanziWriter = null;
   function loadHanziWriter() {
     hanziWriter ??= new Promise((resolve, reject) => {
@@ -1683,7 +1683,8 @@
     return hanziWriter;
   }
 
-  // KanjiVG's strokes (SVG paths in a 109-unit square), traced one after the other over their light outline.
+  // KanjiVG's strokes, for the users who installed them before animCJK's replaced them: SVG paths in a 109-unit square.
+  // They are traced one after the other over their light outline.
   // Returns what draws them (again).
   function kanjivgDrawing(box, paths) {
     const ns = "http://www.w3.org/2000/svg";
@@ -2662,6 +2663,21 @@
     return { box, field, schedule };
   }
 
+  // The hanja of the card: the user chooses among those of the homonyms (사과 is 沙果 or 謝過), since a card has only one of them.
+  function hanjaPicker(entry) {
+    const choices = entry.hanja_choices || [];
+    if (choices.length < 2) return { select: null, value: () => (choices.length ? choices[0].hanja : "") };
+    const select = el("select", { class: "form-select" });
+    select.append(
+      new Option(translate("mining.choose_hanja"), ""),
+      ...choices.map(
+        ({ hanja, meanings }, index) =>
+          new Option(`${hanja || translate("mining.without_hanja")} (${meanings.join(" / ")})`, String(index)),
+      ),
+    );
+    return { select, value: () => (select.value ? choices[Number(select.value)].hanja : "") };
+  }
+
   async function openCreator(entry, language) {
     const ctx = current;
     hidePopup();
@@ -2715,6 +2731,7 @@
       title: freq ? freq.title : "",
     });
     const pitch = language === "ja" ? pitchPicker(entry) : null;
+    const hanja = hanjaPicker(entry);
     const source = el("input", {
       type: "text",
       class: "form-control",
@@ -2844,6 +2861,7 @@
                     ),
                   ),
                 ),
+                hanja.select ? field(translate("mining.field_hanja"), hanja.select) : null,
                 pitch
                   ? el("div", {}, caption(translate("mining.pitch_accent"), translate("mining.the_cards")), pitch.root)
                   : null,
@@ -2949,6 +2967,8 @@
             frequency: frequencyInput.value.trim(),
             pitch: pitch ? pitch.value() : "",
             sentence_readings: readings ? readings.field() : "",
+            // The hanja are those of the word looked up, not of another one typed in its place.
+            hanja: word.value.trim() === entry.form ? hanja.value() : "",
           },
           media,
         });

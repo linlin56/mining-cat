@@ -5,10 +5,10 @@ import re
 
 from zhuyin_converter import numbered_pinyin, pinyin_to_zhuyin, zhuyin_to_pinyin
 
+from miningcat.domain.text.scripts import CHINESE_CHARACTERS, HAN_CHARACTER
+
 _TAG = re.compile(r"<(/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>")
-HAN = "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003134f〇"
-_HAN_RUNS = re.compile(f"[{HAN}]+|[^{HAN}]+")
-HAN_CHARACTER = re.compile(f"[{HAN}]")
+_HAN_RUNS = re.compile(f"[{CHINESE_CHARACTERS}]+|[^{CHINESE_CHARACTERS}]+")
 
 
 def plain_sentence(sentence_html: str) -> tuple[str, tuple[int, int] | None]:

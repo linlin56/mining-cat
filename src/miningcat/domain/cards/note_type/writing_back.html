@@ -5,7 +5,8 @@
     {{^Word with reading}}<span class="mc-word-field">{{Word}}</span>{{/Word with reading}}
     <span class="mc-word-audio">{{Word audio}}</span>
   </div>
-  <div class="mc-strokes" data-word="{{text:Word}}"></div>
+  {{#Hanja}}<div class="mc-hanja mc-readings">{{Hanja}}</div>{{/Hanja}}
+  <div class="mc-strokes" data-word="{{text:Word}}" data-hanja="{{text:Hanja}}" data-language="{{Language}}"></div>
   {{#Sentence}}<div class="mc-sentence mc-readings">{{Sentence}}</div>{{/Sentence}}
   {{#Sentence translation}}<div class="mc-translation">{{Sentence translation}}</div>{{/Sentence translation}}
   {{#Definition}}<div class="mc-definition">{{Definition}}</div>{{/Definition}}

@@ -81,9 +81,9 @@ class AnkiSync:
         self._state = _SyncState()
 
     def run(self, send_cards: bool = True) -> dict:
-        self.client.invoke("version", timeout=3)  # This raises AnkiUnavailable when Anki is closed.
-        if self.config["writing"]:
-            self._state.writing = set(self.client.invoke("findCards", query=note_type.WRITING_CARDS))
+        # This raises AnkiUnavailable when Anki is closed.
+        # Anki may hold writing cards that these settings know nothing of, made on another computer for instance.
+        self._state.writing = set(self.client.invoke("findCards", query=note_type.WRITING_CARDS))
         report = {"cards": send_pending() if send_cards else None, "languages": {}}
         sources = {language: sources for language, sources in self.config["sync"].items() if sources}
         decks = list(
@@ -480,7 +480,7 @@ def sync(send_cards: bool = True) -> dict:
         report = AnkiSync(anki(), get_config()).run(send_cards)
         # The sync itself is done, so a problem with the writing cards is told next to its report.
         try:
-            return {**report, "writing": follow(), "writing_error": None}
+            return {**report, **follow()}
         except AnkiError as exc:
             return {**report, "writing": {}, "writing_error": str(exc)}
 

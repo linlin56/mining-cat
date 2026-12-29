@@ -6,6 +6,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 0.15.0 (2026-12-29)
+
+### Added
+
 - **Writing cards.** In Mandarin, Cantonese, Taigi, Japanese and Korean, the words you know can get a second Anki card, in a deck of its own: the sentence shows the word's reading, you write its characters by hand, and the back draws their strokes. Turn them on in Settings > Anki.
 - **Write the hanja of your Korean words.** The sentence stays in hangul, and the card asks for the hanja: □□하다 for 紹介하다. You can choose to only learn the 1,800 basic hanja. When two words are written the same in hangul, such as 사과 (apple or apology), the card creator asks which one you mean.
 - **Stroke orders for Cantonese, Taigi and Korean.** Characters like 佢, 哋 or 𪜶 are now drawn stroke by stroke, and thousands of hanja in the Korean way. Install them in Settings > Dictionaries.

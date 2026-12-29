@@ -1,6 +1,7 @@
 from flask import Blueprint, redirect, render_template
 
 from miningcat.application import i18n
+from miningcat.application.anki import writing
 from miningcat.config.app_info import GITHUB_URL
 
 bp = Blueprint("pages", __name__)
@@ -75,7 +76,12 @@ def inbox_page():
 
 @bp.get("/settings/")
 def settings_page():
-    return render_template("settings.html", github_url=GITHUB_URL, ui_languages=i18n.describe_languages())
+    return render_template(
+        "settings.html",
+        github_url=GITHUB_URL,
+        ui_languages=i18n.describe_languages(),
+        writing_languages=writing.LANGUAGES,
+    )
 
 
 # The user may have bookmarked these old addresses.

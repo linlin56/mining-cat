@@ -19,6 +19,7 @@
     }
     await MiningCatGoal.load();
     MiningCatGoal.setUpdating(false);
+    MiningCatWritingStats.load();
     MiningCatDeletedWords.ask();
   }
 
@@ -48,6 +49,7 @@
     MiningCatUpdate.init();
     MiningCatAchievementsOffer.init();
     MiningCatReviews.init();
+    MiningCatWritingStats.init();
     MiningCatGoal.init();
     MiningCatDeletedWords.init(() => MiningCatGoal.load());
     $("open-onboarding").addEventListener("click", () =>
@@ -73,5 +75,6 @@
     MiningCatReviews.load();
     MiningCatContinue.load();
     MiningCatGoal.load();
+    MiningCatWritingStats.load();
   });
 })();

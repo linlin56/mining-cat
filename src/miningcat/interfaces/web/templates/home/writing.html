@@ -1,0 +1,11 @@
+{# This shows the words and the characters the user can write by hand, and a grid of these characters (static/home/writing.js). #}
+<section class="mc-panel vstack gap-3 flex-grow-0" id="writing-stats" aria-labelledby="writing-stats-title" hidden>
+  <h2 class="mc-panel-title" id="writing-stats-title">{{ _('home_writing.title') }}</h2>
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3" id="writing-figures"></div>
+  <div class="mc-panel-header">
+    <h3 class="mc-panel-title" id="writing-grid-title">{{ _('home_writing.grid') }}</h3>
+    <div class="mc-writing-legend" id="writing-legend"></div>
+  </div>
+  <div class="mc-writing-grid" id="writing-grid" role="group" aria-labelledby="writing-grid-title"></div>
+  <p class="small m-0" id="writing-character" role="status"></p>
+</section>

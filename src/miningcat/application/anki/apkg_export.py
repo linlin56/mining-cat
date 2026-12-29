@@ -6,7 +6,7 @@ from miningcat.application.anki.card_media import card_media_dir, media_file
 from miningcat.application.anki.cards import get_card, list_cards, set_card
 from miningcat.application.anki.config import DEFAULT_TAG
 from miningcat.application.anki.note_fields import note_fields
-from miningcat.application.anki.note_type import note_type_templates
+from miningcat.application.anki.note_type import has_writing_cards, note_type_templates
 from miningcat.config.paths import paths
 from miningcat.domain.cards import note_type
 from miningcat.domain.cards.errors import AnkiError, MediaUnavailable
@@ -30,10 +30,21 @@ def _media_files(card: dict) -> list[Path]:
     return files
 
 
+def _writer() -> ApkgWriter:
+    """The writer of a note type like the user's: its writing cards only when it has them."""
+    templates = note_type_templates()
+    fields, cards = [*note_type.FIELDS], dict(templates["cards"])
+    if has_writing_cards():
+        fields += note_type.WRITING_FIELDS
+    else:
+        del cards[note_type.WRITING_TEMPLATE_NAME]
+    return ApkgWriter(fields, cards, templates["css"])
+
+
 def export_apkg(card_ids: list[int] | None = None, language: str | None = None) -> ApkgExport:
     """Writes the given cards, or the ones waiting (of a language), to an .apkg file with MiningCat's own note type. The
     cards whose media can't be had are left out: they wait, with the error, as when they're sent to Anki."""
-    writer = ApkgWriter(note_type_templates())
+    writer = _writer()
     cards = (
         [get_card(card_id) for card_id in card_ids]
         if card_ids

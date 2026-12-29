@@ -23,6 +23,8 @@ CARD_FIELDS = {
     "image": "Image",
     "audio": "Word audio",
     "sentence_audio": "Sentence audio",
+    "hanja": "Hanja (Korean: 紹介하다)",
+    "hanja_readings": "Hanja with their hangul (Korean: 紹介[소개]하다)",
 }
 
 MEDIA_FIELDS = ("image", "audio", "sentence_audio")
@@ -43,6 +45,7 @@ _GUESSES = [
     (re.compile(r"(zhuyin|bopomofo)", re.I), "{zhuyin}"),
     (re.compile(r"(t[aâ]i-?l[oô]|tailo)", re.I), "{tailo}"),
     (re.compile(r"(poj|p[eē]h-?[oō]e-?j[iī])", re.I), "{poj}"),
+    (re.compile(r"hanja", re.I), "{hanja}"),
     (re.compile(r"(reading|pinyin|furigana|kana|jyutping|pronunciation|romaji)", re.I), "{reading}"),
     (re.compile(r"(definition|meaning|gloss)", re.I), "{definition}"),
     (re.compile(r"(word|expression|vocab|term|hanzi|kanji|front|target|key)", re.I), "{word}"),

@@ -4,7 +4,7 @@
 {% endblock %}
 {% block scripts %}
   {% for script in ["components/format", "components/charts", "recommended", "onboarding", "home/shared", "home/update", "home/achievements", "home/confetti", "home/deleted_words",
-    "home/language_picker", "home/goal_chart", "home/goal_figures", "home/week", "home/goal", "home/reviews", "home/continue", "home/home"] %}
+    "home/language_picker", "home/goal_chart", "home/goal_figures", "home/week", "home/goal", "home/reviews", "home/writing", "home/continue", "home/home"] %}
   <script src="{{ url_for('static', filename=script ~ '.js') }}" defer></script>
   {% endfor %}
 {% endblock %}
@@ -30,6 +30,7 @@
       {% include "home/continue.html" %}
     </div>
     {% include "home/reviews_history.html" %}
+    {% include "home/writing.html" %}
   </div>
   {% include "home/language_picker.html" %}
 {% endblock %}

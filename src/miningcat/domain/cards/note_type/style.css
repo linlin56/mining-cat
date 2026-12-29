@@ -55,19 +55,25 @@
   border-radius: 12px;
   background: var(--mc-surface);
   box-shadow: 0 2px 10px rgba(0, 0, 0, .08);
+  --mc-language-font: sans-serif;
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
-.mc-card:lang(ja) { font-family: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; }
-.mc-card:lang(zh) { font-family: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; }
-.mc-card:lang(zh-Hant), .mc-card:lang(zh-TW), .mc-card:lang(nan) { font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; }
-.mc-card:lang(yue), .mc-card:lang(zh-HK) { font-family: "PingFang HK", "Microsoft JhengHei", "Noto Sans HK", "Noto Sans CJK HK", sans-serif; }
-.mc-card:lang(ko) { font-family: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; }
+.mc-card:lang(ja) { --mc-language-font: "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(zh) { --mc-language-font: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(zh-Hant), .mc-card:lang(zh-TW), .mc-card:lang(nan) { --mc-language-font: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", "Noto Sans CJK TC", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(yue), .mc-card:lang(zh-HK) { --mc-language-font: "PingFang HK", "Microsoft JhengHei", "Noto Sans HK", "Noto Sans CJK HK", sans-serif; font-family: var(--mc-language-font); }
+.mc-card:lang(ko) { --mc-language-font: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif; font-family: var(--mc-language-font); }
 /* Tâi-lô and POJ need fonts placing their combining marks: the system font and PingFang put m̄'s macron after the m */
 .mc-card:lang(nan) rt, .mc-card:lang(nan) .mc-reading, .mc-card:lang(nan) .mc-hint {
   font-family: "Noto Sans", "Helvetica Neue", "Segoe UI", Roboto, sans-serif;
+}
+
+/* Some Chinese fonts draw ’ as wide as a character, so the text in the user's language takes a Latin font first. */
+.mc-card .mc-translation, .mc-card .mc-definition, .mc-card .mc-notes {
+  font-family: "Noto Sans", "Helvetica Neue", "Segoe UI", Roboto, var(--mc-language-font);
 }
 
 .mc-card img { max-width: 100%; height: auto; border-radius: 8px; }
@@ -145,6 +151,25 @@
 }
 .mc-front .mc-word:hover .mc-hint, .mc-front .mc-word.mc-shown .mc-hint { visibility: visible; }
 .mc-front .mc-word:not(:hover):not(.mc-shown) ruby { color: inherit; }
+
+/* writing cards: the word's reading in its place on the front, its strokes on the back */
+.mc-gap { margin: 0 .15em; padding: 0 .25em; border-bottom: 2px solid var(--mc-accent); color: var(--mc-accent); white-space: nowrap; }
+.mc-writing-hint { margin-top: 14px; font-size: 18px; color: var(--mc-muted); }
+.mc-writing-hint a { color: inherit; }
+.mc-writing .mc-headword { font-size: 44px; }
+.mc-hanja { font-size: 32px; }
+.mc-boxes { margin-top: 12px; font-size: 40px; line-height: 1.3; letter-spacing: .08em; }
+.mc-writing-meaning { margin-top: 8px; font-size: 18px; color: var(--mc-muted); }
+.mc-writing-meaning ul, .mc-writing-meaning ol { display: inline-block; margin: 4px 0; padding-left: 1.4em; text-align: left; }
+.mc-strokes { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin: 10px 0; }
+.mc-stroke-box { width: 130px; height: 130px; border: 1px solid var(--mc-line); border-radius: 8px; cursor: pointer; }
+.mc-variants { margin-top: 8px; font-size: 16px; text-align: center; opacity: .75; }
+.mc-variants:empty { display: none; }
+.mc-stroke { width: 132px; }
+.mc-stroke-reading { margin-top: 4px; font-size: 22px; line-height: 1.3; text-align: center; }
+.mc-stroke-text { font-size: 34px; line-height: 132px; }
+.mc-stroke-note { margin-top: 4px; font-size: 14px; line-height: 1.3; text-align: center; opacity: .75; }
+.mc-stroke-whole { border-style: dashed; font-size: 96px; line-height: 128px; text-align: center; cursor: default; }
 
 /* the button copying the sentence, without its readings */
 .mc-copy {

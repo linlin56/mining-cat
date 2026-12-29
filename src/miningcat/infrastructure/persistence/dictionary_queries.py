@@ -1,5 +1,6 @@
 import json
 import sqlite3
+from collections.abc import Iterable
 
 from miningcat.domain.dictionary.recommended import bare_title
 from miningcat.domain.text.scripts import HAN_CHARACTER
@@ -17,7 +18,7 @@ class DictionaryQueries:
 
     def enabled_dictionaries(self, language: str) -> dict[int, dict]:
         rows = self._conn.execute(
-            "SELECT id, title, priority, author, stroke_standard FROM dictionaries WHERE enabled = 1 AND language = ?"
+            "SELECT id, title, priority, author FROM dictionaries WHERE enabled = 1 AND language = ?"
             " ORDER BY priority, id",
             (language,),
         ).fetchall()
@@ -148,42 +149,61 @@ class DictionaryQueries:
             )
         return result
 
-    def stroked_characters(self, dict_ids: dict[int, dict], characters: list[str], standard: str) -> set[str]:
-        """Those of the characters that a stroke order of a standard draws."""
-        ids = [
-            dict_id
-            for dict_id, dictionary in dict_ids.items()
-            if standard and dictionary["stroke_standard"] == standard
-        ]
-        if not characters or not ids:
-            return set()
-        id_marks, char_marks = ",".join("?" * len(ids)), ",".join("?" * len(characters))
+    def stroke_dictionaries(self, standards: Iterable[str]) -> dict[int, dict]:
+        """The enabled stroke orders of some standards, those of the first standard first. A stroke order installed for
+        one language draws the characters of the others too, so that its download is made once."""
+        order = {standard: position for position, standard in enumerate(standards)}
+        rows = self._conn.execute(
+            "SELECT id, author, imported, stroke_standard FROM dictionaries WHERE enabled = 1"
+            f" AND stroke_standard IN ({','.join('?' * len(order))}) ORDER BY priority, id",
+            list(order),
+        ).fetchall()
+        return {row["id"]: dict(row) for row in sorted(rows, key=lambda row: order[row["stroke_standard"]])}
+
+    def stroked_characters(self, stroke_orders: dict[int, dict], characters: list[str]) -> dict[str, str]:
+        """{character: the standard of the first stroke order that draws it}, for those that one draws."""
+        if not characters or not stroke_orders:
+            return {}
+        id_marks, char_marks = ",".join("?" * len(stroke_orders)), ",".join("?" * len(characters))
+        drawn: dict[str, set[int]] = {}
+        for row in self._conn.execute(
+            f"SELECT character, dict_id FROM strokes WHERE character IN ({char_marks}) AND dict_id IN ({id_marks})",
+            [*characters, *stroke_orders],
+        ):
+            drawn.setdefault(row["character"], set()).add(row["dict_id"])
         return {
-            row["character"]
-            for row in self._conn.execute(
-                f"SELECT DISTINCT character FROM strokes WHERE character IN ({char_marks}) AND dict_id IN ({id_marks})",
-                [*characters, *ids],
-            )
+            character: next(order["stroke_standard"] for dict_id, order in stroke_orders.items() if dict_id in found)
+            for character, found in drawn.items()
         }
 
-    def stroke_order(self, dict_ids: dict[int, dict], character: str, standard: str) -> dict | None:
-        """{"data", "credit"}: the strokes of a character in the stroke orders of a standard (the first dictionary's
-        when several have it), with the name of their makers."""
-        ids = [
-            dict_id
-            for dict_id, dictionary in dict_ids.items()
-            if standard and dictionary["stroke_standard"] == standard
-        ]
-        if not ids:
+    def stroke_order(self, stroke_orders: dict[int, dict], character: str) -> dict | None:
+        """{"data", "credit", "standard"}: the strokes of a character in the first of the stroke orders that has it, with
+        the name of their makers."""
+        rows = {
+            row["dict_id"]: row["data"]
+            for row in self._conn.execute(
+                f"SELECT dict_id, data FROM strokes WHERE character = ? AND dict_id IN ({','.join('?' * len(stroke_orders))})",
+                [character, *stroke_orders],
+            )
+        }
+        first = next((dict_id for dict_id in stroke_orders if dict_id in rows), None)
+        if first is None:
             return None
+        found = stroke_orders[first]
+        return {"data": json.loads(rows[first]), "credit": found["author"] or "", "standard": found["stroke_standard"]}
+
+    def drawing_signature(self, language: str, standards: Iterable[str]) -> tuple:
+        """Changes with the stroke orders of some standards, and with the dictionaries of the language that tell the
+        variants of a character. A frequency list tells neither."""
         rows = self._conn.execute(
-            f"SELECT dict_id, data FROM strokes WHERE character = ? AND dict_id IN ({','.join('?' * len(ids))})",
-            [character, *ids],
+            "SELECT id, imported FROM dictionaries WHERE enabled = 1 AND language = ? AND (term_count OR kanji_count)"
+            " ORDER BY id",
+            (language,),
         ).fetchall()
-        if not rows:
-            return None
-        first = min(rows, key=lambda candidate: dict_ids[candidate["dict_id"]]["priority"])
-        return {"data": json.loads(first["data"]), "credit": dict_ids[first["dict_id"]]["author"] or ""}
+        orders = self.stroke_dictionaries(standards)
+        return tuple(tuple(row) for row in rows), tuple(
+            (dict_id, order["imported"]) for dict_id, order in orders.items()
+        )
 
     def signature(self, language: str) -> tuple:
         """Changes whenever a dictionary of the language is imported, removed, enabled or disabled."""

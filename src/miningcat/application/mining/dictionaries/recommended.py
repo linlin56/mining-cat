@@ -22,11 +22,11 @@ _running_lock = threading.Lock()
 
 def _ticked(source: recommended.RecommendedSource, language: str) -> bool:
     """Ticked in the guided setup: a dictionary made for a reading system (CC-CEDICT in zhuyin) only when the user
-    reads in it, a stroke order only when it's the standard the user chose."""
+    reads in it, a stroke order only when the language is drawn with its standard."""
     if source.reading_system:
         return source.reading_system == preferences.reading_system(language)
     if source.stroke_standard:
-        return source.stroke_standard == preferences.stroke_order(language)
+        return source.stroke_standard in preferences.stroke_orders(language).suggested
     return source.checked
 
 

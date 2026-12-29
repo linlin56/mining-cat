@@ -3,7 +3,7 @@
 from flask import Blueprint, jsonify, request, send_file
 
 from miningcat.application import activity, anki
-from miningcat.application.anki import goals, reviews
+from miningcat.application.anki import goals, reviews, writing, writing_stats
 from miningcat.interfaces.web.errors import UserError
 from miningcat.interfaces.web.jobs import current_state
 from miningcat.interfaces.web.requests import json_body, study_language
@@ -92,7 +92,49 @@ def api_anki_deck():
 @bp.post("/api/anki/note-type")
 def api_anki_note_type():
     """Creates (or updates) MiningCat's note type in Anki."""
-    return jsonify(anki.install_note_type(study_language(json_body().get("language"))))
+    return jsonify(anki.update_note_type(study_language(json_body().get("language"))))
+
+
+@bp.get("/api/anki/writing")
+def api_writing_cards():
+    """The words that would get a writing card, and where these cards go."""
+    return jsonify(writing.plan(study_language(request.args.get("language"))))
+
+
+# This gives the words and the characters the user can write, for the home page.
+@bp.get("/api/anki/writing/stats")
+def api_writing_stats():
+    return jsonify(writing_stats.summary(study_language(request.args.get("language"))))
+
+
+# These choices are shown with Anki closed too, which the plan needs open.
+@bp.get("/api/anki/writing/settings")
+def api_writing_settings():
+    return jsonify(writing.settings_of(study_language(request.args.get("language"))))
+
+
+def _writing_choices() -> tuple[str, str, bool, bool]:
+    body = json_body()
+    language = study_language(body.get("language"))
+    return language, str(body.get("deck") or ""), body.get("follow") is True, body.get("basic_hanja") is True
+
+
+@bp.post("/api/anki/writing/settings")
+def api_save_writing_settings():
+    return jsonify(writing.save_settings(*_writing_choices()))
+
+
+@bp.post("/api/anki/writing/install")
+def api_install_writing_cards():
+    return jsonify(writing.install(*_writing_choices()))
+
+
+# The page sends the notes of the plan in batches, which gives it the progress.
+@bp.post("/api/anki/writing/cards")
+def api_add_writing_cards():
+    body = json_body()
+    note_ids = [int(note_id) for note_id in body.get("notes") or []]
+    return jsonify(writing.add_cards(study_language(body.get("language")), note_ids))
 
 
 @bp.post("/api/anki/sync")

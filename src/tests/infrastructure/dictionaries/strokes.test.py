@@ -1,5 +1,5 @@
-import gzip
 import json
+import zipfile
 
 import pytest
 
@@ -7,22 +7,11 @@ from miningcat.domain.dictionary import recommended
 from miningcat.domain.dictionary.errors import DictionaryError
 from miningcat.infrastructure.dictionaries import strokes
 
-KANJIVG = """<?xml version="1.0" encoding="UTF-8"?>
-<kanjivg xmlns:kvg='http://kanjivg.tagaini.net'>
-<kanji id="kvg:kanji_05341">
-<g id="kvg:05341" kvg:element="十">
-  <path id="kvg:05341-s2" d="M2,2"/>
-  <path id="kvg:05341-s1" d="M1,1"/>
-</g>
-</kanji>
-<kanji id="kvg:kanji_05341-Kaisho"><g><path id="kvg:05341-Kaisho-s1" d="M9,9"/></g></kanji>
-</kanjivg>
-"""
-
 
 def test_hanzi_writer_lines(tmp_path):
     path = tmp_path / "graphics.jsonl"
     lines = [
+        {"notice": "Arphic Public License"},
         {"character": "十", "strokes": ["M 0 0 Z", "M 1 1 Z"], "medians": [[[0, 0]], [[1, 1]]], "radStrokes": [0]},
         {"character": "⿰", "strokes": [], "medians": []},
     ]
@@ -31,16 +20,23 @@ def test_hanzi_writer_lines(tmp_path):
     assert found == {"十": {"strokes": ["M 0 0 Z", "M 1 1 Z"], "medians": [[[0, 0]], [[1, 1]]]}}
 
 
-def test_kanjivg_strokes_in_their_order(tmp_path):
-    path = tmp_path / "kanjivg.xml.gz"
-    path.write_bytes(gzip.compress(KANJIVG.encode()))
-    # The variant (Kaisho) is left out, and the strokes are sorted by their numbers.
-    ((character, data, read),) = strokes.characters(recommended.get("kanjivg"), path)
-    assert (character, data, read) == ("十", {"paths": ["M1,1", "M2,2"]}, 1.0)
+def test_hanjamaster_has_a_file_for_each_character(tmp_path):
+    path = tmp_path / "hanjamaster.zip"
+    drawn = {"strokes": ["M 0 0 Z"], "medians": [[[0, 0]]]}
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.writestr("repository-1/data/kaiti/_index.json", json.dumps(["4ECB"]))
+        archive.writestr("repository-1/data/kaiti/4ECB.json", json.dumps({**drawn, "notice": "Arphic"}))
+        # This glyph differs from the Korean form.
+        archive.writestr("repository-1/data/kaiti_alt/7D39.json", json.dumps(drawn))
+    source = recommended.get("strokes-korea-hanjamaster")
+    assert {character: data for character, data, _ in strokes.characters(source, path)} == {"介": drawn}
+    path.write_bytes(b"not a zip")
+    with pytest.raises(DictionaryError, match="couldn't be read"):
+        list(strokes.characters(source, path))
 
 
 def test_not_a_stroke_order(tmp_path):
-    path = tmp_path / "kanjivg.xml.gz"
-    path.write_bytes(b"not gzip")
+    path = tmp_path / "graphics.txt"
+    path.write_bytes(b"not JSON")
     with pytest.raises(DictionaryError, match="couldn't be read"):
-        list(strokes.characters(recommended.get("kanjivg"), path))
+        list(strokes.characters(recommended.get("strokes-japan"), path))

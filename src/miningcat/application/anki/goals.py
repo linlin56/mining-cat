@@ -12,7 +12,7 @@ from miningcat.application.anki.cards import _search_text
 from miningcat.application.anki.config import anki, get_config
 from miningcat.application.anki.reviews import card_notes, existing_decks, language_decks, review_days
 from miningcat.application.mining import words
-from miningcat.domain.cards import reviews
+from miningcat.domain.cards import note_type, reviews
 from miningcat.domain.cards.errors import AnkiError
 from miningcat.domain.languages import LANGUAGES
 from miningcat.domain.words import goals
@@ -96,9 +96,11 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
     decks, top = existing_decks(client, language_decks(language))
     # AnkiConnect answers each request after a delay, so each deck's new cards and limit are read with the reviews.
     groups = [(deck, [name for name in decks if reviews.in_deck(name, deck)]) for deck in top]
-    history, results = review_days.cards(
-        client, decks, [call for _, members in groups for deck in members for call in _new_cards_calls(deck)]
-    )
+    calls = [call for _, members in groups for deck in members for call in _new_cards_calls(deck)]
+    history, results = review_days.cards(client, decks, [*calls, ("findCards", {"query": note_type.WRITING_CARDS})])
+    # A writing card is about a word already known, so it isn't one more word of the goal.
+    writing_cards = set(results.pop())
+    history = {card: card_history for card, card_history in history.items() if card not in writing_cards}
     first_seen = {card: _day(card_history.first) for card, card_history in history.items()}
     matured = {
         card: _day(reached)
@@ -141,7 +143,7 @@ def _anki_state(client: AnkiConnect, language: str, known_interval: int, today: 
 def _new_cards_calls(deck: str) -> list[tuple[str, dict]]:
     """The AnkiConnect actions telling a deck's own new cards (not its subdecks'), the suspended ones, its limit."""
     name = _search_text(deck)
-    own = f'"deck:{name}" -"deck:{name}::*" is:new'
+    own = f'"deck:{name}" -"deck:{name}::*" is:new -({note_type.WRITING_CARDS})'
     return [
         ("findCards", {"query": f"{own} -is:suspended"}),
         ("findCards", {"query": f"{own} is:suspended"}),

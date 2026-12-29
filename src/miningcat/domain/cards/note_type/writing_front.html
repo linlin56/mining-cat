@@ -1,0 +1,10 @@
+<!-- MiningCat writing card: the word is written by hand, from its reading in the sentence. A note without the Writing
+     field has no such card, so everything stays inside its condition. -->
+{{#Writing}}
+<div class="mc-card mc-front mc-writing" lang="{{Language}}">
+  <div class="mc-sentence">{{Writing}}</div>
+  <div class="mc-variants" data-word="{{text:Word}}" data-hanja="{{text:Hanja}}" data-language="{{Language}}"></div>
+  {{#Sentence audio}}<div class="mc-audio">{{Sentence audio}}</div>{{/Sentence audio}}
+  {{#Writing hint}}<div class="mc-writing-hint">{{hint:Writing hint}}</div>{{/Writing hint}}
+</div>
+{{/Writing}}

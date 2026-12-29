@@ -1,4 +1,5 @@
-from miningcat.domain.dictionary import recommended
+from miningcat.domain.dictionary import stroke_orders as stroke_standards
+from miningcat.domain.dictionary.stroke_orders import StrokeOrders
 from miningcat.domain.languages import CHINESE_LANGUAGES
 from miningcat.domain.words.forms import READING_SYSTEMS, SCRIPTS
 from miningcat.domain.words.status import WordError
@@ -8,13 +9,8 @@ _SCRIPTS_SETTING = "chinese_scripts"  # Each language maps to traditional, simpl
 _READING_SYSTEMS_SETTING = "reading_systems"  # Mandarin uses pinyin or zhuyin, and Taigi uses tailo or poj.
 _TAIWAN_READINGS_SETTING = "taiwan_readings"  # When this is on, MiningCat's Taiwan readings win over the dictionaries'.
 _STROKE_ORDERS_SETTING = "stroke_orders"  # Mandarin follows taiwan or china.
-# The standards of stroke order a language can follow: those of its stroke orders installed in one click.
-STROKE_ORDERS = {
-    language: recommended.stroke_standards(language)
-    for source in recommended.SOURCES
-    if source.stroke_standard
-    for language in source.languages
-}
+# The standards of stroke order the user can choose, for the languages that have several.
+STROKE_ORDERS = {"zh": stroke_standards.MANDARIN}
 
 
 def taiwan_readings() -> bool:
@@ -44,17 +40,20 @@ def set_chinese_script_preference(language: str, script: str) -> None:
 
 
 def stroke_order(language: str) -> str:
-    """The standard of the stroke order the character sheets show ("" for none): Mandarin's Taiwan or China, chosen in
-    the settings, by default Taiwan's for those who learn traditional characters or Taiwan's readings."""
+    """The standard of stroke order chosen in the settings ("" for a language without a choice): Mandarin's Taiwan or
+    China, by default Taiwan's for those who learn traditional characters or Taiwan's readings."""
     standards = STROKE_ORDERS.get(language)
     if not standards:
         return ""
     chosen = (settings.get(_STROKE_ORDERS_SETTING, {}) or {}).get(language)
     if chosen in standards:
         return chosen
-    if language == "zh":
-        return "taiwan" if chinese_script_preference(language) == "traditional" or taiwan_readings() else "china"
-    return standards[0]
+    return "taiwan" if chinese_script_preference(language) == "traditional" or taiwan_readings() else "china"
+
+
+def stroke_orders(language: str) -> StrokeOrders:
+    """The standards that draw the characters of a language, following the one chosen in the settings."""
+    return stroke_standards.of_language(language, stroke_order(language))
 
 
 def set_stroke_order(language: str, standard: str) -> None:

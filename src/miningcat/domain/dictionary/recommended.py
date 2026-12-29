@@ -8,6 +8,7 @@ hand)."""
 import re
 from dataclasses import dataclass
 
+from miningcat.domain.dictionary import stroke_orders
 from miningcat.domain.languages import LANGUAGES
 
 DICTIONARY = "dictionary"
@@ -24,7 +25,9 @@ UNIHAN = "unihan"  # Unicode's Unihan database (Unihan.zip) makes a character di
 UNIHAN_TAG = "unihan"  # The popup only shows this tag for the characters no other dictionary has.
 # Stroke orders are shown on the character sheets (infrastructure/dictionaries/strokes.py).
 HANZI_WRITER = "hanzi_writer"  # Each line is one character's JSON in Hanzi Writer's format.
-KANJIVG = "kanjivg"  # KanjiVG's kanjivg-*.xml.gz gives the strokes of each kanji in order.
+HANJAMASTER = (
+    "hanjamaster"  # The zip of HanjaMaster's repository has a JSON file for each character, named by its code point.
+)
 
 CC_BY_SA_4 = ("CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/")
 CC_BY_SA_3 = ("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/")
@@ -66,7 +69,7 @@ class RecommendedSource:
     attribution: str = ""  # The license asks for this text in the lists MiningCat builds (index.json).
     # A source imported by hand is recognized by the title in its index.json, without its revision ("CC-CEDICT [2026-12-15]").
     index_title: str = ""
-    # A stroke order is only ticked for the users who chose its standard (stroke_standards()).
+    # A stroke order is only ticked for the languages drawn with its standard (stroke_orders.py).
     # Its makers' name is shown under its drawings, as its license asks.
     stroke_standard: str = ""
     credit: str = ""
@@ -95,6 +98,13 @@ _TAIGI_NOTE = (
     "Free for non-commercial use only. © Maryknoll Language Service Center, Bernard L. M. Embree and the "
     "other sources listed in the dictionary: " + _TAIGI
 )
+
+
+_ANIMCJK_URL = "https://github.com/parsimonhi/animCJK"
+_HANJAMASTER_URL = "https://github.com/heyday07/hanjamaster-kaiti-strokes"
+# The version checked for MiningCat is kept, since the repository has no releases and may change.
+_HANJAMASTER_VERSION = "d501861d3037b0e6fc3b54a363cfab16996b9d1c"
+_MISSING_STROKES_URL = "https://github.com/linlin56/cantonese-taigi-strokes"
 
 
 def _wiktionary(language: str, size_mb: float, checked: bool = True, note: str = "") -> RecommendedSource:
@@ -128,6 +138,58 @@ def _unihan(language: str) -> RecommendedSource:
         format=UNIHAN,
         attribution="Unicode Han Database (Unihan), © Unicode, Inc., Unicode License v3: "
         "https://www.unicode.org/license.txt",
+    )
+
+
+def _arphic_strokes(
+    source_id: str, title: str, description: str, size_mb: float, standard: str, **values
+) -> RecommendedSource:
+    return RecommendedSource(
+        id=source_id,
+        languages=tuple(stroke_orders.languages_drawn_with(standard)),
+        kind=DICTIONARY,
+        title=title,
+        description=description,
+        size_mb=size_mb,
+        license=ARPHIC,
+        stroke_standard=standard,
+        **values,
+    )
+
+
+def _animcjk(
+    source_id: str, title: str, description: str, size_mb: float, standard: str, name: str
+) -> RecommendedSource:
+    return _arphic_strokes(
+        source_id,
+        title,
+        description,
+        size_mb,
+        standard,
+        source_url=_ANIMCJK_URL,
+        download=Download(url=f"https://raw.githubusercontent.com/parsimonhi/animCJK/master/{name}"),
+        format=HANZI_WRITER,
+        attribution=f"animCJK ({name}), © FM&SH, derived from Arphic Technology's fonts, Arphic Public "
+        f"License: {_ANIMCJK_URL}",
+        credit="animCJK",
+    )
+
+
+def _completing_strokes(
+    source_id: str, title: str, description: str, size_mb: float, standard: str, name: str
+) -> RecommendedSource:
+    return _arphic_strokes(
+        source_id,
+        title,
+        description,
+        size_mb,
+        standard,
+        source_url=_MISSING_STROKES_URL,
+        download=Download(url=f"{_MISSING_STROKES_URL}/releases/latest/download/{name}"),
+        format=HANZI_WRITER,
+        attribution="cantonese-taigi-strokes, by linlin56, outlines from TW-Kai (Taiwan's Ministry of Digital Affairs) "
+        f"and Free HK Kai (CC BY 4.0), Arphic Public License: {_MISSING_STROKES_URL}",
+        credit="cantonese-taigi-strokes",
     )
 
 
@@ -186,7 +248,7 @@ SOURCES: tuple[RecommendedSource, ...] = (
     _unihan("zh"),
     RecommendedSource(
         id="strokes-taiwan",
-        languages=("zh",),
+        languages=tuple(stroke_orders.languages_drawn_with(stroke_orders.TAIWAN)),
         kind=DICTIONARY,
         title="Stroke order (Taiwan)",
         description="The stroke order of Taiwan's Ministry of Education (國字標準字體筆順學習網) for its 6,063 "
@@ -200,24 +262,21 @@ SOURCES: tuple[RecommendedSource, ...] = (
         "https://stroke-order.learningweb.moe.edu.tw/",
         attribution="中華民國教育部《國字標準字體筆順學習網》, CC BY-NC-ND 3.0 TW: "
         "https://stroke-order.learningweb.moe.edu.tw/",
-        stroke_standard="taiwan",
+        stroke_standard=stroke_orders.TAIWAN,
         credit="中華民國教育部《國字標準字體筆順學習網》",
     ),
-    RecommendedSource(
-        id="strokes-china",
-        languages=("zh",),
-        kind=DICTIONARY,
+    _arphic_strokes(
+        source_id="strokes-china",
         title="Stroke order (China)",
         description="Make Me a Hanzi's stroke order (Hanzi Writer's), as written in China, for 9,500 "
         "characters: their sheets draw them stroke by stroke.",
         size_mb=30.8,
-        license=ARPHIC,
         source_url="https://github.com/skishore/makemeahanzi",
         download=Download(url="https://raw.githubusercontent.com/skishore/makemeahanzi/master/graphics.txt"),
         format=HANZI_WRITER,
         attribution="Make Me a Hanzi (graphics.txt), derived from Arphic Technology's fonts, Arphic Public License: "
         "https://github.com/skishore/makemeahanzi",
-        stroke_standard="china",
+        standard=stroke_orders.CHINA,
         credit="Make Me a Hanzi",
     ),
     _wiktionary("zh", 20.5),
@@ -294,6 +353,15 @@ SOURCES: tuple[RecommendedSource, ...] = (
         note="Free for non-commercial use only. © Words.hk and its contributors: https://words.hk/",
     ),
     _unihan("yue"),
+    _completing_strokes(
+        "strokes-cantonese",
+        "Stroke order (Cantonese)",
+        "The Cantonese characters the other stroke orders lack, such as 佢 and 哋, in Hong Kong's order. Completes "
+        "Taiwan's or China's.",
+        0.5,
+        stroke_orders.HONG_KONG,
+        "graphicsYue.jsonl",
+    ),
     # These sources are for Taigi.
     RecommendedSource(
         id="taigi-en",
@@ -320,6 +388,15 @@ SOURCES: tuple[RecommendedSource, ...] = (
         download=Download(index_url=_TAIGI_INDEX.format("zh")),
         checked=False,
         note=_TAIGI_NOTE,
+    ),
+    _completing_strokes(
+        "strokes-taigi",
+        "Stroke order (Taigi)",
+        "The Taigi characters the other stroke orders lack, such as 𪜶 and 𨑨, in Taiwan's order. Completes Taiwan's "
+        "or China's.",
+        1.9,
+        stroke_orders.TAIGI,
+        "graphicsNan.jsonl",
     ),
     # These sources are for Japanese.
     RecommendedSource(
@@ -349,20 +426,13 @@ SOURCES: tuple[RecommendedSource, ...] = (
     ),
     _wiktionary("ja", 16.0, checked=False),
     _unihan("ja"),
-    RecommendedSource(
-        id="kanjivg",
-        languages=("ja",),
-        kind=DICTIONARY,
-        title="KanjiVG stroke order",
-        description="The stroke order of kanji and kana: their sheets draw them stroke by stroke.",
-        size_mb=3.6,
-        license=("CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/"),
-        source_url="https://kanjivg.tagaini.net/",
-        download=Download(github=("KanjiVG/kanjivg", r"^kanjivg-\d+\.xml\.gz$")),
-        format=KANJIVG,
-        attribution="KanjiVG, © Ulrich Apel, CC BY-SA 3.0: https://kanjivg.tagaini.net/",
-        stroke_standard="japan",
-        credit="KanjiVG",
+    _animcjk(
+        "strokes-japan",
+        "Stroke order (Japan)",
+        "animCJK's stroke order, as written in Japan, for 7,300 kanji: their sheets draw them stroke by stroke.",
+        23.3,
+        stroke_orders.JAPAN,
+        "graphicsJa.txt",
     ),
     RecommendedSource(
         id="jlpt-levels",
@@ -392,6 +462,29 @@ SOURCES: tuple[RecommendedSource, ...] = (
     ),
     _wiktionary("ko", 7.2),
     _unihan("ko"),
+    _animcjk(
+        "strokes-korea",
+        "Stroke order (Korea)",
+        "animCJK's stroke order for 530 hanja in their Korean forms. Completes Taiwan's or China's, which have the "
+        "others.",
+        1.4,
+        stroke_orders.KOREA,
+        "graphicsKo.txt",
+    ),
+    _arphic_strokes(
+        source_id="strokes-korea-hanjamaster",
+        title="Stroke order (Korea, more hanja)",
+        description="HanjaMaster's stroke order for 3,900 hanja in their Korean forms. Completes animCJK's, and "
+        "Taiwan's or China's still draw the hanja it lacks.",
+        size_mb=9.5,
+        source_url=_HANJAMASTER_URL,
+        download=Download(url=f"{_HANJAMASTER_URL}/archive/{_HANJAMASTER_VERSION}.zip"),
+        format=HANJAMASTER,
+        attribution="hanjamaster-kaiti-strokes, by RedMoon Lab, derived from Make Me a Hanzi and Arphic Technology's "
+        f"fonts, Arphic Public License: {_HANJAMASTER_URL}",
+        standard=stroke_orders.KOREA_HANJAMASTER,
+        credit="HanjaMaster (RedMoon Lab)",
+    ),
     RecommendedSource(
         id="krdict-levels",
         languages=("ko",),
@@ -472,11 +565,6 @@ def for_language(language: str) -> list[RecommendedSource]:
 
 def get(source_id: str) -> RecommendedSource | None:
     return _BY_ID.get(source_id)
-
-
-def stroke_standards(language: str) -> tuple[str, ...]:
-    """The standards of the language's stroke orders (zh: taiwan, china)."""
-    return tuple(dict.fromkeys(source.stroke_standard for source in for_language(language) if source.stroke_standard))
 
 
 _REVISION = re.compile(r"\s*\[[^\]]*\]$")

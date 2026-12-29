@@ -16,5 +16,8 @@ HAN = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf]")
 # This matches what a Japanese character list counts: Chinese characters, hiragana and katakana.
 HAN_AND_KANA = re.compile(r"[\u4e00-\u9fff\u3400-\u4dbf\u3040-\u309f\u30a0-\u30ff]")
 
-# This matches one Chinese character or kanji, from CJK, extension A, compatibility ideographs or the supplementary planes.
-HAN_CHARACTER = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002ffff]")
+# These are the Chinese characters a word is written with, for a regular expression in Python or in JavaScript.
+# They are those of CJK, extension A, the compatibility ideographs, the supplementary planes, and the marks written like them: 〇 and 々.
+CHINESE_CHARACTERS = "\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0003347f〇々"
+# This matches one Chinese character, kanji or hanja.
+HAN_CHARACTER = re.compile(f"[{CHINESE_CHARACTERS}]")

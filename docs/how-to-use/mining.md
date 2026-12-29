@@ -12,10 +12,10 @@ English.
 | Language | Dictionaries | Frequency and level lists |
 |---|---|---|
 | Mandarin | CC-CEDICT (pinyin or zhuyin), CC-CEDICT Hanzi, Unihan, stroke order (Taiwan or China), Wiktionary | TBCL word list 2026 (levels 1-7), NAER's general word frequency (通用詞頻表) |
-| Cantonese | CC-Canto, CC-CEDICT with Cantonese readings, Words.hk (non-commercial license), Unihan | |
-| Taigi | Taigi English, Taigi 華語 (Maryknoll and Embree, non-commercial license) | |
-| Japanese | Jitendex, KANJIDIC, Unihan, KanjiVG stroke order, Wiktionary | JLPT levels (Jonathan Waller's lists) |
-| Korean | KRDICT, Unihan, Wiktionary | KRDICT levels (beginner, intermediate, advanced), subtitle frequencies |
+| Cantonese | CC-Canto, CC-CEDICT with Cantonese readings, Words.hk (non-commercial license), Unihan, stroke order (Cantonese, with Taiwan's or China's) | |
+| Taigi | Taigi English, Taigi 華語 (Maryknoll and Embree, non-commercial license), stroke order (Taigi, with Taiwan's or China's) | |
+| Japanese | Jitendex, KANJIDIC, Unihan, stroke order (Japan), Wiktionary | JLPT levels (Jonathan Waller's lists) |
+| Korean | KRDICT, Unihan, stroke orders (Korea, with Taiwan's or China's), Wiktionary | KRDICT levels (beginner, intermediate, advanced), subtitle frequencies |
 | Russian | OpenRussian, Wiktionary | subtitle frequencies |
 | English | Wiktionary (English definitions) | NGSL, subtitle frequencies |
 | French, German, Dutch, Spanish, Italian, Portuguese, Polish, Czech, Ukrainian, Vietnamese | Wiktionary | subtitle frequencies (FrequencyWords) |
@@ -29,7 +29,7 @@ Settings › **Dictionaries** › *Import a .zip*
 
 MiningCat reads dictionaries in [Yomitan's format](https://github.com/yomidevs/yomitan), so the dictionaries made for Yomitan work as they are: for example [CC-CEDICT](https://github.com/MarvNC/cc-cedict-yomitan/releases) (Mandarin, also in a zhuyin version), words.hk (Cantonese), [JMdict](https://github.com/yomidevs/jmdict-yomitan/releases) (Japanese), [Wiktionary dictionaries](https://github.com/yomidevs/wiktionary-to-yomitan) (Korean and many more), and frequency lists.
 
-Character dictionaries work too: KANJIDIC (Japanese), CC-CEDICT Hanzi (Mandarin) and Unihan (Unicode's database of Chinese characters, for Mandarin, Cantonese, Japanese and Korean). The characters of the word in the popup are then underlined with dots: click one to see its readings, meanings, stroke count, levels and traditional or simplified form, and **Back** to return to the word. Unihan fills in what the other dictionaries lack: its readings and meanings only show for the characters they don't have, its stroke counts and forms always. In Korean, the word's hanja (學校 for 학교, from KRDICT) are shown greyed next to it, and each one opens its sheet too. With a stroke order installed (in one click: KanjiVG for Japanese, Taiwan's Ministry of Education or Make Me a Hanzi for Mandarin), the sheet draws the character stroke by stroke; ↻ draws it again. Mandarin's stroke order follows the standard chosen in Settings › **Characters** (Taiwan or China): the other one never stands in for it. Cantonese and Korean have none yet.
+Character dictionaries work too: KANJIDIC (Japanese), CC-CEDICT Hanzi (Mandarin) and Unihan (Unicode's database of Chinese characters, for Mandarin, Cantonese, Japanese and Korean). The characters of the word in the popup are then underlined with dots: click one to see its readings, meanings, stroke count, levels and traditional or simplified form, and **Back** to return to the word. Unihan fills in what the other dictionaries lack: its readings and meanings only show for the characters they don't have, its stroke counts and forms always. In Korean, the word's hanja (學校 for 학교, from KRDICT) are shown greyed next to it, and each one opens its sheet too. With a stroke order installed (in one click), the sheet draws the character stroke by stroke; ↻ draws it again. Mandarin's stroke order follows the standard chosen in Settings › **Characters** (Taiwan or China): the other one never stands in for it. Japanese uses animCJK. Cantonese and Taigi use Taiwan's or China's for the usual characters, and a small file of their own for the others: install both. Korean uses its own two files first, animCJK's then HanjaMaster's, and Taiwan's or China's for the hanja they lack. Taiwan's and China's are shared: installed for one language, they work for the others too.
 
 - Frequency lists are imported the same way, or in their own panel (see [frequency list](#frequency-list)).
 - Dictionaries are imported for the language you study. A dictionary whose words are clearly in another language is refused: choose that language on the home page first.
@@ -223,6 +223,33 @@ Under **Words you know**, add the decks that hold the words you already study, w
 3. updates the words of the cards made in MiningCat, wherever they are.
 
 Words you marked *known* or *ignored* yourself are never changed by a sync.
+
+## 6. Writing cards
+
+To remember how your words are written by hand in Mandarin, Cantonese, Taigi, Japanese or Korean, Settings › **Anki** › **Writing cards** gives each word you know a second card:
+
+- **front**: the sentence and its audio, with the word's reading (such as pinyin or zhuyin) in place of its characters. The definition is hidden behind a hint. Write the word on paper, or on AnkiDroid's whiteboard;
+- **back**: the word and its audio, and its characters drawn stroke by stroke. Tap one to draw it again.
+
+In Japanese, the word is asked in the form of the sentence: 食べた shows たべた. The back draws its kanji.
+
+In Korean, the sentence stays in hangul and you write the hanja of the word: 소개하다 shows □□하다, with its meaning. The back draws 紹 and 介 with their hangul under them. The hanja come from KRDICT. A word that KRDICT writes in several ways (사과 is 沙果 or 謝過) only gets a card when its note says which one, in its **Hanja** field. The cards you make from the popup fill this field once the Korean writing cards are installed. When a word has several meanings like this one, the card creator asks which one your sentence uses. For the others, write the hanja there yourself. With **Only the 1,800 basic hanja**, a word with one other hanja gets no card.
+
+It needs MiningCat's note type, and a stroke order for your language (Settings › **Dictionaries**). Cantonese, Taigi and Korean need Taiwan's or China's, and their own files complete it. A hanja drawn with Taiwan's or China's strokes says so on the card. The cards are made from the notes you have, the most frequent words of your frequency lists first. They go to a deck of their own, one for each language, whose limit of new cards a day sets your pace.
+
+- A word is known once its card reaches the interval chosen in **Words you know**. With **Add the new words at each sync**, **Sync now** also makes the cards of the words newly known, 100 at most each time.
+- The first time, making thousands of cards takes a few minutes and can slow Anki down: leave it open in the background. **Stop** keeps the cards already made, and you can create the others later.
+- A word with several notes gets one writing card.
+- You can already write a word? Suspend its writing card: it isn't made again.
+- The home page shows how many words and characters you can write, and a grid of your characters, darker as their longest interval grows. A character counts as known once one of its words is. Choose one to see its words, and how many times you missed them. A writing card suspended before its first review counts as a word you can write.
+- Writing cards never change a word's status, and don't count in your goals: only the other cards tell which words you know.
+- After another stroke order is chosen in the settings, the next sync draws the earlier cards with it too.
+- In Mandarin, a character missing from the stroke order chosen, such as 裏 in Taiwan's (which writes 裡), is drawn with the other stroke order when you installed it too (Settings › **Dictionaries**), else shown whole in a dashed box. The back says whose strokes they are, in the other languages too. The front says which character it is a variant of, so that you know which form to write. After you install a stroke order or change the language of the interface, the next sync updates the earlier cards.
+- When Anki refuses a note, the others still get their card, and MiningCat tells you how many were refused.
+- A sentence edited in Anki afterwards stays as it was on the front of its writing card, and so does the reading after you switch between pinyin and zhuyin. To make the fronts again, empty the **Writing** field of their notes (**Find and Replace** in Anki's browser), then create the writing cards again: they keep their progress, as long as you don't use **Empty Cards** in between.
+
+!!! warning "Full sync"
+    The first time, MiningCat adds a card type and three fields to its note type. Anki then asks for a full sync: sync your other devices before, then choose *Upload to AnkiWeb* on this computer.
 
 ## Languages and Chinese characters
 

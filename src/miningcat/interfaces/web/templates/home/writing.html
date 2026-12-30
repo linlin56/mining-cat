@@ -4,8 +4,18 @@
   <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3" id="writing-figures"></div>
   <div class="mc-panel-header">
     <h3 class="mc-panel-title" id="writing-grid-title">{{ _('home_writing.grid') }}</h3>
-    <div class="mc-writing-legend" id="writing-legend"></div>
+    <div class="mc-panel-actions gap-3">
+      <div class="form-check form-switch d-flex align-items-center gap-2 m-0 p-0">
+        <input class="form-check-input flex-shrink-0 float-none m-0" type="checkbox" role="switch" id="writing-known-only">
+        <label class="form-check-label small" for="writing-known-only">{{ _('home_writing.known_only') }}</label>
+      </div>
+      <select class="form-select form-select-sm" id="writing-order" aria-label="{{ _('common.sort_by') }}">
+        <option value="useful">{{ _('home_writing.order_useful') }}</option>
+        <option value="level">{{ _('home_writing.order_level') }}</option>
+      </select>
+    </div>
   </div>
+  <div class="mc-writing-legend" id="writing-legend"></div>
   <div class="mc-writing-grid" id="writing-grid" role="group" aria-labelledby="writing-grid-title"></div>
-  <p class="small m-0" id="writing-character" role="status"></p>
+  <div class="mc-writing-detail" id="writing-character" role="status"></div>
 </section>

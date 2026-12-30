@@ -6,9 +6,15 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 
+- **Sort and filter the characters you can write.** On the home page, group them by level, or only show the ones you know. MiningCat remembers your choice.
+
 ### Changed
 
+- **The grid of your characters looks like the rest of the app.** Modified the appearance of the new heatmap.
+
 ### Fixed
+
+- **The rainbow heatmap colours your characters too.** They were all orange before.
 
 ## 0.15.0 (2026-12-29)
 

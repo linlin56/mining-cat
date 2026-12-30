@@ -4,7 +4,8 @@ They are cards of the notes the user already has, made by filling the Writing fi
 
 import base64
 import hashlib
-from collections.abc import Iterable
+import unicodedata
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -33,7 +34,7 @@ from miningcat.infrastructure.persistence.settings_store import settings
 
 # These are the languages written with Chinese characters, whose stroke orders MiningCat knows.
 LANGUAGES = stroke_orders.LANGUAGES
-# A sync makes no more cards than that.
+# A sync makes no more cards than that, and brings no more earlier ones up to date.
 CARDS_PER_SYNC = 100
 # The page asks for the cards that many notes at a time: Anki refreshes its window for each note, and freezes meanwhile.
 NOTES_PER_BATCH = 25
@@ -158,8 +159,8 @@ def written_words(language: str, notes: dict[int, dict[str, str]]) -> dict[int, 
     return {note_id: WrittenWord(*form) for note_id, form in zip(notes, forms)}
 
 
-def _words(client: AnkiConnect, language: str, note_ids: list[int]) -> dict[int, WrittenWord]:
-    """{note id: its word}, from the notes kept by the last sync, else from Anki."""
+def _fields(client: AnkiConnect, note_ids: list[int]) -> dict[int, dict[str, str]]:
+    """{note id: {field name: its value}}, from the notes kept by the last sync, else from Anki."""
     with database.session() as conn:
         kept = AnkiNoteRepository(conn).get_many(note_ids)
     found = {note_id: note["fields"] for note_id, note in kept.items() if "Word" in note["fields"]}
@@ -167,7 +168,12 @@ def _words(client: AnkiConnect, language: str, note_ids: list[int]) -> dict[int,
     for note in client.in_batches("notesInfo", "notes", missing, NOTES_PER_REQUEST):
         if note.get("noteId"):
             found[note["noteId"]] = field_values(note)
-    return written_words(language, found)
+    return found
+
+
+def _words(client: AnkiConnect, language: str, note_ids: list[int]) -> dict[int, WrittenWord]:
+    """{note id: its word}, from the notes kept by the last sync, else from Anki."""
+    return written_words(language, _fields(client, note_ids))
 
 
 def _characters(words: dict[int, WrittenWord]) -> list[str]:
@@ -426,6 +432,45 @@ def _writing_fields(language: str, fields: dict[str, str], word: WrittenWord, sy
     return filled
 
 
+def _fill_notes(client: AnkiConnect, filled: dict[int, dict[str, str]]) -> list[str]:
+    """Fills some fields of notes ({note id: {field name: its value}}), and returns why Anki refused some."""
+    updates = [("updateNoteFields", {"note": {"id": note_id, "fields": fields}}) for note_id, fields in filled.items()]
+    return [str(answer) for answer in client.multi(updates, allow_errors=True) if isinstance(answer, AnkiError)]
+
+
+def _same_text(text: str, saved: str) -> bool:
+    """Whether Anki has a text already: it may have saved it in another Unicode form."""
+    return unicodedata.normalize("NFC", text) == unicodedata.normalize("NFC", saved)
+
+
+def _refresh_cards(client: AnkiConnect, language: str, current_template: bool) -> list[str]:
+    """Makes again the fronts of the earlier cards whose note changed since, such as its sentence, and returns why Anki
+    refused some. The cards keep their progress. `current_template`: writing_cards_installed()."""
+    notes = _fields(client, client.invoke("findNotes", query=written_notes_search(language)))
+    words = written_words(language, notes)
+    system = preferences.reading_system(language)
+    filled: dict[int, dict[str, str]] = {}
+    for note_id, word in words.items():
+        fields = writing.card_fields(language, notes[note_id], word.word, word.written, system)
+        if not all(_same_text(text, notes[note_id].get(name, "")) for name, text in fields.items()):
+            filled[note_id] = fields
+    if not filled:
+        return []
+    if len(filled) > CARDS_PER_SYNC:
+        # After a change of reading system, thousands of cards wait: the notes edited last must not wait behind them.
+        with database.session() as conn:
+            kept = AnkiNoteRepository(conn).get_many(list(filled))
+        latest = sorted(filled, key=lambda note_id: kept[note_id]["mod"] if note_id in kept else 0, reverse=True)
+        filled = {note_id: filled[note_id] for note_id in latest[:CARDS_PER_SYNC]}
+    # The word itself may have changed. Without a stroke order, the cards keep the files they have.
+    # An earlier card type asks for files with other names, which sending the current ones would delete.
+    if current_template and _has_stroke_order(language):
+        _store_media(
+            client, language, list(dict.fromkeys(_characters({note_id: words[note_id] for note_id in filled})))
+        )
+    return _fill_notes(client, filled)
+
+
 def add_cards(language: str, note_ids: list[int]) -> dict:
     """Makes the writing cards of some notes, in their order: {"added", "refused", "error": why Anki refused the first
     one}. The notes that have one are left as they are, and the misplaced cards go to their deck."""
@@ -455,52 +500,69 @@ def _add_cards(client: AnkiConnect, language: str, note_ids: list[int]) -> tuple
         return 0, []
     _store_media(client, language, list(dict.fromkeys(_characters(words))))
     # Anki makes the card of a note once its field is filled, and new cards are studied in the order they were made.
-    updates = [
-        (
-            "updateNoteFields",
-            {"note": {"id": note_id, "fields": _writing_fields(language, waiting[note_id], word, system)}},
-        )
-        for note_id, word in words.items()
-    ]
+    filled = {note_id: _writing_fields(language, waiting[note_id], word, system) for note_id, word in words.items()}
     try:
-        answers = client.multi(updates, allow_errors=True)
+        errors = _fill_notes(client, filled)
     finally:
         # The cards made before Anki stopped answering go to their deck all the same.
         _gather_cards(client, language, words)
-    errors = [str(answer) for answer in answers if isinstance(answer, AnkiError)]
-    return len(updates) - len(errors), errors
+    return len(filled) - len(errors), errors
+
+
+def _for_each_language(languages: list[str], action: Callable[[str], list[str]]) -> list[str]:
+    """Runs an action that returns its problems, and returns them all. A problem with a language, such as a stroke order
+    removed, doesn't stop the others."""
+    problems: list[str] = []
+    for language in languages:
+        try:
+            problems += action(language)
+        except AnkiUnavailable:
+            raise
+        except AnkiError as exc:
+            problems.append(str(exc))
+    return problems
+
+
+def refresh_cards() -> None:
+    """Makes again the fronts of the cards whose note changed, for every language. Raises AnkiError with the first
+    problem met, once every language had its turn."""
+    client = anki()
+    languages = list(get_config()["writing"])
+    if not languages:
+        return
+    current = writing_cards_installed(client)
+    if problems := _for_each_language(languages, lambda language: _refresh_cards(client, language, current)):
+        raise AnkiError(problems[0])
 
 
 def follow() -> dict:
     """Makes the writing cards of the words that became known, for the languages asking for it: {"writing": {language:
-    added}, "writing_error": the first problem met}. The cards made earlier follow the stroke order chosen, and the
-    misplaced ones go to their deck, for every language."""
+    added}, "writing_error": the first problem met}. The cards made earlier follow their note and the stroke order
+    chosen, and the misplaced ones go to their deck, for every language."""
     client = anki()
     added: dict[str, int] = {}
     problems: list[str] = []
     languages = list(get_config()["writing"])
+    current = False
     try:
         # The languages share one note type, which another Anki profile may lack: this only matters to add cards.
-        if not languages or not writing_cards_installed(client):
-            languages = []
+        current = bool(languages) and writing_cards_installed(client)
     except AnkiUnavailable:
         raise
     except AnkiError as exc:
         if any(settings_of(language)["follow"] for language in languages):
             problems.append(str(exc))
         languages = []
-    for language in languages:
-        # A problem with a language, such as a stroke order removed, doesn't stop the others.
-        try:
-            count, errors = _follow_language(client, language)
-        except AnkiUnavailable:
-            raise
-        except AnkiError as exc:
-            problems.append(str(exc))
-            continue
-        problems += errors
+
+    def follow_language(language: str) -> list[str]:
+        if not current:
+            return _refresh_cards(client, language, current)
+        count, errors = _follow_language(client, language)
         if count is not None:
             added[language] = count
+        return errors
+
+    problems += _for_each_language(languages, follow_language)
     return {"writing": added, "writing_error": problems[0] if problems else None}
 
 
@@ -510,6 +572,7 @@ def _follow_language(client: AnkiConnect, language: str) -> tuple[int | None, li
     # Without a stroke order, the cards keep the files they have.
     if _has_stroke_order(language):
         _refresh_media(client, language)
+    refused = _refresh_cards(client, language, current_template=True)
     note_ids = _candidates(client, language)[:CARDS_PER_SYNC] if follows else []
     count, errors = _add_cards(client, language, note_ids)
-    return (count if follows else None), errors
+    return (count if follows else None), refused + errors

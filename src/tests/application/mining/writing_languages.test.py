@@ -171,6 +171,34 @@ def test_a_korean_card_asks_for_the_hanja_of_the_dictionary(fake_anki, install_s
     assert writing.plan("ko")["notes"] == [apple]
 
 
+def test_a_korean_word_left_without_hanja_updates_its_front(fake_anki, install_strokes, krdict):
+    install_strokes("strokes-taiwan", "zh", "紹介", "M 1 1 Z")
+    note = add_note(fake_anki, "ko", "소개하다")
+    writing.install("ko", "", False)
+    writing.add_cards("ko", [note])
+    fields = fake_anki.notes[note]["fields"]
+    fields.update({"Word": "나무", "Hanja": "", "Sentence": "<b>나무</b>!"})
+    anki.sync()
+    assert fields["Writing"].startswith("<b>나무</b>!") and "□" not in fields["Writing"] and fields["Hanja"] == ""
+
+
+def test_a_refused_card_does_not_stop_the_other_languages(fake_anki, install_strokes, monkeypatch):
+    install_strokes("strokes-taiwan", "zh", "直", "M 1 1 Z")
+    notes = {language: add_note(fake_anki, language, "直") for language in ("zh", "yue")}
+    for language, note in notes.items():
+        writing.install(language, "", False)
+        writing.add_cards(language, [note])
+        fake_anki.notes[note]["fields"]["Sentence"] = "<b>直</b>?"
+    refresh = writing._refresh_cards
+    monkeypatch.setattr(
+        writing,
+        "_refresh_cards",
+        lambda client, language, current: ["refused"] if language == "zh" else refresh(client, language, current),
+    )
+    assert anki.auto_sync()["writing_error"] == "refused"
+    assert fake_anki.notes[notes["yue"]]["fields"]["Writing"].endswith("?")
+
+
 def test_a_korean_form_comes_before_taiwans(install_strokes):
     # HanjaMaster is installed first here, and animCJK is still read before it.
     install_strokes("strokes-taiwan", "ko", "學介紹", "M 1 1 Z")
@@ -224,6 +252,8 @@ def test_the_first_writing_cards_are_brought_up_to_date(fake_anki, install_strok
     # The old card type asks for the old files, which stay until it is updated.
     anki.sync()
     assert set(fake_anki.media) == {"_miningcat-strokes-76f4.js", "_miningcat-labels.js"}
+    front = fake_anki.notes[old]["fields"]["Writing"]
+    assert front.startswith('<span class="mc-gap">')
     plan = writing.plan("zh")
     assert plan["installed"] is False and plan["notes"] == []
     writing.install("zh", "", True)
@@ -233,7 +263,7 @@ def test_the_first_writing_cards_are_brought_up_to_date(fake_anki, install_strok
         "_miningcat-zh-labels.js",
         "_miningcat-zh-strokes-76f4.js",
     }
-    assert fake_anki.notes[old]["fields"]["Writing"] == "made"
+    assert fake_anki.notes[old]["fields"]["Writing"] == front
 
 
 def test_updating_the_note_type_updates_the_first_writing_cards(fake_anki, install_strokes):

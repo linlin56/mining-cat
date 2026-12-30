@@ -1,5 +1,6 @@
 import json
 import shutil
+import unicodedata
 
 import fake_ankiconnect
 import pytest
@@ -458,6 +459,12 @@ def studied(fake_anki, strokes):
     return card, deck
 
 
+@pytest.fixture
+def studied_note(fake_anki, studied):
+    """The note of that writing card."""
+    return fake_anki.notes[fake_anki.cards[studied[0]]["note"]]
+
+
 def test_the_statistics_ask_anki_once_for_the_notes(fake_anki, studied):
     from miningcat.application.anki import writing_stats
 
@@ -505,6 +512,98 @@ def test_the_sync_goes_on_without_the_stroke_order(fake_anki, studied, monkeypat
 def test_the_writing_deck_cannot_contain_the_decks_of_the_words(fake_anki):
     with pytest.raises(AnkiError, match="contains the decks"):
         writing.save_settings("zh", "Chinese", False)
+
+
+def test_the_front_follows_the_note_edited_in_anki(fake_anki, studied, studied_note):
+    card, _deck = studied
+    studied_note["fields"].update(Sentence="看[kan4]<b>電影[dian4 ying3]</b>！", Definition="film")
+    anki.sync()
+    assert studied_note["fields"]["Writing"] == '看<span class="mc-gap">ㄉㄧㄢˋ ㄧㄥˇ</span>！'
+    assert studied_note["fields"]["Writing hint"] == "film"
+    assert fake_anki.cards[card]["interval"] == 30 and len(studied_note["cards"]) == 2
+    # Nothing is sent again once the cards are up to date.
+    anki.sync()
+    fake_anki.calls.clear()
+    anki.sync()
+    assert not {"updateNoteFields", "notesInfo"} & {action for action, _ in fake_anki.calls}
+
+
+def test_the_sync_of_the_home_page_updates_the_fronts_too(fake_anki, studied_note):
+    studied_note["fields"]["Sentence"] = "<b>電影[dian4 ying3]</b>！"
+    anki.auto_sync()
+    assert studied_note["fields"]["Writing"] == '<span class="mc-gap">ㄉㄧㄢˋ ㄧㄥˇ</span>！'
+
+
+@pytest.mark.parametrize("sync", [anki.sync, anki.auto_sync])
+def test_the_cards_of_an_earlier_card_type_follow_their_note_too(fake_anki, studied_note, sync):
+    fake_anki.templates["MiningCat"]["templates"]["Writing"]["Front"] = "{{Writing}}"
+    studied_note["fields"]["Sentence"] = "<b>電影[dian4 ying3]</b>！"
+    fake_anki.calls.clear()
+    sync()
+    assert studied_note["fields"]["Writing"].endswith("！")
+    # This card type still needs its own files.
+    assert not {"storeMediaFile", "deleteMediaFile"} & {action for action, _ in fake_anki.calls}
+
+
+def test_the_front_follows_another_word_and_reading_system(fake_anki, studied_note):
+    studied_note["fields"].update(
+        {"Word": "公園", "Word with reading": "公園[gong1 yuan2]", "Sentence": "<b>公園</b>。"}
+    )
+    preferences.set_reading_system("zh", "pinyin")
+    anki.sync()
+    assert studied_note["fields"]["Writing"] == '<span class="mc-gap">gōng yuán</span>。'
+    assert "M 1 1 Z" in fake_anki.media_text("_miningcat-zh-strokes-516c.js")
+
+
+def test_the_notes_edited_last_are_updated_first(fake_anki, strokes, monkeypatch):
+    notes = [add_note(fake_anki, word, "a1 a1") for word in ("電影", "公園", "電")]
+    writing.install("zh", "", False)
+    writing.add_cards("zh", notes)
+    edited = {notes[0]: 100, notes[1]: 300, notes[2]: 200}
+    monkeypatch.setattr(fake_anki, "_mod", lambda note_id: edited[note_id])
+    monkeypatch.setattr(writing, "CARDS_PER_SYNC", 1)
+    preferences.set_reading_system("zh", "pinyin")
+    anki.sync()
+    updated = ["ā" in fake_anki.notes[note]["fields"]["Writing"] for note in notes]
+    assert updated == [False, True, False]
+
+
+def test_an_older_note_without_a_language_is_left_as_it_is(fake_anki, studied_note):
+    studied_note["fields"]["Language"] = ""
+    fake_anki.calls.clear()
+    anki.sync()
+    assert "updateNoteFields" not in [action for action, _ in fake_anki.calls]
+
+
+def test_a_word_left_without_characters_updates_the_front_too(fake_anki, studied_note):
+    studied_note["fields"].update({"Word": "OK", "Word with reading": "", "Reading": "", "Sentence": "很<b>OK</b>。"})
+    anki.sync()
+    assert "ㄉㄧㄢˋ" not in studied_note["fields"]["Writing"] and studied_note["fields"]["Writing"].startswith("很")
+
+
+def test_a_text_anki_saves_in_another_form_is_not_sent_again(fake_anki, studied_note):
+    studied_note["fields"]["Sentence"] = "cafe\u0301 <b>電影</b>"
+    anki.sync()
+    studied_note["fields"]["Writing"] = unicodedata.normalize("NFC", studied_note["fields"]["Writing"])
+    fake_anki.calls.clear()
+    anki.sync()
+    assert "updateNoteFields" not in [action for action, _ in fake_anki.calls]
+
+
+def test_a_word_deleted_in_anki_leaves_the_writing_cards(fake_anki, studied):
+    from miningcat.application.anki import writing_stats
+
+    park = add_note(fake_anki, "公園", "gong1 yuan2")
+    writing.add_cards("zh", [park])
+    anki.sync()
+    assert {entry["character"] for entry in writing_stats.summary("zh")["grid"]} == set("電影公園")
+    # Anki deletes every card of a deleted note.
+    for card in fake_anki.notes.pop(fake_anki.cards[studied[0]]["note"])["cards"]:
+        del fake_anki.cards[card]
+    anki.sync()
+    assert words.status_of("zh", "電影", "")["status"] not in ("learning", "known")
+    stats = writing_stats.summary("zh")
+    assert {entry["character"] for entry in stats["grid"]} == set("公園") and stats["words"]["total"] == 1
 
 
 def test_the_texts_are_sent_before_the_strokes(fake_anki, strokes, monkeypatch):

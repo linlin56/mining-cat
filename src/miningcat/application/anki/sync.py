@@ -8,7 +8,7 @@ from operator import itemgetter
 from miningcat.application.anki.cards import _search_text, send_pending
 from miningcat.application.anki.config import anki, get_config
 from miningcat.application.anki.reviews import CARDS_PER_REQUEST, NOTES_PER_REQUEST, card_notes
-from miningcat.application.anki.writing import follow
+from miningcat.application.anki.writing import follow, refresh_cards
 from miningcat.application.mining import words
 from miningcat.domain.cards import note_type
 from miningcat.domain.cards.errors import AnkiError, AnkiUnavailable
@@ -486,12 +486,17 @@ def sync(send_cards: bool = True) -> dict:
 
 
 def auto_sync() -> dict:
-    """The home page's sync: the word statuses only (the cards waiting for Anki stay waiting until the user sends
-    them), and not when a sync is running or was just made: {"skipped": True}."""
+    """The home page's sync: the word statuses and the writing cards whose note changed (the cards waiting for Anki stay
+    waiting until the user sends them), and not when a sync is running or was just made: {"skipped": True}."""
     if time.time() - (settings.get("anki_last_sync") or 0) < AUTO_SYNC_EVERY or not _lock.acquire(blocking=False):
         return {"skipped": True}
     try:
-        return AnkiSync(anki(), get_config()).run(send_cards=False)
+        report = AnkiSync(anki(), get_config()).run(send_cards=False)
+        try:
+            refresh_cards()
+        except AnkiError as exc:
+            return {**report, "writing_error": str(exc)}
+        return report
     finally:
         _lock.release()
 

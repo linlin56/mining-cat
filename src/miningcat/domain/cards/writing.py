@@ -10,7 +10,7 @@ from miningcat.domain.cards import note_type
 from miningcat.domain.cards.hanja import hanja_field, segments
 from miningcat.domain.sentence_readings.card_sentence import display_pinyin, field_html, plain_sentence
 from miningcat.domain.text.japanese_reading import inflected_reading, kana_reading
-from miningcat.domain.text.scripts import CHINESE_CHARACTERS, HAN_CHARACTER
+from miningcat.domain.text.scripts import HAN_CHARACTER
 
 _BRACKETS = re.compile(r"\[[^\]]*\]")
 _BOLD = re.compile(r"<(b|strong)\b[^>]*>.*?</\1\s*>", re.I | re.S)
@@ -18,6 +18,7 @@ _READ_RUN = re.compile(r"([^\[\]]*)\[([^\]]*)\]")
 _TAG = re.compile(r"(<[^>]+>)")
 # This character stands for the gap while the sentence is still plain text.
 _GAP = "\x00"
+_ZHUYIN = re.compile("[\u3105-\u312f]")
 _MASK = "＿"
 _BOX = "□"
 
@@ -70,7 +71,14 @@ def gap_sentence(sentence: str, word: str, gap: str, form: str = "") -> str:
     Inside a longer word (電影 in 電影院), whose reading isn't the word's own, it is only masked. `form`: how the
     sentence writes the word, when it isn't as in the dictionary."""
     text = plain_sentence(_BOLD.sub(_GAP, sentence))[0]
-    text = re.sub(rf"(?<![{CHINESE_CHARACTERS}]){re.escape(word)}\[[^\]]*\]", _GAP, text)
+
+    def hide(read_word: re.Match) -> str:
+        start = read_word.start()
+        inside_longer_word = start > 0 and HAN_CHARACTER.match(text, start - 1)
+        return read_word.group() if inside_longer_word else _GAP
+
+    # The character before is checked apart, since a pattern of all the characters is slow to compile for each word.
+    text = re.sub(rf"{re.escape(word)}\[[^\]]*\]", hide, text)
     text = _BRACKETS.sub("", text)
     if _GAP not in text:
         text = text.replace(word, _GAP)
@@ -92,8 +100,11 @@ def _hide_characters(field: str) -> str:
 
 def hint(definition: str, word: str) -> str:
     """The definition (HTML) without the word itself, which some dictionaries write above its meanings."""
+    without_headword = definition
     # Only a zhuyin reading in parentheses tells a headword, because a meaning may be in parentheses too.
-    without_headword = re.sub(rf"{re.escape(word)}\s*\([^)<]*[\u3105-\u312f][^)<]*\)[\s★]*", "", definition)
+    # Most definitions have none, and a pattern is slow to compile for each word.
+    if word in definition and _ZHUYIN.search(definition):
+        without_headword = re.sub(rf"{re.escape(word)}\s*\([^)<]*{_ZHUYIN.pattern}[^)<]*\)[\s★]*", "", definition)
     masked = _replace_in_text(without_headword, lambda text: text.replace(word, _MASK * len(word)))
     return re.sub(r"<(p|div)>\s*</\1>", "", masked).strip()
 
@@ -127,15 +138,14 @@ def korean_front(sentence: str, definition: str, hangul: str, hanja: str) -> str
 
 def card_fields(language: str, fields: dict[str, str], word: str, written: str, system: str) -> dict[str, str]:
     """The fields that give a note its writing card. `word`: the note's word as it is read in the sentence, `written`:
-    the same one with the characters to write, `system`: how the readings of Mandarin are shown."""
+    the same one with the characters to write ("" for a Korean word without known hanja), `system`: how the readings of
+    Mandarin are shown."""
     sentence, definition = fields.get("Sentence", ""), fields.get("Definition", "")
     if language == "ko":
-        front = korean_front(sentence, definition, word, written)
-        return {
-            note_type.WRITING_FIELD: front,
-            note_type.WRITING_HINT_FIELD: "",
-            note_type.HANJA_FIELD: hanja_field(written, word),
-        }
+        front = korean_front(sentence, definition, word, written or word)
+        filled = {note_type.WRITING_FIELD: front, note_type.WRITING_HINT_FIELD: ""}
+        # Without known hanja, the Hanja field stays as the user left it.
+        return {**filled, note_type.HANJA_FIELD: hanja_field(written, word)} if written else filled
     form = form_in_sentence(sentence, word)
     if language == "ja":
         gap = japanese_gap(form, word, plain_sentence(fields.get("Reading", ""))[0].strip())

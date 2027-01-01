@@ -6,6 +6,14 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 
+### Changed
+
+### Fixed
+
+## 0.15.1 (2027-01-01)
+
+### Added
+
 - **Sort and filter the characters you can write.** On the home page, group them by level, or only show the ones you know. MiningCat remembers your choice.
 - **The writing cards follow your notes.** Edit a sentence in Anki, and the next sync updates the front of its writing card, which keeps its progress. Switching between pinyin and zhuyin updates them too.
 

@@ -6,11 +6,15 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Added
 
-- **Export and import your words.** My words saves the words of the language you study in a CSV file, and merges the ones of another computer with yours: nothing is deleted, and the words you marked yourself come along.
-
 ### Changed
 
 ### Fixed
+
+## 0.16.0 (2027-01-02)
+
+### Added
+
+- **Export and import your words.** My words saves the words of the language you study in a CSV file, and merges the ones of another computer with yours: nothing is deleted, and the words you marked yourself come along.
 
 ## 0.15.1 (2027-01-01)
 

@@ -10,6 +10,10 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 ### Fixed
 
+## 0.16.1 (2027-01-02)
+
+### Fixed
+
 - **MKV videos no longer stutter or freeze in Firefox.** If the picture stutters, or freezes while the sound goes on, turn on **Repackage MKV videos as MP4** in the player's settings. It's off by default.
 
 ## 0.16.0 (2027-01-02)

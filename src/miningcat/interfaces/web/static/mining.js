@@ -376,7 +376,7 @@
   // A unit is recommended (i+1) when exactly one of its words is unknown and that word is new.
   // Then `target` is that word ({headword, form, status}) and `targetRange` is where it first appears in the unit.
   // With a frequency list, only units whose new word ranks within its limit are recommended, and `frequency` is {dictionary, known, limit}.
-  // The `i1` flag is set for every unit with one new word.
+  // The `i1` flag is set for every unit with one new word, and `mastered` for every unit without a new or learning word.
   function analyse(key, unitOf) {
     const colours = colourSets.get(key);
     if (!colours) return null;
@@ -426,6 +426,7 @@
       unit.target = only;
       unit.targetRange = only ? [...missing.values()][0].token.range : null;
       unit.i1 = Boolean(only && only.status === "new");
+      unit.mastered = missing.size === 0;
       const limit = colours.frequency ? colours.frequency.limit : null;
       unit.recommended =
         unit.i1 && (limit === null || (only.rank !== null && only.rank !== undefined && only.rank <= limit));

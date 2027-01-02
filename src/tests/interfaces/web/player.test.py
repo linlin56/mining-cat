@@ -567,6 +567,9 @@ def test_settings(client):
     saved = client.post("/player/api/settings", json={"secondary_translation": 0}, headers=HEADERS).get_json()
     assert saved["secondary_translation"] is False
     assert client.get("/player/api/settings").get_json()["fullwidth_punctuation"] is True
+    assert saved["hide_mastered"] is False
+    saved = client.post("/player/api/settings", json={"hide_mastered": True}, headers=HEADERS).get_json()
+    assert saved["hide_mastered"] is True
     assert saved["remux_mkv"] is False
     saved = client.post("/player/api/settings", json={"remux_mkv": True}, headers=HEADERS).get_json()
     assert saved["remux_mkv"] is True

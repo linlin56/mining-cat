@@ -1,0 +1,50 @@
+{# Settings › Player holds the settings every video shares, which are also in the player's own panel (static/settings/player.js). #}
+{% from "components/forms.html" import panel_top, row, segments, switch_row %}
+{% set DISPLAYS = [("shown", "eye", _('player.shown')), ("blur", "droplet-half", _('player.blurred')), ("hidden", "eye-slash", _('player.hidden'))] %}
+<section class="mc-panel">
+  {{ panel_top(_('player.subtitles')) }}
+  <div class="mc-rows">
+    {% call row(_('player.size'), control="player-sub-size") %}
+      <output class="mc-size" for="player-sub-size" id="player-sub-size-value"></output>
+      <input type="range" class="form-range mc-control-wide" id="player-sub-size" min="14" max="80" step="1">
+    {% endcall %}
+    {% call row(_('player.subtitles')) %}
+      {{ segments("player-sub-display", _('player.subtitles'), DISPLAYS) }}
+    {% endcall %}
+    {% call row(_('player.second_subtitles')) %}
+      {{ segments("player-second-display", _('player.second_subtitles'), DISPLAYS) }}
+    {% endcall %}
+    {{ switch_row("player-hide-mastered", _('player.hide_mastered'), _('player.hide_mastered_hint')) }}
+    {{ switch_row("player-auto-pause", _('player.pause_at_end')) }}
+    {# Only these languages have a punctuation of their own. #}
+    {% if study.chinese or study.id == "ja" %}
+    {{ switch_row("player-fullwidth-punctuation", _('player.chinese_japanese_punctuation'), ", → ，") }}
+    {% endif %}
+    {% call row(_('reader.colour_words'), control="player-colors") %}
+      <select class="form-select mc-control-wide" id="player-colors">
+        <option value="status">{{ _('reader.by_status') }}</option>
+        <option value="off">{{ _('reader.off') }}</option>
+      </select>
+    {% endcall %}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top(_('player.playback')) }}
+  <div class="mc-rows">
+    {{ switch_row("player-remux-mkv", _('player.remux_mkv'), _('player.remux_mkv_hint')) }}
+  </div>
+</section>
+
+<section class="mc-panel">
+  {{ panel_top(_('player.cards')) }}
+  <div class="mc-rows">
+    {% call row(_('player.audio_margin')) %}
+      <label class="small" for="player-audio-before">{{ _('player.before') }}</label>
+      <input type="number" class="form-control mc-control-number" id="player-audio-before" min="0" max="3000" step="50">
+      <label class="small" for="player-audio-after">{{ _('player.after') }}</label>
+      <input type="number" class="form-control mc-control-number" id="player-audio-after" min="0" max="3000" step="50">
+    {% endcall %}
+    {{ switch_row("player-secondary-translation", _('player.use_secondary_as_translation')) }}
+  </div>
+</section>

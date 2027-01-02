@@ -90,11 +90,13 @@ The library only shows the videos of the language you study: the videos you add 
 - **Audio track**, for videos with several (e.g. dubs). A browser can only play the first audio track of a file, so MiningCat makes a copy with the chosen one.
 - **Add subtitles…** (or drop a subtitle file on the page) and **Remove these subtitles**.
 
-For every video: subtitle size, shown / blurred / hidden (the subtitles and the second subtitles each on their own), auto-pause, [word colours](mining.md#word-colours), and the audio margin kept before and after the lines on cards (200 ms by default).
+For every video, here or in **Settings › Player** (without opening a video): subtitle size, shown / blurred / hidden (the subtitles and the second subtitles each on their own), auto-pause, [word colours](mining.md#word-colours), and the audio margin kept before and after the lines on cards (200 ms by default).
+
+**Hidden if mastered** (off by default): over the video, hides the lines without a new or learning word, and their second subtitles, so that you practise listening on what you already know. The lines stay in the list, and auto-pause still stops at their end. As for the [comprehension](mining.md#comprehension-and-recommended-sentences), words missing from your dictionaries don't count: a line of known words with a name no dictionary knows is hidden, and a line none of whose words are in your dictionaries stays visible.
 
 **Chinese / Japanese punctuation** (on by default): in the subtitles studied, ASCII punctuation after Chinese or Japanese characters is shown as the language's own (`,` → `，`, `.` → `。`, `"…"` → `「…」`, or `“…”` in simplified characters, `、` in Japanese). Numbers, English words and romanized Taigi keep theirs. The subtitle file itself isn't changed.
 
-**Repackage MKV videos as MP4** (off by default): turn it on if you use MiningCat in Firefox or one of its derivatives (e.g. Waterfox) and the picture of MKV videos stutters, or freezes while the sound goes on. They are repackaged when you open them, without re-encoding: a second or two, and a copy the size of the video in the library. Turning it off keeps the copies already made.
+**Repackage MKV videos as MP4** (off by default): turn it on here or in **Settings › Player** if you use MiningCat in Firefox or one of its derivatives (e.g. Waterfox) and the picture of MKV videos stutters, or freezes while the sound goes on. They are repackaged when you open them, without re-encoding: a second or two, and a copy the size of the video in the library. Turning it off keeps the copies already made.
 
 ## Current limits
 

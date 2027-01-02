@@ -6,6 +6,7 @@ DEFAULT_SETTINGS = {
     "sub_size": 34,  # The size is in px, for subtitles over the video.
     "sub_display": "shown",  # Main subtitles are "shown", "blur" until hovered, or "hidden".
     "second_display": "shown",  # Second subtitles have the same choices.
+    "hide_mastered": False,  # Lines without a new or learning word can be hidden over the video.
     "auto_pause": False,  # The video can pause at the end of every subtitle.
     "colors": "status",  # Words are coloured by status, unless this is "off".
     "list": True,  # A subtitle list can be shown next to the video.

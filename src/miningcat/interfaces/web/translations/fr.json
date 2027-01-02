@@ -640,6 +640,8 @@
     "shown": "Affichés",
     "blurred": "Floutés",
     "hidden": "Masqués",
+    "hide_mastered": "Caché si maîtrisé",
+    "hide_mastered_hint": "Masque les lignes sans mot nouveau ni en apprentissage. Elles restent dans la liste.",
     "pause_at_end": "Pause à la fin de chaque sous-titre",
     "chinese_japanese_punctuation": "Ponctuation chinoise / japonaise",
     "playback": "Lecture",

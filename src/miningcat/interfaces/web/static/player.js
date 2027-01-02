@@ -402,6 +402,13 @@ function applyTimings() {
   playerState.cues = timed(playerState.raw.cues, timingOf(playerState.primaryId));
   playerState.second = timed(playerState.raw.second, timingOf(playerState.secondaryId));
   playerState.active = playerState.activeSecond = null;
+  clearOverlay();
+}
+
+// The lines on screen belong to the previous cues once these change, and update() draws the new ones.
+function clearOverlay() {
+  $("sub-primary").replaceChildren();
+  $("sub-secondary").replaceChildren();
 }
 
 function screenMessage(text, action) {
@@ -446,6 +453,7 @@ function closeVideo() {
   playerState.cues = [];
   playerState.second = [];
   playerState.raw = { cues: [], second: [] };
+  clearOverlay();
   clearTimeout(playerState.translationTimer);
   if (window.MiningCatMining) {
     MiningCatMining.hide();
@@ -700,6 +708,7 @@ function colourList() {
   else
     MiningCatMining.colourWords($("cues"), effectiveLanguage(), "list", {
       paint: playerState.settings.colors !== "off",
+      keep: true, // The mastered lines stay hidden while the same list is read again.
     });
 }
 
@@ -720,16 +729,18 @@ function showComprehension(key) {
   );
   playerState.recommended = [];
   for (const li of $("cues").children) {
-    li.classList.remove("i1");
+    li.classList.remove("i1", "mastered");
     li.removeAttribute("title");
   }
   for (const unit of analysis ? analysis.units : []) {
+    unit.element.classList.toggle("mastered", unit.mastered);
     if (!unit.recommended) continue;
     unit.element.classList.add("i1");
     unit.element.title = translate("mining.recommended_only_new", { range: unit.targetRange.toString() });
     playerState.recommended.push(Number(unit.element.dataset.i));
   }
   playerState.recommended.sort((left, right) => left - right);
+  markMastered();
   $("cue-summary").hidden = !analysis || !analysis.total;
   if (analysis && analysis.total) {
     $("comp-summary").textContent = `${percentText(analysis.percent)} · ${playerState.recommended.length} i+1`;
@@ -750,6 +761,23 @@ function showComprehension(key) {
           })
         : ".");
   }
+}
+
+// Marks the mastered lines over the video, for the setting hiding them.
+// Their second subtitles are marked too, since a translation would give them away.
+function markMastered() {
+  for (const paragraph of $("sub-primary").children)
+    paragraph.classList.toggle("mastered", isMastered(Number(paragraph.dataset.i)));
+  for (const paragraph of $("sub-secondary").children)
+    paragraph.classList.toggle("mastered", secondMastered(playerState.second[Number(paragraph.dataset.second)]));
+}
+
+const isMastered = (cueIndex) => $("cues").children[cueIndex].classList.contains("mastered");
+
+// A second line is mastered when every line it goes with is, and one without any such line stays visible.
+function secondMastered(second) {
+  const matches = [...playerState.cues.keys()].filter((cueIndex) => sameMoment(second, playerState.cues[cueIndex]));
+  return matches.length > 0 && matches.every(isMastered);
 }
 
 function nextRecommended(cur) {
@@ -778,6 +806,12 @@ function activeAt(cues, time) {
   return out;
 }
 
+// Track timings differ a little, so two spans {start, end} go together when they overlap over half of the shorter one.
+function sameMoment(left, right) {
+  const overlap = Math.min(left.end, right.end) - Math.max(left.start, right.start);
+  return overlap > Math.min(left.end - left.start, right.end - right.start) / 2;
+}
+
 // Index of the last cue that started at time t, -1 before the first one.
 function lastStarted(time) {
   let lo = 0,
@@ -799,10 +833,11 @@ function renderLines(box, cues, indices, lookup) {
         paragraph.dataset.i = String(cueIndex);
         paragraph.lang = effectiveLanguage();
         paragraph.classList.toggle("selected", inSelection(cueIndex));
-      }
+      } else paragraph.dataset.second = String(cueIndex); // The `i` index is kept for the lines cards are made from.
       return paragraph;
     }),
   );
+  markMastered();
 }
 
 function update() {
@@ -1011,12 +1046,8 @@ function expandSentence(node, sentence) {
 function getTranslation(node) {
   const range = rangeOf(node);
   if (!range || !playerState.settings.secondary_translation || !playerState.second.length) return null;
-  const start = playerState.cues[range.first].start,
-    end = rangeEnd(range);
-  // Track timings differ a little, so a second line counts when it overlaps half of its own span or of the lines' span.
-  const lines = playerState.second.filter(
-    (cue) => Math.min(cue.end, end) - Math.max(cue.start, start) > Math.min(cue.end - cue.start, end - start) / 2,
-  );
+  const span = { start: playerState.cues[range.first].start, end: rangeEnd(range) };
+  const lines = playerState.second.filter((cue) => sameMoment(cue, span));
   return lines.length ? lines.map((line) => line.text).join("\n") : null;
 }
 
@@ -1087,10 +1118,12 @@ function syncSettingsForm() {
     $(lines).classList.toggle("blur", display === "blur");
     $(lines).classList.toggle("hidden", display === "hidden");
   }
+  $("set-hide-mastered").checked = settings.hide_mastered;
+  $("subs").classList.toggle("hide-mastered", settings.hide_mastered);
   $("set-auto-pause").checked = settings.auto_pause;
   $("set-secondary-translation").checked = settings.secondary_translation;
   $("set-fullwidth-punctuation").checked = settings.fullwidth_punctuation;
-  $("punctuation-setting").hidden = !["zh", "yue", "nan", "ja"].includes(STUDY.id);
+  $("punctuation-setting").hidden = !(STUDY.chinese || STUDY.id === "ja");
   $("set-colors").value = settings.colors;
   $("set-remux-mkv").checked = settings.remux_mkv;
   $("set-audio-before").value = settings.audio_before;
@@ -1517,6 +1550,7 @@ function wireSettings() {
     button.addEventListener("click", () => saveSettings({ sub_display: button.dataset.value }));
   for (const button of $("set-second-display").children)
     button.addEventListener("click", () => saveSettings({ second_display: button.dataset.value }));
+  $("set-hide-mastered").addEventListener("change", (event) => saveSettings({ hide_mastered: event.target.checked }));
   $("set-auto-pause").addEventListener("change", (event) => {
     saveSettings({ auto_pause: event.target.checked });
     playerState.pauseAt = null;

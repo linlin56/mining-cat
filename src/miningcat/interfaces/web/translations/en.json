@@ -640,6 +640,8 @@
     "shown": "Shown",
     "blurred": "Blurred",
     "hidden": "Hidden",
+    "hide_mastered": "Hidden if mastered",
+    "hide_mastered_hint": "Hides the lines without a new or learning word. They stay in the list.",
     "pause_at_end": "Pause at the end of each subtitle",
     "chinese_japanese_punctuation": "Chinese / Japanese punctuation",
     "playback": "Playback",

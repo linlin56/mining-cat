@@ -70,8 +70,29 @@ window.MiningCatPage = (() => {
     if (value !== undefined) select.value = value;
   }
 
+  const radios = (name) => document.querySelectorAll(`input[name="${name}"]`);
+
+  function check(name, value) {
+    for (const radio of radios(name)) radio.checked = radio.value === value;
+  }
+
   // This gives the choice made among radio buttons (mc-segments).
   const chosen = (name) => document.querySelector(`input[name="${name}"]:checked`)?.value ?? "";
 
-  return { $, translate, study, api, pageError, el, icon, dialog, showError, confirmBox, options, chosen };
+  return {
+    $,
+    translate,
+    study,
+    api,
+    pageError,
+    el,
+    icon,
+    dialog,
+    showError,
+    confirmBox,
+    options,
+    radios,
+    check,
+    chosen,
+  };
 })();

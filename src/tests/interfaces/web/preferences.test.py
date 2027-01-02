@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("flask")
 
 from miningcat.application import study_language
+from miningcat.application.library import videos
 from miningcat.interfaces.web import app as web_app
 from miningcat.interfaces.web.jobs import AppState
 
@@ -84,3 +85,20 @@ def test_the_first_run_offers_the_interface_language(client):
     page = client.get("/").get_data(as_text=True)
     assert '<html lang="fr"' in page
     assert re.search(r'<option value="fr" selected>Français \(\d+ %\)</option>', page)
+
+
+def test_the_settings_page_has_every_setting_of_the_player(client):
+    study_language.set_current("ja")
+    page = client.get("/settings/").get_data(as_text=True)
+    script = client.get("/static/settings/player.js").get_data(as_text=True)
+    assert 'id="tab-player"' in page
+    # The subtitle list is shown or hidden from the player only.
+    for key in videos.DEFAULT_SETTINGS.keys() - {"list"}:
+        control = f"player-{key.replace('_', '-')}"
+        assert f'"{key}"' in script
+        assert f'id="{control}"' in page or f'name="{control}"' in page
+
+
+def test_the_punctuation_setting_is_only_for_chinese_and_japanese(client):
+    study_language.set_current("ko")
+    assert 'id="player-fullwidth-punctuation"' not in client.get("/settings/").get_data(as_text=True)

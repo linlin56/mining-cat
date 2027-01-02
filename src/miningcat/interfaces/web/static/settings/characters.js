@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { $, study, api, showError } = MiningCatPage;
+  const { $, study, api, showError, radios, check } = MiningCatPage;
 
   // Each setting is a group of cards, with its address, the key of its value, and the saved values by language.
   const SETTINGS = {
@@ -10,11 +10,6 @@
     reading: { path: "/api/mining/reading", key: "system", saved: "readings" },
     strokes: { path: "/api/mining/stroke-order", key: "standard", saved: "stroke_orders" },
   };
-  const radios = (name) => document.querySelectorAll(`input[name="${name}"]`);
-
-  function check(name, value) {
-    for (const radio of radios(name)) radio.checked = radio.value === value;
-  }
 
   async function save(name, value) {
     const { path, key } = SETTINGS[name];

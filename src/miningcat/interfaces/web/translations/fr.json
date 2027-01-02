@@ -153,7 +153,12 @@
     "forget_this_word": "Oublier ce mot",
     "forget_word": "Oublier {expression}",
     "no_words_here": "Pas de mots ici.",
-    "no_words_yet": "Pas encore de mots. Consultez des mots dans le Lecteur de livres ou le Lecteur vidéo, marquez-les ou créez des cartes."
+    "no_words_yet": "Pas encore de mots. Consultez des mots dans le Lecteur de livres ou le Lecteur vidéo, marquez-les ou créez des cartes.",
+    "import_hint": "Fusionner avec vos mots ceux d'un fichier CSV exporté depuis MiningCat",
+    "export_hint": "Vos mots dans la langue que vous étudiez, dans un fichier CSV",
+    "import_done": "Ajoutés : {added}. Mis à jour : {updated}. Déjà à jour : {kept}.",
+    "import_skipped": "Lignes illisibles : {count}.",
+    "import_not_utf8": "Ce fichier n'est pas en UTF-8, ses mots sont donc illisibles. Dans votre tableur, enregistrez-le au format « CSV UTF-8 »."
   },
   "next_words": {
     "title": "Prochains mots à apprendre",
@@ -2881,6 +2886,7 @@
     "writing_deck_parent": "Choisissez un autre paquet : celui-ci contient les paquets d'où viennent vos mots.",
     "writing_strokes": "Installez d'abord un ordre des traits pour cette langue ({language}), dans Réglages › Dictionnaires.",
     "writing_unihan": "Installez d'abord Unihan (coréen), dans Réglages › Dictionnaires : il donne la liste des hanja de base.",
-    "writing_not_installed": "Ajoutez d'abord les cartes d'écriture au type de note de MiningCat, dans Réglages › Anki."
+    "writing_not_installed": "Ajoutez d'abord les cartes d'écriture au type de note de MiningCat, dans Réglages › Anki.",
+    "not_a_word_file": "Ce fichier n'est pas une liste de mots exportée depuis MiningCat."
   }
 }

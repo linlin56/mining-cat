@@ -1,8 +1,10 @@
 """Word statuses, script and reading settings, and texts split into words to colour them."""
 
-from flask import Blueprint, jsonify, request
+import time
 
-from miningcat.application.mining import dictionaries, preferences, segmentation, words
+from flask import Blueprint, Response, jsonify, request
+
+from miningcat.application.mining import dictionaries, preferences, segmentation, word_file, words
 from miningcat.domain.languages import CHINESE_LANGUAGES, LANGUAGES
 from miningcat.domain.words.forms import READING_SYSTEMS
 from miningcat.interfaces.web.errors import UserError
@@ -90,6 +92,25 @@ def api_words():
             order=request.args.get("order") or "updated",
         )
     )
+
+
+@bp.get("/api/words/export")
+def api_export_words():
+    language = study_language(request.args.get("language"))
+    filename = f"miningcat_words_{language}_{time.strftime('%Y-%m-%d')}.csv"
+    return Response(
+        word_file.export_csv(language),
+        mimetype="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@bp.post("/api/words/import")
+def api_import_words():
+    text = json_body().get("text")
+    if not isinstance(text, str):
+        raise UserError("Error", "Expected a text.")
+    return jsonify(word_file.import_csv(text))
 
 
 @bp.post("/api/words/statuses")

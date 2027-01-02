@@ -87,6 +87,18 @@ Your words and their statuses are listed in **My words**, in the side menu. **Ne
 
 ![My words: the words known, in learning and ignored](../assets/screenshots/words.png)
 
+**Export** saves your words in the language you study in a CSV file, with their reading, status and dates.
+To export another language, choose it on the home page first.
+**Import** merges such a file with your words, for instance when you use MiningCat on two computers:
+
+- the words you don't have are added, and none is deleted;
+- a word you marked *known* or *ignored* yourself replaces the status that comes from Anki;
+- when you marked a word on both computers, the last change wins.
+
+If you edit the file in a spreadsheet, save it as *CSV UTF-8*, and leave its dates as they are: without a date it can read, MiningCat keeps the mark you already have.
+
+The file only holds words: your cards are in Anki, and your books, settings and achievements are in [`my-data/`](files.md).
+
 ## Comprehension and recommended sentences
 
 MiningCat tells you how much of a text you understand, and which sentences are the best ones to mine. Both come from your word statuses, so from your cards: a word is *learning* once you made its card, *known* when the card is mature in Anki (see [words you know from Anki](#5-words-you-know-from-anki)), or as you marked it.

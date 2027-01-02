@@ -8,6 +8,9 @@
 {% block body_attrs %}data-study='{{ study|tojson }}'{% endblock %}
 {% block heading %}{{ _('words.title') }}{% endblock %}
 {% block tools %}
+  <input type="file" id="words-file" accept=".csv,text/csv" hidden>
+  <button type="button" class="btn btn-outline-secondary" id="words-import" title="{{ _('words.import_hint') }}"><i class="bi bi-upload" aria-hidden="true"></i> {{ _('common.import') }}</button>
+  <a class="btn btn-outline-secondary" href="/api/words/export?language={{ study.id }}" title="{{ _('words.export_hint') }}" download><i class="bi bi-download" aria-hidden="true"></i> {{ _('common.export') }}</a>
   <a class="btn btn-outline-secondary" href="/words/next/"><i class="bi bi-list-ol" aria-hidden="true"></i> {{ _('words.next') }}</a>
 {% endblock %}
 {% block content %}

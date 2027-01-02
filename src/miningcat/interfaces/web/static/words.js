@@ -2,7 +2,7 @@
 "use strict";
 
 (() => {
-  const { translate, $, study, api, el, icon, showError, chosen } = MiningCatPage;
+  const { translate, $, study, api, el, icon, dialog, pageError, showError, chosen } = MiningCatPage;
 
   const PAGE = 500;
   const MOST = 5000; // The server gives no more words at once.
@@ -77,6 +77,31 @@
     $("more").hidden = words.length < limit || limit >= MOST;
   }
 
+  // Excel can save a CSV in an older encoding, which would turn the words into other characters.
+  async function readUtf8(file) {
+    try {
+      return new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+    } catch {
+      throw pageError(translate("common.import"), translate("words.import_not_utf8"));
+    }
+  }
+
+  async function importFile(file) {
+    $("words-import").disabled = true;
+    try {
+      const report = await api("/api/words/import", { text: await readUtf8(file) });
+      limit = PAGE;
+      await load();
+      const lines = [translate("words.import_done", report)];
+      if (report.skipped) lines.push(translate("words.import_skipped", { count: report.skipped }));
+      dialog(translate("common.import"), lines.join(" "));
+    } catch (err) {
+      showError(err);
+    } finally {
+      $("words-import").disabled = false;
+    }
+  }
+
   const reload = () => load().catch(showError);
 
   for (const control of [...document.querySelectorAll('input[name="status"]'), $("order")])
@@ -84,6 +109,12 @@
       limit = PAGE;
       reload();
     });
+  $("words-import").addEventListener("click", () => $("words-file").click());
+  $("words-file").addEventListener("change", (event) => {
+    const file = event.target.files[0];
+    event.target.value = "";
+    if (file) importFile(file);
+  });
   $("more").addEventListener("click", () => {
     limit = Math.min(MOST, limit * 2);
     reload();

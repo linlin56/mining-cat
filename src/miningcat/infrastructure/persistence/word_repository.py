@@ -28,12 +28,10 @@ class WordRepository:
     def find(self, language: str, expression: str, reading: str = "", anki_note_id: int | None = None) -> dict | None:
         """The saved word, `reading` being normalized already (normalize_reading): like the one stored, it isn't
         normalized again, a Taigi reading not being the same once normalized twice (hó--ah: hóah, then huáh)."""
-        rows = self._conn.execute(
-            "SELECT * FROM words WHERE language = ? AND expression = ?", (language, expression)
-        ).fetchall()
+        rows = self.same_expression(language, expression)
         exact = next((row for row in rows if row["reading"] == reading), None)
         if exact is not None:
-            return _word(exact)
+            return exact
         # A word saved or looked up without a reading matches any reading.
         # An Anki note matches its own word first, and never another note's.
         loose = [row for row in rows if not row["reading"] or not reading]
@@ -42,7 +40,12 @@ class WordRepository:
                 (row for row in loose if row["anki_note_id"] in (None, anki_note_id)),
                 key=lambda candidate: candidate["anki_note_id"] != anki_note_id,
             )
-        return _word(loose[0]) if loose else None
+        return loose[0] if loose else None
+
+    def same_expression(self, language: str, expression: str) -> list[dict]:
+        """The saved words written the same, one per reading."""
+        rows = self._conn.execute("SELECT * FROM words WHERE language = ? AND expression = ?", (language, expression))
+        return [_word(row) for row in rows]
 
     def insert(
         self,
@@ -54,12 +57,23 @@ class WordRepository:
         anki_note_id: int | None,
         anki_interval: int | None,
         now: float,
+        created: float | None = None,
     ) -> int:
-        """Returns the id of the new row."""
+        """Returns the id of the new row. `created`: when the word was first saved, if it wasn't now."""
         return self._conn.execute(
             "INSERT INTO words(language, expression, reading, status, source, anki_note_id, anki_interval, created, updated)"
             " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (language, expression, reading, status, source, anki_note_id, anki_interval, now, now),
+            (
+                language,
+                expression,
+                reading,
+                status,
+                source,
+                anki_note_id,
+                anki_interval,
+                now if created is None else created,
+                now,
+            ),
         ).lastrowid
 
     def update(
@@ -100,7 +114,7 @@ class WordRepository:
         self,
         language: str | None = None,
         status: str | None = None,
-        limit: int = 500,
+        limit: int | None = 500,
         offset: int = 0,
         order: str = "updated",
     ) -> list[dict]:
@@ -112,7 +126,7 @@ class WordRepository:
             query += " AND status = ?"
             params.append(status)
         query += f" ORDER BY {WORD_ORDERS.get(order, WORD_ORDERS['updated'])}, id DESC LIMIT ? OFFSET ?"
-        params += [limit, offset]
+        params += [-1 if limit is None else limit, offset]  # SQLite reads a negative limit as no limit.
         return [_word(row) for row in self._conn.execute(query, params).fetchall()]
 
     def counts(self) -> dict[str, dict[str, int]]:
@@ -143,9 +157,11 @@ class WordRepository:
 
     def known_signature(self, language: str) -> tuple:
         """Changes whenever a known word of the language is added, removed or updated."""
+        # The total of the dates tells of a word imported with an older date than the last change.
         return tuple(
             self._conn.execute(
-                "SELECT COUNT(*), MAX(updated) FROM words WHERE language = ? AND status = 'known'", (language,)
+                "SELECT COUNT(*), MAX(updated), TOTAL(updated) FROM words WHERE language = ? AND status = 'known'",
+                (language,),
             ).fetchone()
         )
 
@@ -160,7 +176,9 @@ class WordRepository:
     def tracked_signature(self, language: str) -> tuple:
         """Changes whenever a word of the language is given a status, loses it or changes it."""
         return tuple(
-            self._conn.execute("SELECT COUNT(*), MAX(updated) FROM words WHERE language = ?", (language,)).fetchone()
+            self._conn.execute(
+                "SELECT COUNT(*), MAX(updated), TOTAL(updated) FROM words WHERE language = ?", (language,)
+            ).fetchone()
         )
 
     def tracked_expressions(self, language: str) -> list[str]:

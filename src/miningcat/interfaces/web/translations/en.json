@@ -153,7 +153,12 @@
     "forget_this_word": "Forget this word",
     "forget_word": "Forget {expression}",
     "no_words_here": "No words here.",
-    "no_words_yet": "No words yet. Look words up in the Reader or the Player, mark them or make cards."
+    "no_words_yet": "No words yet. Look words up in the Reader or the Player, mark them or make cards.",
+    "import_hint": "Merge the words of a CSV file exported from MiningCat with yours",
+    "export_hint": "Your words in the language you study, in a CSV file",
+    "import_done": "Added: {added}. Updated: {updated}. Already up to date: {kept}.",
+    "import_skipped": "Lines that couldn't be read: {count}.",
+    "import_not_utf8": "This file isn't in UTF-8, so its words can't be read. In your spreadsheet, save it as “CSV UTF-8”."
   },
   "next_words": {
     "title": "Next words to learn",
@@ -2881,6 +2886,7 @@
     "writing_deck_parent": "Choose another deck: this one contains the decks your words are read from.",
     "writing_strokes": "Install a stroke order for {language} first, in Settings › Dictionaries.",
     "writing_unihan": "Install Unihan (Korean) first, in Settings › Dictionaries: it lists the basic hanja.",
-    "writing_not_installed": "Add the writing cards to MiningCat's note type first, in Settings › Anki."
+    "writing_not_installed": "Add the writing cards to MiningCat's note type first, in Settings › Anki.",
+    "not_a_word_file": "This file isn't a list of words exported from MiningCat."
   }
 }

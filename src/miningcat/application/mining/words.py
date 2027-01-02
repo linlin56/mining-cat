@@ -8,7 +8,13 @@ from miningcat.domain.languages import CHINESE_LANGUAGES, LANGUAGES
 from miningcat.domain.text.chinese_script import chinese_counterpart
 from miningcat.domain.text.readings import normalize_reading, reading_key
 from miningcat.domain.words import forms
-from miningcat.domain.words.status import DEFAULT_KNOWN_INTERVAL, STATUSES, WordError, status_from_interval
+from miningcat.domain.words.status import (
+    DEFAULT_KNOWN_INTERVAL,
+    STATUSES,
+    WordError,
+    outranks_anki,
+    status_from_interval,
+)
 from miningcat.infrastructure.persistence.database import database
 from miningcat.infrastructure.persistence.word_repository import WordRepository
 
@@ -85,9 +91,13 @@ def set_status(
 
 
 def list_words(
-    language: str | None = None, status: str | None = None, limit: int = 500, offset: int = 0, order: str = "updated"
+    language: str | None = None,
+    status: str | None = None,
+    limit: int | None = 500,
+    offset: int = 0,
+    order: str = "updated",
 ) -> list[dict]:
-    """Saved words, by their last change ("updated") or by the date they were added ("added", "added_asc")."""
+    """Saved words, by their last change ("updated") or by the date they were added ("added", "added_asc"). `limit`: None for all of them."""
     with database.session() as conn:
         return WordRepository(conn).search(language, status, limit, offset, order)
 
@@ -161,7 +171,7 @@ def apply_anki_state(
             ):
                 repository.rename(word["id"], expression, reading)
                 renamed = True  # Its last change is saved too, since the caches of the known words follow it.
-        if word and word["source"] == "manual" and word["status"] in ("known", "ignored"):
+        if word and outranks_anki(word["status"], word["source"]):
             status = word["status"]
         elif word and (renamed or not _unchanged(word, status, reading, note_id, interval)):
             repository.update(word["id"], status, "anki", reading, note_id, interval, now)

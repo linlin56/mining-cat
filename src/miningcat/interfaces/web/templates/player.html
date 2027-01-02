@@ -173,7 +173,7 @@
           <h3 class="mc-group-title">{{ _('player.subtitles') }}</h3>
           <div>
             <label class="form-label d-flex justify-content-between mb-0" for="set-sub-size">{{ _('player.size') }} <output id="out-sub-size"></output></label>
-            <input type="range" class="form-range" id="set-sub-size" min="14" max="80" step="1">
+            <input type="range" class="form-range" id="set-sub-size" min="{{ ranges.sub_size[0] }}" max="{{ ranges.sub_size[1] }}" step="1">
           </div>
           <div>
             <span class="form-label d-block" id="set-display-label">{{ _('player.subtitles') }} (S)</span>
@@ -215,6 +215,19 @@
         <section class="mc-group">
           <h3 class="mc-group-title">{{ _('player.playback') }}</h3>
           <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-shorten-gaps" aria-describedby="shorten-gaps-hint">
+            <label class="form-check-label" for="set-shorten-gaps">{{ _('player.shorten_gaps') }} (G)</label>
+          </div>
+          <p class="small text-body-secondary m-0" id="shorten-gaps-hint">{{ _('player.shorten_gaps_hint') }}</p>
+          <div>
+            <label class="form-label" for="set-gap-speed">{{ _('player.gap_speed') }}</label>
+            <select class="form-select" id="set-gap-speed">{% include "components/gap_speeds.html" %}</select>
+          </div>
+          <div>
+            <label class="form-label d-flex justify-content-between mb-0" for="set-gap-min">{{ _('player.gap_min') }} <output id="out-gap-min"></output></label>
+            <input type="range" class="form-range" id="set-gap-min" min="{{ ranges.gap_min[0] }}" max="{{ ranges.gap_min[1] }}" step="0.5">
+          </div>
+          <div class="form-check form-switch m-0">
             <input class="form-check-input" type="checkbox" role="switch" id="set-remux-mkv" aria-describedby="remux-mkv-hint">
             <label class="form-check-label" for="set-remux-mkv">{{ _('player.remux_mkv') }}</label>
           </div>
@@ -228,13 +241,13 @@
               <div class="col">
                 <div class="input-group input-group-sm">
                   <label class="input-group-text" for="set-audio-before">{{ _('player.before') }}</label>
-                  <input type="number" class="form-control" id="set-audio-before" min="0" max="3000" step="50">
+                  <input type="number" class="form-control" id="set-audio-before" min="{{ ranges.audio_before[0] }}" max="{{ ranges.audio_before[1] }}" step="50">
                 </div>
               </div>
               <div class="col">
                 <div class="input-group input-group-sm">
                   <label class="input-group-text" for="set-audio-after">{{ _('player.after') }}</label>
-                  <input type="number" class="form-control" id="set-audio-after" min="0" max="3000" step="50">
+                  <input type="number" class="form-control" id="set-audio-after" min="{{ ranges.audio_after[0] }}" max="{{ ranges.audio_after[1] }}" step="50">
                 </div>
               </div>
             </div>

@@ -1,4 +1,7 @@
 """The player's settings, the same for every video."""
+
+import threading
+
 from miningcat.config.paths import paths
 from miningcat.infrastructure.files.json_files import read_json, write_json
 
@@ -8,6 +11,9 @@ DEFAULT_SETTINGS = {
     "second_display": "shown",  # Second subtitles have the same choices.
     "hide_mastered": False,  # Lines without a new or learning word can be hidden over the video.
     "auto_pause": False,  # The video can pause at the end of every subtitle.
+    "shorten_gaps": False,  # Long passages without subtitles can be played faster or skipped.
+    "gap_speed": "skip",  # This is their speed, or "skip" to jump over them.
+    "gap_min": 2.0,  # Gaps shorter than this many seconds are played as they are.
     "colors": "status",  # Words are coloured by status, unless this is "off".
     "list": True,  # A subtitle list can be shown next to the video.
     "audio_before": 200,  # Cards keep this many ms of audio before and after a line.
@@ -20,7 +26,23 @@ DEFAULT_SETTINGS = {
 AUDIO_MARGIN_MAX_MS = 3000
 
 _DISPLAYS = ("shown", "blur", "hidden")
-_CHOICES = {"sub_display": _DISPLAYS, "second_display": _DISPLAYS, "colors": ("status", "off")}
+GAP_SPEEDS = ("1.25", "1.5", "2", "3", "4", "6", "8", "skip")
+_CHOICES = {
+    "sub_display": _DISPLAYS,
+    "second_display": _DISPLAYS,
+    "colors": ("status", "off"),
+    "gap_speed": GAP_SPEEDS,
+}
+
+# These are the lowest and highest values of the numbers, which the pages show too.
+RANGES = {
+    "sub_size": (14, 80),
+    "gap_min": (0, 5),
+    "audio_before": (0, AUDIO_MARGIN_MAX_MS),
+    "audio_after": (0, AUDIO_MARGIN_MAX_MS),
+}
+
+_lock = threading.Lock()  # Two changes saved at once would each write the file without the other.
 
 
 def get_settings() -> dict:
@@ -28,20 +50,21 @@ def get_settings() -> dict:
 
 
 def save_settings(values: dict) -> dict:
-    settings = get_settings()
-    for key, default in DEFAULT_SETTINGS.items():
-        if key not in values:
-            continue
-        value = values[key]
-        if isinstance(default, bool):
-            settings[key] = bool(value)
-        elif key in ("sub_size", "audio_before", "audio_after"):
-            low, high = (14, 80) if key == "sub_size" else (0, AUDIO_MARGIN_MAX_MS)
-            try:
-                settings[key] = max(low, min(high, int(value)))
-            except (TypeError, ValueError):
+    with _lock:
+        settings = get_settings()
+        for key, default in DEFAULT_SETTINGS.items():
+            if key not in values:
                 continue
-        elif value in _CHOICES[key]:
-            settings[key] = value
-    write_json(paths.player_settings, settings)
-    return settings
+            value = values[key]
+            if isinstance(default, bool):
+                settings[key] = bool(value)
+            elif key in RANGES:
+                low, high = RANGES[key]
+                try:
+                    settings[key] = max(low, min(high, type(default)(value)))
+                except (TypeError, ValueError):
+                    continue
+            elif value in _CHOICES[key]:
+                settings[key] = value
+        write_json(paths.player_settings, settings)
+        return settings

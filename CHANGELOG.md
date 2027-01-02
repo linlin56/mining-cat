@@ -8,6 +8,7 @@ MiningCat follows MAJOR.MINOR.PATCH versions (tags `vX.Y.Z`). Each release's not
 
 - **Hide the subtitles you have mastered.** Turn on **Hidden if mastered** in the player's settings: lines without a new or learning word are hidden over the video, and stay in the list. It's off by default.
 - **The player's settings are in Settings too.** The new **Player** tab has the ones every video shares, so you can change them without opening a video.
+- **Shorten the silences.** Press `G` in the player, or turn on **Shorten the silences** in its settings, to play the passages without subtitles faster (1.25× to 8×) or to skip them: handy to watch an episode again, or to go through a video quickly. It's off by default.
 
 ### Changed
 

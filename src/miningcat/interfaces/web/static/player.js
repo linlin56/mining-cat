@@ -9,6 +9,11 @@ const SUBTITLE_EXT = /\.(srt|vtt|ass|ssa)$/i;
 const SAVE_EVERY_MS = 5000;
 const SEEK_STEP_S = 5;
 const AUTO_PAUSE_EARLY_S = 0.05; // Pausing just before the end keeps the subtitle on screen.
+const MAX_OVERLAP = 8; // At most this many lines are looked at to find the ones still on screen.
+const GAP_MARGIN_S = 0.5; // At most this much is played normally on each side of a shortened gap, and a quarter of a short one.
+const GAP_WORTH_S = 0.25; // Shortening less than this would save nothing and make the video jerky.
+const GAP_TOLD_S = 1; // Shorter ones come too often for a message each time.
+const GAP_SLOW_DOWN_S = 0.1; // The browser takes about this long to go back to the normal speed.
 const SCREENSHOT_MAX_WIDTH = 1280;
 const POLL_MS = 1500;
 
@@ -28,6 +33,8 @@ const playerState = {
   active: null,
   activeSecond: null,
   pauseAt: null,
+  playGap: false, // The gap the user moved into is played as it is.
+  speedAfterGap: null, // This is the speed the user chose, while a gap is played faster.
   selection: null, // These are the subtitle lines selected in the list for the next card, as {first, last}.
   looping: false,
   lastSaved: 0,
@@ -453,6 +460,8 @@ function closeVideo() {
   playerState.cues = [];
   playerState.second = [];
   playerState.raw = { cues: [], second: [] };
+  playerState.pauseAt = null;
+  playerState.playGap = false;
   clearOverlay();
   clearTimeout(playerState.translationTimer);
   if (window.MiningCatMining) {
@@ -802,7 +811,8 @@ function activeAt(cues, time) {
     else hi = mid;
   }
   const out = [];
-  for (let index = lo - 1; index >= 0 && index >= lo - 8; index--) if (cues[index].end > time) out.unshift(index);
+  for (let index = lo - 1; index >= 0 && index >= lo - MAX_OVERLAP; index--)
+    if (cues[index].end > time) out.unshift(index);
   return out;
 }
 
@@ -847,6 +857,7 @@ function update() {
     playerState.pauseAt = null;
     video.pause();
   }
+  shortenGap();
   const time = video.currentTime;
   const idx = activeAt(playerState.cues, time);
   const key = idx.join(",");
@@ -863,6 +874,59 @@ function update() {
     playerState.activeSecond = secondKey;
     renderLines($("sub-secondary"), playerState.second, second, false);
   }
+}
+
+// The gap between two lines at this time, as {start, end}, or null when a line is on screen.
+// The end of the video, after the last subtitle, isn't a gap, even when the track has lines the video is too short for.
+function gapAt(time) {
+  const last = lastStarted(time);
+  const next = playerState.cues[last + 1];
+  if (!next || next.start >= videoEl.duration) return null;
+  // Lines can overlap, so the one ending last isn't always the one started last.
+  const start = Math.max(
+    0,
+    ...playerState.cues.slice(Math.max(0, last + 1 - MAX_OVERLAP), last + 1).map((cue) => cue.end),
+  );
+  return time < start ? null : { start, end: next.start };
+}
+
+// How long the gap at this time can still be shortened, in seconds of the video, and 0 outside such a gap.
+function gapLeft() {
+  const time = videoEl.currentTime;
+  if (!playerState.settings.shorten_gaps || videoEl.paused || playerState.playGap) return 0;
+  if (playerState.pauseAt !== null) return 0; // A sentence played again is heard as it is, with the gaps between its lines.
+  const gap = gapAt(time);
+  if (!gap || gap.end - gap.start < playerState.settings.gap_min) return 0;
+  const margin = Math.min(GAP_MARGIN_S, (gap.end - gap.start) / 4);
+  return time < gap.start + margin ? 0 : Math.max(0, gap.end - margin - time);
+}
+
+// Skips the gaps or plays them faster, as the settings say.
+function shortenGap() {
+  if (playerState.playGap && !gapAt(videoEl.currentTime)) playerState.playGap = false;
+  const left = gapLeft();
+  if (playerState.speedAfterGap !== null) {
+    if (document.hidden || left <= videoEl.playbackRate * GAP_SLOW_DOWN_S) endFastGap();
+    return;
+  }
+  if (playerState.settings.gap_speed === "skip") {
+    if (left < GAP_WORTH_S) return;
+    videoEl.currentTime += left;
+    if (left >= GAP_TOLD_S) osd(translate("player.gap_skipped", { seconds: Math.round(left) }));
+    return;
+  }
+  const speed = Number(playerState.settings.gap_speed);
+  // A hidden page is updated too rarely to slow down in time for the next subtitle.
+  if (document.hidden || speed <= videoEl.playbackRate || left - speed * GAP_SLOW_DOWN_S < GAP_WORTH_S) return;
+  playerState.speedAfterGap = videoEl.playbackRate;
+  videoEl.playbackRate = speed;
+  if (left >= GAP_TOLD_S) osd(translate("player.speed_value", { speed }));
+}
+
+function endFastGap() {
+  if (playerState.speedAfterGap === null) return;
+  videoEl.playbackRate = playerState.speedAfterGap;
+  playerState.speedAfterGap = null;
 }
 
 const cueEnd = (indices) => Math.max(...indices.map((cueIndex) => playerState.cues[cueIndex].end)) - AUTO_PAUSE_EARLY_S;
@@ -902,6 +966,7 @@ function seekTo(time) {
   const video = videoEl;
   video.currentTime = Math.max(0, Math.min(time, (video.duration || Infinity) - 0.05));
   playerState.pauseAt = null;
+  playerState.playGap = true; // It is cleared at once when the new position is on a line.
   playerState.active = null;
   update();
 }
@@ -1125,6 +1190,10 @@ function syncSettingsForm() {
   $("set-fullwidth-punctuation").checked = settings.fullwidth_punctuation;
   $("punctuation-setting").hidden = !(STUDY.chinese || STUDY.id === "ja");
   $("set-colors").value = settings.colors;
+  $("set-shorten-gaps").checked = settings.shorten_gaps;
+  $("set-gap-speed").value = settings.gap_speed;
+  $("set-gap-min").value = settings.gap_min;
+  showGapMin();
   $("set-remux-mkv").checked = settings.remux_mkv;
   $("set-audio-before").value = settings.audio_before;
   $("set-audio-after").value = settings.audio_after;
@@ -1266,12 +1335,16 @@ async function loadTranslationTarget() {
   }
 }
 
+let lastSave = 0; // Only the latest save updates the settings, as an older answer would undo a newer change on screen.
+
 // Resolves to whether the server saved them.
 async function saveSettings(changes) {
+  const number = ++lastSave;
   Object.assign(playerState.settings, changes);
   syncSettingsForm();
   try {
-    playerState.settings = await api("/player/api/settings", changes);
+    const settings = await api("/player/api/settings", changes);
+    if (number === lastSave) playerState.settings = settings;
     return true;
   } catch (err) {
     showError(err);
@@ -1386,6 +1459,21 @@ function toggleAutoPause() {
   osd(playerState.settings.auto_pause ? translate("player.auto_pause_on") : translate("player.auto_pause_off"));
 }
 
+function showGapMin() {
+  $("out-gap-min").textContent = `${MiningCatI18n.decimal(Number($("set-gap-min").value), 1)} s`;
+}
+
+function setShortenGaps(changes) {
+  playerState.playGap = false; // Turned on in the middle of a gap, it shortens that one too.
+  endFastGap();
+  saveSettings(changes);
+}
+
+function toggleShortenGaps() {
+  setShortenGaps({ shorten_gaps: !playerState.settings.shorten_gaps });
+  osd(translate(playerState.settings.shorten_gaps ? "player.shorten_gaps_on" : "player.shorten_gaps_off"));
+}
+
 function toggleList() {
   saveSettings({ list: !playerState.settings.list });
 }
@@ -1412,10 +1500,17 @@ function toggleFullscreen() {
   else document.documentElement.requestFullscreen().catch(() => {});
 }
 
+// The speed the user chose, whatever the speed of the gap being played.
+const chosenSpeed = () => playerState.speedAfterGap ?? videoEl.playbackRate;
+
+function setSpeed(speed) {
+  endFastGap();
+  videoEl.playbackRate = speed;
+}
+
 function changeSpeed(delta) {
-  const video = videoEl;
-  video.playbackRate = Math.max(0.25, Math.min(3, Math.round((video.playbackRate + delta) * 100) / 100));
-  osd(translate("player.speed_value", { speed: video.playbackRate }));
+  setSpeed(Math.max(0.25, Math.min(3, Math.round((chosenSpeed() + delta) * 100) / 100)));
+  osd(translate("player.speed_value", { speed: chosenSpeed() }));
 }
 
 // This section handles the controls over the video.
@@ -1490,7 +1585,7 @@ function showVolume() {
 }
 
 function showSpeed() {
-  const speed = videoEl.playbackRate;
+  const speed = chosenSpeed();
   $("control-speed").textContent = `${speed}×`;
   for (const button of $("controls").querySelectorAll("[data-speed]"))
     button.classList.toggle("active", Number(button.dataset.speed) === speed);
@@ -1512,9 +1607,7 @@ function wireControls() {
   for (const track of $("controls").querySelectorAll(".mc-track"))
     track.addEventListener("pointerup", () => track.blur());
   for (const button of $("controls").querySelectorAll("[data-speed]"))
-    button.addEventListener("click", () => {
-      video.playbackRate = Number(button.dataset.speed);
-    });
+    button.addEventListener("click", () => setSpeed(Number(button.dataset.speed)));
   for (const item of $("controls").querySelectorAll(".mc-picture")) item.hidden = !document.pictureInPictureEnabled;
   $("control-picture").addEventListener("click", () => video.requestPictureInPicture().catch(showError));
 
@@ -1522,6 +1615,11 @@ function wireControls() {
   for (const type of ["timeupdate", "seeked", "durationchange", "emptied"]) video.addEventListener(type, showPosition);
   video.addEventListener("volumechange", showVolume);
   video.addEventListener("ratechange", showSpeed);
+  // A new file starts at the normal speed.
+  video.addEventListener("emptied", () => {
+    playerState.speedAfterGap = null;
+  });
+  document.addEventListener("visibilitychange", update);
   // On a touch screen, the first tap shows the controls and the next one plays or pauses.
   let controlsShown = true;
   video.addEventListener("pointerdown", () => {
@@ -1579,6 +1677,10 @@ function wireSettings() {
     await saveSettings({ fullwidth_punctuation: event.target.checked });
     if (playerState.video) await loadTracks();
   });
+  $("set-shorten-gaps").addEventListener("change", (event) => setShortenGaps({ shorten_gaps: event.target.checked }));
+  $("set-gap-min").addEventListener("input", showGapMin);
+  $("set-gap-min").addEventListener("change", (event) => setShortenGaps({ gap_min: Number(event.target.value) }));
+  $("set-gap-speed").addEventListener("change", (event) => setShortenGaps({ gap_speed: event.target.value }));
   $("set-remux-mkv").addEventListener("change", async (event) => {
     const saved = await saveSettings({ remux_mkv: event.target.checked });
     if (!saved || !playerState.video) return;
@@ -1696,6 +1798,8 @@ function onKey(event) {
     S: () => cycleDisplay("second_display", translate("player.second_subtitles")), // This key is Shift + S.
     p: toggleAutoPause,
     P: toggleAutoPause,
+    g: toggleShortenGaps,
+    G: toggleShortenGaps,
     m: toggleMute,
     M: toggleMute,
     l: toggleList,

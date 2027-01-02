@@ -1,6 +1,8 @@
 import io
 import shutil
 import subprocess
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -12,6 +14,7 @@ from miningcat.infrastructure.media import browser_video, subtitle_files
 pytest.importorskip("flask")
 
 from miningcat.application.library import videos
+from miningcat.application.library.videos import player_settings
 from miningcat.interfaces.web import app as web_app
 from miningcat.interfaces.web.jobs import AppState
 
@@ -570,9 +573,32 @@ def test_settings(client):
     assert saved["hide_mastered"] is False
     saved = client.post("/player/api/settings", json={"hide_mastered": True}, headers=HEADERS).get_json()
     assert saved["hide_mastered"] is True
+    assert saved["shorten_gaps"] is False and saved["gap_speed"] == "skip"
+    saved = client.post(
+        "/player/api/settings", json={"shorten_gaps": True, "gap_speed": "1.25"}, headers=HEADERS
+    ).get_json()
+    assert saved["shorten_gaps"] is True and saved["gap_speed"] == "1.25"
+    saved = client.post("/player/api/settings", json={"gap_speed": "9"}, headers=HEADERS).get_json()
+    assert saved["gap_speed"] == "1.25" and saved["gap_min"] == 2
+    for value, kept in ((0, 0), ("2.5", 2.5), (9, 5), ("nope", 5)):
+        saved = client.post("/player/api/settings", json={"gap_min": value}, headers=HEADERS).get_json()
+        assert saved["gap_min"] == kept
     assert saved["remux_mkv"] is False
     saved = client.post("/player/api/settings", json={"remux_mkv": True}, headers=HEADERS).get_json()
     assert saved["remux_mkv"] is True
+
+
+def test_settings_saved_at_the_same_time_are_all_kept(monkeypatch):
+    def slow_write(path, data):
+        time.sleep(0.05)  # The other saves have the time to read the file before this one is written.
+        write_json(path, data)
+
+    monkeypatch.setattr(player_settings, "write_json", slow_write)
+    changes = [{"auto_pause": True}, {"hide_mastered": True}, {"gap_min": 0}]
+    with ThreadPoolExecutor(len(changes)) as pool:
+        list(pool.map(videos.save_settings, changes))
+    saved = videos.get_settings()
+    assert saved["auto_pause"] is True and saved["hide_mastered"] is True and saved["gap_min"] == 0
 
 
 def test_delete(client, library):

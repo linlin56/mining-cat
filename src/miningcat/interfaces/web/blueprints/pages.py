@@ -2,6 +2,7 @@ from flask import Blueprint, redirect, render_template
 
 from miningcat.application import i18n
 from miningcat.application.anki import writing
+from miningcat.application.library import videos
 from miningcat.config.app_info import GITHUB_URL
 
 bp = Blueprint("pages", __name__)
@@ -81,6 +82,8 @@ def settings_page():
         github_url=GITHUB_URL,
         ui_languages=i18n.describe_languages(),
         writing_languages=writing.LANGUAGES,
+        gap_speeds=videos.GAP_SPEEDS,
+        ranges=videos.RANGES,
     )
 
 

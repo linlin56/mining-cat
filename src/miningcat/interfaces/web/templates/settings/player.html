@@ -6,7 +6,7 @@
   <div class="mc-rows">
     {% call row(_('player.size'), control="player-sub-size") %}
       <output class="mc-size" for="player-sub-size" id="player-sub-size-value"></output>
-      <input type="range" class="form-range mc-control-wide" id="player-sub-size" min="14" max="80" step="1">
+      <input type="range" class="form-range mc-control-wide" id="player-sub-size" min="{{ ranges.sub_size[0] }}" max="{{ ranges.sub_size[1] }}" step="1">
     {% endcall %}
     {% call row(_('player.subtitles')) %}
       {{ segments("player-sub-display", _('player.subtitles'), DISPLAYS) }}
@@ -32,6 +32,14 @@
 <section class="mc-panel">
   {{ panel_top(_('player.playback')) }}
   <div class="mc-rows">
+    {{ switch_row("player-shorten-gaps", _('player.shorten_gaps'), _('player.shorten_gaps_hint')) }}
+    {% call row(_('player.gap_speed'), control="player-gap-speed") %}
+      <select class="form-select mc-control-wide" id="player-gap-speed">{% include "components/gap_speeds.html" %}</select>
+    {% endcall %}
+    {% call row(_('player.gap_min'), _('player.gap_min_hint'), control="player-gap-min") %}
+      <output class="mc-size" for="player-gap-min" id="player-gap-min-value"></output>
+      <input type="range" class="form-range mc-control-wide" id="player-gap-min" min="{{ ranges.gap_min[0] }}" max="{{ ranges.gap_min[1] }}" step="0.5">
+    {% endcall %}
     {{ switch_row("player-remux-mkv", _('player.remux_mkv'), _('player.remux_mkv_hint')) }}
   </div>
 </section>
@@ -41,9 +49,9 @@
   <div class="mc-rows">
     {% call row(_('player.audio_margin')) %}
       <label class="small" for="player-audio-before">{{ _('player.before') }}</label>
-      <input type="number" class="form-control mc-control-number" id="player-audio-before" min="0" max="3000" step="50">
+      <input type="number" class="form-control mc-control-number" id="player-audio-before" min="{{ ranges.audio_before[0] }}" max="{{ ranges.audio_before[1] }}" step="50">
       <label class="small" for="player-audio-after">{{ _('player.after') }}</label>
-      <input type="number" class="form-control mc-control-number" id="player-audio-after" min="0" max="3000" step="50">
+      <input type="number" class="form-control mc-control-number" id="player-audio-after" min="{{ ranges.audio_after[0] }}" max="{{ ranges.audio_after[1] }}" step="50">
     {% endcall %}
     {{ switch_row("player-secondary-translation", _('player.use_secondary_as_translation')) }}
   </div>

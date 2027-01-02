@@ -21,7 +21,7 @@ _MIMETYPES = {"mkv": "video/webm", "webm": "video/webm", "mov": "video/mp4", "m4
 @bp.get("/")
 @bp.get("/<video_id>")
 def page(video_id: str | None = None):
-    return render_template("player.html")
+    return render_template("player.html", gap_speeds=videos.GAP_SPEEDS, ranges=videos.RANGES)
 
 
 # Only the videos of the language studied (and those of no known language yet) are in the library.

@@ -72,6 +72,7 @@ The bar under the video has the previous subtitle, play and the next subtitle, t
 | `S` | Subtitles shown, blurred (hover to read) or hidden |
 | `Shift` + `S` | The same for the second subtitles |
 | `P` | Pause at the end of each subtitle |
+| `G` | Shorten the silences, or play them normally |
 | `L` | Show / hide the subtitle list |
 | `N` | Go to the next recommended line (i+1, see [comprehension and recommended sentences](mining.md#comprehension-and-recommended-sentences)) |
 | `F` | Fullscreen, with the subtitles |
@@ -93,6 +94,8 @@ The library only shows the videos of the language you study: the videos you add 
 For every video, here or in **Settings › Player** (without opening a video): subtitle size, shown / blurred / hidden (the subtitles and the second subtitles each on their own), auto-pause, [word colours](mining.md#word-colours), and the audio margin kept before and after the lines on cards (200 ms by default).
 
 **Hidden if mastered** (off by default): over the video, hides the lines without a new or learning word, and their second subtitles, so that you practise listening on what you already know. The lines stay in the list, and auto-pause still stops at their end. As for the [comprehension](mining.md#comprehension-and-recommended-sentences), words missing from your dictionaries don't count: a line of known words with a name no dictionary knows is hidden, and a line none of whose words are in your dictionaries stays visible.
+
+**Shorten the silences** (off by default, or `G`): plays the passages without subtitles faster, from 1.25× to 8×, or skips them (**Speed of the silences**), to watch an episode again or go through a video quickly. **Shorten from** sets how long a silence must be, from 0 to 5 seconds (2 by default). The subtitles keep the speed you chose, with up to half a second on each side, less around a short silence. Under about half a second, a silence is never shortened, whatever the setting. It goes by the subtitles, so music and scenes without a word are shortened too, and a video without subtitles isn't shortened. What comes after the last subtitle is played normally, and so is such a passage when you move into it yourself. The silences are only played faster while the page is visible: in another tab, they have the normal speed.
 
 **Chinese / Japanese punctuation** (on by default): in the subtitles studied, ASCII punctuation after Chinese or Japanese characters is shown as the language's own (`,` → `，`, `.` → `。`, `"…"` → `「…」`, or `“…”` in simplified characters, `、` in Japanese). Numbers, English words and romanized Taigi keep theirs. The subtitle file itself isn't changed.
 

@@ -1,0 +1,4 @@
+{# These are the choices for the passages without subtitles, in the player's panel and in Settings › Player. #}
+{% for speed in gap_speeds %}
+<option value="{{ speed }}">{{ _('player.gap_speed_skip') if speed == "skip" else speed ~ "×" }}</option>
+{% endfor %}

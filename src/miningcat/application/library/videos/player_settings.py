@@ -13,6 +13,7 @@ DEFAULT_SETTINGS = {
     "audio_after": 200,
     "secondary_translation": True,  # The second subtitles' lines become the card's sentence translation.
     "fullwidth_punctuation": True,  # ASCII punctuation in Chinese or Japanese subtitles is replaced, as in , → ，.
+    "remux_mkv": False,  # MKV videos are repackaged as MP4, for browsers that accept MKV but play it badly.
 }
 
 AUDIO_MARGIN_MAX_MS = 3000

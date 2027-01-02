@@ -208,6 +208,14 @@
           </div>
         </section>
         <section class="mc-group">
+          <h3 class="mc-group-title">{{ _('player.playback') }}</h3>
+          <div class="form-check form-switch m-0">
+            <input class="form-check-input" type="checkbox" role="switch" id="set-remux-mkv" aria-describedby="remux-mkv-hint">
+            <label class="form-check-label" for="set-remux-mkv">{{ _('player.remux_mkv') }}</label>
+          </div>
+          <p class="small text-body-secondary m-0" id="remux-mkv-hint">{{ _('player.remux_mkv_hint') }}</p>
+        </section>
+        <section class="mc-group">
           <h3 class="mc-group-title">{{ _('player.cards') }}</h3>
           <div>
             <span class="form-label d-block">{{ _('player.audio_margin') }}</span>

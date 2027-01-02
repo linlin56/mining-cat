@@ -37,6 +37,7 @@ const playerState = {
   osdTimer: null,
   token: 0,
   fileVersion: 0,
+  remuxes: new Map(), // These are the repackagings the setting asked for, by video id: "running" or "failed".
   translationTarget: null, // This is the language the second subtitles are translated to in the settings, as {id, name}, or null.
   translationModel: "", // This is the name of the model translating them, from the settings.
   translationTimer: null, // This changes when the video is prepared again, so the browser does not reuse the old file.
@@ -479,11 +480,23 @@ function waitUntilReady(token) {
   clearTimeout(playerState.pollTimer);
   const video = playerState.video;
   if (video.status === "ready") {
+    if (needsRemux(video)) {
+      playerState.remuxes.set(video.id, "running");
+      prepareAgain("remux");
+      return;
+    }
+    if (video.play_plan) playerState.remuxes.delete(video.id);
     screenMessage("");
     loadSource();
     return;
   }
   if (video.status === "error") {
+    if (playerState.remuxes.get(video.id) === "running") {
+      // The original played before the setting asked for an MP4, so it is played again.
+      remuxFailed(video, new Error(MiningCatI18n.message(video.error) || translate("player.unknown_error")));
+      prepareAgain(null);
+      return;
+    }
     screenMessage(
       translate("player.video_cant_be_prepared", {
         error: MiningCatI18n.message(video.error) || translate("player.unknown_error"),
@@ -515,15 +528,25 @@ function waitUntilReady(token) {
 }
 
 async function prepareAgain(level) {
+  const token = playerState.token;
+  const video = playerState.video;
   try {
     playerState.progress = { time: videoEl.currentTime || playerState.progress.time || 0 };
     videoEl.removeAttribute("src");
     videoEl.load();
-    playerState.video = (await api(`/player/api/videos/${playerState.video.id}/prepare`, level ? { level } : {})).video;
+    playerState.video = { ...video, status: "queued" }; // The settings could otherwise start the same preparation twice.
+    const data = await api(`/player/api/videos/${video.id}/prepare`, level ? { level } : {});
+    if (token !== playerState.token) return; // Another page was opened in the meantime.
+    playerState.video = data.video;
     playerState.fileVersion = Date.now();
-    waitUntilReady(playerState.token);
+    waitUntilReady(token);
   } catch (err) {
-    showError(err);
+    if (token !== playerState.token) return;
+    playerState.video = video;
+    if (playerState.remuxes.get(video.id) === "running") {
+      remuxFailed(video, err);
+      waitUntilReady(token);
+    } else showError(err);
   }
 }
 
@@ -553,6 +576,23 @@ function canDecode(video) {
     vp9: 'video/mp4; codecs="vp09.00.40.08"',
   };
   return Boolean(types[video.video_codec] && videoEl.canPlayType(types[video.video_codec]));
+}
+
+// Firefox accepts MKV, but its picture can stutter, or freeze once the window was hidden, without any error to react to.
+// A video with a play_plan already has its MP4 copy.
+function needsRemux(video) {
+  return (
+    playerState.settings.remux_mkv &&
+    /\.mkv$/i.test(video.filename) &&
+    !video.play_plan &&
+    !playerState.remuxes.has(video.id) &&
+    canDecode(video)
+  );
+}
+
+function remuxFailed(video, err) {
+  playerState.remuxes.set(video.id, "failed");
+  showError(err);
 }
 
 // When the browser cannot play the file, the same streams are tried in an MP4 first, which takes a second or two (Safari plays HEVC, but not in MKV).
@@ -1052,6 +1092,7 @@ function syncSettingsForm() {
   $("set-fullwidth-punctuation").checked = settings.fullwidth_punctuation;
   $("punctuation-setting").hidden = !["zh", "yue", "nan", "ja"].includes(STUDY.id);
   $("set-colors").value = settings.colors;
+  $("set-remux-mkv").checked = settings.remux_mkv;
   $("set-audio-before").value = settings.audio_before;
   $("set-audio-after").value = settings.audio_after;
   document.body.classList.toggle("no-list", !settings.list);
@@ -1192,15 +1233,19 @@ async function loadTranslationTarget() {
   }
 }
 
+// Resolves to whether the server saved them.
 async function saveSettings(changes) {
   Object.assign(playerState.settings, changes);
   syncSettingsForm();
   try {
     playerState.settings = await api("/player/api/settings", changes);
+    return true;
   } catch (err) {
     showError(err);
+    return false;
+  } finally {
+    syncSettingsForm();
   }
-  syncSettingsForm();
 }
 
 async function savePrefs(changes) {
@@ -1499,6 +1544,12 @@ function wireSettings() {
   $("set-fullwidth-punctuation").addEventListener("change", async (event) => {
     await saveSettings({ fullwidth_punctuation: event.target.checked });
     if (playerState.video) await loadTracks();
+  });
+  $("set-remux-mkv").addEventListener("change", async (event) => {
+    const saved = await saveSettings({ remux_mkv: event.target.checked });
+    if (!saved || !playerState.video) return;
+    if (playerState.remuxes.get(playerState.video.id) === "failed") playerState.remuxes.delete(playerState.video.id);
+    waitUntilReady(playerState.token);
   });
   $("set-secondary-translation").addEventListener("change", (event) =>
     saveSettings({ secondary_translation: event.target.checked }),

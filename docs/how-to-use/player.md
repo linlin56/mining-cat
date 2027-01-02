@@ -94,6 +94,8 @@ For every video: subtitle size, shown / blurred / hidden (the subtitles and the 
 
 **Chinese / Japanese punctuation** (on by default): in the subtitles studied, ASCII punctuation after Chinese or Japanese characters is shown as the language's own (`,` → `，`, `.` → `。`, `"…"` → `「…」`, or `“…”` in simplified characters, `、` in Japanese). Numbers, English words and romanized Taigi keep theirs. The subtitle file itself isn't changed.
 
+**Repackage MKV videos as MP4** (off by default): turn it on if you use MiningCat in Firefox or one of its derivatives (e.g. Waterfox) and the picture of MKV videos stutters, or freezes while the sound goes on. They are repackaged when you open them, without re-encoding: a second or two, and a copy the size of the video in the library. Turning it off keeps the copies already made.
+
 ## Current limits
 
 - No subtitles yet? Make them in [Subtitles](video.md), then **Watch in the Player**.
